@@ -46,6 +46,12 @@ Object.assign(ACT,{
  settings:()=>{UI.setOpen=true;UI.updMsg='';openModal(settingsHtml());},
  settingsClose:()=>{UI.setOpen=false;UI.updMsg='';if(!S||!UI.started)showTitle();else closeModal();},
  prefSet:({v})=>{const [k,b]=String(v).split(':');if(!own(PREF_DEF,k))return;setPref(k,b==='1');UI.drawnAt=0;sfx('click');refreshSettings();},
+ compactSet:({v})=>{if(!S||(S.mode!=='normal'&&S.mode!=='sandbox')||S.scn||(v!=='on'&&v!=='off'))return;
+   const r=S.rules||(S.rules=makeRules(S.mode==='sandbox'?'sandbox':'oncall'));
+   const ms=Array.isArray(r.mods)?r.mods.filter(m=>m!=='compact'):[];
+   if(v==='on')ms.push('compact');r.mods=ms;
+   if(UI.sel&&UI.sel.type==='city'&&!cityOn(UI.sel.id))UI.sel=null;
+   UI.drawnAt=0;sfx('click');renderAll();save(true);refreshSettings();},
  // Notifications: f folds the topics open, p:preset, c:topic:level, z:topic (pause on trouble), m:topic (only log these,
  // from the toast itself: its toasts go, and an Undo puts the topic back as it was).
  ncSet:({v})=>{const [t,c,l]=String(v).split(':');

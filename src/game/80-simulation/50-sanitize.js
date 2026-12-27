@@ -162,10 +162,10 @@ function sanitize(s){
   {const p=s.achP&&typeof s.achP==='object'&&!Array.isArray(s.achP)?s.achP:{};s.achP={};for(const k of Object.keys(s.ach))s.achP[k]=typeof p[k]==='string'&&own(BVAR,p[k])?p[k]:'oncall';}
   if(s.merged){const o={};if(typeof s.merged==='object')for(const m of MERGERS)if(isFinite(s.merged[m.id]))o[m.id]=+s.merged[m.id];s.merged=Object.keys(o).length?o:undefined;}
   /* The rules (2.0) follow from the mode, as the doors set them, and nothing else: a save without them is the classic
-     game, On-call. Scenarios and the weekly run on On-call; a sandbox keeps only its chaos; a Normal game one of the
+     game, On-call. Scenarios and the weekly run on On-call; a sandbox keeps only its chaos and compact map; a Normal game one of the
      three Normal presets, unchanged (its validated mods kept). So an edited or imported save cannot stop the clock or print money. */
   {const r=s.rules&&typeof s.rules==='object'&&!Array.isArray(s.rules)?s.rules:{};
-  const m={mods:s.mode==='normal'&&!s.scn?r.mods:[]};s.rules=s.scn&&typeof s.scn==='object'?makeRules('oncall',m):s.mode==='sandbox'?makeRules('sandbox',{...m,chaos:r.chaos}):makeRules(NORMAL_PRESETS.includes(r.preset)?r.preset:'oncall',{...m,level:s.mode==='normal'?r.level:undefined});}
+  const m={mods:s.mode==='normal'&&!s.scn?r.mods:s.mode==='sandbox'&&Array.isArray(r.mods)&&r.mods.includes('compact')?['compact']:[]};s.rules=s.scn&&typeof s.scn==='object'?makeRules('oncall',m):s.mode==='sandbox'?makeRules('sandbox',{...m,chaos:r.chaos}):makeRules(NORMAL_PRESETS.includes(r.preset)?r.preset:'oncall',{...m,level:s.mode==='normal'?r.level:undefined});}
   // Real optics: straight builds and hollow core only on your own land fiber, hollow core up to HC.km (50-dark-fiber.js).
   {const rw=s.mode==='normal'&&s.rules.mods.includes('optics')||!!(s.scn&&typeof s.scn==='object'&&s.scn.rules&&s.scn.rules.optics);
    // Reach (60-reach-and-subsea.js): the first load with the new table gives the fibers already bought 90 days; none without the mode.

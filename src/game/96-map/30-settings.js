@@ -65,6 +65,7 @@ function settingsHtml(){const seg=(lab,act,cur,opts,note)=>`<div class="setline"
   ${seg(tr('common.animations'),'animSet',UI.anim||'auto',[['auto',tr('common.auto')],['on',tr('common.on')],['off',tr('common.off')]],tr('settings.anim_auto_follows'))}
   ${seg(tr('settings.keyboard_layout'),'kbSet',kbAz()?'azerty':'qwerty',[['qwerty','QWERTY'],['azerty','AZERTY']],tr('settings.kb_note'))}
   ${seg(tr('settings.map_drawing'),'mapSet',GLX.want?'auto':'2d',[['auto',tr('common.auto')],['2d',tr('settings.always_2d')]],tr('settings.map_auto_uses_gpu')+(GLX.want&&!glCan()?' '+tr('settings.this_browser_cannot_so_the_map'):''))}
+  ${S&&(S.mode==='normal'||S.mode==='sandbox')&&!S.scn?seg(tr('title.compact_mode'),'compactSet',compactOn()?'on':'off',[['on',tr('common.on')],['off',tr('common.off')]],tr('title.compact_mode_desc')):''}
   ${S&&rvOn()?seg(tr('settings.show_rival_networks'),'prefSet',cur('rvNet'),onoff('rvNet'),tr('settings.rival_networks_note')):''}
   ${sec(tr('common.notifications'))}${ncHtml(seg)}
   ${seg(tr('settings.warn_when_a_customer_gets_unhappy'),'prefSet',cur('warnUnhappy'),onoff('warnUnhappy'),tr('settings.an_early_heads_up_below_60'))}

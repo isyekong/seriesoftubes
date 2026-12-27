@@ -1048,7 +1048,25 @@ test('Compact Map mode (normal & sandbox), English IX naming in zh, Mainland wav
   assert.ok(ev("popOffWhy('cys').length > 0"), 'popOffWhy explains hidden compact city');
   ev("ACT.buildPop({city:'cys'});");
   assert.equal(ev("!!S.pops.cys"), false, 'cannot build POP in compact-hidden city');
-  // Also works in Normal mode (return to title screen so modeToggle accepts title input)
+  // Sandbox compact mode survives save/reload (sanitize/migrate), while other challenge mods are still stripped
+  ev("S.rules.mods=['compact','outcast'];S=migrate(JSON.parse(JSON.stringify(packSave(S))));");
+  assert.deepEqual(JSON.parse(ev("JSON.stringify(S.rules.mods)")), ['compact'], 'Sandbox reload preserves compact and strips other mods');
+  assert.equal(ev("compactOn() && !cityOn('cys')"), true, 'Sandbox compact mode stays active after reload');
+  // Settings modal can toggle Compact Map live in Sandbox and Normal mode
+  ev("ACT.settings({});");
+  assert.ok(ev("!!document.querySelector('#modal [data-act=\"compactSet\"][data-args*=\\'\"on\"\\'].pink')"), 'Settings shows Compact Map ON');
+  ev("ACT.compactSet({v:'off'});");
+  assert.equal(ev("compactOn()"), false, 'Settings turns Compact Map OFF live');
+  assert.equal(ev("cityOn('cys')"), true, 'small cities reappear when Compact Map is turned OFF');
+  ev("ACT.compactSet({v:'on'});ACT.settingsClose({});");
+  assert.equal(ev("compactOn() && !cityOn('cys')"), true, 'Settings turns Compact Map back ON');
+  // Also works in Normal mode (including preset level + live Settings toggle + reload persistence)
+  ev("S=null;ACT.titleStep({s:'co'});ACT.pickStart({city:'pek'});ACT.titleStep({s:'lvl'});ACT.titleLv({l:'realistic'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=13;");
+  assert.equal(ev("S.rules.level"), 'realistic');
+  ev("ACT.compactSet({v:'on'});S=migrate(JSON.parse(JSON.stringify(packSave(S))));");
+  assert.equal(ev("compactOn() && !cityOn('cys')"), true, 'Normal mode compact toggle persists across reload');
+  assert.equal(ev("S.rules.level"), 'realistic', 'Normal preset level badge stays intact with compact toggled on');
+  assert.ok(ev("ruleTags().some(t=>t.includes(GAME_MOD_NAME.compact))"), 'HUD rule tags include Compact Map');
   ev("S=null;ACT.titleStep({s:'co'});ACT.pickStart({city:'pek'});ACT.titleStep({s:'lvl'});if(!UI.mods.includes('compact'))ACT.modeToggle({id:'compact'});");
   assert.equal(ev("homeOk('cys')"), false, 'Cheyenne unavailable as start city in compact mode');
   assert.equal(ev("homeOk('pek')"), true);

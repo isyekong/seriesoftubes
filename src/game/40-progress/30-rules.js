@@ -65,12 +65,13 @@ function makeRules(preset,o){const p=Object.prototype.hasOwnProperty.call(PRESET
   // The later rules are written only where they differ from the classic game, so older networks' rules stay as they were.
   for(const k of Object.keys(RULE_OK)){const d=P[k]!==undefined?P[k]:RULE_DEF[k],v=RULE_OK[k].includes(o[k])?o[k]:d;if(!RULE_LATE.includes(k)||v!==RULE_DEF[k])r[k]=v;}
   r.mods=Array.isArray(o.mods)?[...new Set(o.mods.filter(m=>GAME_MODS.includes(m)))]:[];
-  if(o.level==='custom'||own(DIFF,o.level))r.level=NORMAL_PRESETS.includes(p)?diffOf(p,r.mods)===o.level||diffWas(o.level,p,r.mods)?o.level:'custom':undefined;if(r.level===undefined)delete r.level;
+  const dm=r.mods.filter(m=>m!=='compact');
+  if(o.level==='custom'||own(DIFF,o.level))r.level=NORMAL_PRESETS.includes(p)?diffOf(p,r.mods)===o.level||diffOf(p,dm)===o.level||diffWas(o.level,p,r.mods)||diffWas(o.level,p,dm)?o.level:'custom':undefined;if(r.level===undefined)delete r.level;
   return r;}
 // What the HUD and the share card say about the rules. On-call says nothing: it is the game.
 // ruleTags(): the same as separate tags, so the share card can wrap between them and never inside one.
 function ruleTags(){const p=rulePreset();if(S&&S.mode==='sandbox'){const c=CHAOS[rule('chaos')];return [tr('common.sandbox')+(c&&rule('chaos')!=='none'?' '+c.i:''),...(compactOn()?[GAME_MOD_ICON.compact+' '+GAME_MOD_NAME.compact]:[])];}
-  const lv=S&&S.mode==='normal'&&S.rules&&S.rules.level;if(own(DIFF,lv))return [DIFF[lv].i+' '+DIFF[lv].n];
+  const lv=S&&S.mode==='normal'&&S.rules&&S.rules.level;if(own(DIFF,lv))return [DIFF[lv].i+' '+DIFF[lv].n,...(compactOn()?[GAME_MOD_ICON.compact+' '+GAME_MOD_NAME.compact]:[])];
   const preset=p==='oncall'||p==='sandbox'?'':PRESETS[p].i+' '+PRESETS[p].n,mods=GAME_MODS.filter(id=>modeOn(id)&&modOk(id,charter())).map(id=>GAME_MOD_ICON[id]+' '+GAME_MOD_NAME[id]);return [preset,...mods].filter(Boolean);}
 const ruleTag=()=>ruleTags().join(' ');
 /* Spicy outages last longer: stretch a fresh incident by half, and exactly what it holds down (found by its ref, as
