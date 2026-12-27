@@ -820,11 +820,44 @@ test('Pyongyang (fnj) is a strict stub: zero third-party IP/L2/TE/traceroute/div
   // Pyongyang has zero foreign CDN POPs (no Google/Netflix/Akamai) and allows zero embedded caches
   assert.deepEqual(JSON.parse(ev("JSON.stringify(NETS.filter(n=>(n.pops||[]).includes('fnj')).map(n=>n.id))")), ['stj']);
   assert.equal(ev("NETS.some(n=>cacheOkAt(n,'fnj'))"), false, 'no CDN cache can be deployed in Pyongyang');
-  // Zhengzhou via China Mobile transit to Google hands off at an international peering hub (e.g. Hong Kong), never Pyongyang
+  // Zhengzhou via China Mobile transit to an accessible overseas CDN (Akamai) hands off via CMI's IGW & overseas hub (never Pyongyang) with GFW loss%
   ev("ACT.buildPop({city:'cgo'});ACT.buyTransit({city:'cgo',net:'cmb',tier:1});compute();");
-  const trG = ev("traceroute('cgo',{net:'ggl'},'normal').text");
-  assert.doesNotMatch(trG, /\.fnj\.|平壤/, 'China Mobile never hands off Google traffic in Pyongyang');
-  assert.match(trG, /\.(icn|hkg|tok|sin)\./, 'China Mobile hands off Zhengzhou Google traffic via a real CMI overseas hub');
+  const trA = JSON.parse(ev("JSON.stringify(traceroute('cgo',{net:'akm'},'normal'))"));
+  assert.doesNotMatch(trA.text, /\.fnj\.|平壤/, 'China Mobile never hands off overseas traffic in Pyongyang');
+  assert.match(trA.text, /igw\.(pek|sha|gzh|nng|hak)\.china-mobile\.net/, 'CMI routes via a licensed Chinese IGW');
+  assert.match(trA.text, /\.(icn|hkg|tok|sin)\./, 'China Mobile hands off Akamai via a real CMI overseas hub');
+  assert.ok(trA.ok && trA.loss > 0 && trA.loss < 1, 'accessible overseas CDN shows real GFW packet loss');
+  assert.match(trA.text, /Loss%/, 'traceroute table shows Loss% column');
+  // Mainland China traceroute to GFW-blocked services (Google, Meta, Netflix) stops at the IGW with null-route (* * *, 100% loss)
+  for (const blockedNet of ['ggl', 'fbk', 'nfx']) {
+    const trB = JSON.parse(ev(`JSON.stringify(traceroute('cgo',{net:'${blockedNet}'},'normal'))`));
+    assert.equal(trB.blocked, true, `${blockedNet} is flagged as GFW-blocked from Mainland China`);
+    assert.equal(trB.asPath, null, `${blockedNet} has no reachable AS path from Mainland China`);
+    assert.equal(trB.loss, 1, `${blockedNet} shows 100% packet loss`);
+    assert.match(trB.text, /igw\.(pek|sha|gzh|nng|hak)\.china-mobile\.net/, `${blockedNet} reaches carrier IGW first`);
+    assert.match(trB.text, /\* \* \*.*100\.0%/, `${blockedNet} blackholes with * * * and 100.0% loss after IGW`);
+    assert.doesNotMatch(trB.text.split('\n').slice(1).join('\n'), /www\.(google|meta|netflix)\.example/, `${blockedNet} never reaches destination host from Mainland China`);
+  }
+  // Own cross-border link from Mainland (gzh -> hkg) to Google ALSO stops at gzh IGW with null-route, whereas Hong Kong -> Google works with 0.0% loss
+  ev("ACT.buildPop({city:'gzh'});ACT.buildPop({city:'hkg'});UI.via=null;UI.cnL2Only=false;UI.cnPrem=true;UI.pending={a:'gzh',b:'hkg'};ACT.buildLink({tier:1});const ht=NETS.find(n=>sellsAt(n,'hkg')&&n.type==='t1');ACT.buyTransit({city:'hkg',net:ht.id,tier:1});compute();");
+  const trGzh = JSON.parse(ev("JSON.stringify(traceroute('gzh',{net:'ggl'},'normal'))"));
+  assert.equal(trGzh.blocked, true, 'own cross-border link from gzh still blackholes Google at IGW');
+  assert.match(trGzh.text, /igw\.gzh\.cn-gw\.net/, 'stops at Guangzhou IGW');
+  assert.doesNotMatch(trGzh.text, /\.hkg\./, 'never crosses to HKG POP for GFW-blocked Google');
+  const trHkg = JSON.parse(ev("JSON.stringify(traceroute('hkg',{net:'ggl'},'normal'))"));
+  assert.equal(trHkg.ok, true, 'Hong Kong reaches Google normally');
+  assert.equal(trHkg.loss, 0, 'Hong Kong to Google has 0% loss on healthy links');
+  // Link optical degradation shows up in per-hop Loss%
+  ev("const lk=S.links.find(l=>edgeKey(l)==='gzh|hkg');lk.loss={until:S.day+3,f:0.75};compute();");
+  const trDeg = JSON.parse(ev("JSON.stringify(traceroute('gzh',{city:'hkg'},'normal'))"));
+  assert.ok(Math.abs(trDeg.loss - 0.25) < 1e-6, 'degraded link shows exact 25% packet loss');
+  assert.match(trDeg.text, /25\.0%/);
+  // traceModal uses the wide 'trace' class and renders the summary strip + color-coded pre matching r.text
+  ev("traceModal('cgo','net:ggl','normal');");
+  assert.equal(dom.window.document.getElementById('modal').className, 'trace', 'traceroute modal uses wide trace class');
+  assert.match(dom.window.document.querySelector('#modalCard .trsum').textContent, /100\.0%/, 'summary strip displays packet loss');
+  assert.equal(dom.window.document.querySelector('#modalCard pre.term').textContent, ev("UI.trText"), 'pre textContent matches copied plain text');
+  ev("closeModal();");
   assert.deepEqual(errors, []);
 });
 

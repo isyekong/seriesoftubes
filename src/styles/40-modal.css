@@ -35,10 +35,19 @@
 .scn{display:flex;gap:10px;align-items:center;border:2px solid #DDE1EC;border-radius:12px;padding:8px 10px;margin-top:8px}
 .scn.wk{border-color:var(--me);background:#FFF0F6}
 .scn .nm{font-weight:900}
-.term{background:#1E2640;color:#7CFFB2;font:600 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:10px 12px;border-radius:10px;overflow-x:auto;white-space:pre;margin:8px 0}
+.term{background:#1E2640;color:#7CFFB2;font:600 12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:10px 12px;border-radius:10px;overflow-x:auto;white-space:pre;margin:8px 0}
+.term .tr-hd{color:#E4ECFF}.term .tr-col{color:#8FA0C7}.term .tr-ok{color:#7CFFB2}.term .tr-warn{color:#FFD23F}.term .tr-bad{color:#FF7A8A}.term .tr-nt{color:#B8C7E8}
 .trsel{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px}
 .trsel label{display:flex;flex-direction:column;font:800 12px Nunito,sans-serif;gap:2px}
 .trsel select{font:700 14px Nunito,sans-serif;padding:4px 6px;border:2px solid var(--edge);border-radius:8px;max-width:240px}
+.trsum{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;background:var(--soft);border:2px solid var(--edge);border-radius:10px;padding:7px 11px;margin:8px 0 4px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.trsum b{font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
+.trsum b.trs-ok{color:#0B7A4B}.trsum b.trs-warn{color:#B86B00}.trsum b.trs-bad{color:var(--bad)}
+@media (min-width:761px){
+  #modal.trace .card{width:min(1040px,calc(100vw - 32px));max-height:min(88vh,calc(100% - 20px))}
+  #modal.trace .trsel select{max-width:min(360px,100%)}
+  #modal.trace .term{font-size:12.5px;line-height:1.6;padding:12px 14px;max-height:55vh;overflow:auto}
+}
 .fact.trb{cursor:pointer;font:inherit;border:2px solid var(--edge);background:#fff}
 #coach{box-sizing:border-box;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 74px);z-index:16;width:min(520px,calc(100% - 24px));background:#fff;border:3px solid var(--edge);border-radius:14px;box-shadow:0 4px 0 var(--edge);padding:8px 10px;display:flex;gap:8px;align-items:center}
 #coach .ct{flex:1;font-weight:800;font-size:14px;line-height:1.35}

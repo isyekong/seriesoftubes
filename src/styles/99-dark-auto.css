@@ -211,6 +211,17 @@
 :where(:root.dark) .scn{border:2px solid #464953}
 :where(:root.dark) .scn.wk{background:#371E28;color:var(--ink)}
 :where(:root.dark) .term{background:#1E2640;color:#7CFFB2}
+:where(:root.dark) .term .tr-hd{color:#E4ECFF}
+:where(:root.dark) .term .tr-col{color:#8FA0C7}
+:where(:root.dark) .term .tr-ok{color:#7CFFB2}
+:where(:root.dark) .term .tr-warn{color:#FFD23F}
+:where(:root.dark) .term .tr-bad{color:#FF7A8A}
+:where(:root.dark) .term .tr-nt{color:#B8C7E8}
+:where(:root.dark) .trsum{background:var(--soft);color:var(--ink2)}
+:where(:root.dark) .trsum b{color:var(--ink)}
+:where(:root.dark) .trsum b.trs-ok{color:#A2F2D0}
+:where(:root.dark) .trsum b.trs-warn{color:#EDBE7E}
+:where(:root.dark) .trsum b.trs-bad{color:var(--bad)}
 :where(:root.dark) .fact.trb{background:#262626;color:var(--ink)}
 :where(:root.dark) #coach{background:#262626;color:var(--ink)}
 :where(:root.dark) #coach .cs{color:var(--me)}
