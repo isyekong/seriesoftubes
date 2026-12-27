@@ -1973,4 +1973,84 @@ test('fiber pairs past the 8 a plain cable has are paid by the pair, the same at
   assert.equal(ev(`sysPairsQuote('${one}',9-${f1}).cost`), fee);
   assert.deepEqual(errors, []);
 });
+
+test('overlapping self-built subsea cables cycle on repeated map taps and switch cleanly from the top panel bar', () => {
+  const { ev, errors } = load();
+  const { lid: c1 } = mrsAth(ev);
+  // Build a second self-built subsea cable on the exact same route (identical seaPath)
+  ev("UI.pending={a:'mrs',b:'ath'};UI.seaDesign='standard';ACT.orderCable()");
+  const c2 = ev(`S.links.filter(l=>l.own&&l.sub).find(l=>l.id!=='${c1}').id`);
+  const n1 = ev(`S.links.find(l=>l.id==='${c1}').cname`);
+  const n2 = ev(`S.links.find(l=>l.id==='${c2}').cname`);
+  assert.ok(n1 && n2 && n1 !== n2, 'each own subsea cable has a distinct name');
+  live(ev);
+  assert.deepEqual(
+    J(ev, `linkGeom(S.links.find(l=>l.id==='${c2}')).pts`),
+    J(ev, `seaMapPoints(S.links.find(l=>l.id==='${c2}').seaPath,'mrs','ath')`),
+    'seaPath geometry remains unmodified'
+  );
+  // Tap the exact midpoint on the map repeatedly: should cycle c1 -> c2 -> c1
+  const tapMid = (z) => J(ev, `(()=>{const l=S.links.find(x=>x.id==='${c1}'),g=linkGeom(l,pairIdx().get(edgeKey(l))),p=polyAt(g.pts,g.cum,.5);
+    cam.x=p[0];cam.y=p[1];cam.z=${z};const r=cv.getBoundingClientRect(),q=toS(p[0],p[1],0);
+    UI.drag={mode:'pan',moved:false,sx:q[0],sy:q[1]};endPtr({pointerId:1,clientX:q[0]+r.left,clientY:q[1]+r.top});
+    return {sel:UI.sel,stack:UI.hitStack};})()`);
+  ev('UI.sel=null;UI.hitStack=null');
+  const t1 = tapMid(1.5);
+  assert.deepEqual(t1.sel, { type: 'link', id: c1 }, 'first click picks first cable');
+  assert.equal(t1.stack.length, 2, 'hitStack tracks both overlapping cables');
+  // Top switcher bar renders with both cable names; header eyebrow & redundancy also show names
+  const panel1 = ev("document.getElementById('panelBody').innerHTML");
+  assert.ok(panel1.includes('class="lsw"'), 'top overlap switcher renders');
+  assert.ok(panel1.includes(n1) && panel1.includes(n2), 'switcher shows both cable names');
+  assert.ok(ev("document.querySelector('#panelBody .eyebrow').textContent").includes(n1), 'dfPanel eyebrow shows cable name');
+  // Second click at the exact same pixel cycles to c2
+  const t2 = tapMid(1.5);
+  assert.deepEqual(t2.sel, { type: 'link', id: c2 }, 'second click cycles to second cable');
+  // Third click cycles back to c1
+  const t3 = tapMid(1.5);
+  assert.deepEqual(t3.sel, { type: 'link', id: c1 }, 'third click wraps back to first cable');
+  // Clicking the second pill in the top switcher selects c2 without moving camera and keeps switcher open
+  const camBefore = J(ev, '[cam.x,cam.y,cam.z]');
+  ev(`document.querySelector('#panelBody .lsw button:not([aria-current])').click()`);
+  assert.deepEqual(J(ev, 'UI.sel'), { type: 'link', id: c2 }, 'top switcher pill selects second cable');
+  assert.deepEqual(J(ev, '[cam.x,cam.y,cam.z]'), camBefore, 'switching overlapping cables keeps camera still');
+  assert.ok(ev("!!document.querySelector('#panelBody .lsw')"), 'switcher stays visible after switching');
+  // Opening c1 directly (without map hitStack) still shows the route overlap switcher
+  ev(`ACT.closePanel();assert_cleared=UI.hitStack;selectLink('${c1}')`);
+  assert.equal(ev('assert_cleared'), null, 'closing panel clears hitStack');
+  assert.ok(ev("!!document.querySelector('#panelBody .lsw')"), 'same-route own subsea switcher shows even without map tap');
+  // NOC dashboard Links tab also displays cable names
+  ev("ACT.dash();ACT.dashTab({k:'links'})");
+  const dashTxt = ev("document.getElementById('dash').textContent");
+  assert.ok(dashTxt.includes(n1) && dashTxt.includes(n2), 'dashboard links tab distinguishes cables by name');
+  ev('ACT.dashClose()');
+  assert.deepEqual(errors, []);
+});
+
+test('overlapping multi-segment own cable systems cycle when zoomed in and switch from sysSelPanel', () => {
+  const { ev, errors } = load();
+  const { id: s1 } = perth(ev);
+  // Build a second multi-segment cable system over the exact same trunk
+  ev("ACT.buildSys({lands:['per','mel','syd','bne'],br:['mel','syd'],routes:[['per','syd',2],['per','bne',2],['mel','bne',1]],name:'Southern Cross 2'})");
+  const s2 = ev(`Object.keys(S.cabsys).find(k=>k!=='${s1}')`);
+  assert.ok(s2 && s2 !== s1, 'second cable system created');
+  live(ev);
+  const tapTrunk = (z) => J(ev, `(()=>{const ML=mapLinks(S.day),o=ML.sys.find(x=>x.sid==='${s1}'&&x.ids.size>1),p=o.pts[Math.floor(o.pts.length/2)];
+    cam.x=p[0];cam.y=p[1];cam.z=${z};const r=cv.getBoundingClientRect(),q=toS(p[0],p[1],0);
+    UI.drag={mode:'pan',moved:false,sx:q[0],sy:q[1]};endPtr({pointerId:1,clientX:q[0]+r.left,clientY:q[1]+r.top});
+    return {sel:UI.sel,stack:UI.hitStack};})()`);
+  ev('UI.sel=null;UI.hitStack=null');
+  const z1 = tapTrunk(3);
+  assert.deepEqual(z1.sel, { type: 'sys', id: s1 }, 'zoomed in click 1 opens first system');
+  assert.equal(z1.stack.length, 2, 'both overlapping multi-segment systems are in hitStack');
+  assert.ok(ev("document.querySelector('#panelBody .lsw').textContent").includes('Southern Cross 2'), 'sysSelPanel top switcher shows overlapping system');
+  const z2 = tapTrunk(3);
+  assert.deepEqual(z2.sel, { type: 'sys', id: s2 }, 'zoomed in click 2 cycles to second system');
+  const z3 = tapTrunk(3);
+  assert.deepEqual(z3.sel, { type: 'sys', id: s1 }, 'zoomed in click 3 cycles back to first system');
+  // Clicking the other system button in sysSelPanel switches cleanly
+  ev("document.querySelector('#panelBody .lsw button:not([aria-current])').click()");
+  assert.deepEqual(J(ev, 'UI.sel'), { type: 'sys', id: s2 }, 'sysSelPanel switcher pill opens second system');
+  assert.deepEqual(errors, []);
+});
 })();

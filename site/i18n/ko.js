@@ -5206,6 +5206,8 @@
 "link_panels.other_carriers_rent_what_you_do":"다른 통신사가 내가 안 쓰는 걸 빌려 가요: 라인 시스템의 빈 채널에 에일리언 웨이브를 올리거나, 직접 깐 구간이라면 관로 안의 남는 광섬유 페어를 빌려요.",
 "link_panels.other_links_between_these_cities":"이 도시들 사이의 다른 링크:",
 "link_panels.outcast_found_your_own":"IX가 없는 도시에 직접 IX를 세우거나, PNI로 피어링하세요.",
+"link_panels.overlap_map_hint":"여기에 겹친 케이블 {n}개 — 지도를 다시 클릭하거나 아래에서 선택",
+"link_panels.overlap_route_hint":"이 경로에 겹친 케이블 {n}개 — 클릭하여 전환",
 "link_panels.paid_peering_only_a_pni_costs":"유료 피어링만 가능: PNI는 {price}/월. 고객 레벨 {n}부터 무료.",
 "link_panels.paid_peering_only_a_pni_costs_921d":"유료 피어링만 가능: PNI는 {price}/월",
 "link_panels.peers_with_you_for_free_over":"PNI로 무료로 피어링해 줘요. 요금을 받기엔 내가 너무 커졌거든요.",

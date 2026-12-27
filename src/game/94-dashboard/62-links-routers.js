@@ -33,7 +33,7 @@ function linkActs(l){let h=optActs(l);
   return h?`<div class="btns">${h}</div>`:'';}
 // The row picked in the side panel behind the dashboard; the NOC window has no side panel of its own.
 const dashSel=(type,id)=>!NOC.win&&UI.sel&&UI.sel.type===type&&UI.sel.id===id?' on':'';
-const linkMeta=l=>[tr(LK_L[lkOf(l)]),capName(l),`${linkLat(l).toFixed(1)} ms`].filter(Boolean).map(x=>`<span class="optn">${x}</span>`).join(' · ');
+const linkMeta=l=>{const cn=linkOwnName(l)||(l.cable&&CAB[l.cable]?CAB[l.cable].name:'');return [tr(LK_L[lkOf(l)]),cn?esc(cn):'',capName(l),`${linkLat(l).toFixed(1)} ms`].filter(Boolean).map(x=>`<span class="optn">${x}</span>`).join(' · ');};
 // Used against what is left for your own traffic (capOf, the load bar's 100%); on dark fiber also what is sold:
 // channels rented out as alien waves and capacity sold as managed waves, which come out of your own lit capacity (dfCap0).
 // With managed waves sold, also everything the fiber lights (dfLit), as the dark fiber's side panel does.

@@ -5207,6 +5207,8 @@
 "link_panels.other_carriers_rent_what_you_do":"使っていない分は他のキャリアが借りてくれます。ラインシステムの空きチャネルをエイリアンウェーブとして、または自前の建設なら管路内の予備のファイバーペアを。",
 "link_panels.other_links_between_these_cities":"これらの都市間の他のリンク：",
 "link_panels.outcast_found_your_own":"IXのない都市で自分のIXを設立するか、PNIでピアリングしましょう。",
+"link_panels.overlap_map_hint":"ここに {n} 本の重複ケーブル — 地図を再クリックまたは下で切替",
+"link_panels.overlap_route_hint":"この経路に {n} 本の重複ケーブル — クリックして切替",
 "link_panels.paid_peering_only_a_pni_costs":"ペイドピアリングのみ：PNIは{price}/月。顧客レベル{n}から無料。",
 "link_panels.paid_peering_only_a_pni_costs_921d":"ペイドピアリングのみ：PNIは{price}/月",
 "link_panels.peers_with_you_for_free_over":"PNIで無料でピアリングしてくれます。こちらが大きくなりすぎて、もう料金を取れないのです。",

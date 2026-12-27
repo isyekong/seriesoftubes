@@ -5206,6 +5206,8 @@
 "link_panels.other_carriers_rent_what_you_do":"Andere Carrier mieten, was du nicht nutzt: Alien Waves auf freien Kanälen deines Line Systems oder, auf deinem eigenen Bau, ein freies Faserpaar im Graben.",
 "link_panels.other_links_between_these_cities":"Andere Links zwischen diesen Städten:",
 "link_panels.outcast_found_your_own":"Gründe deinen eigenen Austauschpunkt in einer Stadt ohne IX, oder peere über PNIs.",
+"link_panels.overlap_map_hint":"{n} überlappende Kabel hier — erneut auf die Karte klicken oder unten wählen",
+"link_panels.overlap_route_hint":"{n} überlappende Kabel auf dieser Route — zum Wechseln auswählen",
 "link_panels.paid_peering_only_a_pni_costs":"Nur Paid Peering: Ein PNI kostet {price}/Monat. Kostenlos ab Kundenlevel {n}.",
 "link_panels.paid_peering_only_a_pni_costs_921d":"Nur Paid Peering: Ein PNI kostet {price}/Monat",
 "link_panels.peers_with_you_for_free_over":"Peert kostenlos mit dir über einen PNI. Für Paid Peering bist du ihm inzwischen zu groß.",

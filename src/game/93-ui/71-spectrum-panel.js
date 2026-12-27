@@ -2,7 +2,7 @@
 // blocks and what your optics fill of them, each optic with − and +, the term, and handing it back.
 function rsPanel(l){
   const H=rsH(l),host=esc(WAVECO[l.host]),load=R.load[l.id]||0,cap=capOf(l),u=cap?load/cap:0,bld=l.ready>S.day,inc=S.inc.find(i=>(LINKCUT_TR.includes(i.type)&&cutHits(l,i.ref))||(LINKCUT_ID.includes(i.type)&&i.ref===l.id)),used=rsUsed(l),tot=rsGhz(l);
-  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('spectrum.eyebrow',{km:l.km.toLocaleString()})} · ${linkLat(l).toFixed(1)} ms</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">`;
+  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('spectrum.eyebrow',{km:l.km.toLocaleString()})} · ${linkLat(l).toFixed(1)} ms</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${overlapSwitcher('link',l.id)}`;
   if(bld)h+=`<section><h3>${tr('spectrum.being_turned_up')}</h3><div class="kv"><span>${host}</span><b>${tr('common.n_days_left',{n:l.ready-S.day})}</b></div><p class="note">${tr('link_panels.you_can_pre_install_optics_now')}</p></section>`;
   else if(l.cut>S.day)h+=`<section><h3 style="color:var(--bad)">${tr('common.dark_6bf5')}</h3><p class="lead">${inc?esc(inc.msg):''} ${tr('link_panels.back_in_n_days',{n:l.cut-S.day})}</p><p class="note">${tr('spectrum.tenant_no_rush')}</p></section>`;
   h+=borderSection(l);

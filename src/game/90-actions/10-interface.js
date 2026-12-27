@@ -90,5 +90,5 @@ const ACT={
   const r=document.querySelector('#panelBody .row.on');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest'});},
  zoomStep:({d})=>zoomAt(CW/2,CH/2,d>0?1.25:0.8),
  keys:()=>showKeys(),
- selLink:({id})=>{selectLink(id);focusLink(id);},
+ selLink:({id,stay})=>{selectLink(id);if(!stay)focusLink(id);},
 };

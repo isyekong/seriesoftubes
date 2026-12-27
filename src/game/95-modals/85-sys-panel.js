@@ -5,7 +5,7 @@
 function sysSelPanel(id){const s=sysGet(id);if(!s)return '';const R=S.links.filter(l=>l.cs===id),A=sysAlloc(s),km=s.segs.reduce((k,g)=>k+g.km,0);
   const list=s.lands.map((c,i)=>s.kinds[i]==='br'?tr('own_sys.city_on_a_branch',{city:cityName(c)}):cityName(c)),stubs=s.bus.filter(b=>!b.c).length;
   const lit=new Set(R.map(l=>[l.a,l.b].sort().join('|'))),more=s.lands.length*(s.lands.length-1)/2>lit.size;
-  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('own_sys.your_cable_system_km',{km:km.toLocaleString()})}</div><h2>${esc(s.name||tr('common.your_cable'))}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll" data-sys="${esc(id)}">`;
+  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('own_sys.your_cable_system_km',{km:km.toLocaleString()})}</div><h2>${esc(s.name||tr('common.your_cable'))}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll" data-sys="${esc(id)}">${overlapSwitcher('sys',id)}`;
   h+=`<section><div class="kv"><span>${tr('common.landing_stations')}</span><b>${esc(sysListFmt(list))}</b></div>${stubs?`<div class="kv"><span>${tr('own_sys.spare_branching_units')}</span><b>${stubs}</b></div>`:''}</section>`;
   h+=`<section><h3>${tr('own_sys.segments_and_fiber_pairs')}</h3>`+s.segs.map((g,i)=>`<div class="kv"><span>${sysNode(g.a)} – ${sysNode(g.b)}</span><b>${tr('own_sys.n_of_cap_pairs_n_spare',{n:A[i]|0,cap:g.cap,spare:Math.max(0,g.cap-(A[i]|0))})}</b></div>`).join('')+'</section>';
   // the build under way, whole: its routes share one ready day and one lay, so a rush here hurries them all (setCableReady)

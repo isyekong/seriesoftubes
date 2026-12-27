@@ -5203,6 +5203,8 @@
 "link_panels.other_carriers_rent_what_you_do":"其他运营商可租用你闲置的资源：在线路系统的空闲通道上开通外来波道，或租用自建管沟中的闲置纤对。",
 "link_panels.other_links_between_these_cities":"两城间的其他链路：",
 "link_panels.outcast_found_your_own":"在尚无交换中心的城市自建一个，或通过 PNI 对等互联。",
+"link_panels.overlap_map_hint":"此处有 {n} 条重合海缆/线路 — 再次点击地图轮换或直接切换",
+"link_panels.overlap_route_hint":"此路由有 {n} 条重合海缆/线路 — 点击切换",
 "link_panels.paid_peering_only_a_pni_costs":"仅限付费对等互联：PNI 每月 {price}。客户等级达到 {n} 级后免费。",
 "link_panels.paid_peering_only_a_pni_costs_921d":"仅限付费对等互联：PNI 每月 {price}",
 "link_panels.peers_with_you_for_free_over":"同意通过 PNI 与你免费互联。你的网络规模已经大到他们不好意思收费了。",

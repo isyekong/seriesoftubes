@@ -5204,6 +5204,8 @@
 "link_panels.other_carriers_rent_what_you_do":"Altri operatori affittano quello che non usi: alien wave sui canali liberi del tuo sistema di linea o, se l’hai costruita tu, una coppia di fibre libera nello scavo.",
 "link_panels.other_links_between_these_cities":"Altri link tra queste città:",
 "link_panels.outcast_found_your_own":"Fonda il tuo punto di interscambio in una città che non ne ha, o fai peering con i PNI.",
+"link_panels.overlap_map_hint":"{n} cavi sovrapposti qui — clicca di nuovo sulla mappa o scegli sotto",
+"link_panels.overlap_route_hint":"{n} cavi sovrapposti su questa rotta — scegli per cambiare",
 "link_panels.paid_peering_only_a_pni_costs":"Solo peering a pagamento: un PNI costa {price}/mese. Gratis dal livello clienti {n}.",
 "link_panels.paid_peering_only_a_pni_costs_921d":"Solo peering a pagamento: un PNI costa {price}/mese",
 "link_panels.peers_with_you_for_free_over":"Fa peering con te gratis su un PNI. Sei diventato troppo grande per farti pagare.",

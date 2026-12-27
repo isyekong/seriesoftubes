@@ -58,9 +58,66 @@ function litSplit(l,load,cap){const lit=dfLit(l);if(!lit||!mwG(l))return '';cons
     +kv(tr('link_panels.used_by_your_traffic'),fmtG(load))+kv(tr('link_panels.left_for_your_traffic'),fmtG(Math.max(0,cap-load)));}
 const optShort=k=>OPT[k].n.split(' ').pop();
 const lkEnds=l=>[l.a,l.b].map(c=>cityOn(c)?btn(esc(cityName(c)),'popGo',{city:c},'clink'):esc(cityName(c))).join(' ⇄ ');
+const linkOwnName=l=>l&&l.own&&l.sub?(l.cname||(sysOf(l)&&sysOf(l).name)||''):'';
+const sibLabel=x=>{const nm=linkOwnName(x)||(x.cable&&CAB[x.cable]?CAB[x.cable].name:'');return nm?`${nm} · ${capName(x)}`:capName(x);};
+// Overlapping links/systems at the clicked map point (UI.hitStack), or parallel links/systems sharing the same route.
+function overlapItems(curType,curId){
+  if(!S||pzOn())return null;
+  if(Array.isArray(UI.hitStack)&&UI.hitStack.length>1){
+    const live=UI.hitStack.filter(x=>x.type==='sys'?!!sysGet(x.id):S.links.some(l=>l.id===x.id));
+    if(live.length>1&&live.some(x=>x.type===curType&&x.id===curId))return {items:live,fromMap:true};
+  }
+  if(curType==='link'){
+    const l=S.links.find(x=>x.id===curId);if(!l)return null;
+    const gk=gKey(l),ek=edgeKey(l),ownSub=l.kind==='df'&&l.own&&l.sub;
+    const same=S.links.filter(x=>gKey(x)===gk||(ownSub&&x.kind==='df'&&x.own&&x.sub&&edgeKey(x)===ek));
+    if(same.length>1)return {items:same.map(x=>({type:'link',id:x.id})),fromMap:false};
+  }else if(curType==='sys'){
+    const s=sysGet(curId);if(!s||!S.cabsys)return null;
+    const segPairs=y=>new Set(y.segs.map(g=>typeof g.a==='string'&&typeof g.b==='string'?[g.a,g.b].sort().join('|'):'').filter(Boolean));
+    const sp0=segPairs(s),L0=new Set(s.lands);
+    const peers=Object.keys(S.cabsys).filter(k=>{if(k===curId)return true;const y=sysGet(k);if(!y)return false;
+      let sh=0;for(const c of y.lands)if(L0.has(c))sh++;if(sh>=2)return true;
+      for(const p of segPairs(y))if(sp0.has(p))return true;return false;});
+    if(peers.length>1)return {items:peers.map(id=>({type:'sys',id})),fromMap:false};
+  }
+  return null;
+}
+function overlapSwitcher(curType,curId){
+  const o=overlapItems(curType,curId);if(!o||o.items.length<2)return '';
+  const curL=curType==='link'?S.links.find(x=>x.id===curId):null,curEdge=curL?edgeKey(curL):null;
+  const rows=o.items.map(it=>{
+    const on=it.type===curType&&it.id===curId;
+    if(it.type==='sys'){
+      const s=sysGet(it.id);if(!s)return null;
+      const bld=sysBuilding(s).length,tot=S.links.filter(x=>x.cs===it.id&&!linkDown(x)).reduce((a,x)=>a+capOf(x),0);
+      const sub=bld?tr('common.under_construction'):tot?fmtG(tot):tr('common.dark_6bf5');
+      return {it,on,dot:sysCol(s.id),nm:s.name||tr('common.your_cable'),sub,act:'sysOpen',args:{id:it.id}};
+    }
+    const l=S.links.find(x=>x.id===it.id);if(!l)return null;
+    const ownNm=linkOwnName(l),nm=ownNm||(l.cable&&CAB[l.cable]?CAB[l.cable].name:l.kind==='vxc'?FAB[l.prov].name:l.kind==='spec'?WAVECO[l.host]:l.cnProv&&cnWaveProvName(l.cnProv)?cnWaveProvName(l.cnProv):capName(l));
+    const parts=[];
+    if(curEdge&&edgeKey(l)!==curEdge)parts.push(`${cityName(l.a)}⇄${cityName(l.b)}`);
+    if(l.ready>S.day)parts.push(tr('common.under_construction'));
+    else if(linkDown(l))parts.push(tr('common.cut'));
+    else if(nm!==capName(l))parts.push(capName(l));
+    return {it,on,dot:l.cs&&sysGet(l.cs)?sysCol(l.cs):'',nm,sub:parts.join(' · '),act:'selLink',args:{id:l.id,stay:true}};
+  }).filter(Boolean);
+  if(rows.length<2)return '';
+  const cnt=new Map();for(const r of rows){const k=r.nm+'|'+r.sub;cnt.set(k,(cnt.get(k)||0)+1);}
+  const seen=new Map();
+  const pills=rows.map(r=>{
+    const k=r.nm+'|'+r.sub,idx=cnt.get(k)>1?(seen.set(k,(seen.get(k)||0)+1),` #${seen.get(k)}`):'';
+    const dot=r.dot?`<span class="dot" style="background:${r.dot}"></span>`:'';
+    const lab=`${dot}${esc(r.nm+idx)}${r.sub?` <small>${esc(r.sub)}</small>`:''}`;
+    return btn(lab,r.act,r.args,r.on?'pink sm':'ghost sm',false,'',r.on?' aria-current="true"':'');
+  }).join('');
+  const hint=o.fromMap?tr('link_panels.overlap_map_hint',{n:rows.length}):tr('link_panels.overlap_route_hint',{n:rows.length});
+  return `<section class="lsw"><div class="meta">${hint}</div><div class="btns">${pills}</div></section>`;
+}
 function vxcPanel(l){
   const load=R.load[l.id]||0,cap=VXC[l.vt].g,u=load/cap,down=linkDown(l),f=FAB[l.prov];
-  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('link_panels.virtual_circuit_name_km_km',{name:esc(f.name),km:l.km.toLocaleString()})}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">`;
+  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('link_panels.virtual_circuit_name_km_km',{name:esc(f.name),km:l.km.toLocaleString()})}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${overlapSwitcher('link',l.id)}`;
   h+=borderSection(l);if(down&&!borderShut(l))h+=`<section><h3 style="color:var(--bad)">${tr('common.fabric_outage')}</h3><p class="lead">${tr('link_panels.name_is_down_nothing_you_can',{name:esc(f.name)})}</p></section>`;
   h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('link_panels.name_circuit',{name:VXC[l.vt].n})}</span><b>${fmtG(load)} / ${fmtG(cap)}</b></div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>
   <div class="kv"><span>${tr('common.monthly')}</span><b>${tr('common.price_mo',{price:fmt$(l.mo)})}</b></div>${!S.pops[l.b]?`<p class="note">${tr('link_panels.remote_peering_leg_into_ix',{ix:esc(CITY[l.b].ix)})}</p>`:''}
@@ -188,8 +245,8 @@ const dfLowLatRows=l=>{if(!l.straight&&!l.hc)return '';const ms=o=>linkLat({...l
 function dfPanel(l){
   const load=R.load[l.id]||0,cap=dfCap(l),u=cap?load/cap:0,bld=l.ready>S.day,A=cityName(l.a),B=cityName(l.b),inc=S.inc.find(i=>i.ref===l.id||cutHits(l,i.ref)),ah=linkAmps(l),amps=ah.n,sysD=DF_SYS[l.sys];
   // Past the early game the latency is in the header, next to the length, instead of a row of its own.
-  const v=pnVet(),rw=optRw(),lat=tr('common.ms_ms_one_way',{ms:linkLat(l).toFixed(1)});
-  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('link_panels.dark_fiber_kind_km_km',{kind:l.own?tr('link_panels.your_own_build'):tr('common.leased_iru'),km:l.km.toLocaleString()})}${v?` · ${linkLat(l).toFixed(1)} ms`:''}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">`;
+  const v=pnVet(),rw=optRw(),lat=tr('common.ms_ms_one_way',{ms:linkLat(l).toFixed(1)}),cn=linkOwnName(l);
+  let h=`<div class="ph lph"><div><div class="eyebrow">${cn?esc(cn)+' · ':''}${tr('link_panels.dark_fiber_kind_km_km',{kind:l.own?tr('link_panels.your_own_build'):tr('common.leased_iru'),km:l.km.toLocaleString()})}${v?` · ${linkLat(l).toFixed(1)} ms`:''}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${overlapSwitcher('link',l.id)}`;
   if(bld){const tot=Math.max(1,l.ready-l.day),done=clamp((S.day-l.day)/tot,0,1);
     h+=`<section><h3>${l.own?tr('common.under_construction'):tr('common.being_spliced')}</h3><div class="kv"><span>${l.own?tr('link_panels.permits_trenching_splicing'):tr('common.iru_handover')}</span><b>${tr('common.n_days_left',{n:l.ready-S.day})}</b></div><div class="bar me"><i style="width:${done*100}%"></i></div>${l.own&&l.sub?layPanel(l):l.own&&(crewSteps(l)||!pnVet())?`<div class="btns">${btn(tr('link_panels.hire_extra_crews_price_30_days',{price:fmt$(crewCost(l))}),'crews',{id:l.id},'sm',!crewSteps(l)||S.cash<crewCost(l))}${btn(trn('link_panels.all_crews_done_in_n_days_price',Math.max(1,crewFloor(l)-S.day),{price:fmt$(crewSteps(l)*crewCost(l))}),'crews',{id:l.id,all:1},'sm',!crewSteps(l)||S.cash<crewSteps(l)*crewCost(l))}</div>${!crewSteps(l)&&l.ready>S.day+1?`<p class="note">${tr('link_panels.crews_can_halve_a_build_at_most')}</p>`:''}`:l.own&&!l.sub&&l.ready>S.day+1?`<p class="note">${tr('link_panels.crews_can_halve_a_build_at_most')}</p>`:''}${pnNote('opt',`<p class="note">${tr('link_panels.you_can_pre_install_optics_now')}</p>`)}</section>`;}
   else if(inc&&linkDown(l))h+=`<section><h3 style="color:var(--bad)">${tr('common.dark_6bf5')}</h3><p class="lead">${esc(inc.msg)}</p>${shipNote(inc)}${inc.cost?btn(`${esc(inc.fix||tr('common.rush_repair'))} ${fmt$(inc.cost)}`,'fixInc',{id:inc.id},'red',S.cash<inc.cost):''}</section>`;
@@ -244,7 +301,7 @@ function dfPanel(l){
     body:()=>`<div class="kv"><span>${esc(sysD.n)}</span><b>${tr('link_panels.n_amplifiers',{n:amps})}</b></div>
   <div class="kv"><span>${tr('common.regen_sites')}</span><b>${rg?tr('link_panels.n_optical_spans_of_km_km',{n:rg,km:spanKm(l).toLocaleString()}):tr('common.none')}</b></div>${l.sub?`<p class="note">${tr('link_panels.no_regen_sites_in_the_middle')}</p>`:''}${pairRows(l)}<div class="btns">${rgBtns}${(()=>{const t=sysNext(l);if(!t||rw&&!l.sub)return '';if(l.mnt)return `<span class="note">${tr('line_systems.a_migration_is_booked',{date:dateStr(l.mnt.day)})}</span>`;const T=DF_SYS[t],c=sysUpCost(l);return !techOk('sys',t,T.lvl)?demoBtn('sys',t,T.lvl,tr('link_panels.sys_level_n',{sys:T.n,n:T.lvl}),'sm'):btn(tr('link_panels.upgrade_to_sys_price',{sys:T.n,price:fmt$(c)}),'upSys',{id:l.id},'sm',S.cash<c);})()}${pairBtn(l)}${btn(l.spares?tr('link_panels.spares_kit_on'):tr('link_panels.keep_a_spares_kit_price_mo',{price:fmt$(Math.round(150+(l.ch||[]).length*80))}),'spares',{id:l.id},l.spares?'green sm':'sm')}${tplBtn(l)}</div>`})+sell;
   h+=jnSection(l);// Real optics: joins at a POP (71-fiber-joins.js)
-  {const sib=pairLinks(l.a,l.b).filter(x=>x!==l&&x.kind!=='vxc');h+=`<section><h3>${tr('common.redundancy')}</h3><p class="lead">${sib.length?tr('link_panels.other_links_between_these_cities'):tr('link_panels.this_is_the_only_link_between')}</p>${sib.map(x=>`<div class="row"><div class="grow"><div class="nm">${esc(capName(x))}${x.l2Only?' <span class="tag st">'+tr('link_panels.l2_only_tag')+'</span>':x.premium?' <span class="tag paid">'+tr('common.premium')+'</span>':''}${x.noL2?' <span class="tag st">'+tr('link_panels.ip_only_tag')+'</span>':''} ${linkDown(x)?'<span class="tag restrictive">'+tr('common.cut')+'</span>':''}${x.standby?' <span class="tag st">'+tr('common.standby')+'</span>':''}</div><div class="meta">${sameTrench(x,l)?tr('common.same_trench'):tr('common.diverse_route')}</div>${sibUse(x)}</div>${btn(tr('common.open'),'selLink',{id:x.id},'ghost sm')}</div>`).join('')}<div class="btns">${btn(tr('link_panels.add_parallel_link'),'addParallel',{id:l.id},'pink sm')}${linkCheckBtn(l)}</div></section>`;}
+  {const sib=pairLinks(l.a,l.b).filter(x=>x!==l&&x.kind!=='vxc');h+=`<section><h3>${tr('common.redundancy')}</h3><p class="lead">${sib.length?tr('link_panels.other_links_between_these_cities'):tr('link_panels.this_is_the_only_link_between')}</p>${sib.map(x=>`<div class="row"><div class="grow"><div class="nm">${esc(sibLabel(x))}${x.l2Only?' <span class="tag st">'+tr('link_panels.l2_only_tag')+'</span>':x.premium?' <span class="tag paid">'+tr('common.premium')+'</span>':''}${x.noL2?' <span class="tag st">'+tr('link_panels.ip_only_tag')+'</span>':''} ${linkDown(x)?'<span class="tag restrictive">'+tr('common.cut')+'</span>':''}${x.standby?' <span class="tag st">'+tr('common.standby')+'</span>':''}</div><div class="meta">${sameTrench(x,l)?tr('common.same_trench'):tr('common.diverse_route')}</div>${sibUse(x)}</div>${btn(tr('common.open'),'selLink',{id:x.id},'ghost sm')}</div>`).join('')}<div class="btns">${btn(tr('link_panels.add_parallel_link'),'addParallel',{id:l.id},'pink sm')}${linkCheckBtn(l)}</div></section>`;}
   h+=`${trafficSection(l,true)}${metricSection(l)}<section>${btn(UI.confirm===l.id?etfSure(etfL(l),tr('link_panels.really_give_it_up')):(l.own?tr('link_panels.abandon_the_fiber'):tr('link_panels.cancel_the_iru')),'rmLink',{id:l.id},UI.confirm===l.id?'ghost sm':'ghost sm quiet')}${etfLine(etfL(l),l)}${cabBack(l)>0?`<p class="note">${tr('link_panels.giving_it_up_now_returns_price',{price:fmt$(cabBack(l))})}</p>`:''}</section></div>`;
   return h;
 }
@@ -262,7 +319,7 @@ function linkPanel(id){pnState();
   if(l.kind==='spec')return rsPanel(l);
   // A wave bought from a player: its deal says who sells it and what it costs; it ends with the deal, not here.
   const fw=fedWaveDeal(l),load=R.load[l.id]||0,cap=LT[l.tier].g,u=load/cap,cut=l.cut>S.day,inc=S.inc.find(i=>(LINKCUT_TR.includes(i.type)&&cutHits(l,i.ref))||((i.type==='fatwave'||i.type==='label'||i.type==='mtu')&&i.ref===l.id)),sib=pairLinks(l.a,l.b).filter(x=>x!==l&&x.kind!=='vxc'),mates=sib.filter(x=>sameTrench(x,l));
-  let h=`<div class="ph lph"><div><div class="eyebrow">${l.cable?esc(CAB[l.cable].name):l.sub?tr('common.subsea_cable'):tr('common.terrestrial_fiber')} · ${l.km.toLocaleString()} km</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">`;
+  let h=`<div class="ph lph"><div><div class="eyebrow">${l.cable?esc(CAB[l.cable].name):l.sub?tr('common.subsea_cable'):tr('common.terrestrial_fiber')} · ${l.km.toLocaleString()} km</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${overlapSwitcher('link',l.id)}`;
   if(cut)h+=`<section><h3 style="color:var(--bad)">${tr('common.cut_2e50')}</h3><p class="lead">${inc?esc(inc.msg):''} ${inc&&shipSea(inc)?'':tr('link_panels.back_in_n_days',{n:l.cut-S.day})}</p>${shipNote(inc)}${inc&&inc.cost?btn(`${esc(inc.fix||tr('common.rush_repair'))} ${fmt$(inc.cost)}`,'fixInc',{id:inc.id},'red',S.cash<inc.cost):''}</section>`;
   h+=borderSection(l);
   h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('link_panels.name_wave',{name:LT[l.tier].n})}</span><b>${fmtG(load)} / ${fmtG(cap)}</b></div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>${routeTotal(l)}
@@ -270,7 +327,7 @@ function linkPanel(id){pnState();
   ${fw?`<div class="kv"><span>${tr('fedplay.wave_from',{net:esc(fw.name)})}</span><b>${tr('common.price_mo',{price:fmt$(fw.terms.monthly)})}</b></div>`:`<div class="kv"><span>${tr('common.wave_lease')}</span><b>${tr('common.price_mo',{price:fmt$(l.mo)})}</b></div>`}${u>=0.9?cktFull(l)?`<p class="note">${tr('link_panels.full_with_circuits_route_has_room')}</p>`:`<p class="why">${tr('link_panels.congested_upgrade_it_or_add_a')}</p>`:''}
   <div class="btns">${fw||modeOn('autarky')?'':LT.map((T,i)=>{const d=Math.round(waveMo(l.km,l.sub,i)*(l.mult||1)),sw=subWaveWhy(i,l.km,l.sub),so=i>l.tier&&!sw&&soldOut(l.a,l.b,i,l.cable,l.cnProv),ok=waveOk(l.a,l.b,i);return i>l.tier&&waveShown(i)?btn(`${T.n} <small>${sw?tr('common.too_far_for_this_cable'):so?tr('link_modal.sold_out_for_n_days',{n:Math.max(1,so.until-S.day)}):ok?tr('common.price_mo',{price:fmt$(d)}):tr('link_panels.needs_what',{what:esc(waveNeed(i))})}</small>`,'upLink',{id:l.id,tier:i},'sm',S.cash<d||!ok||!!sw||!!so):'';}).join('')}${l.sub&&(subMaxTier(l.km)<LT.length-1||waveCar(l.tier,l.km)<waveCar(l.tier))?`<p class="note">${tr('common.km_km_of_cable_carries_at',{km:Math.round(l.km).toLocaleString(),g:fmtCap(subCarrier(l.km))})}${l.tier>subMaxTier(l.km)?' '+tr('link_panels.your_wave_was_sold_before_the'):''}</p>`:''}</div></section>
   <section><h3>${tr('common.redundancy')}</h3><p class="lead">${mates.length?trn('link_panels.shares_a_trench_with_n_other',mates.length):sib.length?tr('link_panels.runs_on_its_own_route_a'):tr('link_panels.this_is_the_only_link_between')}</p>
-  ${sib.map(x=>`<div class="row"><div class="grow"><div class="nm">${tr('link_panels.name_parallel_link',{name:capName(x)})}${x.l2Only?' <span class="tag st">'+tr('link_panels.l2_only_tag')+'</span>':x.premium?' <span class="tag paid">'+tr('common.premium')+'</span>':''}${x.noL2?' <span class="tag st">'+tr('link_panels.ip_only_tag')+'</span>':''} ${x.cut>S.day?'<span class="tag restrictive">'+tr('common.cut')+'</span>':''}</div><div class="meta">${sameTrench(x,l)?tr('common.same_trench'):tr('common.diverse_route')}</div>${sibUse(x)}</div>${btn(tr('common.open'),'selLink',{id:x.id},'ghost sm')}</div>`).join('')}
+  ${sib.map(x=>`<div class="row"><div class="grow"><div class="nm">${tr('link_panels.name_parallel_link',{name:esc(sibLabel(x))})}${x.l2Only?' <span class="tag st">'+tr('link_panels.l2_only_tag')+'</span>':x.premium?' <span class="tag paid">'+tr('common.premium')+'</span>':''}${x.noL2?' <span class="tag st">'+tr('link_panels.ip_only_tag')+'</span>':''} ${x.cut>S.day?'<span class="tag restrictive">'+tr('common.cut')+'</span>':''}</div><div class="meta">${sameTrench(x,l)?tr('common.same_trench'):tr('common.diverse_route')}</div>${sibUse(x)}</div>${btn(tr('common.open'),'selLink',{id:x.id},'ghost sm')}</div>`).join('')}
   <div class="btns">${btn(tr('link_panels.add_parallel_link'),'addParallel',{id:l.id},'pink sm')}${linkCheckBtn(l)}</div></section>
   ${trafficSection(l,true)}${metricSection(l)}
   <section>${fw?btn(tr('fedplay.end'),'fpEnd',{id:fw.id},'ghost sm quiet'):btn(UI.confirm===l.id?etfSure(etfL(l),tr('common.really_decommission')):tr('common.decommission_link'),'rmLink',{id:l.id},UI.confirm===l.id?'ghost sm':'ghost sm quiet')+etfLine(etfL(l),l)}</section></div>`;

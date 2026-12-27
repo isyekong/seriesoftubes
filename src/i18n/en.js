@@ -5205,6 +5205,8 @@
 "link_panels.other_carriers_rent_what_you_do":"Other carriers rent what you do not use: alien waves on free channels of your line system, or on your own build a spare fiber pair in the trench.",
 "link_panels.other_links_between_these_cities":"Other links between these cities:",
 "link_panels.outcast_found_your_own":"Found your own exchange in a city that has none, or peer over PNIs.",
+"link_panels.overlap_map_hint":"{n} overlapping cables here — click the map again or pick below",
+"link_panels.overlap_route_hint":"{n} overlapping cables on this route — pick one to switch",
 "link_panels.paid_peering_only_a_pni_costs":"Paid peering only: a PNI costs {price}/mo. Free from customer level {n}.",
 "link_panels.paid_peering_only_a_pni_costs_921d":"Paid peering only: a PNI costs {price}/mo",
 "link_panels.peers_with_you_for_free_over":"Peers with you for free over a PNI. You got too big to charge.",

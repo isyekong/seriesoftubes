@@ -5204,6 +5204,8 @@
 "link_panels.other_carriers_rent_what_you_do":"D’autres opérateurs louent ce que tu n’utilises pas : des alien waves sur les canaux libres de ton système de ligne ou, si tu l’as construite, une paire de fibre libre dans la tranchée.",
 "link_panels.other_links_between_these_cities":"Autres liens entre ces villes :",
 "link_panels.outcast_found_your_own":"Crée ton propre point d’échange dans une ville qui n’en a pas, ou peere via des PNI.",
+"link_panels.overlap_map_hint":"{n} câbles superposés ici — cliquez à nouveau sur la carte ou choisissez ci-dessous",
+"link_panels.overlap_route_hint":"{n} câbles superposés sur cette route — choisissez pour basculer",
 "link_panels.paid_peering_only_a_pni_costs":"Peering payant uniquement : un PNI coûte {price}/mois. Gratuit à partir du niveau client {n}.",
 "link_panels.paid_peering_only_a_pni_costs_921d":"Peering payant uniquement : un PNI coûte {price}/mois",
 "link_panels.peers_with_you_for_free_over":"Fait du peering gratuit avec toi via un PNI. Tu es devenu trop gros pour qu’on te facture.",

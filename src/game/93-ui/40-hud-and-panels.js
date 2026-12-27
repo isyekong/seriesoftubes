@@ -93,6 +93,7 @@ function renderPanel(){checkLayer();
   const P=$('panel');
   // a system of yours (85-sys-panel.js) given up or gone with a load, or another game's cable plan: nothing left to show
   if(S&&UI.sel&&(UI.sel.type==='sys'&&!sysGet(UI.sel.id)||UI.sel.type==='plan'&&!spDraft()))UI.sel=null;
+  if(UI.hitStack&&(!S||!UI.sel||!UI.hitStack.some(x=>x.type===UI.sel.type&&x.id===UI.sel.id)))UI.hitStack=null;
   spTurn();
   if(!S||!UI.sel){P.hidden=true;return;}
   P.hidden=false;

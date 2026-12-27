@@ -81,6 +81,13 @@ function sysDrawBus(ks,selId,SL){if(!S||!S.cabsys)return;const z=cam.z,box=(q,m)
 function sysHit(x,y,ML){const SL=ML.sys;let best=null,bd=12;if(!SL.length&&!SL.t.length)return null;const z=cam.z;
   for(const L of [SL,SL.t])for(const o of L){const b=o.bb,P=o.pts;for(const k of spanKs(ML.xs)){if((b[2]+k*W-cam.x)*z+CW/2<x-bd||(b[0]+k*W-cam.x)*z+CW/2>x+bd||(b[3]-cam.y)*z+CH/2<y-bd||(b[1]-cam.y)*z+CH/2>y+bd)continue;
     let a=toS(P[0][0],P[0][1],k);for(let i=1;i<P.length;i++){const q=toS(P[i][0],P[i][1],k),d=segDist(x,y,a,q);if(d<bd){bd=d;best=o;}a=q;}}}return best&&{o:best,d:bd};}
+// All system lines under (x,y) within bd px (deduped by sid, nearest segment kept), nearest first.
+function sysHits(x,y,ML,bd=12){const SL=ML.sys;if(!SL.length&&!SL.t.length)return [];const z=cam.z,ks=spanKs(ML.xs),by=new Map();let seq=0;
+  for(const L of [SL,SL.t])for(const o of L){const b=o.bb,P=o.pts;let bestD=bd;
+    for(const k of ks){if((b[2]+k*W-cam.x)*z+CW/2<x-bestD||(b[0]+k*W-cam.x)*z+CW/2>x+bestD||(b[3]-cam.y)*z+CH/2<y-bestD||(b[1]-cam.y)*z+CH/2>y+bestD)continue;
+      let a=toS(P[0][0],P[0][1],k);for(let i=1;i<P.length;i++){const q=toS(P[i][0],P[i][1],k),d=segDist(x,y,a,q);if(d<bestD)bestD=d;a=q;}}
+    if(bestD<bd){const prev=by.get(o.sid);if(!prev||bestD<prev.d)by.set(o.sid,{o,d:bestD,seq:prev?prev.seq:seq++});}}
+  return [...by.values()].sort((a,b)=>a.d-b.d||a.seq-b.seq);}
 /* A tap close in (from BU_Z) on a system's line picks the whole system, as on a map of the world's cables: when nothing
    else is under it, or only one of its own routes (whose line is the system's, not drawn apart). Further out a tap
    still picks a route. The system's panel is ACT.sysOpen; without one, nothing changes. l: what hitLink() found, ld: how

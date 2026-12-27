@@ -8,6 +8,29 @@ function pickCity(x,y){const h=hitCity(x,y);if(!h)return null;if(Math.hypot(h.sx
 // The link under (x,y) within 12 px: its id, or null; hitLinkAt also says how far (px).
 function hitLink(x,y){const h=hitLinkAt(x,y);return h?h.id:null;}
 function hitLinkAt(x,y){if(!S)return null;let best=null,bd=12;const KS=spanKs(mapLinks(S.day).xs),PI=pairIdx();for(const grp of linkGroups()){const l=grp[0];const g=linkGeom(l,PI.get(edgeKey(l)));for(const k of KS){let prev=null;for(const p of g.pts){const q=toS(p[0],p[1],k);if(prev){const d=segDist(x,y,prev,q);if(d<bd){bd=d;best=l.id;}}prev=q;}}}return best&&{id:best,d:bd};}
+// All link groups under (x,y) within bd px, nearest first (ties keep link order).
+function hitLinksAt(x,y,bd=12){if(!S)return [];const ML=mapLinks(S.day),KS=spanKs(ML.xs),PI=pairIdx(),out=[];let seq=0;
+  for(const grp of linkGroups()){const l=grp[0],g=linkGeom(l,PI.get(edgeKey(l)));let bestD=bd;
+    for(const k of KS){let prev=null;for(const p of g.pts){const q=toS(p[0],p[1],k);if(prev){const d=segDist(x,y,prev,q);if(d<bestD)bestD=d;}prev=q;}}
+    if(bestD<bd)out.push({id:l.id,d:bestD,grp,seq:seq++});}
+  return out.sort((a,b)=>a.d-b.d||a.seq-b.seq);}
+// Overlapping clickable links and cable systems within 4 px of the nearest hit under (x,y).
+function mapTapStack(x,y){
+  const ls=hitLinksAt(x,y),ss=S&&cam.z>=BU_Z&&typeof ACT.sysOpen==='function'?sysHits(x,y,mapLinks(S.day)):[];
+  if(!ls.length&&!ss.length)return [];
+  const near=Math.min(ls.length?ls[0].d:Infinity,ss.length?ss[0].d:Infinity),lim=near+4;
+  const cand=[],sysMulti=new Set();
+  for(const h of ss){if(h.d>lim)continue;
+    if(h.o.ids.size===1)cand.push({type:'link',id:[...h.o.ids][0],d:h.d,pri:0});
+    else{cand.push({type:'sys',id:h.o.sid,d:h.d,pri:0});sysMulti.add(h.o.sid);}}
+  for(const h of ls){if(h.d>lim)continue;
+    const l0=h.grp[0];if(l0&&l0.cs&&sysMulti.has(l0.cs))continue;
+    for(const l of h.grp)cand.push({type:'link',id:l.id,d:h.d,pri:1});}
+  cand.sort((a,b)=>a.d-b.d||a.pri-b.pri);
+  const out=[],seen=new Set();
+  for(const c of cand){const k=c.type+':'+c.id;if(!seen.has(k)){seen.add(k);out.push({type:c.type,id:c.id});}}
+  return out;
+}
 function wrapCam(){cam.x=((cam.x%W)+W)%W;cam.y=clamp(cam.y,0,H);}
 const ptrs=new Map();
 cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -36,7 +59,14 @@ function endPtr(e){
   else if(!d.moved&&S&&mkOn()&&mkHit(e.clientX,e.clientY)){sfx('click');tapRun(()=>toast(modeOn('perseverance')?tr('chaos_monkey.tap_ride_out'):tr('chaos_monkey.tap_visit'),'',mkBananaActs()));}
   else if(!d.moved&&S){const h=pickCity(e.clientX,e.clientY);
     if(h){selectCity(h.id);renderLeft();sfx('click');}
-    else{const h=hitLinkAt(e.clientX,e.clientY),l=h?h.id:null,st=sysTap(e.clientX,e.clientY,l,h?h.d:-1);if(st&&st.link){selectLink(st.link);sfx('click');}else if(st){ACT.sysOpen({id:st.sys});sfx('click');}else if(l){selectLink(l);sfx('click');}else{const rv=S.rv&&rvlHit(e.clientX,e.clientY,e.pointerType==='mouse'?8:16);if(rv)tapRun(()=>rvlTap(rv));else{UI.sel=null;renderPanel();renderLeft();}}}}
+    else{const stack=mapTapStack(e.clientX,e.clientY);
+      if(stack.length){
+        const cur=UI.sel?stack.findIndex(x=>x.type===UI.sel.type&&x.id===UI.sel.id):-1;
+        const pick=stack[cur>=0?(cur+1)%stack.length:0];
+        UI.hitStack=stack.length>1?stack:null;
+        if(pick.type==='sys')ACT.sysOpen({id:pick.id});else selectLink(pick.id);
+        sfx('click');
+      }else{const rv=S.rv&&rvlHit(e.clientX,e.clientY,e.pointerType==='mouse'?8:16);if(rv)tapRun(()=>rvlTap(rv));else{UI.sel=null;UI.hitStack=null;renderPanel();renderLeft();}}}}
   UI.drag=null;UI.snap=null;cv.classList.remove('linking');cv.style.cursor='grab';renderHint();
 }
 // A cancelled pointer (scroll takeover, palm rejection, system gesture) is not a tap or a drop.

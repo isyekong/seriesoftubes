@@ -937,7 +937,7 @@ const API_VIEW={
  dealsMore:{args:[],doc:'Deals tab: show more offers.'},
  leftFold:{args:[['k','leftFold']],doc:'Show or fold a long part of the Goals or NOC tab: finished goals, badges, or the rest of a NOC list; for a Hyperscaler the charter card\'s alerts past the first four (hsal), its details (hsmore) and its offers (hsoff, open until folded).'},
  focusCity:{args:[['city','cityId']],doc:'Select and centre a city.'},
- selLink:{args:[['id','entityId']],doc:'Select a link.'},
+ selLink:{args:[['id','entityId'],['stay','boolean',false]],doc:'Select a link (stay: keep camera position without focusing).'},
  sysOpen:{args:[['id','string']],doc:'Select one of your cable systems (id: cabsys key): its landings, each segment\'s fiber pairs given out and spare, and its routes POP to POP with their pairs.'},
  custGo:{args:[['id','entityId']],doc:'Jump from the dashboard to a customer.'},
  pathOpen:{args:[['id','entityId']],doc:'Open the window listing the other paths a customer can move to: fibers for a fiber customer, routes for a circuit. pathMove and pathPin make the move.'},
