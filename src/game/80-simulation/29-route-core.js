@@ -8,7 +8,7 @@
 function routeCore(){
   // The day's state, set by nodes() and run(). (TR, base and eff, the ranks, are for the reference loop of the tests.)
   let NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD,
-    E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
+    E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi,SPi,ALONE,TR,base,eff,
     NX=0,USED=null,CAPX=null,CIX=null,HPX=null,DTX=null,VISX=null,TEF=null,EP=0;
   // The flow being routed, and from its POP: distances, arriving edges and the paths walked so far, by city index.
@@ -96,7 +96,7 @@ function routeCore(){
     for(let k=0;k<PN;k++){const l=path[k],o=l.res;l.res=o-amt;if(o>1e-3&&l.res<=1e-3)EP++;l.ld+=amt;carry(l,ek,nr,ci,amt);if(E_BORDER[l.i])border=true;}
     USED[x]+=amt;FREM[F]-=amt;
     {let ok=amt;const kx=e.kx,cf=CNB[ci],ce=e.cn,cn=NCN[nr],bz=FBZ[F]===1;
-      if(gfwCrosses(cf,ce,cn,kx===0,border)){let loss=EXGFW[x];
+      if(gfwCrosses(cf,ce,cn,kx===0,border,NCNG[nr])){let loss=EXGFW[x];
         for(let k=0;k<PN;k++)if(E_PREM[path[k].i]){loss=Math.min(loss,PREM_LOSS);break;}
         R2.gfwLost+=amt*loss;R2.gfwCross+=amt;ok=amt*(1-loss);}
       SRV[ci]+=ok;R2.served+=ok;if(bz)R2.bizSrv[CITIES[ci].id]+=ok;if(e.rank<=2)R2.peered+=ok;if(kx===0){const k=e.ts*NN+nr;if(!TNS[k]){TNS[k]=1;if(!TNK[e.ts]){TNK[e.ts]=[];TORD.push(e);}TNK[e.ts].push(nr);}TNA[k]+=ok;}
@@ -253,7 +253,7 @@ function routeCore(){
     W.set(A,w);return w;};
   return {nodeTake,carry,drop,
     nodes(o){({NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD}=o);},
-    run(o,PASSES,RANKS,RSET){({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
+    run(o,PASSES,RANKS,RSET){({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
         TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi,SPi,ALONE,TR,base,eff}=o);
       NX=E.length;USED=new Float64Array(NX);CAPX=new Float64Array(NX);CIX=new Int32Array(NX);HPX=new Uint8Array(NX);DTX=new Float64Array(NX);VISX=new Int32Array(NX);
       for(let x=0;x<NX;x++){const e=E[x];USED[x]=e.used;CAPX[x]=e.cap;CIX[x]=e.ci;HPX[x]=e.hp;DTX[x]=e.dt;}

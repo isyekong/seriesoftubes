@@ -49,7 +49,7 @@ function netMore(n,where,foc,out){const far=foc||out,cu=!!txCust(n.id);// a cust
 // A network's share of the traffic. A cloud (#486) sends its users' traffic to their home ISPs only, not along the
 // internet's usual mix (NSH): there the share is what it actually sends (R.demTo), so Goggle shows 0%, not 6%.
 let NSH_R=null,NSH_T=0;
-function netShare(id){if(!hyper())return NSH[id]||0;if(NSH_R!==R){NSH_R=R;NSH_T=0;for(const k in R.demTo)NSH_T+=R.demTo[k]||0;}return NSH_T>0?(R.demTo[id]||0)/NSH_T:0;}
+function netShare(id){if(!hyper()){const ps=S&&S.pops?Object.keys(S.pops):[];return ps.length&&ps.every(cnCity)?NSH_CN[id]||0:NSH[id]||0;}if(NSH_R!==R){NSH_R=R;NSH_T=0;for(const k in R.demTo)NSH_T+=R.demTo[k]||0;}return NSH_T>0?(R.demTo[id]||0)/NSH_T:0;}
 function netRow(n,where,foc,out){const open=!!foc||UI.nlOpen===n.id;
   const head=`${logo(n)}<span class="grow"><span class="nm">${esc(netName(n))} <span class="meta">AS${n.asn}</span></span><span class="meta"><span class="tag ${n.type}">${TYPE_L[n.type]}</span> <span class="tag ${n.pol}">${npolL(n.pol)}</span> · ${tr('hud_and_panels.p_of_traffic',{p:(netShare(n.id)*100).toFixed(1)})}${txTag(n.id)}</span><span class="pchips">${pniChip(n.id,null)}</span></span>`;
   return `<div class="row netr${open?' open':''}">${foc?`<div class="neth">${head}</div>`:`<button class="neth" data-act="nlOpen" data-args="${esc(JSON.stringify({id:n.id}))}" aria-expanded="${open}">${head}<span class="nchev" aria-hidden="true">${open?'▾':'▸'}</span></button>`}${open?netMore(n,where,foc,out):''}</div>`;}

@@ -9,6 +9,10 @@ const AU_SELLERS=['tsy','voc','spl','sgt','drz','cog','ntt','lvl'];
 // Licensed Mainland transit sellers: domestic backbones, international carrier arms at IGWs, and carriers with international transit rights.
 const CN_SELLERS=['ctc','cun','cmb','cnt','cer','ctg','cn2','cug','cui','cmi','cm2','ctcp','dhm','wjy'];
 const CN_IGW_GROUP={ctc:'ctc',ctg:'ctc',cn2:'ctc',cun:'cun',cug:'cun',cui:'cun',cmb:'cmb',cmi:'cmb',cm2:'cmb'};
+// Domestic Mainland China transit carriers exit internationally through their international arm ASNs.
+const CN_DOM_INTL={ctc:'ctg',cun:'cug',cmb:'cmi',cnt:'ctcp'};
+const CN_DOM_PREM={ctc:'cn2',cun:'cui',cmb:'cm2',cnt:'ctcp'};
+const cnIntlArm=(id,prem=false)=>prem?CN_DOM_PREM[id]||CN_DOM_INTL[id]||null:CN_DOM_INTL[id]||null;
 const sellsAt=(n,c)=>!!n.price&&(n.pops.includes(c)||!!n.premOnly&&n.premOnly.includes(c))&&(!n.sellCnOnly||!!CITY[c].cn)&&(!CITY[c].au||AU_SELLERS.includes(n.id))&&(!CITY[c].cn||CN_SELLERS.includes(n.id))&&!noTransitIn(c);
 // Mainland China POPs cannot deploy foreign streaming/CDN caches, and domestic Chinese CDN boxes are deployed inside Mainland China.
 const cacheOkAt=(n,c)=>!!(n&&n.cache)&&CITY[c].cc!=='KP'&&(cnCity(c)?!!n.cn:!n.cn);
@@ -52,11 +56,12 @@ const myFabMo=(x,f=null)=>{const F=f===null?myFab(x):MYIX_FAB[f];return Math.rou
 const myIxCapG=x=>{const F=myFab(x);if(!myIxCn(x))return F.g;const d=myIxDpiTier(x);return d<0?0:Math.min(F.g,CN_DPI_TIERS[d].g);};
 const myIxMaxMem=x=>{const F=myFab(x);if(!myIxCn(x))return F.max;const d=myIxDpiTier(x);if(d<0)return 0;const T=ixRiv(x)?MYIX_FAB_RIV:MYIX_FAB;return T[Math.min((S.myIx[x]&&S.myIx[x].fab)|0,d)].max;};
 // A new member needs a POP on this side of the mainland border, even for regional peering.
-// Mainland China self-run exchanges only admit domestic Mainland networks (n.cn).
+// Mainland China self-run exchanges only admit domestic Mainland networks (n.cn), and provincial Broadnet operators connect via China Broadnet backbone (cgb AS7641) rather than directly onto IX fabrics.
 // Existing members in saves keep their sessions.
-const myIxReach=(n,c)=>n.type!=='t1'&&(!cnCity(c)||!!n.cn)&&(n.pops.includes(c)||n.pops.some(p=>regCont(CITY[p].reg)===regCont(CITY[c].reg)&&cnCity(p)===cnCity(c)));
+const isProvCbn=n=>!!(n&&n.cn&&n.up&&n.up.length===1&&n.up[0]==='cgb');
+const myIxReach=(n,c)=>n.type!=='t1'&&!isProvCbn(n)&&(!cnCity(c)||!!n.cn)&&(n.pops.includes(c)||n.pops.some(p=>regCont(CITY[p].reg)===regCont(CITY[c].reg)&&cnCity(p)===cnCity(c)));
 // A rival exchange (22-rival-ix.js) gets the big content networks only once RIVIX_BIG_AT others have joined.
-function myIxCands(x){const m=S.myIx[x],c=ixCity(x),big=ixRiv(x)&&!!m&&m.members.length<RIVIX_BIG_AT;return m?NETS.filter(n=>!m.members.includes(n.id)&&!(big&&n.share>=RIVIX_BIG)&&myIxReach(n,c)):[];}
+function myIxCands(x){const m=S.myIx[x],c=ixCity(x),cn=cnCity(c),big=ixRiv(x)&&!!m&&m.members.length<RIVIX_BIG_AT;return m?NETS.filter(n=>!m.members.includes(n.id)&&!(big&&(cn?(NSH_CN[n.id]||0):n.share)>=RIVIX_BIG)&&myIxReach(n,c)):[];}
 function ixCap(c){return ixLagF(c)*(S.myIx[c]?myIxCapG(c)*(myIxLive(c)?1:0):liveCap(PORT[S.ixp[c]].g,ixCity(c),(S.ixSite||{})[c],(S.ixn||{})[c])*(isRemote(c)?REMOTE_CAP:1));}
 /* Wholesale: who the policy turns away at exchange x (none: at a public one, for the paths that do not ask about one).
    A transit customer buys, so it does not peer; Closed refuses every network that buys transit from someone, Selective

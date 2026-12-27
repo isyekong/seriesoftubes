@@ -71,7 +71,7 @@ function compute(){RW.gen++;fedNetsSync();
     const x=mkEx('ix',c,ct,ixCap(c),2,(S.ixPref&&S.ixPref[c])||'normal',labOf(N_('common.ix_peering'),'ix',ixName(c)),n=>all.has(n),all);x.dir=all===set?null:set;E.push(x);}
   const txd=txOn();// Wholesale: a PNI with a network dark to you (48-peering-disputes.js), or one it stopped using (49-paid-peering.js), carries nothing
   for(const p of S.pni){if(!pniOn(p)||txd&&!txPniUse(p)||!popUp(p.city)||!liveN(p.city,p.site,p.n))continue;R2.sessions++;
-    const x=mkEx('p',p.id,p.city,liveCap(pniG(p),p.city,p.site,p.n)*lagF(p)*(p.sacrif?0.5:1),2,p.pref||'normal',labOf(N_('common.pni_with_net'),'net',netName(p.net)),n=>CONE_S[p.net].has(n),CONE[p.net],p.net);x.sac=!!p.sacrif;x.pnc=!!NET[p.net].cn;E.push(x);}
+    const x=mkEx('p',p.id,p.city,liveCap(pniG(p),p.city,p.site,p.n)*lagF(p)*(p.sacrif?0.5:1),2,p.pref||'normal',labOf(N_('common.pni_with_net'),'net',netName(p.net)),n=>CONE_S[p.net].has(n),CONE[p.net],p.net);x.sac=!!p.sacrif;x.pnc=!!(NET[p.net].cn||NET[p.net].cnGw);E.push(x);}
   for(const c of S.caches){if(!popUp(c.city)||siteDown(c.city,c.site||'a')||!cacheOkAt(NET[c.net],c.city))continue;E.push(mkEx('c',c.id,c.city,cacheG(c),0,'normal',labOf(N_('common.name_cache'),'name',cacheName(c.net)),n=>n===c.net,[c.net]));}
   if(S.fed)fedExits(E);// deals with other players (89-fedplay-deals.js)
   if(txOn())txExits(E);// transit customers' ports (44-transit-exits.js)
@@ -119,7 +119,7 @@ function compute(){RW.gen++;fedNetsSync();
   const viral=(ev.viral>day?1.25:1)*(ev.php&&ev.php>day?0.7:1);
   /* Flows are columns, not objects (tens of thousands of them on a big network): flow F starts in city FCI[F] for network
      index FNJ[F] and has FREM[F] left to place. Gathered in FLB here, then copied into this call's own columns below. */
-  FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),flow=(ci,j,rem,cache,bz)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
+  FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),NCNG=NETS.map(n=>!!n.cnGw),flow=(ci,j,rem,cache,bz)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
   // Customer demand per city, added up in S.biz order (what filtering S.biz for each city would give).
   const bizBw={};for(const b of S.biz){const T=BIZ_T[b.type];if(!T.l2&&!T.fiber&&!T.cloud&&(!T.event||eventLive(b))){if(T.orbit){const g=PX&&PX.gs[b.id],gx=g&&PX.gx[b.id];if(gx)for(const [c,v] of gx)bizBw[c]=(bizBw[c]||0)+v;else if(g)bizBw[g]=(bizBw[g]||0)+PX.term[b.id];continue;}const v=bizBw[b.city];bizBw[b.city]=(v===undefined?0:v)+b.bw;}}
   // Traffic shares by network index, and their sums, for each share table (and with Russia's throttle).
@@ -274,7 +274,7 @@ function compute(){RW.gen++;fedNetsSync();
      where a sum by key would box every new value. EGO and NEO keep the order each first got traffic, which is the order
      R.egT and R.netEg list them in; both are written back after routing. NEG: each network's R.netEg record. */
   const EGT=new Float64Array(4),EGO=[],NEA=new Float64Array(NN*4),NEO=[],NEG=[];
-  ROUTE.run({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
+  ROUTE.run({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi:IPD,SPi,IPP,ALONE,TR,base,eff},PASSES,RANKS,RSET);
   for(const i of NORD)R2.nodeLoad[CITIES[i].id]=NLOAD[i];
   for(const k of EGO)R2.egT[EXK[k]]=EGT[k];for(const j of NEO){const ne=NEG[j];for(let k=0;k<4;k++)ne[EXK[k]]=NEA[j*4+k];}

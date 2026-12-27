@@ -63,12 +63,13 @@ function trLinkLoss(l){if(!l||l.bh)return 0;let p=0;const add=v=>{if(v>0)p=1-(1-
 const trPortLoss=e=>{if(!e||!(e.cap>0))return 0;const u=e.used/e.cap;return u>=0.995?0.08:u>=0.95?0.015:0;};
 // Nearest licensed Mainland China International Gateway (IGW) for a carrier.
 function cnCarrierIgw(city,cid){
-  if(isCnIgw(city)&&(!['ctc','cun','cmb'].includes(cid)||CN_IGW[city].includes(cid)))return city;
-  const igws=Object.keys(CN_IGW).filter(c=>['ctc','cun','cmb'].includes(cid)?CN_IGW[c].includes(cid):['pek','sha','gzh'].includes(c));
+  const g=CN_IGW_GROUP[cid]||cid;
+  if(isCnIgw(city)&&(!['ctc','cun','cmb'].includes(g)||CN_IGW[city].includes(g)))return city;
+  const igws=Object.keys(CN_IGW).filter(c=>['ctc','cun','cmb'].includes(g)?CN_IGW[c].includes(g):['pek','sha','gzh'].includes(c));
   const list=igws.length?igws:['pek','sha','gzh'];
   return list.reduce((a,c)=>kmBetween(city,c)<kmBetween(city,a)?c:a,list[0]);
 }
-const cnIgwIp=(cid,igw)=>{const pre={ctc:'202.97',cun:'219.158',cmb:'221.183',cer:'202.112'}[cid]||'202.97';return `${pre}.${10+(hstr(igw)%220)}.${1+(hstr(cid+'|'+igw)%240)}`;};
+const cnIgwIp=(cid,igw)=>{const pre={ctc:'202.97',ctg:'202.97',cn2:'59.43',cun:'219.158',cug:'219.158',cui:'218.105',cmb:'221.183',cmi:'223.120',cm2:'223.120',cer:'202.112',cnt:'202.108',ctcp:'203.192'}[cid]||'202.97';return `${pre}.${10+(hstr(igw)%220)}.${1+(hstr(cid+'|'+igw)%240)}`;};
 const fmtLossPct=p=>`${(Math.round(clamp(p||0,0,1)*1000)/10).toFixed(1)}%`;
 // Format traceroute rows into aligned plain text (for Copy/tests/API) and XSS-safe color-coded HTML (identical textContent).
 function trFormat(head,rows){
@@ -135,34 +136,69 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
     return {...f,why:tr('traceroute.gfw_blocked_why',{city:cityName(igw),net:netName(N)}),asPath:null,loss:1,rtt:null,hops:rows.length,ok:false,blocked:true};
   }
   const carrier=e.k==='p'?e.via||N.id:e.tnet,strict=S.ev.gfw>S.day;
-  gfwP=gfwLoss(e.prem||e.k==='p'&&!e.tc&&NET[carrier].cn,strict,carrier);
+  gfwP=gfwLoss(e.prem||e.k==='p'&&!e.tc&&!!(NET[carrier].cn||NET[carrier].cnGw),strict,carrier);
   if(ep.some(P.premium))gfwP=Math.min(gfwP,gfwLoss(true,strict));
-  gfwOn=gfwCrosses(cnCity(src),cnCity(e.city),!!N.cn,e.k==='t',ep.some(h=>cnCity(h.from)!==cnCity(h.to)));
+  gfwOn=gfwCrosses(cnCity(src),cnCity(e.city),!!N.cn,e.k==='t',ep.some(h=>cnCity(h.from)!==cnCity(h.to)),!!N.cnGw);
   walk(ep);
   const direct=e.k==='t'&&rk(e)<3?' '+(dtier(e)===1?tr('traceroute.the_carrier_s_own_port_beats_other',{net:netName(N)}):tr('traceroute.net_buys_transit_from_carrier_so_that',{net:netName(N),carrier:netName(e.tnet)})):'';
   const pLoss=trPortLoss(e);
   let asPath=[S.asn];
+  const segMs=(a,b)=>{if(!CITY[a]||!CITY[b]||a===b)return 0;const sub=isSub(a,b),cabs=cablesFor(a,b);
+    return cabs.length?Math.min(...cabs.map(c=>linkLat({kind:'wave',a,b,km:c.km,sub:true,cable:c.cid}))):linkLat({kind:'wave',a,b,km:sub?Math.round(kmBetween(a,b)*1.25):landKm(a,b),sub});};
+  const pickFar=(fromC,cPops,dNet,offshoreOnly)=>{const NP0=trPops(dNet),NP1=(NP0&&NP0.length?NP0:[fromC]).filter(c=>(!isNoTransit(c)||c===fromC||dNet.cc==='KP')&&(!offshoreOnly||!cnCity(c)));
+    const meet=cPops?NP1.filter(c=>cPops.includes(c)):[],big=!meet.length&&offshoreOnly?NP1.filter(c=>BIGC.includes(c)):[],
+      cand=meet.length?meet:big.length?big:NP1.length?NP1:(NP0&&NP0.length?NP0:[fromC]);
+    return cand.reduce((a,c)=>kmBetween(fromC,c)<kmBetween(fromC,a)?c:a,cand[0]);};
   if(e.k==='t'){const T=NET[e.tnet];asPath.push(T.asn);
     const sameNetGfw=T.id===N.id&&gfwOn&&!gfwDone?gfwP:0;if(sameNetGfw)gfwDone=true;
     hop(`be-${S.asn}.${e.city}.${slug(T.name)}.net`,`203.0.113.${hstr(e.city)%250}`,0.4,tr('traceroute.hand_off_to_net',{net:netName(T)}),1-(1-pLoss)*(1-sameNetGfw));
-    if(T.id!==N.id){const NP0=trPops(N),NP1=(NP0&&NP0.length?NP0:[e.city]).filter(c=>(!isNoTransit(c)||c===e.city||N.cc==='KP')&&(N.cn||!cnCity(e.city)||!cnCity(c))),
-        tArm={ctc:'ctg',cun:'cug',cmb:'cmi'}[T.id],tPops=tArm&&NET[tArm]?(T.pops||[]).concat(NET[tArm].pops||[]):T.pops,
-        meet=tPops?NP1.filter(c=>tPops.includes(c)):[],big=!meet.length&&cnCity(e.city)&&!N.cn?NP1.filter(c=>BIGC.includes(c)):[],
-        cand=meet.length?meet:big.length?big:NP1.length?NP1:(NP0&&NP0.length?NP0:[e.city]),
-        far=cand.reduce((a,c)=>kmBetween(e.city,c)<kmBetween(e.city,a)?c:a,cand[0]);
-      let fromC=e.city;
-      if(gfwOn&&!gfwDone&&cnCity(e.city)&&!N.cn){
-        const igw=cnCarrierIgw(e.city,T.id);
-        const igwMs=igw!==e.city?linkLat({kind:'wave',a:e.city,b:igw,km:landKm(e.city,igw),sub:false})*2+0.3:0.4;
-        hop(`igw.${igw}.${slug(T.name)}.net`,cnIgwIp(T.id,igw),igwMs,tr('traceroute.cn_igw_carrier_hop',{net:netName(T),city:cityName(igw)}));
-        fromC=igw;
-      }
-      const sub=CITY[far]?isSub(fromC,far):false,cabs=CITY[far]?cablesFor(fromC,far):[],
-        hopMs=CITY[far]&&far!==fromC?(cabs.length?Math.min(...cabs.map(c=>linkLat({kind:'wave',a:fromC,b:far,km:c.km,sub:true,cable:c.cid}))):linkLat({kind:'wave',a:fromC,b:far,km:sub?Math.round(kmBetween(fromC,far)*1.25):landKm(fromC,far),sub})):0;
-      const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;
-      hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,hopMs*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
+    if(T.id!==N.id){
+      const armId=cnCity(e.city)&&!N.cn?cnIntlArm(T.id,e.prem):null,ARM=armId&&NET[armId]||null;
       const eveLoss=realEco()&&N.type==='cdn'?txEve(T.id):0;
-      hop(`${slug(N.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(N)}),eveLoss);}}
+      if(ARM){
+        // Mainland domestic transit (AS4134/4837/9808/17622) carries to its licensed IGW and hands off to its international ASN before exiting abroad.
+        const igw=cnCarrierIgw(e.city,T.id),igwMs=igw!==e.city?linkLat({kind:'wave',a:e.city,b:igw,km:landKm(e.city,igw),sub:false})*2+0.3:0.4;
+        hop(`igw.${igw}.${slug(T.name)}.net`,cnIgwIp(T.id,igw),igwMs,tr('traceroute.cn_igw_carrier_hop',{net:netName(T),city:cityName(igw)}));
+        const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;
+        if((T.up||[]).includes(N.id)){
+          const far=pickFar(igw,null,N,true);
+          hop(`ae-2.core.${far}.${slug(N.name)}.net`,cnIgwIp(N.id,far),segMs(igw,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(N),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
+        }else{
+          asPath.push(ARM.asn);
+          hop(`${slug(ARM.name)}-gw.${igw}.${slug(T.name)}.net`,cnIgwIp(ARM.id,igw),0.5,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(ARM)}));
+          const far=pickFar(igw,(ARM.pops||[]).filter(c=>!cnCity(c)),N,true);
+          hop(`ae-2.core.${far}.${slug(ARM.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(igw,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(ARM),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
+          hop(`${slug(N.name)}-peer.${far}.${slug(ARM.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(ARM),to:netName(N)}),eveLoss);
+        }
+      }else if(CONE_S[T.id].has(N.id)&&coneChain(T.id,N.id).length>2){
+        // Multi-hop customer cone via transit (e.g. carrier -> China Broadnet AS7641 -> provincial Broadnet, or overseas T1 -> CTG/CUG/CMI -> CN domestic).
+        const ch=coneChain(T.id,N.id),C1=NET[ch[1]],far=pickFar(e.city,T.pops,C1,!T.cn&&!C1.cn);
+        hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(e.city,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)}):'');
+        const g1=!T.cn&&C1.cn&&gfwOn&&!gfwDone?gfwP:0;if(g1)gfwDone=true;
+        hop(`${slug(C1.name)}-cust.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(C1.id)%250}`,0.4,tr('traceroute.net_hands_it_to_its_customer',{net:netName(T),to:netName(C1)})+(g1?' · GFW':''),g1);
+        for(let i=1;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
+          const gStep=!V.cn&&C.cn&&gfwOn&&!gfwDone?gfwP:0;if(gStep)gfwDone=true;
+          hop(`${slug(C.name)}-cust.${far}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
+      }else if(!T.cn&&!T.cnGw&&N.cn&&ANC[N.id].some(u=>NET[u]&&NET[u].cnGw)){
+        // Overseas transit reaching a domestic Mainland China ASN hands off offshore to its Chinese international gateway ASN first.
+        const gwId=ANC[N.id].find(u=>NET[u]&&NET[u].cnGw),GW=NET[gwId],ch=coneChain(gwId,N.id),far=pickFar(e.city,T.pops,GW,true);
+        hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(e.city,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)}):'');
+        hop(`${slug(GW.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(GW.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(GW)}));
+        for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
+          const gStep=!V.cn&&C.cn&&gfwOn&&!gfwDone?gfwP:0;if(gStep)gfwDone=true;
+          hop(`${slug(C.name)}-cust.${far}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
+      }else{
+        const far=pickFar(e.city,T.pops,N,cnCity(e.city)&&!N.cn);
+        let fromC=e.city;
+        if(gfwOn&&!gfwDone&&cnCity(e.city)&&!N.cn){
+          const igw=cnCarrierIgw(e.city,T.id),igwMs=igw!==e.city?linkLat({kind:'wave',a:e.city,b:igw,km:landKm(e.city,igw),sub:false})*2+0.3:0.4;
+          hop(`igw.${igw}.${slug(T.name)}.net`,cnIgwIp(T.id,igw),igwMs,tr('traceroute.cn_igw_carrier_hop',{net:netName(T),city:cityName(igw)}));
+          fromC=igw;
+        }
+        const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;
+        hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(fromC,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
+        hop(`${slug(N.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(N)}),eveLoss);
+      }}}
   else if(e.k==='ix'){const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;hop(`${slug(ixName(e.city))}.peering.${e.city}`,`185.0.${hstr(e.city)%250}.${hstr(N.id)%250}`,0.3,tr('traceroute.across_the_ix_switch',{ix:ixName(e.city)}),1-(1-pLoss)*(1-gHop));}
   else if(e.k==='p'){const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;hop(`pni-${slug(NET[e.via||N.id].name)}.${e.city}.${me}`,ip(hstr(N.id),3),0.2,tr('traceroute.private_cross_connect'),1-(1-pLoss)*(1-gHop));}
   // Down the cone one customer at a time: the shortest chain of upstreams from the peer to the network, each AS on the path.
@@ -190,7 +226,7 @@ function trSky(id){const f=trSkyList().find(x=>x.id===id),b=f&&S.biz.find(x=>x.i
   const fm=pieFiberMs(f),fmt=trFormat(head,rows);
   return {...fmt,why:isFinite(fm)?tr('traceroute.sky_why',{o:pieMs(f.ms||0),f:pieMs(fm)}):tr('traceroute.sky_why_nofiber',{o:pieMs(f.ms||0)}),asPath:null,loss:0,rtt,hops:rows.length,ok:true};}
 function traceModal(src,to,mode){const pops=Object.keys(S.pops).sort((a,b)=>cityName(a).localeCompare(cityName(b)));src=src&&S.pops[src]?src:UI.trFrom&&S.pops[UI.trFrom]?UI.trFrom:S.home&&S.pops[S.home]?S.home:pops[0];
-  const nets=NETS.slice().sort((a,b)=>b.share-a.share),t=to||UI.trTo||'net:ggl';UI.trFrom=src;UI.trTo=t;mode=TR_MODES.includes(mode)?mode:UI.trMode||'normal';UI.trMode=mode;
+  const nets=NETS.slice().sort((a,b)=>(cnCity(src)?(NSH_CN[b.id]||0)-(NSH_CN[a.id]||0):0)||b.share-a.share),t=to||UI.trTo||'net:ggl';UI.trFrom=src;UI.trTo=t;mode=TR_MODES.includes(mode)?mode:UI.trMode||'normal';UI.trMode=mode;
   const sky=trSkyList(),r=(t.startsWith('sky:')&&trSky(t.slice(4)))||(t.startsWith('net:')||t.startsWith('sky:')?traceroute(src,{net:t.startsWith('net:')?t.slice(4):'ggl'},mode):traceroute(src,{city:t.slice(5)},mode));
   const stTxt=r.blocked?tr('traceroute.status_gfw_blocked'):r.ok===false?tr('traceroute.status_unreachable'):tr('traceroute.status_reachable');
   const stCls=r.ok===false||r.blocked?'trs-bad':'trs-ok';

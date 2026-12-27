@@ -33,7 +33,7 @@ const txCity=n=>n.pops.find(c=>popUp(c)&&bizCity(c))||null;
 // buy from you is smaller at first (TX_BUY, from the level transit customers start at): a bigger network buys that
 // part, priced on both sides at the part's size.
 const txCap=()=>TX_CAPS[clamp(lvl()-BIZ_T.tcust.lv,0,TX_CAPS.length-1)],txBuyCap=()=>TX_BUY[clamp(lvl()-BIZ_T.tcust.lv,0,TX_BUY.length-1)];
-function txBw(n,f=1){const v=n.share*TX_VOL*f,s=TX_STEP.reduce((a,x)=>Math.abs(Math.log(x/v))<Math.abs(Math.log(a/v))?x:a,TX_STEP[0]);
+function txBw(n,f=1){const v=Math.max(1e-5,(n.share||NSH_CN[n.id]||1e-5)*TX_VOL*f),s=TX_STEP.reduce((a,x)=>Math.abs(Math.log(x/v))<Math.abs(Math.log(a/v))?x:a,TX_STEP[0]);
   return clamp(s,10,txCap());}
 // Its seller in a city: the first of its upstreams that sells there, else the cheapest seller there (never itself).
 const txUpAt=(n,c)=>{const q=txPx().q[c];return (n.up||[]).find(u=>NET[u]&&sellsAt(NET[u],c))||(q&&q[1]!==n.id?q[1]:null);};

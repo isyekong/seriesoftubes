@@ -10,8 +10,8 @@ function pniHonours(n){let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i
 const ddRank=e=>e.k==='p'?1:e.k==='ix'?2:e.k==='t'?3:9;
 // Adds to `out` (exit -> Gbps) the share of g that reaches you on each exit, before upstream tools. Only exits on
 // the target's island (on(e)) carry it: the internet reaches a POP no backbone joins only through its own ports (#591).
-function ddosSpread(g,E,okBy,out,on){if(g<=0)return;let tot=0;const pick=[],ok=e=>e.id!=='~grace'&&(!on||on(e));
-  for(const n of NETS){const s=NSH[n.id]||0,L=okBy[n.id];if(s<=0||!L||!L.length)continue;let best=9,sac=false;
+function ddosSpread(g,E,okBy,out,on,SH=NSH){if(g<=0)return;let tot=0;const pick=[],ok=e=>e.id!=='~grace'&&(!on||on(e));
+  for(const n of NETS){const s=SH[n.id]||0,L=okBy[n.id];if(s<=0||!L||!L.length)continue;let best=9,sac=false;
     for(const e of L){if(!ok(e))continue;const r=ddRank(e);if(r<best)best=r;}
     if(best===9)continue;if(best===1)for(const e of L)if(e.k==='p'&&e.sac&&ok(e))sac=true;
     let cap=0;for(const e of L)if(ddRank(e)===best&&(!sac||e.sac)&&ok(e))cap+=e.cap;
@@ -33,7 +33,7 @@ function ddosLoad(X){const {E,okBy,R2}=X;R2.ddos=[];R2.haul=[];R2.tgtF={};R2.bbF
   const recs=[],room={},W=wrOn();
   for(const a of live){const c=a.city,m={attack:a,tgt:a.tgt,g:a.gbps,bh:!!(a.bh||X.autoBh),ports:new Map(),up:0,fs:0,fsAt:[],fsFull:[],fsNone:[],deliv:0,pulled:0,cleaned:0,over:0,parts:[],tf:1,col:0,slowed:0,eng:0};
     recs.push(m);R2.ddos.push(m);if(!popUp(c)||!S.pops[c]){m.offline=true;continue;}
-    m.eng=m.bh?0:scrubEng(a);const pull=a.gbps*m.eng,sp=new Map();const T=X.spd&&X.spd[c];ddosSpread(a.gbps-pull,E,okBy,sp,T&&(e=>T[e.ci]<Infinity));
+    m.eng=m.bh?0:scrubEng(a);const pull=a.gbps*m.eng,sp=new Map();const T=X.spd&&X.spd[c];ddosSpread(a.gbps-pull,E,okBy,sp,T&&(e=>T[e.ci]<Infinity),cnCity(c)?NSH_CN:NSH);
     // Scrub Shift: nothing is filtered unless you wrote the rule; the fight's outcome sets what reaches each POP.
     if(W)wrSpread(a,m,sp,X);
     for(const [e,g] of sp){let left=g;

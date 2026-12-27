@@ -28,7 +28,8 @@ function handoff(x,t,n){const N=NET[n],T=NET[t];if(!N||N.type!=='cdn'||!N.pops||
     return h?{to:h[0],ms:h[1]*latTort(x,h[0])*HO_MS+latMetro(x,h[0])}:null;
   }
   if(!cnCity(x)&&hoHub(x))return null;
-  const L=hoNear(x,false),h=T&&T.pops&&L.find(h=>N.pops.includes(h[0])&&T.pops.includes(h[0]))||L.find(h=>N.pops.includes(h[0]));
+  const TI=NET[cnIntlArm(t)]||T;
+  const L=hoNear(x,false),h=TI&&TI.pops&&L.find(h=>N.pops.includes(h[0])&&TI.pops.includes(h[0]))||L.find(h=>N.pops.includes(h[0]));
   return h?{to:h[0],ms:h[1]*(cnCity(x)?1.32:1)*HO_MS+(cnCity(x)?0.85:0)}:null;}
 // For routing: per exit city and carrier, arrays over NET_IDS (one-way ms, the loss, the city index it is handed over in).
 // They hold one entry per network, so hoReset() drops them when the networks change (89-fedplay-nets.js).
@@ -39,5 +40,5 @@ function hoArrays(x,t){const k=x+'|'+t;let A=HO_CACHE.get(k);if(A)return A;
   for(let j=0;j<n;j++){const h=handoff(x,t,NET_IDS[j]);if(h){ms[j]=h.ms;loss[j]=hoLoss(2*h.ms);to[j]=CIDX[h.to];}}
   A={ms,loss,to};HO_CACHE.set(k,A);return A;}
 // Which networks are big content (by NET_IDS index): the ones whose transit ports fill up in the evening.
-const hoBig=()=>HO_BIGN||(HO_BIGN=Uint8Array.from(NET_IDS,n=>NET[n]&&NET[n].type==='cdn'&&(NET[n].share||0)>=HO_BIG?1:0));
+const hoBig=()=>HO_BIGN||(HO_BIGN=Uint8Array.from(NET_IDS,n=>NET[n]&&NET[n].type==='cdn'&&((NET[n].share||0)>=HO_BIG||(NET[n].cn&&(NSH_CN[n]||0)>=HO_BIG))?1:0));
 const txEve=n=>NET[n]&&NET[n].eve!==undefined?NET[n].eve:TX_EVE;

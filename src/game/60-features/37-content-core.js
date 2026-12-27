@@ -31,7 +31,7 @@ const cxHtml=(L,...a)=>L.map(f=>f(...a)).join('');
    networks that sell to homes there with their shares (W2 promises at least two). */
 let CC_I=null;
 function ccInfo(cc){if(!CC_I){CC_I=new Map();for(const C of CITIES){if(C.off)continue;let o=CC_I.get(C.cc);if(!o)CC_I.set(C.cc,o={cc:C.cc,P:0,main:C.id,mp:0,reg:C.reg,cn:!!C.cn,nets:[]});o.P+=C.P;if(C.P>o.mp){o.mp=C.P;o.main=C.id;o.reg=C.reg;}if(C.cn)o.cn=true;}
-    const L=locNets();for(let j=0;j<NETS.length;j++){const h=L[j];if(!h)continue;for(const k of h.cc){const o=CC_I.get(k);if(o)o.nets.push([j,NETS[j].share||0.001]);}}
+    const L=locNets();for(let j=0;j<NETS.length;j++){const h=L[j];if(!h)continue;for(const k of h.cc){const o=CC_I.get(k);if(!o||(k==='CN'&&!NETS[j].cn))continue;o.nets.push([j,k==='CN'?(NSH_CN[NETS[j].id]||NETS[j].share||0.001):(NETS[j].share||0.001)]);}}
     for(const o of CC_I.values()){const t=o.nets.reduce((a,x)=>a+x[1],0)||1;o.nets=o.nets.map(([j,w])=>[j,w/t]);}}
   return CC_I.get(cc)||null;}
 // The country's own name in the player's language (Intl, as the pie's landing rights do).

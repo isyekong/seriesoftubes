@@ -111,7 +111,7 @@ function* dayPost(d){
   // own IX members join (a Wholesale game's join and leave by their ledger instead: 49-own-exchange-market.js)
   if(!txOn())for(const c in S.myIx){const m=S.myIx[c];if(d>=m.next&&myIxDpiLive(c)&&m.members.length<myIxMaxMem(c)){
     const cands=myIxCands(c);
-    if(cands.length){const n=ixRiv(c)?rivIxPick(c,cands):(cands.sort((a,b)=>(a.pol==='open'?0:1)-(b.pol==='open'?0:1)||b.share-a.share),Math.random()<.6?cands[0]:pick(cands));m.members.push(n.id);ntc('peer',tr('day_tick.net_joined_ix_another_member_paying',{net:esc(netName(n)),ix:esc(m.name),fee:fmt$(MYIX_FEE)}),'good');sfx('coin');}
+    if(cands.length){const cn=cnCity(ixCity(c)),sh=x=>cn?(NSH_CN[x.id]||0):x.share,n=ixRiv(c)?rivIxPick(c,cands):(cands.sort((a,b)=>(a.pol==='open'?0:1)-(b.pol==='open'?0:1)||sh(b)-sh(a)),Math.random()<.6?cands[0]:pick(cands));m.members.push(n.id);ntc('peer',tr('day_tick.net_joined_ix_another_member_paying',{net:esc(netName(n)),ix:esc(m.name),fee:fmt$(MYIX_FEE)}),'good');sfx('coin');}
     // Players with a port on it draw networks in sooner (89-fedplay-ix.js).
     // A rival exchange draws them in more slowly (22-rival-ix.js).
     m.next=d+fedIxNext(c,Math.round((8+Math.floor(Math.random()*10))*(ixRiv(c)?rivIxSlow(c):1)));}}

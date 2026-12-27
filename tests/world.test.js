@@ -976,7 +976,7 @@ test('Mainland China IX license, 1.5x fabric cost, domestic-only members, 5-tier
   assert.equal(ev("myIxMaxMem('wuh')"), ev("MYIX_FAB[1].max"));
   // 6. Active DPI attenuates volumetric DDoS flood ingress by 35% on that Mainland IX
   const ddosUp = ev(`(()=>{
-    S.myIx.wuh.members=NETS.filter(n=>n.cn&&NSH[n.id]>0&&(n.pol==='open'||n.pol==='selective')).slice(0,3).map(n=>n.id);
+    S.myIx.wuh.members=NETS.filter(n=>n.cn&&NSH_CN[n.id]>0&&!isProvCbn(n)&&(n.pol==='open'||n.pol==='selective')).slice(0,3).map(n=>n.id);
     S.pops.wuh.bb=1;S.transit=[];S.pni=[];S.scrubs=[];
     S.ev.ddos={id:'atk1',city:'wuh',gbps:200,tgt:'bb:wuh',vec:'amp',start:S.day,until:S.day+2};
     compute();
@@ -1229,6 +1229,76 @@ test('CN wave carriers have independent sold-out stock, never all sell out toget
   assert.ok(cab, 'Shanghai-Tokyo has a subsea cable');
   ev(`S.day=200;S.inc.push({id:'cut1',type:'cut',ref:'cab:'+${JSON.stringify(cab)},until:212,msg:'cut',cost:0});`);
   assert.equal(ev(`CN_WAVE_ORDER.every(p=>!!soldOut('sha','tok',1,${JSON.stringify(cab)},p))`), true, 'cut subsea cable blocks every carrier on that cable');
+  assert.deepEqual(errors, []);
+});
+
+test('Mainland domestic transit exits via international ASNs, global China share sits in international ASNs, and provincial Broadnets route via CGB AS7641', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+
+  // 1. Domestic Mainland transit carriers sit behind their international arm ASNs and exit abroad via them
+  assert.deepEqual(JSON.parse(ev("JSON.stringify([NET.ctc.up, NET.cun.up, NET.cmb.up, NET.cnt.up])")), [
+    ['ctg', 'cn2'], ['cug', 'cui'], ['cmi', 'cm2'], ['ctcp', 'ctc', 'cun'],
+  ]);
+  ev("ACT.pickStart({city:'pek'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=13;");
+  for (const [domId, domAsn, intlId, intlAsn] of [
+    ['ctc', 4134, 'ctg', 23764],
+    ['cun', 4837, 'cug', 10099],
+    ['cmb', 9808, 'cmi', 58453],
+    ['cnt', 17622, 'ctcp', 9931],
+  ]) {
+    ev(`S.transit=[];ACT.buyTransit({city:'pek',net:'${domId}',tier:1});compute();`);
+    const tr = JSON.parse(ev("JSON.stringify(traceroute('pek',{net:'akm'},'normal'))"));
+    assert.deepEqual(tr.asPath, [ev('S.asn'), domAsn, intlAsn, 20940], `${domId} exits abroad via ${intlId} (${intlAsn})`);
+    assert.match(tr.text, new RegExp(`igw\\.(pek|sha|gzh|qdo|kmg|nng|hak)\\.${ev(`slug(NET.${domId}.name)`)}\\.net`), `${domId} hits domestic IGW first`);
+    assert.match(tr.text, new RegExp(`ae-2\\.core\\.[a-z]{3}\\.${ev(`slug(NET.${intlId}.name)`)}\\.net`), `${intlId} carries the overseas leg`);
+    assert.doesNotMatch(tr.text, new RegExp(`ae-2\\.core\\.(hkg|tok|sin|icn|fra|lon|lax)\\.${ev(`slug(NET.${domId}.name)`)}\\.net`), `domestic ${domId} never appears overseas`);
+    // Tracing to the carrier's own international arm does not duplicate its ASN
+    const trArm = JSON.parse(ev(`JSON.stringify(traceroute('pek',{net:'${intlId}'},'normal'))`));
+    assert.deepEqual(trArm.asPath, [ev('S.asn'), domAsn, intlAsn], `${domId} -> ${intlId} has clean 3-AS path`);
+  }
+  // Handoff for foreign CDN over domestic CN transit resolves via the carrier's international arm POPs
+  assert.ok(ev("NET.cmi.pops.includes(handoff('cgo','cmb','akm').to)"), 'cmb foreign CDN handoff uses CMI overseas hub');
+
+  // 2. Global China traffic sits in international ASNs; domestic-only CN ASNs have zero overseas POPs and share=0; Mainland domestic ratio unchanged
+  const badDomPop = JSON.parse(ev("JSON.stringify(NETS.filter(n=>n.cn&&!n.cnIntl&&!n.pops.every(cnCity)).map(n=>n.id))"));
+  assert.deepEqual(badDomPop, [], 'no domestic-only CN ASN has any overseas POP');
+  assert.equal(ev("NET.csn.pops.includes('hkg') || (NET.csn.ix||[]).includes('hkg')"), false, 'CSTNET is strictly domestic Mainland');
+  const badDomShare = JSON.parse(ev("JSON.stringify(NETS.filter(n=>n.cn&&!n.cnIntl&&(n.share!==0||NSH[n.id]!==0||!(NSH_CN[n.id]>0))).map(n=>n.id))"));
+  assert.deepEqual(badDomShare, [], 'every domestic-only CN ASN has NSH===0 and positive NSH_CN');
+  const intlCnShare = ev("['ctg','cn2','cug','cui','cmi','cm2','ctcp'].reduce((a,id)=>a+NSH[id],0)");
+  assert.ok(intlCnShare > 0.06, `Chinese international ASNs carry China global share (${(intlCnShare * 100).toFixed(2)}%)`);
+  assert.ok(ev("CN_DOM_SH >= 0.94 && CN_DOM_SH <= 0.96"), 'Mainland domestic interconnect split stays ~95/5');
+  // Overseas POP (HKG) sends zero traffic to domestic-only CN ASNs and routes China traffic to international ASNs
+  ev("S.pops={hkg:{day:0,bb:{d:1000},boost:0,down:0,routers:1,rgen:3,gen:false}};S.transit=[{id:'t1',city:'hkg',net:'ntt',tier:2,n:1,site:'a',pref:'normal',hist:[]}];S.ixp={};S.peers={};S.pni=[];compute();");
+  assert.equal(ev("(R.demTo.ctc||0) + (R.demTo.cun||0) + (R.demTo.cmb||0) + (R.demTo.tcs||0) + (R.demTo.dyc||0) + (R.demTo.hnb||0)"), 0, 'overseas POP sends zero demand to domestic-only CN ASNs');
+  assert.ok(ev("(R.demTo.ctg||0) > 10 && (R.demTo.cmi||0) > 10 && (R.demTo.cug||0) > 5"), 'overseas POP sends China demand to CTG/CMI/CUG');
+
+  // 3. Provincial Broadnets route exclusively through China Broadnet backbone (cgb AS7641), never directly on public or self-run IXs
+  const provCbnIds = JSON.parse(ev("JSON.stringify(['geh','ocn','tpw','wsu','gdcn','jsc','cqb',...NETS.filter(n=>n.asn>=141101&&n.asn<=141125).map(n=>n.id)])"));
+  assert.equal(provCbnIds.length, 32, 'all 32 provincial/municipal Broadnet operators checked');
+  assert.equal(ev(`${JSON.stringify(provCbnIds)}.every(id=>NET[id].up.length===1&&NET[id].up[0]==='cgb'&&NET[id].ix.length===0)`), true, 'every provincial Broadnet has sole upstream cgb and empty ix');
+  assert.equal(ev(`CITIES.filter(c=>c.ix).some(c=>ixMembers(c.id).some(id=>${JSON.stringify(provCbnIds)}.includes(id)))`), false, 'zero provincial Broadnets sit directly on any public IX');
+  assert.equal(ev("['pek','sha','gzh','szx','hgh','ctu','cgo','zhy'].every(c=>ixMember(c,'cgb'))"), true, 'China Broadnet backbone (cgb AS7641) sits on all Mainland public IXs');
+  assert.deepEqual(JSON.parse(ev("JSON.stringify(NET.cgb.up)")), ['cmb', 'ctc', 'cun']);
+  assert.equal(ev(`${JSON.stringify(provCbnIds)}.every(id=>CONE_S.cgb.has(id))`), true, 'CGB cone covers all 32 provincial Broadnets');
+
+  // Self-run Mainland IX admits cgb backbone, never individual provincial Broadnets
+  ev("S.pops={pek:{day:0,bb:{d:500},boost:0,down:0,routers:1,rgen:3,gen:false},wuh:{day:0,bb:null,boost:0,down:0,routers:1,rgen:3,gen:false}};S.cnLic={state:'ok',native:true,ready:0};S.cnIxLic={state:'ok',ready:0};S.transit=[];S.ixp={};S.peers={};S.pni=[];ACT.foundIx({city:'wuh'});ACT.myIxDpi({city:'wuh'});");
+  assert.equal(ev("myIxCands('wuh').some(n=>n.id==='cgb')"), true, 'self-run Wuhan IX can admit China Broadnet backbone');
+  assert.equal(ev(`myIxCands('wuh').some(n=>${JSON.stringify(provCbnIds)}.includes(n.id))`), false, 'self-run Wuhan IX never admits provincial Broadnets directly');
+
+  // Traceroute via upstream transit (cmb -> cgb -> hnb)
+  ev("ACT.buyTransit({city:'pek',net:'cmb',tier:2});compute();");
+  const trUp = JSON.parse(ev("JSON.stringify(traceroute('pek',{net:'hnb'},'normal'))"));
+  assert.deepEqual(trUp.asPath, [ev('S.asn'), 9808, 7641, 141112], 'upstream transit reaches Henan Broadnet via China Mobile -> China Broadnet AS7641 -> Henan Broadnet');
+
+  // Traceroute via IX peering with CGB (IX -> cgb -> hnb) and verify domestic traffic offloaded onto IX
+  ev("ACT.buyIx({city:'pek',tier:2});S.peers['cgb@pek']=true;compute();");
+  const trIx = JSON.parse(ev("JSON.stringify(traceroute('pek',{net:'hnb'},'normal'))"));
+  assert.deepEqual(trIx.asPath, [ev('S.asn'), 7641, 141112], 'IX peering reaches Henan Broadnet via BJ-BIX -> China Broadnet AS7641 -> Henan Broadnet');
+  assert.ok(ev("(R.netEg.hnb||{}).ix > 0 && !((R.netEg.hnb||{}).t > 0)"), 'peering with CGB at IX offloads provincial Broadnet traffic off transit');
+  assert.equal(ev("R.cone.hnb"), 'cgb', 'R.cone attributes provincial Broadnet to cgb');
   assert.deepEqual(errors, []);
 });
 })();

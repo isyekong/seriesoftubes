@@ -4,36 +4,36 @@
 const CN_REG_ZH={},CN_REG_ALIAS={},CN_REG_W={};
 {
  const cnIxOf=ps=>ps.filter(c=>CITY[c]&&CITY[c].ix);
- // [id, name, zh, asn, pops, up, col, alias]
+ // [id, name, zh, asn, pops, col, alias] — all provincial Broadnets route upstream via China Broadnet backbone (cgb AS7641), never direct IX.
  const PROV_CBN=[
-  ['tjb','Tianjin Broadnet','天津广电网络',141101,['tsn'],['cgb','cun','cmb'],'#C62828','天津广电 天津有线'],
-  ['heb','Hebei Broadnet','河北广电网络',141102,['sjw','zjk'],['cgb','cun','cmb'],'#D84315','河北广电 河北有线'],
-  ['sxb','Shanxi Broadnet','山西广电网络',141103,['tyn'],['cgb','cun','cmb'],'#AD1457','山西广电 山西有线'],
-  ['nmb','Inner Mongolia Broadnet','内蒙古广电网络',141104,['het'],['cgb','cun','cmb'],'#2E7D32','内蒙古广电 蒙广电'],
-  ['lnb','Liaoning North Broadnet','辽宁北方广电',141105,['she'],['cgb','cun','cmb'],'#1565C0','辽宁广电 北方广电'],
-  ['jlb','Jilin Jishi Media','吉林吉视传媒',141106,['cgq'],['cgb','cun','cmb'],'#283593','吉林广电 吉视传媒'],
-  ['hlb','Heilongjiang Longjiang Broadnet','黑龙江龙江网络',141107,['hrb'],['cgb','cun','cmb'],'#0277BD','黑龙江广电 龙江网络'],
-  ['ahb','Anhui Broadnet','安徽广电网络',141108,['hfe'],['cgb','ctc','cmb'],'#00695C','安徽广电 安广网络'],
-  ['fjb','Fujian Broadnet','福建广电网络',141109,['foc','xmn'],['cgb','ctc','cmb'],'#00838F','福建广电 福建有线'],
-  ['jxb','Jiangxi Broadnet','江西广电网络',141110,['khn'],['cgb','ctc','cmb'],'#558B2F','江西广电 江西有线'],
-  ['sdb','Shandong Broadnet','山东广电网络',141111,['jin','qdo'],['cgb','cun','ctc'],'#EF6C00','山东广电 享TV'],
-  ['hnb','Henan Broadnet','河南广电网络',141112,['cgo'],['cgb','cun','ctc'],'#F9A825','河南广电 河南有线'],
-  ['hbb','Hubei Broadnet','湖北广电网络',141113,['wuh'],['cgb','ctc','cmb'],'#6A1B9A','湖北广电 楚天视讯'],
-  ['hunb','Hunan Broadnet','湖南广电网络',141114,['csx'],['cgb','ctc','cmb'],'#E53935','湖南广电 电广传媒'],
-  ['gxb','Guangxi Broadnet','广西广电网络',141115,['nng'],['cgb','ctc','cmb'],'#00897B','广西广电 广西有线'],
-  ['hib','Hainan Broadnet','海南广电网络',141116,['hak'],['cgb','ctc','cmb'],'#039BE5','海南广电 海南有线'],
-  ['scb','Sichuan Broadnet','四川广电网络',141117,['ctu'],['cgb','ctc','cmb'],'#D81B60','四川广电 四川有线'],
-  ['gzb','Guizhou Broadnet (GZN)','贵州广电网络',141118,['kwe','gya'],['cgb','ctc','cmb'],'#43A047','贵州广电 贵广网络'],
-  ['ynb','Yunnan Broadnet','云南广电网络',141119,['kmg'],['cgb','ctc','cmb'],'#7CB342','云南广电 云广网络'],
-  ['xzb','Tibet Broadnet','西藏广电网络',141120,['lxa'],['cgb','ctc','cmb'],'#8E24AA','西藏广电 西藏有线'],
-  ['snxb','Shaanxi Broadnet','陕西广电网络',141121,['xiy'],['cgb','ctc','cun'],'#B71C1C','陕西广电 广电网络'],
-  ['gsb','Gansu Broadnet','甘肃广电网络',141122,['lhw'],['cgb','ctc','cmb'],'#5D4037','甘肃广电 甘肃有线'],
-  ['qhb','Qinghai Broadnet','青海广电网络',141123,['xnn'],['cgb','ctc','cmb'],'#0097A7','青海广电 青海有线'],
-  ['nxb','Ningxia Broadnet','宁夏广电网络',141124,['inc','zhy'],['cgb','ctc','cmb'],'#3949AB','宁夏广电 宁夏有线'],
-  ['xjb','Xinjiang Broadnet','新疆广电网络',141125,['urc'],['cgb','ctc','cmb'],'#F4511E','新疆广电 天山云'],
+  ['tjb','Tianjin Broadnet','天津广电网络',141101,['tsn'],'#C62828','天津广电 天津有线'],
+  ['heb','Hebei Broadnet','河北广电网络',141102,['sjw','zjk'],'#D84315','河北广电 河北有线'],
+  ['sxb','Shanxi Broadnet','山西广电网络',141103,['tyn'],'#AD1457','山西广电 山西有线'],
+  ['nmb','Inner Mongolia Broadnet','内蒙古广电网络',141104,['het'],'#2E7D32','内蒙古广电 蒙广电'],
+  ['lnb','Liaoning North Broadnet','辽宁北方广电',141105,['she'],'#1565C0','辽宁广电 北方广电'],
+  ['jlb','Jilin Jishi Media','吉林吉视传媒',141106,['cgq'],'#283593','吉林广电 吉视传媒'],
+  ['hlb','Heilongjiang Longjiang Broadnet','黑龙江龙江网络',141107,['hrb'],'#0277BD','黑龙江广电 龙江网络'],
+  ['ahb','Anhui Broadnet','安徽广电网络',141108,['hfe'],'#00695C','安徽广电 安广网络'],
+  ['fjb','Fujian Broadnet','福建广电网络',141109,['foc','xmn'],'#00838F','福建广电 福建有线'],
+  ['jxb','Jiangxi Broadnet','江西广电网络',141110,['khn'],'#558B2F','江西广电 江西有线'],
+  ['sdb','Shandong Broadnet','山东广电网络',141111,['jin','qdo'],'#EF6C00','山东广电 享TV'],
+  ['hnb','Henan Broadnet','河南广电网络',141112,['cgo'],'#F9A825','河南广电 河南有线'],
+  ['hbb','Hubei Broadnet','湖北广电网络',141113,['wuh'],'#6A1B9A','湖北广电 楚天视讯'],
+  ['hunb','Hunan Broadnet','湖南广电网络',141114,['csx'],'#E53935','湖南广电 电广传媒'],
+  ['gxb','Guangxi Broadnet','广西广电网络',141115,['nng'],'#00897B','广西广电 广西有线'],
+  ['hib','Hainan Broadnet','海南广电网络',141116,['hak'],'#039BE5','海南广电 海南有线'],
+  ['scb','Sichuan Broadnet','四川广电网络',141117,['ctu'],'#D81B60','四川广电 四川有线'],
+  ['gzb','Guizhou Broadnet (GZN)','贵州广电网络',141118,['kwe','gya'],'#43A047','贵州广电 贵广网络'],
+  ['ynb','Yunnan Broadnet','云南广电网络',141119,['kmg'],'#7CB342','云南广电 云广网络'],
+  ['xzb','Tibet Broadnet','西藏广电网络',141120,['lxa'],'#8E24AA','西藏广电 西藏有线'],
+  ['snxb','Shaanxi Broadnet','陕西广电网络',141121,['xiy'],'#B71C1C','陕西广电 广电网络'],
+  ['gsb','Gansu Broadnet','甘肃广电网络',141122,['lhw'],'#5D4037','甘肃广电 甘肃有线'],
+  ['qhb','Qinghai Broadnet','青海广电网络',141123,['xnn'],'#0097A7','青海广电 青海有线'],
+  ['nxb','Ningxia Broadnet','宁夏广电网络',141124,['inc','zhy'],'#3949AB','宁夏广电 宁夏有线'],
+  ['xjb','Xinjiang Broadnet','新疆广电网络',141125,['urc'],'#F4511E','新疆广电 天山云'],
  ];
- for(const [id,name,zh,asn,pops,up,col,alias] of PROV_CBN){
-  NETS.push({id,name,asn,type:'eye',cc:'CN',cn:true,pol:'open',up,share:.00004,col,pops,ix:cnIxOf(pops),blurb:tr('networks.cn_prov_cbn')});
+ for(const [id,name,zh,asn,pops,col,alias] of PROV_CBN){
+  NETS.push({id,name,asn,type:'eye',cc:'CN',cn:true,pol:'open',up:['cgb'],share:0,col,pops,ix:[],blurb:tr('networks.cn_prov_cbn')});
   CN_REG_ZH[id]=zh;CN_REG_ALIAS[id]=alias;CN_REG_W[id]=.0016;
  }
  // 2-4 small regional IDCs per Mainland China province (73 total across all 31 provincial units).
@@ -146,7 +146,7 @@ const CN_REG_ZH={},CN_REG_ALIAS={},CN_REG_W={};
  ];
  PROV_IDCS.forEach(([id,name,zh,pops,up,alias],i)=>{
   const h=hstr(id);
-  NETS.push({id,name,asn:141201+i,type:'cdn',cn:true,pol:'open',up,share:.00002,col:`hsl(${h%360} 52% 45%)`,pops,ix:cnIxOf(pops),blurb:tr('networks.cn_prov_idc')});
+  NETS.push({id,name,asn:141201+i,type:'cdn',cn:true,pol:'open',up,share:0,col:`hsl(${h%360} 52% 45%)`,pops,ix:cnIxOf(pops),blurb:tr('networks.cn_prov_idc')});
   CN_REG_ZH[id]=zh;CN_REG_ALIAS[id]=alias;CN_REG_W[id]=.00045;
  });
 }

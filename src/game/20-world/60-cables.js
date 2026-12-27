@@ -317,7 +317,8 @@ function gfwLoss(prem,strict,netId){
   return strict?0.30:0.10;
 }
 // A domestic handoff to a carrier can still cross the wall upstream. A foreign-to-foreign tunnel does not.
-const gfwCrosses=(cf,ce,cn,transit,border=false)=>cf!==ce||((cf||ce)&&border)||(cf?!cn:cn&&transit);
+// Overseas transit into Chinese international gateway ASNs (cnGw) also crosses into China across the GFW.
+const gfwCrosses=(cf,ce,cn,transit,border=false,cnGw=false)=>cf!==ce||((cf||ce)&&border)||(cf?!cn:(cn||cnGw)&&transit);
 const BIGC=['man','edi','bcn','mil','rom','lis','ath','atn','den','phx','bos','hou','ruh','jed','doh','kyv','mel','bne','osa','kul','bkk','sgn','khi','dac','waw','prg','vie','bud','buh','ist','rio','bue','scl','bog','lim','del','maa','blr','hyd','tpe','cpt','auh','ber','zrh','nbo','cai','jkt','mnl','per','akl','dub','lax','tor','mex','dxb','cph','icn','sjc','dal','chi','ash','nyc','mia','sao','lon','ams','fra','par','mrs','mad','sto','bom','sin','hkg','tok','syd','jnb','lag','lys'];
 const MIDC=['man','bcn','mil','lis','atn','den','phx','bos','hou','mel','osa','kul','bkk','waw','vie','ist','rio','bue','scl','bog','del','maa','blr','tpe','auh','ber','zrh','jkt','mnl','dub','lax','tor','dxb','icn','sjc','ash','nyc','chi','dal','mia','lon','ams','fra','par','mad','sin','hkg','tok','syd','bom','sao','lys'];
 

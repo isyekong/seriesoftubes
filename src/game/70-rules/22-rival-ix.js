@@ -23,8 +23,8 @@ const rivIxName=c=>RIVIX_NAMES[hstr(c)%RIVIX_NAMES.length]+' '+CITY[c].name;
 // Days between joins: the founded exchange's, stretched for a rival.
 const rivIxSlow=x=>isDk(ixCity(x))?RIVIX_SLOW_DK:RIVIX_SLOW;
 // Who joins a rival next: networks on no exchange in the city first, then open before the rest, then small before big.
-function rivIxPick(x,cands){const c=ixCity(x),on=new Set();for(const y of ixStatic(c))for(const id of ixMembers(y))on.add(id);
-  cands.sort((a,b)=>(on.has(a.id)?1:0)-(on.has(b.id)?1:0)||(a.pol==='open'?0:1)-(b.pol==='open'?0:1)||a.share-b.share);
+function rivIxPick(x,cands){const c=ixCity(x),cn=cnCity(c),sh=n=>cn?(NSH_CN[n.id]||0):n.share,on=new Set();for(const y of ixStatic(c))for(const id of ixMembers(y))on.add(id);
+  cands.sort((a,b)=>(on.has(a.id)?1:0)-(on.has(b.id)?1:0)||(a.pol==='open'?0:1)-(b.pol==='open'?0:1)||sh(a)-sh(b));
   return Math.random()<.6?cands[0]:pick(cands);}
 // The tag an exchange gets where a city has several: yours, a challenger, or the incumbent.
 const ixRole=x=>S.myIx[x]&&ixRiv(x)?tr('common.your_exchange'):XIXM[x]?tr('common.challenger'):tr('common.incumbent');
