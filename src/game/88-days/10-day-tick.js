@@ -64,7 +64,7 @@ function* dayPreRun(){
   yield DAY_REST;
   // eyeball growth / churn uses last computed service
   for(const c in S.pops){const p=S.pops[c];if(!p.bb)continue;const sf=sfOf(R,c)*((R.bbF&&R.bbF[c])??1)*rvBbSf(c),P=eyeP(c)*rvBbCap(c)*repCap(c);// Rival ISPs share the city (38-rival-isps.js), and reputation caps it (38-reputation.js)
-    if(sf>=0.9){const g=(CITY[c].be&&!(p.boost>d)?0.35:1)*0.025*(scnRule('boom')?1.5:1)*(p.boost>d?2:1)*sf*(0.7+0.6*(R.peerShare||0))*(CITY[c].cn?1.3:regCont(CITY[c].reg)==='AS'?1.6:1);p.bb.d+=g*p.bb.d*(1-p.bb.d/P);}
+    if(sf>=0.9){const g=(CITY[c].be&&!(p.boost>d)?0.35:1)*0.025*(scnRule('boom')?1.5:1)*(p.boost>d?2:1)*sf*(0.7+0.6*(R.peerShare||0))*(CITY[c].cn?1.3:regCont(CITY[c].reg)==='AS'?1.6:1)*qoeGrowthMul(c);p.bb.d+=g*p.bb.d*(1-p.bb.d/P);}
     else p.bb.d=Math.max(Math.min(3,P),p.bb.d*(1-(0.9-sf)*0.04*repSour())-repOver(p.bb.d,P));
     repDay(c,sf);}
   return d;}
@@ -76,7 +76,7 @@ function* dayPost(d){
   t1Day(d);// Wholesale: Tier 1 held, a day at a time (49-transit-policy.js)
   S.cash+=(R.revMo-R.costMo)/monLen(d);
   S.stats.peak=Math.max(S.stats.peak,R.served);volDay();
-  S.hist=S.hist||[];S.hist.push({d,dem:+R.demand.toFixed(2),srv:+R.served.toFixed(2),c:+(R.egT.c||0).toFixed(2),p:+(R.egT.p||0).toFixed(2),ix:+(R.egT.ix||0).toFixed(2),t:+(R.egT.t||0).toFixed(2),l2:+(R.egT.l2||0).toFixed(2),rev:Math.round(R.revMo),cost:Math.round(R.costMo),cash:Math.round(S.cash),inc:S.inc.length});if(S.hist.length>180)S.hist.shift();
+  S.hist=S.hist||[];S.hist.push({d,dem:+R.demand.toFixed(2),srv:+R.served.toFixed(2),c:+(R.egT.c||0).toFixed(2),p:+(R.egT.p||0).toFixed(2),ix:+(R.egT.ix||0).toFixed(2),t:+(R.egT.t||0).toFixed(2),l2:+(R.egT.l2||0).toFixed(2),rev:Math.round(R.revMo),cost:Math.round(R.costMo),cash:Math.round(S.cash),inc:S.inc.length,qoe:R.qoe?R.qoe.score:100});if(S.hist.length>730)S.hist.shift();
   {const top=custLevel();if(top>(S.lvl||1)){for(let lv=(S.lvl||1)+1;lv<=top;lv++){track('level_'+lv);ntc('goal',lvToast(lv),'goal');}S.lvl=top;sfx('coin');}}
   for(const l of S.links){if(l.kind!=='df')continue;
     if(l.ready===d){delete l.lay;ntc('build',`<b>${l.own?tr('day_tick.your_fiber_is_finished_a_b',{a:cityName(l.a),b:cityName(l.b)}):tr('day_tick.dark_fiber_handed_over_a_b',{a:cityName(l.a),b:cityName(l.b)})}</b><br>${(l.ch||[]).length?tr('day_tick.channels_are_lighting_up_now'):tr('day_tick.it_is_dark_add_optics_to')}`,'goal',[{l:tr('common.open'),act:'selLink',args:{id:l.id}}]);sfx('coin');}
@@ -88,7 +88,7 @@ function* dayPost(d){
       ntc('cust',tr('day_tick.sla_breach_name_the_attack_on',{name:esc(bizName(b)),city:cityName(a.city),pen:fmt$(SLA_PEN)}),'bad');sfx('err');}}
   // businesses mood
   const ids=linkIds(),rOk=reachSolo()>0.99,frr=(coreFrr()&&S.links.some(l=>l.cut)?.5:1)*(rule('moods')==='patient'?.5:1);const bhT=new Set(ddosAll().filter(a=>a.bh).map(a=>a.tgt));let nb=0;TERR={S,gen:RW.gen,m:null};NCAT='cust';try{for(const b of S.biz.slice()){if(++nb%256===0)yield DAY_REST;if(eventTick(b,d)||capPendTick(b,d))continue;b.pm=b.mood;if(bhT.has(b.id))continue;const sf=bizSf(b,ids),reachOk=BIZ_T[b.type].l2||BIZ_T[b.type].fiber||rOk||scnRule('local'),scrubOk=b.type!=='scrub'||(hasScrub()&&!scrubFar(b.city)),divOk=reqOk(b),lcX=lcBreach(b,d);
-    if(sf>=0.95&&reachOk&&scrubOk&&divOk)b.mood=Math.min(100,b.mood+2);
+    if(sf>=0.95&&reachOk&&scrubOk&&divOk)b.mood=clamp(b.mood+2+qoeMoodDelta(b.city),0,100);
     else if(S.day-(b.since||0)<15){}
     else{const dm=frr*(Math.max(0,0.95-sf)*45+(!reachOk?3:0)+(!scrubOk?4:0)+(!divOk?3:0)+lcX);b.mood-=BIZ_T[b.type].orbit?Math.min(dm,PIE_PATIENCE):dm;
       // An orbit customer served in full but promised more (the shark's full sky) grumbles, and never cancels over it.

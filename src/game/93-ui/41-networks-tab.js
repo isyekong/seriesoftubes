@@ -43,9 +43,25 @@ function txSees(n){if(!txOn()||!R||n.fed)return '';const id=n.id,P=txPers(id),md
     else if(txKind(n)){const w=L.payB*(1-Math.max(0,thrIn(id)));h+=`<br>${L.mine!=null?tr('net_ledger.would_buy_quote',{price:txFmt(w),mine:txFmt(L.mine)}):tr('net_ledger.would_buy',{price:txFmt(w)})}${L.fit?'':`<br>${tr('net_ledger.no_room',{city:cityName(L.c),bw:fmtG(L.buy)})}`}`;}}
   return `<p class="meta">🧭 <b>${tr('net_ledger.how_they_see_you')}</b><br>${h}</p>`;}
 const txNetB=b=>b.type==='tcust'&&NET[b.net]?btn(tr('common.network_6974'),'netFocus',{id:b.net},'ghost sm'):'';
+// Multi-tier upstream & downstream customer cone summary (1-hop direct + 2+ hop downstream-of-downstream).
+function coneInfoHtml(n){
+  if(!n||n.fed)return '';
+  const parts=[];
+  const ups=(n.up||[]).filter(u=>NET[u]);
+  if(ups.length){
+    const chain=ANC[n.id]&&ANC[n.id].length>ups.length?ups.map(u=>esc(netName(u))).join(', ')+' → '+ANC[n.id].filter(u=>!ups.includes(u)).slice(0,3).map(u=>esc(netName(u))).join(', '):ups.map(u=>esc(netName(u))).join(', ');
+    parts.push(tr('networks_extra.upstream_chain',{chain}));
+  }
+  const dir=(CONE_DIR[n.id]||[]).length,ind=(CONE_IND[n.id]||[]).length,dep=CONE_DEPTH[n.id]||0;
+  if(dir+ind>0){
+    const cSh=CONE[n.id].reduce((a,id)=>a+netShare(id),0);
+    parts.push(ind>0?tr('networks_extra.cone_multi',{tot:dir+ind,dir,ind,dep,p:(cSh*100).toFixed(1)}):tr('networks_extra.cone_direct',{dir,p:(cSh*100).toFixed(1)}));
+  }
+  return parts.length?`<div class="meta">${parts.join('<br>')}</div>`:'';
+}
 // Everything about one network below its header: what the old, long rows always showed.
 function netMore(n,where,foc,out){const far=foc||out,cu=!!txCust(n.id);// a customer: no peering advice, it buys from you
-  return `<div class="netd">${txSince(n.id)}${txSees(n)}${txDepB(n)}${txAskNet(n)}${n.price?`<div class="meta">${tr('hud_and_panels.transit_price_gbps',{price:(txMul()*n.price*S.priceMul).toFixed(2)})}</div>`:''}<div class="meta">${esc(n.blurb)}</div>${netWhere(n,where)}${!R.nt[n.id]?`<p class="why">${esc(offTransitHint(n.id))}</p>`:''}${!cu&&coneVia(n.id)&&(R.cone[n.id]||!R.nt[n.id])?`<p class="meta">${R.cone[n.id]?tr('hud_and_panels.reached_through_the_customer_cone_of',{net:esc(netName(NET[R.cone[n.id]]||coneVia(n.id)))}):tr('hud_and_panels.buys_transit_from_net_peer_with',{net:esc(netName(coneVia(n.id)))})}</p>`:''}${cu?'':meetLine(n,foc?24:4)}</div>`;}
+  return `<div class="netd">${txSince(n.id)}${txSees(n)}${txDepB(n)}${txAskNet(n)}${n.price?`<div class="meta">${tr('hud_and_panels.transit_price_gbps',{price:(txMul()*n.price*S.priceMul).toFixed(2)})}</div>`:''}<div class="meta">${esc(n.blurb)}</div>${coneInfoHtml(n)}${netRegPolSummary(n)}${netWhere(n,where)}${!R.nt[n.id]?`<p class="why">${esc(offTransitHint(n.id))}</p>`:''}${!cu&&coneVia(n.id)&&(R.cone[n.id]||!R.nt[n.id])?`<p class="meta">${R.cone[n.id]?tr('hud_and_panels.reached_through_the_customer_cone_of',{net:esc(netName(NET[R.cone[n.id]]||coneVia(n.id)))}):tr('hud_and_panels.buys_transit_from_net_peer_with',{net:esc(netName(coneVia(n.id)))})}</p>`:''}${cu?'':meetLine(n,foc?24:4)}</div>`;}
 // A network's share of the traffic. A cloud (#486) sends its users' traffic to their home ISPs only, not along the
 // internet's usual mix (NSH): there the share is what it actually sends (R.demTo), so Goggle shows 0%, not 6%.
 let NSH_R=null,NSH_T=0;

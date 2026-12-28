@@ -850,4 +850,53 @@ test('a chart is drawn at the size of its window, and as before where the window
   assert.equal(size('nwMoney', 400, 230, 30), '520x220');
   assert.deepEqual(h.errors, []);
 });
+
+test('standalone NOC window: traffic period selector, Carrier/IX Interconnect board, and Map Big Screen with borders and POP drawer', (t) => {
+  const h = win(t);
+  // Seed 420 days of history to verify 7d / 30d / 90d / 180d / 1y / All switching and data-n alignment
+  h.ev(`S.hist=Array.from({length:420},(_,i)=>({d:i+1,dem:120+i*0.5,srv:115+i*0.5,c:20,p:30,ix:35,t:30+i*0.5,l2:0,rev:50000,cost:30000,cash:1e6,inc:0,qoe:86}));
+    ACT.buildPop({city:'tok'});S.transit.push({id:'t_tok',city:'tok',net:'cog',tier:1,n:1,site:'a',pref:'normal',hist:[]});S.pops.tok.bb={d:250};compute();nocRender();`);
+  assert.equal(h.ev("document.querySelector('#nwTraffic svg').dataset.n"), '90', 'default traffic period is 90d');
+  h.ev(`document.querySelector('[data-nc="span:365"]').click()`);
+  assert.equal(h.ev('NOCW.span'), 365);
+  assert.equal(h.ev("document.querySelector('#nwTraffic svg').dataset.n"), '365', '1y period shows 365 days');
+  h.ev(`document.querySelector('[data-nc="span:0"]').click()`);
+  assert.equal(h.ev("document.querySelector('#nwTraffic svg').dataset.n"), '420', 'All period shows full >180d history');
+  h.ev(`document.querySelector('[data-nc="span:7"]').click()`);
+  assert.equal(h.ev("document.querySelector('#nwTraffic svg').dataset.n"), '7', '7d period slices to 7 days');
+
+  // Wallboard Ports window toggles cleanly to mini Interconnect view
+  h.ev(`document.querySelector('[data-nc="ptab:ic"]').click()`);
+  assert.equal(h.ev('NOCW.portTab'), 'ic');
+  assert.match(h.ev("$('nwPorts').textContent"), /IX|PNI|BGP/);
+
+  // Full Interconnect board (#nocIc) shows Transit carriers (with regional grade), IXs, PNIs, Top ASNs, and active carrier warnings
+  h.ev(`document.querySelector('#nocBar [data-nc="ic"]').click()`);
+  assert.equal(h.ev('NOCW.view'), 'ic');
+  assert.equal(h.ev("$('nocIc').hidden"), false);
+  assert.equal(h.ev("$('nocWall').hidden"), true);
+  assert.match(h.ev("$('nocIc').textContent"), /Cogent/);
+  assert.match(h.ev("$('nocIc').textContent"), /BGP/);
+
+  // Full-viewport Map Big Screen (#nocBigMap) shows country borders, region focus presets, layer toggles, zoom, and POP QoE inspector
+  h.ev(`document.querySelector('#nocBar [data-nc="map"]').click()`);
+  assert.equal(h.ev('NOCW.view'), 'map');
+  assert.equal(h.ev("$('nocBigMap').hidden"), false);
+  assert.equal(h.ev("$('nocIc').hidden"), true);
+  assert.ok(h.ev("!!document.querySelector('#nocBigMap .nw-bdr')"), 'Map Big Screen draws country borders');
+  assert.ok(h.ev("!!document.querySelector('#nocBigMap .nw-bdr-sar')"), 'Map Big Screen draws dashed SAR/regional dividers');
+  const wGlobal = h.ev('NOCW.bm.box[2]');
+  h.ev(`document.querySelector('[data-nc="bmReg:cn"]').click()`);
+  assert.ok(h.ev('NOCW.bm.box[2]') < wGlobal * 0.6, 'China quick-focus zooms viewBox onto China');
+  h.ev(`document.querySelector('[data-nc="bmLayer:borders"]').click()`);
+  assert.equal(h.ev("!!document.querySelector('#nocBigMap .nw-bdr')"), false, 'Borders layer toggle hides country borders');
+  h.ev(`document.querySelector('[data-nc="bmPop:tok"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  assert.equal(h.ev('NOCW.bm.pop'), 'tok');
+  assert.match(h.ev("document.querySelector('#nocBigMap .bm-insp').textContent"), /Tokyo|东京/);
+  assert.match(h.ev("document.querySelector('#nocBigMap .bm-insp').textContent"), /QoE|100/);
+  // Every [data-act] button across all views stays whitelisted in NOC_LOCAL / NOC_GO
+  const badActs = JSON.parse(h.ev("JSON.stringify([...new Set([...document.querySelectorAll('#nocBoard [data-act]')].map(e=>e.dataset.act))].filter(x=>!NOC_LOCAL.includes(x)&&!NOC_GO.includes(x)))"));
+  assert.deepEqual(badActs, []);
+  assert.deepEqual(h.errors, []);
+});
 })();

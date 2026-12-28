@@ -1386,4 +1386,117 @@ test('calibrated latency physics, sleek zoomed-out/active city icons, and IGW-ba
   assert.match(dom.window.document.getElementById('panel').textContent, /至国际出口局的境内回传已中断/);
   assert.deepEqual(errors, []);
 });
+
+test('country borders (China-POV land borders + dashed SAR/regional dividers) and settings toggle', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+  assert.ok(ev('Array.isArray(BORDERS) && BORDERS.length > 300'), 'land border polylines loaded');
+  assert.ok(ev('Array.isArray(BORDERS_SAR) && BORDERS_SAR.length >= 3'), 'SAR/regional dashed borders loaded');
+  // Zero antimeridian jump artifacts
+  assert.equal(ev('BORDERS.some(p=>p.some((q,i)=>i>0&&Math.abs(q[0]-p[i-1][0])>400))'), false, 'no antimeridian wrap artifacts');
+  // Settings default ON, toggle invalidates cached world layer key
+  assert.equal(ev("pref('borders')"), true, 'borders enabled by default');
+  ev("ACT.pickStart({city:'pek'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();WL.key='k0';");
+  assert.equal(ev("wlKey(1).endsWith('b')"), true);
+  ev("ACT.prefSet({v:'borders:0'})");
+  assert.equal(ev("pref('borders')"), false);
+  assert.equal(ev('WL.key'), null, 'toggling borders invalidates world layer cache');
+  assert.equal(ev("wlKey(1).endsWith('b')"), false);
+  assert.deepEqual(errors, []);
+});
+
+test('regional local ecosystems, country traffic affinity, and multi-tier customer cones (2-4 hops)', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+
+  // Multi-tier downstream cones: dwg -> skr -> iij -> ntt (3 hops), bhm -> twn -> cht/ntt, vid -> biz -> sgt -> ntt, vls -> htz -> tly
+  assert.equal(ev("CONE_S.ntt.has('dwg') && CONE_IND.ntt.includes('dwg') && CONE_DEPTH.ntt >= 3"), true, 'NTT cone includes indirect 3-hop downstream Dwango');
+  assert.equal(ev("CONE_S.iij.has('dwg') && CONE_IND.iij.includes('dwg') && CONE_DIR.iij.includes('skr')"), true, 'IIJ has direct Sakura and indirect Dwango');
+  assert.equal(ev("CONE_S.sgt.has('vid') && CONE_IND.sgt.includes('vid')"), true, 'Singtel cone reaches Vidio through Biznet');
+  assert.equal(ev("CONE_S.tly.has('vls') && CONE_IND.tly.includes('vls')"), true, 'Arelion cone reaches Velia through Hetzner/Leaseweb');
+  assert.equal(ev("CONE_S.cht.has('bhm') && CONE_IND.cht.includes('bhm')"), true, 'Chunghwa cone reaches Bahamut through Chief Telecom');
+
+  // Country-specific local demand differences: Tokyo strongly favors JP content/eyeballs, Taipei favors TW, Frankfurt favors DE
+  assert.ok(ev("locSh(NSH,'tok')[LOC_NIX.get('abm')] > locSh(NSH,'fra')[LOC_NIX.get('abm')] * 10"), 'Tokyo sends far more traffic to ABEMA than Frankfurt');
+  assert.ok(ev("locSh(NSH,'tpe')[LOC_NIX.get('bhm')] > locSh(NSH,'fra')[LOC_NIX.get('bhm')] * 10"), 'Taipei sends far more traffic to Bahamut than Frankfurt');
+  assert.ok(ev("locSh(NSH,'fra')[LOC_NIX.get('htz')] > locSh(NSH,'tok')[LOC_NIX.get('htz')] * 5"), 'Frankfurt sends far more traffic to Hetzner than Tokyo');
+  assert.ok(ev("locSh(NSH,'tok')[LOC_NIX.get('bhm')] > locSh(NSH,'fra')[LOC_NIX.get('bhm')] * 3"), 'regional Asia corridor boosts Tokyo <-> Taiwan over Europe');
+  // Global CDN without cc keeps exact global share
+  assert.equal(ev("locSh(NSH,'tok')[LOC_NIX.get('ggl')]"), ev('NSH.ggl'), 'global CDN share invariant');
+
+  // Multi-hop cone visible in traceroute and Networks tab UI
+  ev("ACT.pickStart({city:'tok'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=13;ACT.buyTransit({city:'tok',net:'ntt',tier:1});compute();");
+  const trDwg = JSON.parse(ev("JSON.stringify(traceroute('tok',{net:'dwg'},'normal'))"));
+  assert.deepEqual(trDwg.asPath, [ev('S.asn'), 2914, 9370, 131149], 'NTT transit traces through Sakura Internet to Dwango');
+  assert.match(ev("coneInfoHtml(NET.ntt)"), /下游客户锥/);
+  assert.deepEqual(errors, []);
+});
+
+test('regional peering policies and regional PNI pricing differ by market (e.g. HiNet TW paid vs US selective)', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+  ev("ACT.pickStart({city:'tpe'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=5;ACT.buildPop({city:'lax'});S.pops.tpe.bb={d:500};S.pops.lax.bb={d:500};ACT.buyTransit({city:'tpe',net:'ntt',tier:1});ACT.buyTransit({city:'lax',net:'lvl',tier:1});compute();");
+
+  // Chunghwa Telecom (HiNet AS3462): mandatory paid PNI in Taipei vs low-bar selective peering in Los Angeles
+  assert.equal(ev("netPolAt('cht','tpe').pol"), 'paid');
+  assert.equal(ev("netPolAt('cht','tpe').paidFee"), 8500);
+  assert.equal(ev("netPolAt('cht','tpe').perG"), 28);
+  assert.equal(ev("netPolAt('cht','lax').pol"), 'selective');
+  assert.equal(ev("netPolAt('cht','lax').paidFee"), 0);
+  assert.equal(ev("peerOk('cht','ix','tpe').ok"), false, 'HiNet refuses IX peering in Taipei');
+  assert.equal(ev("peerOk('cht','pni','tpe').fee"), 8500, 'HiNet charges paid PNI fee in Taipei');
+  // In Los Angeles with sufficient traffic, HiNet accepts IX and settlement-free PNI
+  ev("R.demTo.cht=10;");
+  assert.equal(ev("peerOk('cht','ix','lax').ok"), true, 'HiNet accepts IX peering in Los Angeles');
+  assert.equal(ev("peerOk('cht','pni','lax').ok && !peerOk('cht','pni','lax').fee"), true, 'HiNet accepts free PNI in Los Angeles');
+
+  // Regional PNI pricing: Taipei > Los Angeles for same port tier & same carrier
+  const moTpe = ev("pniMo({net:'cht',city:'tpe',tier:1,ready:0}, 20)");
+  const moLax = ev("pniMo({net:'cht',city:'lax',tier:1,ready:0}, 20)");
+  assert.ok(moTpe > moLax + 8000, `HiNet Taipei PNI (${moTpe}) far pricier than Los Angeles (${moLax})`);
+  // Port cross-connect multiplier alone differentiates CN/TW/JP vs EU/US
+  assert.ok(ev("pniPortUnitMo(1,'pek') > pniPortUnitMo(1,'tpe') && pniPortUnitMo(1,'tpe') > pniPortUnitMo(1,'tok') && pniPortUnitMo(1,'tok') > pniPortUnitMo(1,'fra')"));
+  // Other regional policy contrasts: Orange paid in Paris vs selective in Frankfurt; Singtel paid in SG vs selective in HK; DTAG pricier in DE than NL
+  assert.equal(ev("netPolAt('tng','par').pol === 'paid' && netPolAt('tng','fra').pol === 'selective'"), true);
+  assert.equal(ev("netPolAt('sgt','sin').pol === 'paid' && netPolAt('sgt','hkg').pol === 'selective'"), true);
+  assert.ok(ev("netPolAt('dtk','fra').paidFee > netPolAt('dtk','ams').paidFee"));
+  assert.deepEqual(errors, []);
+});
+
+test('regional T1/T2 carrier interconnection matrix (Cogent-NTT Asia detour) and unified QoE metric', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+
+  // 1. Cogent <-> NTT lacks local peering in Asia (detours via Los Angeles), but not in Europe
+  const icAs = JSON.parse(ev("JSON.stringify(carrierIcBetween('cog','ntt','tok'))"));
+  assert.equal(icAs.kind, 'detour');
+  assert.equal(icAs.via, 'lax');
+  assert.ok(icAs.ms >= 60);
+  assert.equal(ev("carrierIcBetween('cog','ntt','fra')"), null, 'Cogent and NTT peer cleanly in Europe');
+  // Indirect cone inheritance: Taiwan downstream behind CHT/NTT feels Cogent Asia peering gap
+  assert.ok(ev("carrierIcBetween('cog','bhm','tok') !== null"), 'Taiwan downstream behind CHT/NTT feels Cogent Asia peering gap');
+  // Cogent <-> Hurricane Electric global rift
+  assert.equal(ev("carrierIcBetween('cog','drz','fra').kind"), 'detour');
+
+  // 2. Live routing in Tokyo on Cogent alone vs NTT + IX peering: QoE & traceroute reflect Asia detour clearly
+  ev("ACT.pickStart({city:'tok'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=6;S.pops.tok.rgen=2;ACT.launchBB({city:'tok'});S.pops.tok.bb.d=300;ACT.buyTransit({city:'tok',net:'cog',tier:2});compute();");
+  const trBad = JSON.parse(ev("JSON.stringify(traceroute('tok',{net:'ntt'},'normal'))"));
+  assert.match(trBad.text, /detour\.lax\.cogent\.net/, 'traceroute over Cogent in Tokyo visibly detours via Los Angeles');
+  assert.ok(trBad.rtt > 120, `Cogent -> NTT Asia detour RTT elevated (${trBad.rtt.toFixed(1)} ms)`);
+  assert.ok(ev('R.icIssues.length > 0 && R.icIssues.some(x=>x.carrier==="cog"&&x.city==="tok")'), 'R.icIssues reports active Cogent Asia interconnect warning');
+  const qCog = JSON.parse(ev('JSON.stringify(R.qoeCity.tok)'));
+  assert.ok(qCog.score >= 0 && qCog.score <= 100 && qCog.reach >= 0 && qCog.peer >= 0 && qCog.lat >= 0 && qCog.stab >= 0);
+
+  // Adding NTT transit + JPNAP Tokyo IX peering eliminates the Asia detour and raises Tokyo QoE substantially
+  ev("ACT.buyTransit({city:'tok',net:'ntt',tier:2});ACT.buyIx({city:'tok',tier:2});ACT.rs({city:'tok'});compute();");
+  const qGood = JSON.parse(ev('JSON.stringify(R.qoeCity.tok)'));
+  assert.ok(qGood.peer > qCog.peer + 10, `peering + NTT improves Tokyo interconnect score (${qCog.peer} -> ${qGood.peer})`);
+  assert.ok(qGood.score > qCog.score + 5, `overall Tokyo QoE improves (${qCog.score} -> ${qGood.score})`);
+
+  // Real Economics mode folds carrier interconnect drag into hoArrays & reputation ceiling
+  ev("S.rules.mods=['economics'];S.transit=[S.transit[0]];S.ixp={};S.rs={};compute();");
+  assert.ok(ev("qoeIcRepDrag('tok') > 0"), 'Real Economics applies interconnect ceiling drag on detoured carrier');
+  assert.ok(ev("hoArrays('tok','cog').ms[NET_IDS.indexOf('ntt')] >= 60"), 'hoArrays includes Cogent-NTT Asia detour ms');
+  assert.deepEqual(errors, []);
+});
 })();

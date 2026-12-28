@@ -38,7 +38,7 @@ function txSaved(L){if(!realEco()){let v=0;for(const [t,q,x] of L)v+=transitMo(t
 // Sender pays (Gangnam Style Peering): on top of the price, every Gbps delivered into Korea (95th percentile).
 const krFee=(t,q)=>CITY[t.city].kr&&scnRule('sender')?Math.round(q*KR_FEE):0;
 function pniMo(p,use){if(!pniOn(p)||txDark(p.net))return 0;// dark in a Wholesale dispute: not billed (48-peering-disputes.js)
-  const m=(p.g1?Math.round(PORT[0].pni/2):PORT[p.tier].pni)*(p.n||1)+(NET[p.net].pol==='paid'&&!paidFree(NET[p.net])?NET[p.net].paidFee:0)+(NET[p.net].perG?Math.round(NET[p.net].perG*use):0);
+  const N=NET[p.net],P=netPolAt(N,p.city),m=pniPortUnitMo(p.tier,p.city,p.g1)*(p.n||1)+(P.pol==='paid'&&!paidFree(N,p.city)?P.paidFee:0)+(P.perG?Math.round(P.perG*use):0);
   return p.sh&&txOn()?Math.round(m*(1-p.sh)):m;}// Wholesale: the network that asked for it pays its share (46-net-asks.js)
 function ixMo(c){if(S.myIx[c]){const d=myIxDpiTier(c),dpiMo=d!==null&&d>=0?CN_DPI_TIERS[d].mo:0;return Math.round(myFabMo(c)*(0.5+0.5*((S.ixSite||{})[c]||'a').length))+dpiMo;}return ixPortMo(c,S.ixp[c])*((S.ixn||{})[c]||1)+dkAddonMo(c);}
 function nniPort(c,prov){return (S.nni||[]).find(x=>x.city===c&&x.prov===prov);}

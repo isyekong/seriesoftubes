@@ -15,7 +15,7 @@ const CN_DOM_PREM={ctc:'cn2',cun:'cui',cmb:'cm2',cnt:'ctcp'};
 const cnIntlArm=(id,prem=false)=>prem?CN_DOM_PREM[id]||CN_DOM_INTL[id]||null:CN_DOM_INTL[id]||null;
 const sellsAt=(n,c)=>!!n.price&&(n.pops.includes(c)||!!n.premOnly&&n.premOnly.includes(c))&&(!n.sellCnOnly||!!CITY[c].cn)&&(!CITY[c].au||AU_SELLERS.includes(n.id))&&(!CITY[c].cn||CN_SELLERS.includes(n.id))&&!noTransitIn(c);
 // Mainland China POPs cannot deploy foreign streaming/CDN caches, and domestic Chinese CDN boxes are deployed inside Mainland China.
-const cacheOkAt=(n,c)=>!!(n&&n.cache)&&CITY[c].cc!=='KP'&&(cnCity(c)?!!n.cn:!n.cn);
+const cacheOkAt=(n,c)=>!!(n&&n.cache)&&CITY[c].cc!=='KP'&&(cnCity(c)?!!n.cn:!n.cn&&(!n.cc||(Array.isArray(n.cc)?n.cc.includes(CITY[c].cc):n.cc===CITY[c].cc)));
 // A scenario city where nobody sells transit (Anchors Away: Tallinn's internet is across the water).
 const noTransitIn=c=>{const x=S&&S.scn&&S.scn.rules&&S.scn.rules.noTransitIn;return Array.isArray(x)&&x.includes(c);};
 // Each premium backbone is sold at its licensed mainland gateways and selected offshore hubs.
@@ -79,8 +79,8 @@ const txRefuses=(id,x)=>{if(!txOn())return false;const n=NET[id];if(!n)return fa
 // takes out the networks they turn away).
 const rsPol=()=>ppol()==='open'||(ppol()==='selective'||ppol()==='mine')&&txOn();
 // One member's session with you at an exchange. tx and rs are the exchange's: txOn(), and its route server under your policy.
-function ixSes(c,id,tx,rs){const n=NET[id];if(tx&&txRefuses(id,c))return false;
-  return !!(S.peers[id+'@'+c]&&!snub(id,c)&&!(isRemote(c)&&noRemote(id))||rs&&n.pol==='open'||S.myIx[c]&&(n.pol==='open'||n.pol==='selective'));}
+function ixSes(c,id,tx,rs){const n=NET[id];if(tx&&txRefuses(id,c))return false;const np=netPolAt(n,c).pol;
+  return !!(S.peers[id+'@'+c]&&!snub(id,c)&&!(isRemote(c)&&noRemote(id))||rs&&np==='open'||S.myIx[c]&&(np==='open'||np==='selective'));}
 function ixSessions(c){
   const s=new Set(); if(S.ixp[c]===undefined)return s;
   const tx=txOn(),rs=S.rs[c]&&rsPol();

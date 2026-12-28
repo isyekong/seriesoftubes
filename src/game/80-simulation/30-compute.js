@@ -309,6 +309,7 @@ function compute(){RW.gen++;fedNetsSync();
   computeMoney(R2,PX);
   // R.fl: from this call's own columns, made into objects only when something asks.
   flDefine(R2,{NF,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
+  computeQoe(R2);
   R=R2;UI.hotMap=hotByCity();
 }
 // The kinds of revenue R.rev can hold, in the order they are added up.

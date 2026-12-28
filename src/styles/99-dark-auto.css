@@ -454,6 +454,46 @@
 :where(:root.dark) .nw-rz[data-d=se]::after{border-right:2px solid #6F80A8;border-bottom:2px solid #6F80A8}
 :where(:root.dark) .nw-win>.nw-panel>.nw-h{background:#121B33}
 }
+:where(:root.dark) .nw-spans button,:where(:root.dark) .nw-ptabs button,:where(:root.dark) .nw-mini-btn{background:#0F1830;border:1px solid #2A3658;color:#C9D5EE}
+:where(:root.dark) .nw-spans button.on,:where(:root.dark) .nw-ptabs button.on{background:#252B37;color:#E2E8F6;border-color:#3E485B}
+:where(:root.dark) .nw-mini-btn:hover{border-color:#6C82B5;color:#fff}
+:where(:root.dark) .nic-mini-sum{color:#9FB0D3;background:#0F1830}
+:where(:root.dark) .nic-mini-sum b{color:#E8EEFA}
+:where(:root.dark) .nic-qsub{color:#9FB0D3}
+:where(:root.dark) .nic-qsub b{color:#E8EEFA}
+:where(:root.dark) .nic-row{border-top:1px solid #222E4E}
+:where(:root.dark) .nic-foot{color:#9FB0D3}
+:where(:root.dark) .nic-badge{background:#26324F;color:#C9D5EE}
+:where(:root.dark) .nic-badge.ok{background:rgba(45,212,167,.2);color:#2DD4A7}
+:where(:root.dark) .nic-badge.warn{background:rgba(255,181,71,.2);color:#FFB547}
+:where(:root.dark) .nic-badge.bad{background:rgba(255,92,108,.22);color:#FF5C6C}
+:where(:root.dark) .nic-badge.info{background:rgba(123,140,255,.22);color:#9EB0FF}
+:where(:root.dark) .nic-warn{color:#FFB547;background:rgba(255,181,71,.1)}
+:where(:root.dark) .nic-mix{background:#26324F}
+:where(:root.dark) .nic-asn{border-top:1px solid #222E4E}
+:where(:root.dark) .bm-wrap{border:1px solid #2A3658;background:#081429}
+:where(:root.dark) .bm-stat{background:rgba(15,24,48,.88);border:1px solid #2A3658}
+:where(:root.dark) .bm-stat span{color:#9FB0D3}
+:where(:root.dark) .bm-stat b{color:#E8EEFA}
+:where(:root.dark) .bm-stat.bad{border-color:#FF5C6C}
+:where(:root.dark) .bm-stat.bad b{color:#FF5C6C}
+:where(:root.dark) .bm-stat.warn{border-color:#FFB547}
+:where(:root.dark) .bm-stat.warn b{color:#FFB547}
+:where(:root.dark) .bm-grp{background:rgba(15,24,48,.88);border:1px solid #2A3658}
+:where(:root.dark) .bm-grp button{color:#C9D5EE}
+:where(:root.dark) .bm-grp button.on{background:#252B37;color:#E2E8F6}
+:where(:root.dark) .bm-grp button:hover:not(.on){border-color:#4B6396;color:#fff}
+:where(:root.dark) .bm-trow{background:rgba(15,24,48,.92);border:1px solid #2A3658;border-left:4px solid #FFB547;color:#E8EEFA}
+:where(:root.dark) .bm-trow.bad{border-left-color:#FF5C6C}
+:where(:root.dark) button.bm-trow:hover{border-color:#6C82B5}
+:where(:root.dark) .bm-insp{background:rgba(18,27,51,.95);border:1px solid #354773}
+:where(:root.dark) .bm-insp-h{border-bottom:1px solid #2A3658;background:#0F1830}
+:where(:root.dark) .bm-insp-h h3{color:#E8EEFA}
+:where(:root.dark) .bm-x{border:1px solid #2A3658;color:#C9D5EE}
+:where(:root.dark) .bm-qbox{background:#0F1830;border:1px solid #2A3658}
+:where(:root.dark) .bm-qrow{color:#C9D5EE}
+:where(:root.dark) .bm-sec{border-top:1px solid #222E4E}
+:where(:root.dark) .bm-item{color:#DCE4F5}
 :where(:root.dark) .fed-dot{background:var(--ink2)}
 :where(:root.dark) .fed-dot.connected{background:var(--ok)}
 :where(:root.dark) .fed-dot.connecting{background:var(--warn);color:var(--on)}

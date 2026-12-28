@@ -79,10 +79,12 @@ function renderLeft(){checkLayer();
     if(slow.length)h+=`<h3 style="font-size:15px;margin:4px 0">🐢 ${tr('common.slow_cities')}${nocCnt(slow)}</h3><p class="meta" style="margin:0 0 4px">${[slow.some(c=>!R.latFar[c].ho)&&tr('hud_and_panels.their_users_go_out_through_transit'),slow.some(c=>R.latFar[c].ho)&&tr('hud_and_panels.content_comes_from_a_far_hub')].filter(Boolean).join(' ')}</p>`+nocList('slow',slow,c=>{const f=R.latFar[c];return `<div class="row"><div class="grow"><div class="nm">${cityName(c)} → ${cityName(f.to)}</div><div class="meta">${tr('hud_and_panels.p_of_its_traffic_ms_ms',{p:pct(Math.min(1,f.share)),ms:Math.round(f.ms),sf:pct(R.latF[c])})}</div></div>${btn(tr('common.inspect'),'focusCity',{city:c},'ghost sm')}</div>`;});
     const starve=Object.keys(S.pops).map(c=>[c,txStarved(c)]).filter(x=>x[1].length);
     if(starve.length)h+=`<h3 style="font-size:15px;margin:4px 0">🚪 ${tr('hud_and_panels.users_waiting_for_a_way_out')}${nocCnt(starve)}</h3><p class="meta" style="margin:0 0 4px">${tr('hud_and_panels.their_traffic_goes_out_through_full')}</p>`+nocList('starve',starve,([c,st])=>`<div class="row"><div class="grow"><div class="nm">${cityName(c)}</div><div class="meta">${tr('hud_and_panels.p_served_full_at',{p:pct(sfOf(R,c)),cities:st.map(x=>cityName(x)).join(', ')})}</div></div>${btn(tr('common.inspect'),'focusCity',{city:c},'ghost sm')}</div>`);
-    const hotR=hotPorts();
+    const hotR=hotPorts(),icIss=(R.icIssues||[]);
+    if(icIss.length)h+=qoeNocIssuesHtml();
     if(hotR.length)h+=`<h3 style="font-size:15px;margin:4px 0">${tr('hud_and_panels.ports_caches_and_routers_running_hot')}${nocCnt(hotR)}</h3>`+nocList('ports',hotR,null,nocHot);
-    if(!S.inc.length&&!hot.length&&!hotR.length&&!slow.length&&!starve.length)h+=`<p class="empty">${tr('hud_and_panels.all_systems_green_enjoy_it_while')}</p>`;
-    h+=`<div class="kv" style="margin-top:8px"><span>${tr('hud_and_panels.incidents_so_far')}</span><b>${S.stats.incidents}</b></div><div class="kv"><span>${tr('hud_and_panels.survived_with_no_impact')}</span><b>${S.stats.survived}</b></div>`;
+    if(!S.inc.length&&!hot.length&&!hotR.length&&!slow.length&&!starve.length&&!icIss.length)h+=`<p class="empty">${tr('hud_and_panels.all_systems_green_enjoy_it_while')}</p>`;
+    h+=`<div class="kv" style="margin-top:8px"><span>${tr('qoe.title')}</span><b style="color:${R.qoe?qoeCol(R.qoe.score):'var(--eye)'}">${R.qoe?`${R.qoe.score}/100 (${R.qoe.grade})`:'—'}</b></div>`;
+    h+=`<div class="kv"><span>${tr('hud_and_panels.incidents_so_far')}</span><b>${S.stats.incidents}</b></div><div class="kv"><span>${tr('hud_and_panels.survived_with_no_impact')}</span><b>${S.stats.survived}</b></div>`;
   }else{
     h+=netsTab();
   }

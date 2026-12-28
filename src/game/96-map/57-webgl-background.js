@@ -4,7 +4,7 @@
 const glPm=s=>{const [r,g,b,a]=glColor(s);return [r*a,g*a,b*a,a];}; // premultiplied, as the card blends
 // The colours, from the map palette (MAPC, 12-theme.js): worked out again when the theme changes.
 let GLP=null;const glPal=()=>{if(!GLP||GLP.k!==MAPC.k){const c=MAPC;GLP={k:c.k,sea0:glPm(c.sea0),sea1:glPm(c.sea1),cloud:glPm(c.cloud),shadow:glPm(c.shadow),
-  grass:glPm(c.grass),hill:glPm(c.hill),shine:glPm(c.shine),wave:glColor(c.wave),sand:glColor(c.sand)};}return GLP;};
+  grass:glPm(c.grass),hill:glPm(c.hill),shine:glPm(c.shine),wave:glColor(c.wave),sand:glColor(c.sand),border:glColor(c.border),borderSar:glColor(c.borderSar)};}return GLP;};
 // The land's fill: a fan of triangles per coastline, counted in the stencil (how many times the coasts wind round each
 // pixel: glLandFill()), then one cover where the count is not zero. uOff shifts it in CSS px (the shadow).
 const FAN_VS=GL_HEAD+GL_CLIP+`layout(location=0) in vec2 aV;uniform vec2 uView,uOff;uniform vec3 uCam;
@@ -58,8 +58,13 @@ function glLandGeo(gl,far,lv){const key=(far?'far':'all')+(lv===undefined?'':'@'
     const s0=sand.length/LINE_STRIDE;for(let i=0;i+1<P.length;i++){glSeg(sand,P[i],P[i+1],0,10,0,LINE_ROUND,SAND);glSeg(edge,P[i],P[i+1],0,2.5,0,LINE_ROUND,EDGE);}
     const s1=sand.length/LINE_STRIDE;glJoin(sand,s0,s1,true);glJoin(edge,s0,s1,true);});
   const hills=[],shine=[];for(const [x,y,r] of HILLS){hills.push(x,y,r*1.4,r*.8);shine.push(x-r*.3,y-r*.25,r*.6,r*.3);}
+  const bdr=[],bdrSar=[],BCOL=glPal().border,SCOL=glPal().borderSar;
+  if(typeof BORDERS!=='undefined')for(const seg of BORDERS){const s0=bdr.length/LINE_STRIDE;for(let i=0;i+1<seg.length;i++)glSeg(bdr,seg[i],seg[i+1],0,1.05,0,LINE_ROUND,BCOL);glJoin(bdr,s0,bdr.length/LINE_STRIDE,false);}
+  if(typeof BORDERS_SAR!=='undefined')for(const seg of BORDERS_SAR){let cum=0;const s0=bdrSar.length/LINE_STRIDE;for(let i=0;i+1<seg.length;i++){glSeg(bdrSar,seg[i],seg[i+1],cum,1.0,4,LINE_ROUND,SCOL);cum+=Math.hypot(seg[i+1][0]-seg[i][0],seg[i+1][1]-seg[i][1]);}glJoin(bdrSar,s0,bdrSar.length/LINE_STRIDE,false);}
   const F=a=>new Float32Array(a);
   G={fan:glVao(gl,[2],0,F(fan)).v,nFan:fan.length/2,sand:glVao(gl,[4,4,4,4],1,F(sand)).v,edge:glVao(gl,[4,4,4,4],1,F(edge)).v,nSeg:sand.length/LINE_STRIDE,
+    bdr:bdr.length?glVao(gl,[4,4,4,4],1,F(bdr)).v:null,nBdr:bdr.length/LINE_STRIDE,
+    bdrSar:bdrSar.length?glVao(gl,[4,4,4,4],1,F(bdrSar)).v:null,nBdrSar:bdrSar.length/LINE_STRIDE,
     hills:glVao(gl,[4],1,F(hills)).v,shine:glVao(gl,[4],1,F(shine)).v,nHill:HILLS.length};
   glMem(gl,'the land');return GLX.land[key]=G;}
 // Fills the land's shape (shifted by ox, oy CSS px) with one colour, for every copy of the map.
@@ -75,12 +80,13 @@ function glLandFill(gl,G,ks,ox,oy,col){const P=GLX.fan;gl.enable(gl.STENCIL_TEST
   glFill(gl,col);gl.disable(gl.STENCIL_TEST);}
 function glEllipses(gl,vao,n,ks,col){const P=GLX.ell;gl.useProgram(P.p);gl.bindVertexArray(vao);gl.uniform2f(P.u.uView,CW,CH);gl.uniform1f(P.u.uDpr,DPR);gl.uniform4fv(P.u.uCol,col);
   for(const k of ks){gl.uniform3f(P.u.uCam,cam.x-k*W,cam.y,cam.z);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);}}
-// In paintWorld()'s order: the shadow (5, 7 px down and right), the sand, the grass, the hills, the coastline.
+// In paintWorld()'s order: the shadow (5, 7 px down and right), the sand, the grass, the hills, the borders, the coastline.
 function glLand(gl,ks){const G=glLandGeo(gl,lodFar(),coastLevel(cam.z)),C=glPal();
   glLandFill(gl,G,ks,5,7,C.shadow);
   glLines(gl,G.sand,G.nSeg,ks);
   glLandFill(gl,G,ks,0,0,C.grass);
   glEllipses(gl,G.hills,G.nHill,ks,C.hill);glEllipses(gl,G.shine,G.nHill,ks,C.shine);
+  if(pref('borders')){if(G.bdr)glLines(gl,G.bdr,G.nBdr,ks);if(G.bdrSar)glLines(gl,G.bdrSar,G.nBdrSar,ks);}
   glLines(gl,G.edge,G.nSeg,ks);}
 // The waves: each one two quadratic curves of four segments, swaying with the map's clock as in drawFrame(). They are
 // written into the same array every frame (no garbage for the collector to pick up while you play).

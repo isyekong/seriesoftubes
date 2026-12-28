@@ -895,6 +895,7 @@ const API_VIEW={
  dashClose:{args:[],doc:'Close the NOC dashboard.'},
  nocWindow:{args:[],doc:'Open the NOC dashboard in a window of its own, for a second display.'},
  dashTab:{args:[['k','dashTab']],doc:'Switch the NOC dashboard tab.'},
+ dashSpan:{args:[['n','integer']],doc:'Set the NOC dashboard traffic history window in days (0 = all recorded history).'},
  marketOpen:{args:[['t','string',false],['f','string',false],['k','string',false]],doc:'Open Lambda Bazaar, the capacity market\'s window: on a tab (t: home, routes, prod, news or scout), on the routes with a filter (f: all, bad, hot, off, floor, room or optic), or on one route\'s card, unfolded (k = the two city ids sorted and joined by |).'},
  bazTab:{args:[['t','string']],doc:'Switch the Lambda Bazaar tab: home (overview and what needs you), routes, prod (products and quick setups), news or scout (routes a Cable broker could build).'},
  bazSort:{args:[['v','string']],doc:'Sort the Lambda Bazaar routes: mo (income), held (income held up by a blocker), val (demand), heat or name.'},

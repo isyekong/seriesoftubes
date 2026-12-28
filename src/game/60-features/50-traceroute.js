@@ -198,8 +198,23 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
           fromC=igw;
         }
         const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;
-        hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(fromC,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
-        hop(`${slug(N.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(N)}),eveLoss);
+        const ic=carrierIcBetween(T.id,N.id,e.city);
+        const anc=ANC[N.id]||[],topId=anc.length?anc[anc.length-1]:null,ch=topId&&topId!==T.id&&NET[topId]?coneChain(topId,N.id):null;
+        if(ic&&ic.kind==='detour'&&ic.via&&CITY[ic.via]){
+          hop(`ae-9.detour.${ic.via}.${slug(T.name)}.net`,`203.0.113.${(hstr(ic.via)+19)%250}`,ic.ms*2,tr('ic.tr_detour',{carrier:netName(T),peer:netName(ic.peer),via:cityName(ic.via)}),ic.loss);
+          fromC=ic.via;
+        }
+        const icCongLoss=ic&&ic.kind==='congested'?ic.loss:0,icCongMs=ic&&ic.kind==='congested'?ic.ms*2:0,icCongNote=ic&&ic.kind==='congested'?' · '+tr('ic.tr_congested',{carrier:netName(T),peer:netName(ic.peer)}):'';
+        if(ch&&ch.length>=3){
+          const TOP=NET[topId],farTop=pickFar(fromC,T.pops,TOP,cnCity(e.city)&&!TOP.cn);
+          hop(`ae-2.core.${farTop}.${slug(T.name)}.net`,`203.0.113.${(hstr(farTop)+7)%250}`,segMs(fromC,farTop)*2+0.3+icCongMs,CITY[farTop]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(farTop)})+(gHop?' · GFW':'')+icCongNote:icCongNote,1-(1-gHop)*(1-icCongLoss));
+          hop(`${slug(TOP.name)}-peer.${farTop}.${slug(T.name)}.net`,`198.51.100.${hstr(TOP.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(TOP)}),eveLoss);
+          for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
+            hop(`${slug(C.name)}-cust.${farTop}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+5+i)%250}`,1.1,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));}
+        }else{
+          hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(fromC,far)*2+0.3+icCongMs,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)})+(gHop?' · GFW':'')+icCongNote:icCongNote,1-(1-gHop)*(1-icCongLoss));
+          hop(`${slug(N.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(N)}),eveLoss);
+        }
       }}}
   else if(e.k==='ix'){const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;hop(`${slug(ixName(e.city))}.peering.${e.city}`,`185.0.${hstr(e.city)%250}.${hstr(N.id)%250}`,0.3,tr('traceroute.across_the_ix_switch',{ix:ixName(e.city)}),1-(1-pLoss)*(1-gHop));}
   else if(e.k==='p'){const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;hop(`pni-${slug(NET[e.via||N.id].name)}.${e.city}.${me}`,ip(hstr(N.id),3),0.2,tr('traceroute.private_cross_connect'),1-(1-pLoss)*(1-gHop));}
@@ -209,8 +224,9 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
   asPath.push(N.asn);if(e.k!=='c')hop(`www.${slug(N.name)}.example`,`198.51.100.${(hstr(N.id)+1)%250}`,0.5+(e.k==='t'?1:0.2),`${netName(N)}`);
   const order=e.tc?(e.via?tr('traceroute.a_transit_customer_s_customers_come'):tr('traceroute.a_transit_customer_s_port_beats')):e.via?tr('traceroute.a_peer_s_customers_come_after'):{c:tr('traceroute.caches_beat_pnis'),p:tr('traceroute.pnis_beat_ix_peering'),ix:tr('traceroute.ix_peering_beats_transit'),t:tr('traceroute.transit_is_the_last_resort')}[e.k];
   const cn=gfwOn?' '+tr('traceroute.crossing_the_great_firewall_here',{p:Math.round(gfwP*1000)/10}):'';
+  const icWhy=e.k==='t'&&e.tnet!==N.id?(()=>{const ic=carrierIcBetween(e.tnet,N.id,e.city);return !ic?'':' '+(ic.kind==='detour'?tr('ic.tr_why_detour',{carrier:netName(e.tnet),peer:netName(ic.peer),via:cityName(ic.via),ms:ic.ms*2}):tr('ic.tr_why_congested',{carrier:netName(e.tnet),peer:netName(ic.peer),p:Math.round(ic.loss*100)}));})():'';
   const f=trFormat(head,rows);
-  return {...f,why:`${trBhWhy(bh,ep)}${tr('traceroute.exit_exit_in_city',{exit:e.lab,city:cityName(e.city)})} ${tr('traceroute.rule_and_closer_exits_win_ties',{rule:order[0].toUpperCase()+order.slice(1)})}${e.pref!=='normal'&&!e.tc?tr('traceroute.this_one_is_set_to_mode',{mode:e.pref==='high'?tr('common.prefer'):tr('common.backup_only')}):''}.${direct}${e.used>=e.cap*0.999?' '+tr('traceroute.it_is_full_so_some_traffic'):''}${cn}`,asPath,loss:cumLoss,rtt,hops:rows.length,ok:true};}
+  return {...f,why:`${trBhWhy(bh,ep)}${tr('traceroute.exit_exit_in_city',{exit:e.lab,city:cityName(e.city)})} ${tr('traceroute.rule_and_closer_exits_win_ties',{rule:order[0].toUpperCase()+order.slice(1)})}${e.pref!=='normal'&&!e.tc?tr('traceroute.this_one_is_set_to_mode',{mode:e.pref==='high'?tr('common.prefer'):tr('common.backup_only')}):''}.${direct}${e.used>=e.cap*0.999?' '+tr('traceroute.it_is_full_so_some_traffic'):''}${cn}${icWhy}`,asPath,loss:cumLoss,rtt,hops:rows.length,ok:true};}
 // A note when the trace rode a cut-off POP's backhaul: why, and what orbit adds.
 function trBhWhy(c,path){const b=trBh(c);return b&&path&&path.some(h=>h.l.bh)?tr('traceroute.bh_why',{city:cityName(c),dish:cityName(b.land),ms:pieMs(2*b.ms)})+' ':'';}
 // A circuit riding orbit (R.pie.flows, kind 'c'): its hops as compute() routed them, fiber legs, up, across space and down.

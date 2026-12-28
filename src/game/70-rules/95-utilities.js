@@ -87,7 +87,7 @@ function lagSplitAll(){if(!utilityKitAllOn())return null;const free=[],add=[],fu
     else if(portOk(t.city,t.tier))want({k:'t',id:t.id,s:one(t.city,t.site)},t.city,t.tier,PORT[t.tier].setup,PORT[t.tier].tmo);}
   for(const p of S.pni){if(!two(p.city)||(p.site||'').length>1)continue;const n=p.n||1;
     if(n>=2||(p.up&&p.up.n>=2)){if(n>=2||!p.up.site)free.push({k:'p',id:p.id,s:all(p.city,n>=2?n:2)});}
-    else if(!p.up&&pniOn(p)&&!msfNope(p.net,p.city)&&pniLagMax(p.city)>=2)want({k:'p',id:p.id,s:one(p.city,p.site)},p.city,p.tier,1500+PORT[p.tier].setup/2,p.g1?Math.round(PORT[0].pni/2):PORT[p.tier].pni);}
+    else if(!p.up&&pniOn(p)&&!msfNope(p.net,p.city)&&pniLagMax(p.city)>=2)want({k:'p',id:p.id,s:one(p.city,p.site)},p.city,p.tier,1500+PORT[p.tier].setup/2,pniPortUnitMo(p.tier,p.city,p.g1));}
   const site=S.ixSite||{},ixn=S.ixn||{};
   for(const x of Object.keys(S.ixp)){if(S.ixp[x]===undefined||S.myIx[x]||!isIx(x)||!two(ixCity(x))||(site[x]||'').length>1)continue;
     if((ixn[x]||1)>=2)free.push({k:'ix',id:x,s:all(ixCity(x),ixn[x])});

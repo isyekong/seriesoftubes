@@ -5,7 +5,7 @@
 const netQ=()=>netQuery(UI.netQ);
 const netFiltered=()=>!!netQ()||!!UI.netOnly||!!UI.netType||!!UI.netPol;
 // on: connected to that network in this list (a transit port, a session, a PNI, a cache box). A number finds an AS.
-function netKeep(n,on){const q=netQ();return (!q||nlHit(n,q))&&(!UI.netOnly||!!on)&&(!UI.netType||n.type===UI.netType)&&(!UI.netPol||n.pol===UI.netPol);}
+function netKeep(n,on,city){const q=netQ();return (!q||nlHit(n,q))&&(!UI.netOnly||!!on)&&(!UI.netType||n.type===UI.netType)&&(!UI.netPol||(city?netPolAt(n,city).pol:n.pol)===UI.netPol);}
 function netFilterHtml(){const peer=UI.tab==='peer',tp=UI.netType||'',pl=UI.netPol||'';
   const types=peer?[['t1',TYPE_L.t1],['t2',TYPE_L.t2],['cdn',TYPE_L.cdn],['eye',TYPE_L.eye]]:[['t1',TYPE_L.t1],['t2',TYPE_L.t2]];
   const pills=types.map(([k,l])=>btn(l,'netType',{t:k},tp===k?'sm':'ghost sm')).join('')+

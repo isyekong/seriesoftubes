@@ -26,7 +26,7 @@ function etfTx(ts,o){let f=0;
     for(const t of ts.filter(t=>t.net===net).sort((a,b)=>termLeft(a)-termLeft(b))){P=o?P.map(x=>x.id===t.id?{...x,...o}:x):P.filter(x=>x.id!==t.id);const c=txBill(P);v+=termLeft(t)*(b-c);b=c;}
     f+=Math.max(0,Math.round(v*TERM_P.t.x));}
   return f;}
-const pniPortMo=p=>(p.g1?Math.round(PORT[0].pni/2):PORT[p.tier].pni)*(p.n||1);
+const pniPortMo=p=>pniPortUnitMo(p.tier,p.city,p.g1)*(p.n||1);
 const etfP=(p,o)=>{const n=termLeft(p);return n?Math.round(n*pniPortMo({...p,...o})*TERM_P.pni.x):0;};
 const etfN=(x,o)=>{const n=termLeft(x);return n?Math.round(n*nniMo({...x,...o})*TERM_P.nni.x):0;};
 const etfKind=l=>l.kind==='vxc'?'vxc':l.kind==='wave'&&!l.fwv&&!l.fsw?'wave':l.kind==='df'&&!l.own?'df':'';

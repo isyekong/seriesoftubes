@@ -93,8 +93,8 @@ const txAskBtns=a=>btn(tr('common.accept'),'txAsk',{id:a.id,yes:true},'green sm'
    txSees() already says what it pays. */
 function txAskBody(a,net){const n=NET[a.net],g=fmtG(a.g),m=x=>`<div class="meta">${x}</div>`;
   let h=m(a.r?tr('net_asks.traffic_ratio',{g,r:txRat(a.r)}):tr('net_asks.traffic',{g}));
-  if(a.k==='pni'){const q=txAskPni(a);h+=m(tr('net_asks.pni_why',{ix:esc(ixName(a.city)),min:fmtG(n.minPni||0)}));
-    if(q){const t=txAskT(a),sh=t.sh;h+=m(`${PORT[q.tier].n} PNI · ${tr('net_asks.you_pay',{price:`${fmt$(Math.round(q.cost*(1-sh)))} + ${tr('common.price_mo',{price:fmt$(pniMo({net:a.net,tier:q.tier,sh},0))})}`})}`)
+  if(a.k==='pni'){const q=txAskPni(a);h+=m(tr('net_asks.pni_why',{ix:esc(ixName(a.city)),min:fmtG(netPolAt(n,a.city).minPni||0)}));
+    if(q){const t=txAskT(a),sh=t.sh;h+=m(`${PORT[q.tier].n} PNI · ${tr('net_asks.you_pay',{price:`${fmt$(Math.round(q.cost*(1-sh)))} + ${tr('common.price_mo',{price:fmt$(pniMo({net:a.net,city:a.city,tier:q.tier,sh},0))})}`})}`)
       +m(t.fee?tr('paid_peering.ask_pays_fee',{net:esc(netName(n)),price:tr('common.price_mo',{price:fmt$(t.fee)})}):!sh?tr('paid_peering.ask_you_pay_all'):sh<1?tr('net_asks.pni_pays_half',{net:esc(netName(n))}):tr('net_asks.pni_pays_all',{net:esc(netName(n))}))+(q.why?`<p class="why">${q.why}</p>`:'');}
     return h;}
   const L=txLedger(n);if(L){const u=L.up&&NET[L.up],v={price:txFmt(L.pay),bw:fmtG(L.bw)};if(!net)h+=m(u?tr('net_ledger.pays_to',{...v,net:esc(netName(u))}):tr('net_ledger.pays_far',v));

@@ -36,13 +36,13 @@ function ixBlock(c,multi){const city=ixCity(c),C=CITY[city],ix=ixName(c),X=XIXM[
       // A short page at a time (an exchange can have hundreds): first the members you could ask now, biggest first,
       // then the ones that say no (and why), then the ones you already reach.
       const mk=id=>set.has(id)?2:peerOk(id,'ix',c).ok?0:1,imf=!mine&&UI.ixMemF||'all',
-        kept=ixMembers(c).filter(id=>netKeep(NET[id],set.has(id))),
+        kept=ixMembers(c).filter(id=>netKeep(NET[id],set.has(id),city)),
         ixSh=id=>cnCity(city)?(NSH_CN[id]||0):netShare(id);
       if(!mine&&kept.length>6){const nEl=kept.filter(id=>!set.has(id)&&peerOk(id,'ix',c).ok).length,nOn=kept.filter(id=>set.has(id)).length;
         h+=`<div class="btns" style="margin-bottom:4px">${[['all',tr('batch.ix_all',{n:kept.length})],['elig',tr('batch.ix_elig',{n:nEl})],['on',tr('batch.ix_on',{n:nOn})]].map(([k,l])=>btn(l,'ixMemF',{f:k},imf===k?'sm':'ghost sm')).join('')}</div>`;}
       const ml0=kept.filter(id=>imf==='all'||(imf==='elig'?!set.has(id)&&peerOk(id,'ix',c).ok:set.has(id))).map(id=>[id,mine?1:mk(id)]).sort((a,b)=>a[1]-b[1]||ixSh(b[0])-ixSh(a[0])).map(x=>x[0]),ml=mine&&txOn()?myIxOrder(c,ml0):ml0;
-      for(const id of ml.slice(0,pnN('ix:'+c,ml.length,4))){const n=NET[id],on=set.has(id),viaRs=on&&!S.peers[id+'@'+c]&&!mine,chk=peerOk(id,'ix',c),sh=ixSh(id);
-        h+=`<div class="row">${logo(n)}<div class="grow"><div class="nm">${esc(netName(n))}</div><div class="meta"><span class="tag ${n.type}">${TYPE_L[n.type]}</span> <span class="tag ${n.pol}">${npolL(n.pol)}</span> · ${(sh*100).toFixed(sh<0.01?1:0)}%${n.tail?' <span class="tag st">'+tr('common.tiny')+'</span>':''}</div>${!on&&!chk.ok?`<div class="why">${esc(chk.why)}</div>`:''}${mine?myIxRowMeta(c,id):''}</div>
+      for(const id of ml.slice(0,pnN('ix:'+c,ml.length,4))){const n=NET[id],np=netPolAt(n,city).pol,on=set.has(id),viaRs=on&&!S.peers[id+'@'+c]&&!mine,chk=peerOk(id,'ix',c),sh=ixSh(id);
+        h+=`<div class="row">${logo(n)}<div class="grow"><div class="nm">${esc(netName(n))}</div><div class="meta"><span class="tag ${n.type}">${TYPE_L[n.type]}</span> <span class="tag ${np}">${npolL(np)}</span> · ${(sh*100).toFixed(sh<0.01?1:0)}%${n.tail?' <span class="tag st">'+tr('common.tiny')+'</span>':''}</div>${!on&&!chk.ok?`<div class="why">${esc(chk.why)}</div>`:''}${mine?myIxRowMeta(c,id):''}</div>
         ${on?(viaRs||mine?`<span class="tag st on">${mine?tr('common.member_fef5'):tr('common.via_rs')}</span>`:btn(tr('common.peered_ce2f'),'unpeer',{city:c,net:id},'green sm',false,tr('link_panels.click_to_tear_down'))):btn(tr('common.request'),'peer',{city:c,net:id},'sm',!chk.ok)}</div>`;}
       h+=pnMore('ix:'+c,ml.length,n=>trn('hud_and_panels.n_more_networks',n),4)+`</div>`;}
   if(ix)h+=fedIxPlayers(c,city);
@@ -362,19 +362,19 @@ function svgChart(rows,stackKeys,lines,fmtY,id){
   for(const k of stackKeys){const top=rows.map((r,i)=>base[i]+(r[k]||0));let d=`M${x(0)},${y(top[0])}`;for(let i=1;i<rows.length;i++)d+=`L${x(i)},${y(top[i])}`;for(let i=rows.length-1;i>=0;i--)d+=`L${x(i)},${y(base[i])}`;g+=`<path d="${d}Z" fill="${EGC[k][1]}" fill-opacity=".85" stroke="#1E2640" stroke-width=".8"/>`;top.forEach((v,i)=>base[i]=v);}
   for(const ln of lines){let d='';rows.forEach((r,i)=>{d+=(i?'L':'M')+x(i)+','+y(r[ln.k]||0);});g+=`<path d="${d}" fill="none" stroke="${ln.col}" stroke-width="2.5" ${ln.dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`;const last=rows[rows.length-1][ln.k]||0;g+=`<circle cx="${x(rows.length-1)}" cy="${y(last)}" r="3.5" fill="${ln.col}" stroke="#1E2640" stroke-width="1.5"/>`;}
   g+=`<text x="${L}" y="${H-5}" font-size="10" fill="#55608A" font-weight="700">${dateStr(rows[0].d)}</text><text x="${W-Rr}" y="${H-5}" text-anchor="end" font-size="10" fill="#55608A" font-weight="700">${dateStr(rows[rows.length-1].d)}</text>`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img"${id?` data-ch="${id}"`:''}>${g}</svg>`;}
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img"${id?` data-ch="${id}" data-n="${rows.length}"`:''}>${g}</svg>`;}
 // For a network you currently reach over transit: the cheapest way to move it to peering.
 // Exchange members as sets, rebuilt once per routing pass: hints are asked for many networks at a time.
 let IXMR=null,IXMC={};const ixHas=(x,id)=>{if(IXMR!==R){IXMR=R;IXMC={};}return (IXMC[x]||(IXMC[x]=new Set(ixMembers(x)))).has(id);};
 // Who brings a network along (#85): the nearest of its upstreams, then theirs; null if it sits in nobody's cone.
 function coneVia(id){const a=ANC[id];if(!a||!a.length)return null;const t1=a.find(u=>NET[u].type==='t1');return NET[t1||a[0]];}
 // Outcast (#555): only exchanges you founded count, and they have no route server, so open peers get the PNI and session hints.
-function offTransitHint(id,city){const n=NET[id],out=modeOn('outcast'),has=x=>ixHas(x,id)&&(!out||!!S.myIx[x]);if(n.type==='t1'&&n.pol==='restrictive')return tr('link_panels.tier_1_only_a_pni_and');
+function offTransitHint(id,city){const n=NET[id],out=modeOn('outcast'),has=x=>ixHas(x,id)&&(!out||!!S.myIx[x]),P=netPolAt(n,city);if(n.type==='t1'&&P.pol==='restrictive')return tr('link_panels.tier_1_only_a_pni_and');
   // Wholesale: a customer buys rather than peers; a network your policy refuses gets no session, so no route server either.
   const rf=txRefuses(id);if(rf&&txCust(id))return tr('sold_out.they_buy_transit_from_you');
   const ixc=Object.keys(S.pops).flatMap(ixIdsIn).filter(has),here=city&&ixIdsIn(city).find(has)||null,pick1=here||ixc.find(x=>S.ixp[x]!==undefined)||ixc[0];
-  if(n.pol==='open'&&!out&&!rf){if(pick1)return here||ixNamesCity(pick1)?tr('link_panels.open_peer_join_the_route_server',{ix:ixName(pick1)}):tr('link_panels.open_peer_join_the_route_server_01a1',{ix:ixName(pick1),city:cityName(ixCity(pick1))});const x=nearestSpot(id);return x?tr('link_panels.open_peer_but_not_on_any',{city:cityName(x.c)}):tr('link_panels.open_peer_but_not_on_any_bfbb');}
-  if(n.pol==='paid')return paidFree(n)?tr('link_panels.peers_with_you_for_free_over'):n.freeLv?tr('link_panels.paid_peering_only_a_pni_costs',{price:fmt$(n.paidFee),n:n.freeLv}):tr('link_panels.paid_peering_only_a_pni_costs_921d',{price:fmt$(n.paidFee)});
+  if(P.pol==='open'&&!out&&!rf){if(pick1)return here||ixNamesCity(pick1)?tr('link_panels.open_peer_join_the_route_server',{ix:ixName(pick1)}):tr('link_panels.open_peer_join_the_route_server_01a1',{ix:ixName(pick1),city:cityName(ixCity(pick1))});const x=nearestSpot(id);return x?tr('link_panels.open_peer_but_not_on_any',{city:cityName(x.c)}):tr('link_panels.open_peer_but_not_on_any_bfbb');}
+  if(P.pol==='paid')return paidFree(n,city)?tr('link_panels.peers_with_you_for_free_over'):P.freeLv?tr('link_panels.paid_peering_only_a_pni_costs',{price:fmt$(P.paidFee),n:P.freeLv}):tr('link_panels.paid_peering_only_a_pni_costs_921d',{price:fmt$(P.paidFee)});
   const pniC=Object.keys(S.pops).filter(c=>n.pops.includes(c));const ixOk=pick1?peerOk(id,'ix',pick1):null,pOk=pniC.length?peerOk(id,'pni',pniC.includes(city)?city:pniC[0]):null;
   if(pOk&&pOk.ok)return tr('link_panels.ready_for_a_pni_in_city',{city:cityName(pniC.includes(city)?city:pniC[0])});
   if(ixOk&&ixOk.ok)return tr('link_panels.will_peer_at_ix_request_a',{ix:ixName(pick1)});

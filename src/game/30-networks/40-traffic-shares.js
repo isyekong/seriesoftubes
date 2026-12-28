@@ -10,7 +10,8 @@ const NET_ZH={
   gdcn:'广东广电网络',jsc:'江苏有线',cqb:'重庆广电网络',fdr:'方正宽带',ctt:'中移铁通',vnt:'世纪互联',gds:'万国数据',
   mdv:'萌鸽 MoeDove',dhm:'宁波大花猫 Dahuamao',cgl:'牛津校长 Compute Global',mds:'萌鸽上海 MoeDove SHA',lcy:'乐青网络 LoCyan',
   ctm:'澳门电讯 CTM',mtel:'澳门电讯 MTel',pcc:'电讯盈科国际 PCCW Global',
-  hgc:'环球全域电讯 HGC',hkb:'香港宽频 HKBN',hkt:'香港电讯 HKT',cht:'中华电信',fet:'远传电信',
+  hgc:'环球全域电讯 HGC',hkb:'香港宽频 HKBN',hkt:'香港电讯 HKT',cht:'中华电信 HiNet',fet:'远传电信',
+  twm:'台湾大哥大',twn:'是方电讯 Chief',bhm:'巴哈姆特 Bahamut',
   abc:'阿里云（中国）',ali:'阿里云国际',tcs:'腾讯云（中国）',tgi:'腾讯云国际',hwc:'华为云（中国）',hwi:'华为云国际',
   dyc:'抖音集团 / 火山引擎',bdc:'字节跳动国际 / TikTok',byd:'百度智能云',kua:'快手',bil:'哔哩哔哩',
   iqy:'爱奇艺',ntes:'网易',jdc:'京东云',mtn:'美团',ksc:'金山云 / 小米',wsc:'网宿科技',sna:'新浪微博',
@@ -31,19 +32,15 @@ function cacheName(n){
 /* Customer cones (#85): a network announces to its peers itself and everyone who buys transit from it, and their
    customers in turn. So a PNI or a session with a network reaches its whole cone, and peering with every Tier 1 brings
    their customers along. Built once at load: CONE[id] lists the network first, then its cone; CONE_S is the same as a
-   Set, and DOWN[id] holds the cone without the network itself (empty for most). */
-/* Who buys from whom follows the real networks' upstreams (bgp.he.net, CAIDA AS Rank, Oct 2026). Added in 2.0: Kyiv
-   Superstar (Cogent, Tell-Ya), Ooh-redoo and Du-opoly (Ta-Ta, Tell-Ya), Safari-Comic (Cogent, Lumen, Sea-Comedy),
-   PLDT (Not That, Ta-Ta), TIM-Tam (its sibling Sparkle), Floptus (its parent Singtel), Sky-High and
-   Tele-Nor-Way (Tell-Ya, Lumen), Virgin Mediocre (Lumen, Not That), and the long tail (tailUp()). The rest stay
-   islands because they are too: the content giants, the transit-free incumbents (Doitsche, Comcast, Reliance Jio, Bee-Tee),
-   China and Korea, and Australia's big ISPs, which buy only from Australian carriers. Smaller Australians do sit in Tier 1
-   cones: Kangaroo Courier buys from Cogent, Doodoo and Spin2wintel from Hocus Pocus (Not That, Tell-Ya), Lintel from
-   Speedyloop (Tell-Ya). */
-const CONE={},CONE_S={},DOWN={};
+   Set, and DOWN[id] holds the cone without the network itself (empty for most).
+   CONE_DIR[id] holds direct customers (1-hop), CONE_IND[id] holds indirect downstream-of-downstream customers (2+ hops),
+   and CONE_DEPTH[id] records max downstream depth. */
+const CONE={},CONE_S={},DOWN={},CONE_DIR={},CONE_IND={},CONE_DEPTH={};
 {const dn={};for(const n of NETS)for(const u of n.up||[])(dn[u]||(dn[u]=[])).push(n.id);
- for(const n of NETS){const s=new Set([n.id]),q=[n.id];while(q.length){for(const y of dn[q.pop()]||[])if(!s.has(y)){s.add(y);q.push(y);}}
-   CONE[n.id]=[...s];CONE_S[n.id]=s;DOWN[n.id]=CONE[n.id].slice(1);}}
+ for(const n of NETS){const dist=new Map([[n.id,0]]),q=[n.id];let maxD=0;
+   while(q.length){const u=q.shift(),du=dist.get(u);for(const y of dn[u]||[])if(!dist.has(y)){dist.set(y,du+1);if(du+1>maxD)maxD=du+1;q.push(y);}}
+   const all=[...dist.keys()];CONE[n.id]=all;CONE_S[n.id]=new Set(all);DOWN[n.id]=all.slice(1);
+   CONE_DIR[n.id]=all.filter(x=>dist.get(x)===1);CONE_IND[n.id]=all.filter(x=>dist.get(x)>=2);CONE_DEPTH[n.id]=maxD;}}
 // ANC[id]: every network whose cone holds it, nearest upstream first (who brings it along, for the panels).
 const ANC={};for(const n of NETS){const o=[],q=(n.up||[]).slice();while(q.length){const u=q.shift();if(o.includes(u)||!NETS.some(x=>x.id===u))continue;o.push(u);q.push(...(NETS.find(x=>x.id===u).up||[]));}ANC[n.id]=o;}
 // The networks a PNI with each network reaches: its customer cone. CONE_RANK: where routing tries a peer's cone.

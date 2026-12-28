@@ -177,6 +177,16 @@ function paintWorld(c,z,withCables){const LANDP=lodFar()?LANDP_FAR:LANDP_ALL;
   c.fillStyle=MAPC.grass;for(const o of [0,W,-W]){c.save();c.translate(o,0);for(const p of LANDP)c.fill(p);c.restore();}
   c.fillStyle=MAPC.hill;c.beginPath();for(const [x,y,r] of HILLS){c.moveTo(x+r*1.4,y);c.ellipse(x,y,r*1.4,r*.8,0,0,Math.PI*2);}c.fill();
   c.fillStyle=MAPC.shine;c.beginPath();for(const [x,y,r] of HILLS){c.moveTo(x-r*.3+r*.6,y-r*.25);c.ellipse(x-r*.3,y-r*.25,r*.6,r*.3,0,0,Math.PI*2);}c.fill();
+  if(pref('borders')&&typeof BORDERS!=='undefined'){
+    c.lineCap='round';c.lineJoin='round';
+    c.strokeStyle=MAPC.border;c.lineWidth=Math.max(0.65,1.05/z);c.setLineDash([]);
+    for(const o of [0,W,-W]){c.save();c.translate(o,0);c.beginPath();for(const s of BORDERS){c.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)c.lineTo(s[i][0],s[i][1]);}c.stroke();c.restore();}
+    if(typeof BORDERS_SAR!=='undefined'){
+      c.strokeStyle=MAPC.borderSar;c.lineWidth=Math.max(0.65,1.0/z);c.setLineDash([4/z,4/z]);
+      for(const o of [0,W,-W]){c.save();c.translate(o,0);c.beginPath();for(const s of BORDERS_SAR){c.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)c.lineTo(s[i][0],s[i][1]);}c.stroke();c.restore();}
+      c.setLineDash([]);
+    }
+  }
   c.strokeStyle='#1E2640';c.lineWidth=2.5/z;for(const o of [0,W,-W]){c.save();c.translate(o,0);for(const p of LANDP)c.stroke(p);c.restore();}
   if(withCables)for(const off of [0,W,-W]){c.save();c.translate(off,0);for(const cl of CAB_LINES){const C=CAB[cl.cid];c.globalAlpha=0.4;c.strokeStyle=cableCol(C);c.lineWidth=1.6/z;c.lineJoin='round';c.setLineDash(C.age==='old'?[6/z,5/z]:[]);c.beginPath();c.moveTo(cl.pts[0][0],cl.pts[0][1]);for(let i=1;i<cl.pts.length;i++)c.lineTo(cl.pts[i][0],cl.pts[i][1]);c.stroke();}c.restore();}
   c.globalAlpha=1;c.setLineDash([]);

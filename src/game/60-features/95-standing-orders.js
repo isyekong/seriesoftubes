@@ -147,7 +147,7 @@ function opsMoNow(){let m=cachesMo();
   for(const c in S.pops){const p=S.pops[c],rt=p.routers||1;m+=(rt-1)*ROUTER_MO+cageMo(rt)+rt*RG[p.rgen||0].mo;}
   for(const l of S.links)m+=(l.mo||0)+(l.kind==='df'?(l.spares?Math.round(150+(l.ch||[]).length*80):0)+(l.regen|0)*REGEN_MO:0);
   if(realEco())m+=txBill(S.transit);else for(const t of S.transit)m+=transitMo(t,0);
-  for(const p of S.pni){const q=p.up||p,N=NET[p.net],v=(q.g1?Math.round(PORT[0].pni/2):PORT[q.tier].pni)*(q.n||1)+(N.pol==='paid'&&!paidFree(N)?N.paidFee:0);m+=p.sh&&txOn()?Math.round(v*(1-p.sh)):v;}
+  for(const p of S.pni){const q=p.up||p,N=NET[p.net],P=netPolAt(N,p.city),v=pniPortUnitMo(q.tier,p.city,q.g1)*(q.n||1)+(P.pol==='paid'&&!paidFree(N,p.city)?P.paidFee:0);m+=p.sh&&txOn()?Math.round(v*(1-p.sh)):v;}
   for(const c in S.ixp)if(!S.myIx[c])m+=ixPortMo(c,S.ixp[c])*((S.ixn||{})[c]||1);
   return m;}
 const opsFFLine=e=>tr('ops.ff_line',{name:tr(INTERNS[e.i].s),what:tr(OPS_FF[e.f],{city:cityName(e.c)})});
@@ -374,7 +374,7 @@ const OPS_RUN={
    const lv=new Map(),loc=q=>{let v=lv.get(q);if(v===undefined)lv.set(q,v=pniWant(q.city,q.net));return v;};
    // Each order quoted again just before it is placed: the player may have ordered the same PNI by hand while the shift
    // let a frame through or waited for a routing, and the batch's quote would order it a second time.
-   for(const q0 of b.orders.filter(q=>opsHere('pni',q.city)&&loc(q)>=g&&(paid||NET[q.net].pol!=='paid'||paidFree(NET[q.net]))).sort((a,b)=>loc(b)-loc(a))){
+   for(const q0 of b.orders.filter(q=>opsHere('pni',q.city)&&loc(q)>=g&&(paid||netPolAt(q.net,q.city).pol!=='paid'||paidFree(NET[q.net],q.city))).sort((a,b)=>loc(b)-loc(a))){
      const q=pniRequote(q0);if(!q)continue;if(!X.can('pni',q.cost))break;if(X.pay('pni',()=>{if(!spend(q.cost))return false;pniPlace(q);return true;}))X.did('pni',q.city+' '+q.net);yield;}},
  // The next wave size up on a hot leased wave: the same click (upLink) and its price, a month of the new size. Never where
  // dark fiber of your own runs or is being built on the route: that glass takes over, and decommissioning hands it back.

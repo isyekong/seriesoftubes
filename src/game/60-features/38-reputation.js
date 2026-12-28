@@ -39,7 +39,7 @@ function repRoads(){if(REPC.R===R)return REPC.m;const f=R&&R.flc,m={};
 const repPeered=c=>repRoads()[c]??0;
 // The service homes get, as the day tick counts it: the floods and a rival that depeered you included.
 const repSf=c=>R&&R.cityDem?clamp(sfOf(R,c)*((R.bbF&&R.bbF[c])??1)*rvBbSf(c),0,1):1;
-const repRoad=c=>1-REP_ROAD*(1-Math.min(1,repPeered(c)/REP_PEER));
+const repRoad=c=>clamp(1-REP_ROAD*(1-Math.min(1,repPeered(c)/REP_PEER))-qoeIcRepDrag(c),REP_MIN,1);
 const repAim=(c,sf=repSf(c))=>clamp(Math.min(1,sf+REP_SLACK)*repRoad(c),REP_MIN,1);
 /* Why a city is served badly today, the first that fits: the building or its router is down, a carrier is out, a flood, a
    full port or router, the way to content, or something else. */
