@@ -91,6 +91,7 @@ const API_STATE_DOC={
  fleet:{type:'map',doc:'Cable-ship voyages by ship id: the cut it sails to, when it arrives, splices and comes home.'},
  achP:{type:'map',doc:'Which rule set each badge was earned under (oncall, freeze, bgp), by badge id.'},
  calV:{type:'integer',doc:'Calendar save-format marker: 1 once the real calendar (28-31-day months) applies.'},
+ latV:{type:'integer',doc:'Calibrated fiber latency save-format marker: 1 once legacy customer and offer latency budgets have been lifted to calibrated fiber physics.'},
  pz:{type:'map',doc:'The running puzzle: its id, cities, flows to deliver, budget and stars.'},
  ar:{type:'map',doc:'The running architect run: its HQ, brief index, gold sites, spend and the build it started from.'},
  loans:{type:'array',doc:'Active loans: bank, balance, APR, term, share (equity banks).'},

@@ -6,9 +6,11 @@ const FIN=['nyc','chi','lon','fra','tok','sin','hkg','ams','ash'];
 // What a capability brings in, and why the offer says it came.
 const SPOT_W={lat:N_('specialist.spotted_your_ms_ms_a_b_path'),df:N_('specialist.spotted_your_cap_of_dark_fiber'),div:N_('specialist.spotted_your_two_diverse_paths_a'),eye:N_('specialist.spotted_your_broadband_in_a_one')};
 const SPOT_BIG=12,SPOT_DF=0.75;
-const latMaxOf=(a,b)=>{const sub=isSub(a,b),no=noTalk(a,b);
-  if(sub)return +((kmBetween(a,b)*1.35*SUB_SLACK/200)+SUB_METRO).toFixed(1);
-  return +((kmBetween(a,b)*(no?1:latTort(a,b))*1.35/200)+(no?0:latMetro(a,b))).toFixed(1);};
+const latMaxOf=(a,b)=>{const sub=isSub(a,b),no=noTalk(a,b),km=kmBetween(a,b);
+  if(sub){const dir=cablesFor(a,b).length>0,hops=dir?0:km>=8000?3.5:km>=5000?2.5:km>=1800?1.5:1;
+    const oh=SUB_METRO+hops*Math.max(latMetro(a,b),SUB_METRO*0.85)+0.05*(1+Math.ceil(hops));
+    return +((km*1.35*SUB_SLACK/200)+oh).toFixed(1);}
+  return +((km*(no?1:latTort(a,b))*1.35/200)+(no?0:latMetro(a,b)+0.05)).toFixed(1);};
 // Within a latency budget as the player reads it: paths show to 0.1 ms, so 42.24 ms shows as, and meets, 42.2 (#423).
 const latOk=(v,max)=>+(+v).toFixed(1)<=max;
 let BIGEYE=null;const bigEye=()=>BIGEYE||(BIGEYE=CITIES.slice().sort((x,y)=>y.P-x.P).slice(0,SPOT_BIG).map(c=>c.id));

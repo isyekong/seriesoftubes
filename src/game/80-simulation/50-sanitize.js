@@ -156,7 +156,7 @@ function sanitize(s){
   s.ddosLog=(Array.isArray(s.ddosLog)?s.ddosLog:[]).filter(e=>e&&typeof e==='object'&&own(DDOS_VEC,e.v)&&isCity(e.c)&&DDOS_O.includes(e.o)).slice(0,DDOS_LOG).map(e=>{const d=int(e.d,0,Math.max(0,num(s.day,0)),0);
     return {d,s:int(e.s,0,d,d),g:clamp(num(e.g,0),0,1e6),v:e.v,c:e.c,t:typeof e.t==='string'&&own(BIZ_T,e.t)?e.t:'',n:typeof e.n==='string'&&own(BIZ_T,e.t)?e.n.slice(0,60):'',o:e.o,w:clamp(num(e.w,1),0,1),x:clamp(num(e.x,0),0,1),bh:int(e.bh,0,2,0),sc:e.sc?1:0,hk:e.hk?1:0};});
   s.ddosStarts=(Array.isArray(s.ddosStarts)?s.ddosStarts:attacks.map(a=>a.start)).filter(d=>typeof d==='number'||typeof d==='string').map(Number).filter(d=>Number.isFinite(d)&&d>s.day-7&&d<=s.day).sort((a,b)=>a-b).slice(-14);
-  s.auV=s.auV===1?1:0;if(s.auNews!==true)delete s.auNews;
+  s.auV=s.auV===1?1:0;if(s.auNews!==true)delete s.auNews;s.latV=s.latV===1?1:0;
   // Badges: S.ach[id] is the day it was earned (any save); S.achP[id] the variant (2.0). A missing variant is the standard one.
   for(const k of Object.keys(s.ach))s.ach[k]=num(s.ach[k],0);
   {const p=s.achP&&typeof s.achP==='object'&&!Array.isArray(s.achP)?s.achP:{};s.achP={};for(const k of Object.keys(s.ach))s.achP[k]=typeof p[k]==='string'&&own(BVAR,p[k])?p[k]:'oncall';}
@@ -221,6 +221,16 @@ function migrate(s){sanitize(s);
   if(s.auV!==1){if((s.day||0)>0&&Object.keys(s.pops).some(c=>CITY[c].au))s.auNews=true;s.auV=1;}
   // Months were 30 days before #257: the intern's budget month counts calendar months now, so it does not reset early.
   if(s.calV!==1){if(s.ops&&s.ops.mon===Math.floor((s.day||0)/30))s.ops.mon=monthIdx(s.day||0);s.calV=1;}
+  // Calibrated fiber latency physics raised realistic link latencies: lift outdated pre-calibration latMax budgets
+  // on saved customers and offers so existing contracts are not unfairly breached on load, and heal breach mood damage.
+  if(s.latV!==1){const prevS=S;S=s;try{
+    for(const b of [...(s.biz||[]),...(s.offers||[])]){
+      if(!(b.latMax>0)||!isCity(b.city)||!b.city2||!isCity(b.city2))continue;
+      const T=BIZ_T[b.type],fl=T&&T.strict&&s.ql?qlFloor(b.city,b.city2):NaN;
+      const target=T&&T.strict&&isFinite(fl)?+(fl*qlLat()).toFixed(1):latMaxOf(b.city,b.city2);
+      if(target>b.latMax){b.latMax=target;
+        if(b.mood!==undefined&&b.mood<85){b.mood=85;b.pm=85;b.warned=false;b.warn60=false;delete b.lcB;}}
+    }}finally{S=prevS;}s.latV=1;}
   if(s.grace&&(typeof s.grace!=='object'||!isFinite(s.grace.until)||!Array.isArray(s.grace.nets)))s.grace=null;if(s.grace)s.grace.nets=s.grace.nets.filter(isNet);
   // The guided first game is a step number or nothing. A network with fiber and a customer is past it: no coach on load.
   if(s.tut!=null&&(!(Number.isInteger(s.tut)&&s.tut>=0&&s.tut<TUT.length)||s.links.length&&s.biz.length))s.tut=null;

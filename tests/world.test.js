@@ -1499,4 +1499,40 @@ test('regional T1/T2 carrier interconnection matrix (Cogent-NTT Asia detour) and
   assert.ok(ev("hoArrays('tok','cog').ms[NET_IDS.indexOf('ntt')] >= 60"), 'hoArrays includes Cogent-NTT Asia detour ms');
   assert.deepEqual(errors, []);
 });
+
+test('calibrated latency budgets: latMaxOf covers multi-hop FIN routes and migrate() lifts pre-calibration saved latMax', (t) => {
+  const { ev, dom, errors } = load();
+  t.after(() => dom.window.close());
+  ev("ACT.pickStart({city:'lon'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=8;ACT.buildPop({city:'par'});");
+  assert.equal(ev('S.latV'), 1, 'new games start with latV === 1');
+
+  // 1. Multi-hop subsea financial routes now have achievable budgets (>= latFloor), while impossible pairs stay rejected.
+  for (const [a, b] of [['lon', 'par'], ['lon', 'fra'], ['lon', 'tok'], ['fra', 'tok'], ['tok', 'ams'], ['pek', 'sha'], ['fra', 'ams']]) {
+    assert.ok(ev(`latFloor('${a}','${b}') <= latMaxOf('${a}','${b}')`), `${a}-${b} latFloor <= latMaxOf`);
+  }
+  assert.ok(ev("latFloor('yfb','nuk') > latMaxOf('yfb','nuk')"), 'Iqaluit-Nuuk remains unbuildable');
+
+  // 2. Legacy save (without latV) holding old pre-calibration London-Paris Flex-Algo customer (2.3 ms, mood 7%)
+  //    gets lifted to calibrated 3.7 ms, recovers breach mood damage, and passes SLA over a calibrated cable.
+  ev(`(()=>{
+    const cab = cablesOk('lon','par')[0];
+    S.links.push({id:'lp1',a:'lon',b:'par',kind:'wave',tier:2,km:cab.km,sub:true,cable:cab.cid,mo:100,cut:0,day:0});
+    const raw = JSON.parse(JSON.stringify(packSave(S)));
+    delete raw.latV;
+    raw.biz.push({id:'old_flex',city:'lon',city2:'par',name:'Low-Ping Esports League',type:'flex',bw:5,rate:1500,reqs:['lat'],latMax:2.3,route:'fast',mood:7,pm:7,warned:true,warn60:true,lcB:1,since:0});
+    raw.offers.push({id:'old_off',city:'lon',city2:'fra',name:'Old HFT',type:'hft',bw:1,rate:2000,reqs:['lat'],latMax:4.3,exp:S.day+30});
+    S = migrate(raw);
+    compute();
+  })()`);
+  assert.equal(ev('S.latV'), 1, 'migrate sets latV = 1');
+  const b = JSON.parse(ev("JSON.stringify(S.biz.find(x=>x.id==='old_flex'))"));
+  assert.equal(b.latMax, ev("latMaxOf('lon','par')"), 'legacy lon-par Flex-Algo latMax lifted from 2.3 to calibrated budget');
+  assert.ok(b.latMax >= 3.7, `calibrated lon-par budget (${b.latMax} ms) covers realistic 3.5 ms path`);
+  assert.equal(b.mood, 85, 'unfair SLA-breach mood damage recovered on migration');
+  assert.equal(b.warned, false, 'breach warning flag cleared');
+  assert.equal(ev("REQS.lat.ok(S.biz.find(x=>x.id==='old_flex'))"), true, 'migrated customer now meets latency SLA');
+  const o = JSON.parse(ev("JSON.stringify(S.offers.find(x=>x.id==='old_off'))"));
+  assert.equal(o.latMax, ev("latMaxOf('lon','fra')"), 'legacy pending offer latMax also lifted');
+  assert.deepEqual(errors, []);
+});
 })();
