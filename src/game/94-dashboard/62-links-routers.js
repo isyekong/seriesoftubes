@@ -33,7 +33,7 @@ function linkActs(l){let h=optActs(l);
   return h?`<div class="btns">${h}</div>`:'';}
 // The row picked in the side panel behind the dashboard; the NOC window has no side panel of its own.
 const dashSel=(type,id)=>!NOC.win&&UI.sel&&UI.sel.type===type&&UI.sel.id===id?' on':'';
-const linkMeta=l=>{const cn=linkOwnName(l)||(l.cable&&CAB[l.cable]?CAB[l.cable].name:'');return [tr(LK_L[lkOf(l)]),cn?esc(cn):'',capName(l),`${linkLat(l).toFixed(1)} ms`].filter(Boolean).map(x=>`<span class="optn">${x}</span>`).join(' · ');};
+const linkMeta=l=>{const cn=linkOwnName(l)||(l.cable&&CAB[l.cable]?CAB[l.cable].name:''),bp=borderPlaneShort(l);return [tr(LK_L[lkOf(l)]),cn?esc(cn):'',capName(l),bp?esc(bp):'',l.border&&!l.l2Only&&l.noL2&&!l.premium?tr('link_panels.ip_only_short'):'',`${linkLat(l).toFixed(1)} ms`].filter(Boolean).map(x=>`<span class="optn">${x}</span>`).join(' · ');};
 // Used against what is left for your own traffic (capOf, the load bar's 100%); on dark fiber also what is sold:
 // channels rented out as alien waves and capacity sold as managed waves, which come out of your own lit capacity (dfCap0).
 // With managed waves sold, also everything the fiber lights (dfLit), as the dark fiber's side panel does.
@@ -45,7 +45,8 @@ const linkUse=(l,c)=>{const df=l.kind==='df'&&!(l.ready>S.day),mw=df?mwG(l):0,us
 // capacity, as on a link's panel (routeTotal). Only routes with two or more links in the list get one (#538).
 const rtGroups=ls=>{const g={};for(const r of ls){const t=g[r.rt]=g[r.rt]||{n:0,up:0,ld:0,cp:0};t.n++;if(!r.down){t.up++;t.ld+=R.load[r.id]||0;t.cp+=r.cap;}}return g;};
 const rtHead=(g,r,i,a)=>{if(!g||(i&&a[i-1].rt===r.rt))return '';const t=g[r.rt];if(t.n<2)return '';const u=t.cp?t.ld/t.cp:0;
-  return `<div class="row rthead"><div class="grow"><div class="nm">${trn('link_panels.route_total',t.n,{a:esc(cityName(r.l.a)),b:esc(cityName(r.l.b))})}</div><div class="meta">${tr('dashboard.used_of',{used:fmtG(t.ld),cap:fmtG(t.cp)})}</div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div></div><b class="num lpct">${pct(u)}</b></div>`;};
+  const ps=routePlaneStats(r.l.a,r.l.b),sp=ps.split?` · <span class="optn">${tr('link_panels.plane_ip_short')} ${fmtG(ps.ipLd)}/${fmtG(ps.ipCap)} · ${tr('link_panels.plane_l2_short')} ${fmtG(ps.l2Ld)}/${fmtG(ps.l2Cap)}</span>`:'';
+  return `<div class="row rthead"><div class="grow"><div class="nm">${trn('link_panels.route_total',t.n,{a:esc(cityName(r.l.a)),b:esc(cityName(r.l.b))})}</div><div class="meta">${tr('dashboard.used_of',{used:fmtG(t.ld),cap:fmtG(t.cp)})}${sp}</div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div></div><b class="num lpct">${pct(u)}</b></div>`;};
 const lkPct=(r)=>`<b class="num lpct">${r.down?tr('common.down'):pct(r.u)}</b>`;
 function linksTab(){if(!S.links.length)return `<div class="panel2 itab" id="linksSec"><h3>${tr('common.links')}</h3><p class="empty">${tr('common.no_links_yet')}</p></div>`;
   const all=S.links.map(l=>{const c=capOf(l);return {l,id:l.id,nm:(cityName(l.a)+' '+cityName(l.b)).toLowerCase(),rt:[cityName(l.a),cityName(l.b)].sort().join('|').toLowerCase()+'|'+edgeKey(l),cap:c,u:c>0?(R.load[l.id]||0)/c:0,down:linkDown(l)};});

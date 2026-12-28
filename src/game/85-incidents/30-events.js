@@ -14,6 +14,7 @@ function seaHit(sea){const cs=[...new Set(S.links.filter(l=>l.cable&&sea.cab.inc
 function seaCut(us,dur,en){for(const u of us){S.links.filter(l=>cutHits(l,u)).forEach(l=>l.cut=Math.max(l.cut||0,S.day+dur));addInc({type:'redsea',ref:u,until:S.day+dur,msg:tr(en)+cutNote(u),cost:0},en);}}
 function fireEvent(){
   const opts=['viral','price','grant'];
+  if(S.day>45)opts.push('aiboom');
   if(S.day>50)opts.push('sanction','tariff','hijack','landban','shutdown','redsea','baltic',...geoEvents());
   // Without a market (Change Freeze), no shortages and no trade war on optics.
   if(!rule('market')&&opts.includes('tariff'))opts.splice(opts.indexOf('tariff'),1);
@@ -24,7 +25,7 @@ function fireEvent(){
   if(Object.keys(S.pops).some(c=>CITY[c].saudi))opts.push('mega');
   if(['mnl','ceb','hkg','tok','icn','sha','jkt'].some(c=>S.pops[c]))opts.push('typhoon');
   if(S.pops.icn&&!S.krExit)opts.push('krexit');if(S.pops.icn&&!(S.ev.krroute>S.day))opts.push('krroute');
-  if(Object.keys(S.pops).some(cnCity)||R.gfwCross>1)opts.push('golden','gfw');
+  if(Object.keys(S.pops).some(cnCity)||R.gfwCross>1)opts.push('golden','gfw','xborder');
   if(Object.keys(S.pops).some(cnCity))opts.push('double11');
   if(S.transit.some(t=>t.net==='cog'))opts.push('depeer','depeer');
   if(Object.keys(S.peers).some(k=>k.startsWith('drz@'))||Object.keys(S.rs).length)opts.push('cake');
@@ -66,6 +67,8 @@ function fireEvent(){
     const dur=20+Math.floor(Math.random()*15);seaCut(us,dur,N_('events.a_ship_drifting_without_power'));
     toast(tr('events.cables_cut_in_the_red_sea_03e8',{n:hit.length,d:dur}),'bad');sfx('alert');evRoute();return;}
   if(e==='double11'){S.ev.double11=S.day+4;toast(tr('events.double11'),'');return;}
+  if(e==='aiboom'){S.ev.aiboom=S.day+6;toast(tr('events.aiboom'),'');return;}
+  if(e==='xborder'){S.ev.xborder=S.day+5;toast(tr('events.xborder'),'');return;}
   if(e==='golden'){S.ev.golden=S.day+7;toast(tr('events.golden_week_demand_in_mainland_china'),'');return;}
   if(e==='gfw'){S.ev.gfw=S.day+10;toast(tr('events.border_stricter_loss_p',{p:Math.round(gfwLoss(false,true)*100),n:10}),'bad');sfx('alert');return;}
   if(e==='viral'){S.ev.viral=S.day+8;toast(tr('events.new_season_of_stranger_pings_just'),'');}

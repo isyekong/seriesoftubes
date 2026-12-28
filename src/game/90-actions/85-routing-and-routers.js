@@ -11,7 +11,7 @@ Object.assign(ACT,{
  via:({v})=>{UI.via=v;if(UI.pending)openLinkModal(UI.pending.a,UI.pending.b);},
  setRoute:({id,m})=>{if(!own(RT,m))return;const b=S.biz.find(x=>x.id===id);if(b){b.route=m;delete b.pin;sfx('click');after();}},
  route:({r})=>{UI.route=r;if(UI.pending)openLinkModal(UI.pending.a,UI.pending.b);},
- addParallel:({id})=>{const l=S.links.find(x=>x.id===id);if(l)openLinkModal(l.a,l.b);},
+ addParallel:({id})=>{const l=S.links.find(x=>x.id===id);if(l){if(l.border&&l.kind==='wave'){UI.pending={a:l.a,b:l.b};UI.cnL2Only=!!l.l2Only;UI.cnPrem=!l.l2Only&&!!l.premium;}openLinkModal(l.a,l.b);}},
  popStdSet:({city})=>{const p=S.pops[city];if(!p||pzOn())return;S.popStd={g:p.rgen||0,rt:Math.min(RMAX,p.routers||1)};toast(tr('pop_std.new_pops_now_start_with',{n:S.popStd.rt,model:esc(RG[S.popStd.g].n)}),'good');sfx('click');after();},
  popStdClear:()=>{S.popStd=null;sfx('click');after();},
  // u: a second-hand router. Without it a spare from the shelf goes in first, else a new one, else (no longer sold new) used.

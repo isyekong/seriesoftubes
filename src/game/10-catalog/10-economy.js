@@ -96,7 +96,7 @@ const DDOS_VEC={
  teamspooked:{n:tr('common.teamspooked'),fs:false,gaming:true},
 };
 const MYIX_COST=80000, MYIX_MO=3000, MYIX_FEE=1500, START_CASH=200000, START_CASH_CN=280000;
-const CN_BIZ_MUL=1.8, CN_L2_MUL=1.6, CN_BB_CAP=38000;
+const CN_BIZ_MUL=1.8, CN_L2_MUL=1.6, CN_BB_CAP=38000, BB_CAP=48000;
 // Mainland China IX license, higher capital/opex, and mandatory DPI security inspection equipment.
 const CN_IX_LIC=500000, CN_IX_LIC_NATIVE=350000, CN_IX_DAYS=45, CN_IX_DAYS_NATIVE=30, CN_IX_LIC_LVL=4;
 const CN_MYIX_COST=250000, CN_RIVIX_COST=350000, CN_MYIX_MUL=1.5, CN_DPI_DROP=0.35;

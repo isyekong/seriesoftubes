@@ -82,6 +82,14 @@
 :where(:root.dark) .bar.warn>i{background:var(--warn);color:var(--on)}
 :where(:root.dark) .bar.bad>i{background:var(--bad)}
 :where(:root.dark) .bar.me>i{background:var(--me)}
+:where(:root.dark) .plane-bars{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .tplane{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .tplane-ip{border-left:5px solid #2F8CFF}
+:where(:root.dark) .tplane-l2{border-left:5px solid #7B61FF}
+:where(:root.dark) .tpbadge{color:#fff}
+:where(:root.dark) .tpbadge.ip{background:#2F8CFF;color:var(--on)}
+:where(:root.dark) .tpbadge.l2{background:#7B61FF;color:var(--on)}
+:where(:root.dark) .tpempty{color:var(--ink2)}
 :where(:root.dark) .goal .ck{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .goal.done .ck{background:var(--ok);color:#fff}
 :where(:root.dark) .goal.done .gt{color:var(--ink2)}

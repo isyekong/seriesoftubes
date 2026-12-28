@@ -7,4 +7,6 @@ Object.assign(ACT,{
  // Layout is read here, on a tap, never while rendering.
  // A chip that jumps to a folded section unfolds it first.
  panelJump:({k})=>{let sc=$('panelBody').querySelector('.scroll');const f=sc&&/^[a-z]+$/.test(k)&&sc.querySelector('.psec[data-sec="'+k+'"]:not(.on)');if(f){pnSet('s:'+k,true);renderPanel();sc=$('panelBody').querySelector('.scroll');}const el=sc&&/^[a-z]+$/.test(k)&&sc.querySelector('[data-sec="'+k+'"]'),bar=sc&&sc.querySelector('.pnjump');if(el)sc.scrollTop=Math.max(0,el.offsetTop-sc.offsetTop-(bar?bar.offsetHeight:0));},
+ // Filter split traffic breakdown in the link panel: all planes, public IP only, or L2 private circuits only.
+ trPlane:({v})=>{if(!S||!UI.sel||!['all','ip','l2'].includes(v))return;UI.trPlane=v;renderPanel();},
 });

@@ -4,7 +4,7 @@
    waves other carriers want there, sized by the eyeballs at both ends (a landing town counts the big city it serves),
    and everything you already rent out between those cities fills it: a busy route sells in days, a road to nowhere
    maybe once. The broker keeps 10% of the monthly price, as before. l.list = {w: waves left to sell, p: pairs}. */
-const BR_DIV=40,BR_MAX=48,BR_PAIR=8,BR_NEAR=350;
+const BR_DIV=55,BR_MAX=48,BR_PAIR=8,BR_NEAR=350;
 // What a city weighs for the market: its own eyeballs, or half of a big city's within reach of its backhaul.
 const BR_W=new Map();
 function brWeight(c){let b=BR_W.get(c);if(b===undefined){const C=CITY[c];b=C.P;

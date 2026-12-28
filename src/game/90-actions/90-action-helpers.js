@@ -66,7 +66,7 @@ function chWhy(l,o,u){const O=OPT[o];{const c=[l.a,l.b].find(c=>!S.pops[c]&&osOn
   if(optRw()){const f=ghzFree(l,u),w=optGhz(o,l),mw=mntWhy(l,o);if(mw)return mw;if(f>=0&&pwrFull(l,u))return tr('action_helpers.pair_at_its_power_limit');if(f<w||!ghzFit(l,o,u))return f<0?tr('action_helpers.over_budget_since_the_optical_rework'):tr('action_helpers.no_room_for_its_ghz',{sys:DF_SYS[l.sys].n,free:Math.max(0,f).toLocaleString(),w:w.toLocaleString()});}
   else if((l.ch||[]).length+soldSlots(l,u)>=chMax(l))return soldSlots(l,u)?tr('action_helpers.sys_is_full_max_channels_sold',{sys:DF_SYS[l.sys].n,max:chMax(l),sold:soldSlots(l,u)}):tr('action_helpers.sys_is_full_max_channels',{sys:DF_SYS[l.sys].n,max:chMax(l)});
   for(const c of [l.a,l.b]){const p=S.pops[c];if(p&&RG[p.rgen||0].cls<O.rg)return tr('action_helpers.needs_routers_with_pn_ports_or',{pn:RG[mainRG(O.rg)].pn,city:cityName(c)});}return '';}
-function bbCost(c){const k=15000+CITY[c].P*20;return CITY[c].cn?Math.min(CN_BB_CAP,k):k;}
+function bbCost(c){const k=15000+CITY[c].P*20;return Math.min(CITY[c].cn?CN_BB_CAP:BB_CAP,k);}
 /* A click that changes nothing routing reads (the log, offers, cash, names, settings…) keeps the routing it has:
    compute() gives the same R again for the same state (tests/route-cache.slow.test.js), so it is skipped. The key is the save
    without the fields routing never reads (tests/route-skip checks each one); any other change routes again. */
@@ -79,7 +79,7 @@ function after(){if(pzOn()){pzAfter();return;}NOC.dirty=true;if(S)purgeInc();rou
    not stall the game each time a sync lands. Without a worker (tests, a failed one) it is after(). */
 function afterOff(){if(pzOn()||!S){after();return;}const s=S;if(!rwRouteOff(()=>{if(S===s)after();}))after();}
 const isTablet=()=>innerWidth>760&&innerWidth<=1200;
-function selectLink(id){UI.sel={type:'link',id};UI.confirm=null;if(isTablet()||isPhone())UI.leftOpen=false;$('panel').classList.remove('full');renderPanel();renderLeft();}
+function selectLink(id){const prev=UI.sel&&UI.sel.type==='link'?S.links.find(x=>x.id===UI.sel.id):null,next=S.links.find(x=>x.id===id);if(!prev||!next||edgeKey(prev)!==edgeKey(next))UI.trPlane='all';UI.sel={type:'link',id};UI.confirm=null;if(isTablet()||isPhone())UI.leftOpen=false;$('panel').classList.remove('full');renderPanel();renderLeft();}
 // The part of the map the side panel leaves free, above a phone's bottom sheet or left of the panel: [left, right, top, bottom].
 function mapFree(){const P=$('panel'),r=P&&!P.hidden&&P.getBoundingClientRect(),F=[0,CW,70,CH];
   if(r&&r.width>0){if(r.width>CW*0.6)F[3]=Math.min(F[3],r.top);else F[1]=Math.min(F[1],r.left);}return F;}

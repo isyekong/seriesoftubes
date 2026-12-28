@@ -80,14 +80,15 @@ function drawFrame(now){
       if(pk){const n=pk>>(far?1:0)||1,len=gm.len*z,spd=90;
         ctx.fillStyle='#fff';ctx.strokeStyle='#1E2640';ctx.lineWidth=far?1:1.5;
         const rr2=far?1.6:Math.max(2.2,w*.42),base=now/1000*spd/Math.max(len,40);ctx.beginPath();for(let i=0;i<n;i++){let t=(base+i/n)%1;if(i%2)t=1-t;const [px,py]=at(t);ctx.moveTo(px+rr2,py);ctx.arc(px,py,rr2,0,7);}ctx.fill();ctx.stroke();}
-      [mxx,my]=at(.5);}
+      const bp0=borderPlane(l),sameCabBp=bp0&&l.cable&&(PI.get(edgeKey(l))||[]).some(x=>x.cable===l.cable&&borderPlane(x)&&borderPlane(x)!==bp0);
+      [mxx,my]=at(sameCabBp?(bp0==='prem'?0.34:bp0==='l2'?0.64:0.5):0.5);}
       if(bld){if(far)stamp('bldfar',12,12,6,6,1,mxx,my,g=>{g.fillStyle='#FF8A3D';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,4,0,7);g.fill();g.stroke();});else drawCone(mxx,my,now);
         if(sel&&!pz&&l.own&&l.sub&&l.cname)selPills.push([l.cname,mxx,my+16]);}
       else if(cut&&!vx){if(far)stamp('cutfar',14,14,7,7,1,mxx,my,g=>{g.fillStyle='#FF4D5E';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,5,0,7);g.fill();g.stroke();g.fillStyle='#fff';g.font='900 8px Nunito, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('!',0,0.5);});else if(!arPz)drawBackhoe(mxx,my,now,l.sub);
         if(sel&&!pz&&l.own&&l.sub&&l.cname)selPills.push([l.cname,mxx,my+16]);}
-      else if(sel||(pz?!S.ar:z>0.9&&!busy)){const base=lab||(lab=pz?pzLinkLab(grp,up||[l],load,cap):many?groupLabel(grp,up):capName(l));const t=sel&&!pz&&l.own&&l.sub&&l.cname?`${l.cname} · ${base}`:base;
+      else if(sel||(pz?!S.ar:z>0.9&&!busy)){const bp=borderPlane(l),bps=borderPlaneShort(l),base=lab||(lab=pz?pzLinkLab(grp,up||[l],load,cap):many?groupLabel(grp,up):capName(l)+(bps?` · ${bps}`:''));const t=sel&&!pz&&l.own&&l.sub&&l.cname?`${l.cname} · ${base}`:base;
         if(sel)selPills.push([t,mxx,my-0.5]);
-        else{ctx.font='800 11px "Baloo 2", sans-serif';let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);pill(t,ctx.font,tw,17,8,'#fff','#1E2640','#1E2640',2,mxx,my-0.5,1.5);}}
+        else{ctx.font='800 11px "Baloo 2", sans-serif';let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);const pCol=bp==='l2'?'#7B61FF':bp==='prem'?'#D97706':bp==='ip'?'#2F8CFF':'#1E2640';pill(t,ctx.font,tw,17,8,'#fff','#1E2640',pCol,2,mxx,my-0.5,1.5);}}
       // Every puzzle: say whether the tubes between two cities share one trench or take separate paths.
       if(pz&&!cut&&!bld&&(many||arPaths(l)>1)&&(many||lineIdx(l,PI.get(edgeKey(l)))===0))AR_PILLS.push([mxx,my+(sel||!S.ar?19:0),many?tr('architect.n_in_one_trench',{n:grp.length}):'✓ '+tr('architect.n_paths',{n:arPaths(l)}),many]);
     }
@@ -113,7 +114,7 @@ function drawFrame(now){
       ctx.font='800 13px "Baloo 2", sans-serif';tip=[t,ctx.font,ctx.measureText(t).width+18,(ax+tx)/2,(ay+ty)/2-22];}
   }
   // cities
-  UI.feed=null;if(UI.sel&&UI.sel.type==='link'){const sl=S.links.find(x=>x.id===UI.sel.id);const rec=sl&&R.ef[edgeKey(sl)];if(rec){UI.feed=new Set(Object.keys(rec.eg).map(k=>R.egDesc[k].city));UI.dest=new Set(Object.keys(rec.dst));}}
+  UI.feed=null;UI.dest=null;if(UI.sel&&UI.sel.type==='link'){const sl=S.links.find(x=>x.id===UI.sel.id);const rec=sl&&R.ef[edgeKey(sl)];if(rec){const egKeys=Object.keys(rec.eg).filter(k=>sl.l2Only?k.startsWith('l2:'):sl.noL2?!k.startsWith('l2:'):true);UI.feed=new Set(egKeys.map(k=>R.egDesc[k]&&R.egDesc[k].city).filter(Boolean));if(sl.l2Only){const ld=new Set();for(const k of egKeys){const b=S.biz.find(x=>x.id===k.slice(3));if(b)for(const c of bCities(b))ld.add(c);}UI.dest=ld;}else UI.dest=new Set(Object.keys(rec.dst));}}
   // Place labels: your POPs and the selected city first, then others; a label that would overlap moves above its city or hides.
   const vis=[];for(const C of CITIES){const sy=(C.y-cam.y)*cam.z+CH/2;if(sy<-60||sy>CH+60)continue;if(!cityOn(C.id))continue;if(pzHide(C.id))continue;for(const k of ks){const sx=(C.x+k*W-cam.x)*cam.z+CW/2;if(sx<-60||sx>CW+60)continue;vis.push({C,sx,sy});}}
   const prio=v=>(UI.sel&&UI.sel.type==='city'&&UI.sel.id===v.C.id||spStop(v.C.id)?0:S.pops[v.C.id]?1:2);vis.sort((a,b)=>prio(a)-prio(b)||b.C.P-a.C.P);

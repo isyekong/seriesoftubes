@@ -82,7 +82,7 @@ function hsSoloSoft(i){if(hsAzSoft(i))return true;if(!i||!HS_SOFT.includes(i.typ
    cables it rides) is a crisis the director allows or not; market news it lives with quietly; the eyeball world's
    (a streaming season, a rural broadband grant, Golden Week, a gigaproject's demo, a game leaving Korea) never reach it,
    and neither does a landing dispute while it owns no cable, or a cable cut far from anything it uses. */
-const HS_EV_DROP=['viral','grant','cake','golden','mega','krexit','krroute'],HS_EV_LIVE=['price','tariff','sanction','hwshock','gulf','gfw','runet'];
+const HS_EV_DROP=['viral','grant','cake','golden','double11','aiboom','xborder','mega','krexit','krroute'],HS_EV_LIVE=['price','tariff','sanction','hwshock','gulf','gfw','runet'];
 function hsEvOk(e){if(HS_EV_DROP.includes(e))return false;if(HS_EV_LIVE.includes(e))return true;
   if(e==='landban')return S.links.some(l=>l.kind==='df'&&l.own&&l.sub);
   // the Baltic and Red Sea events (30-events.js): only when they would cut a segment it rides, as seaHit() decides

@@ -52,14 +52,18 @@ for(const X of XIX){X.members=NETS.filter(n=>Array.isArray(n.ix)&&n.ix.includes(
 const NSH={}; {const t=NETS.reduce((a,n)=>a+n.share,0); NETS.forEach(n=>NSH[n.id]=n.share/t);}
 // After Glitch leaves Korea, Seoul viewers watch half as much of it and the rest moves to everyone else.
 const NSH_KRX={}; {const w=id=>NSH[id]*(id==='amz'?0.5:1),t=NETS.reduce((a,n)=>a+w(n.id),0); NETS.forEach(n=>NSH_KRX[n.id]=w(n.id)/t);}
-// Mainland China traffic split: ~95% domestic (content/CDN + national/provincial broadnet & IDCs), ~5% international outbound.
+// Mainland China traffic split: ~88.5% domestic (content/CDN + national/provincial broadnet & IDCs), ~11.5% international outbound.
 const CN_W={
   dyc:.144,tcs:.140,abc:.085,kua:.042,bil:.037,iqy:.030,hwc:.026,wsc:.022,byd:.018,jdc:.016,ntes:.012,ksc:.010,mtn:.008,sna:.006,
   ctc:.084,cmb:.072,cun:.046,cgb:.006,cer:.004,cnt:.003,csn:.002,
   ctt:.007,gwb:.005,vnt:.005,gds:.005,geh:.004,ocn:.004,gdcn:.004,tpw:.003,wsu:.003,jsc:.0025,fdr:.002,cqb:.0015,
   dhm:.005,mds:.0025,nyl:.004,lly:.0025,lcy:.0025,snk:.0025,wjy:.005,pa7:.0032,lps:.0025,
   ...CN_REG_W,
-  msf:.0085,akm:.0085,amz:.0055,cfl:.005,ali:.003,tgi:.0025,hwi:.0018,ctg:.003,cn2:.0025,cug:.0025,cui:.002,cmi:.0025,cm2:.002,ctcp:.0015,mdv:.0015,qfl:.001,drz:.0012
+  msf:.015,akm:.014,amz:.011,cfl:.010,slw:.0035,
+  ali:.0075,tgi:.0065,hwi:.0045,
+  ctg:.008,cn2:.006,cug:.006,cui:.0045,cmi:.0065,cm2:.005,ctcp:.003,
+  ntt:.0035,pcc:.0035,sgt:.0025,cht:.0025,kdi:.002,tly:.002,lvl:.002,drz:.002,
+  mdv:.0022,qfl:.0016
 };
 const RU_W={ydx:.24,vkl:.12,rtc:.14,ggl:.12,bdc:.08,akm:.05,cfl:.06,msf:.04,amz:.03,tly:.02,cog:.02,drz:.01};
 const NSH_RU={}; {const t=Object.values(RU_W).reduce((a,b)=>a+b,0); for(const k in RU_W)NSH_RU[k]=RU_W[k]/t;}

@@ -921,13 +921,13 @@ require('node:test')('Mainland China broadband demand, 95/5 domestic-internation
   assert.ok(cnP >= 20000 && cnP > usP, `Mainland China total P (${cnP}) should exceed US (${usP})`);
   assert.ok(ev("CITIES.filter(c=>cTier(c)===4).length <= 20"), 'global tier-4 megacity cap preserved');
   assert.ok(ev("CITY.sha.P >= 2400 && CITY.pek.P >= 2200 && CITY.szx.P >= 1400 && CITY.gzh.P >= 1400 && CITY.cgo.P >= 700"));
-  // 95% domestic / 5% international Mainland China traffic split
+  // ~88% domestic / ~12% international Mainland China traffic split
   const domSh = ev("CN_DOM_SH");
-  assert.ok(domSh >= 0.94 && domSh <= 0.96, `CN_DOM_SH should be ~0.95, got ${domSh}`);
+  assert.ok(domSh >= 0.86 && domSh <= 0.90, `CN_DOM_SH should be ~0.88, got ${domSh}`);
   ev("ACT.launchBB({city:'pek'});S.pops.pek.bb.d=1000;ACT.buyTransit({city:'pek',net:'ctc',tier:2});compute()");
   const simDom = ev("(()=>{let d=0,t=0;for(const [k,v] of Object.entries(R.demTo)){t+=v;if(NET[k]&&NET[k].cn)d+=v;}return d/(t||1);})()");
-  assert.ok(simDom >= 0.94 && simDom <= 0.96, `simulated Beijing domestic traffic ratio should be ~95%, got ${(simDom * 100).toFixed(2)}%`);
-  assert.match(ev("chinaSection('pek')"), /境内 95% · 国际 5%/);
+  assert.ok(simDom >= 0.86 && simDom <= 0.90, `simulated Beijing domestic traffic ratio should be ~88%, got ${(simDom * 100).toFixed(2)}%`);
+  assert.match(ev("chinaSection('pek')"), /境内 (87|88|89)% · 国际 (11|12|13)%/);
   // New regional broadnet/cable ISPs, local broadband/IDC operators, and Chinese content/CDN networks
   const added = ['bil','iqy','ntes','jdc','mtn','ksc','wsc','sna','geh','ocn','tpw','wsu','gdcn','jsc','cqb','fdr','ctt','vnt','gds'];
   for (const id of added) {

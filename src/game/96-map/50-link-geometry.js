@@ -1,14 +1,15 @@
 /* Parallel waves on the same cable (or in the same trench) draw as one line with a combined label (#19). */
-// Links drawn as one line share a key; the map spaces lines apart by drawn line, not by link (#64).
-const gKey=l=>{const pr=l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a;return l.kind==='wave'?pr+'|'+(l.sub?'c:'+(l.cable||''):'t:'+(l.trench||l.id)):l.id;};
+// Links drawn as one line share a key; China cross-border waves split by plane (borderPlane in 93-ui/70-link-panels.js).
+const gKey=l=>{const pr=l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a;const bp=borderPlane(l);return l.kind==='wave'?pr+'|'+(l.sub?'c:'+(l.cable||''):'t:'+(l.trench||l.id))+(bp?'|'+bp:''):l.id;};
 const lineIdx=(l,pl)=>{const ks=[];for(const x of pl||pairLinks(l.a,l.b)){const k=gKey(x);if(!ks.includes(k))ks.push(k);}return ks.indexOf(gKey(l));};
 // pairLinks() for every pair at once (same links, same order), for code that asks about all of them.
 function pairIdx(){const m=new Map();for(const l of S.links){const k=edgeKey(l),a=m.get(k);if(a)a.push(l);else m.set(k,[l]);}return m;}
 function linkGroups(){const m=new Map();for(const l of S.links){const key=gKey(l);const g=m.get(key);if(g)g.push(l);else m.set(key,[l]);}return [...m.values()];}
 // Mixed sizes are spelled out per size ("2×800G + 400G"): "2 × 1.2T" read like two 1.2T waves (#56).
-function groupLabel(grp,up){const n=[];for(const x of grp)n[x.tier]=(n[x.tier]||0)+1;let s='';for(let t=n.length-1;t>=0;t--)if(n[t])s+=(s?' + ':'')+(n[t]>1||n[t]===grp.length?n[t]+'×':'')+LT[t].n;return s+(up.length<grp.length?` · ${up.length}/${grp.length} ${tr('common.up')}`:'');}
-function linkGeom(l,pl){const i=lineIdx(l,pl);const key=l.id+'|'+i+'|'+(l.cable||'');const h=GEO.get(key);if(h)return h;
-  let pts=l.kind==='df'&&l.own&&l.sub&&Array.isArray(l.seaPath)?seaMapPoints(l.seaPath,l.a,l.b):null;if(!pts&&l.cable){const cp=cablePair(l.cable,l.a,l.b);if(cp){pts=cp.pts.map(p=>p.slice());const same=pairLinks(l.a,l.b).filter(x=>x.cable===l.cable).indexOf(l);if(same>0)for(let j=1;j<pts.length-1;j++){pts[j][1]+=same*5;}}}
+function groupLabel(grp,up){const n=[];for(const x of grp)n[x.tier]=(n[x.tier]||0)+1;let s='';for(let t=n.length-1;t>=0;t--)if(n[t])s+=(s?' + ':'')+(n[t]>1||n[t]===grp.length?n[t]+'×':'')+LT[t].n;const bp=borderPlaneShort(grp[0]);return s+(bp?` · ${bp}`:'')+(up.length<grp.length?` · ${up.length}/${grp.length} ${tr('common.up')}`:'');}
+function linkGeom(l,pl){const i=lineIdx(l,pl);const bp=borderPlane(l),pl0=pl||pairLinks(l.a,l.b);let ci=0;if(l.cable){const ck=[];for(const x of pl0)if(x.cable===l.cable){const gk=gKey(x);if(!ck.includes(gk))ck.push(gk);}ci=Math.max(0,ck.indexOf(gKey(l)));}
+  const key=l.id+'|'+i+'|'+(l.cable||'')+'|'+bp+'|'+ci;const h=GEO.get(key);if(h)return h;
+  let pts=l.kind==='df'&&l.own&&l.sub&&Array.isArray(l.seaPath)?seaMapPoints(l.seaPath,l.a,l.b):null;if(!pts&&l.cable){const cp=cablePair(l.cable,l.a,l.b);if(cp){pts=ci>0?besideLine(cp.pts,(ci%2?1:-1)*Math.ceil(ci/2)*2.8):cp.pts.map(p=>p.slice());}}
   // Your own subsea cable (#64) follows the shortest commercial cable on the same route, drawn alongside it; with
   // none, a gentle curve. Its shape must not depend on how many waves already run between the two cities.
   if(!pts&&l.kind==='df'&&l.own&&l.sub){const k=pairLinks(l.a,l.b).filter(x=>x.kind==='df'&&x.own&&x.sub).indexOf(l),c0=cablesFor(l.a,l.b).slice().sort((x,y)=>x.km-y.km)[0],cp=c0&&cablePair(c0.cid,l.a,l.b);

@@ -39,6 +39,8 @@ function sanitize(s){
   else if(ixLic&&ixLic.state==='pending')s.cnIxLic={state:'pending',ready:int(ixLic.ready,0,1e7,s.day)};
   else s.cnIxLic={state:'none',ready:0};
   s.ev.double11=int(s.ev.double11,0,s.day+4,0);
+  s.ev.aiboom=int(s.ev.aiboom,0,s.day+6,0);
+  s.ev.xborder=int(s.ev.xborder,0,s.day+5,0);
   opsSanitize(s);
   const tier=v=>int(v,0,PORT.length-1,0),lag=v=>int(v,1,LAG_MAX,1),plag=(v,c)=>int(v,1,pniLagTop(s.pops[c]),1),sid=v=>String(v==null?uid():v).slice(0,40);
   // Real optics (read as the rules below will keep it): 24 pairs in your own trench.

@@ -1046,7 +1046,7 @@ test('China region group (REG.CN), Ningbo (ngb), 15 custom operators, 31 provinc
   }
   assert.equal(ev("netName('idchn1')"), '郑州景安网络');
   assert.equal(ev("NET.idchn1.pops.includes('cgo')"), true);
-  assert.ok(ev("CN_DOM_SH >= 0.94 && CN_DOM_SH <= 0.96"), `CN_DOM_SH stays ~95% (${ev('CN_DOM_SH')})`);
+  assert.ok(ev("CN_DOM_SH >= 0.86 && CN_DOM_SH <= 0.90"), `CN_DOM_SH stays ~88% (${ev('CN_DOM_SH')})`);
 
   // 5. Domestic vs international ASN split for Chinese carriers
   for (const id of ['ctc', 'cun', 'cmb', 'cnt']) {
@@ -1271,7 +1271,7 @@ test('Mainland domestic transit exits via international ASNs, global China share
   assert.deepEqual(badDomShare, [], 'every domestic-only CN ASN has NSH===0 and positive NSH_CN');
   const intlCnShare = ev("['ctg','cn2','cug','cui','cmi','cm2','ctcp'].reduce((a,id)=>a+NSH[id],0)");
   assert.ok(intlCnShare > 0.06, `Chinese international ASNs carry China global share (${(intlCnShare * 100).toFixed(2)}%)`);
-  assert.ok(ev("CN_DOM_SH >= 0.94 && CN_DOM_SH <= 0.96"), 'Mainland domestic interconnect split stays ~95/5');
+  assert.ok(ev("CN_DOM_SH >= 0.86 && CN_DOM_SH <= 0.90"), 'Mainland domestic interconnect split stays ~88/12');
   // Overseas POP (HKG) sends zero traffic to domestic-only CN ASNs and routes China traffic to international ASNs
   ev("S.pops={hkg:{day:0,bb:{d:1000},boost:0,down:0,routers:1,rgen:3,gen:false}};S.transit=[{id:'t1',city:'hkg',net:'ntt',tier:2,n:1,site:'a',pref:'normal',hist:[]}];S.ixp={};S.peers={};S.pni=[];compute();");
   assert.equal(ev("(R.demTo.ctc||0) + (R.demTo.cun||0) + (R.demTo.cmb||0) + (R.demTo.tcs||0) + (R.demTo.dyc||0) + (R.demTo.hnb||0)"), 0, 'overseas POP sends zero demand to domestic-only CN ASNs');
@@ -1640,6 +1640,115 @@ test('Pie satellite backhaul & sky circuits with cross-border l2Only links never
   assert.equal(rec.c2, 300009693, 'parseSave + migrate accepts and recovers raw cash:null save');
   assert.ok(rec.pek2 > 100, 'recovers raw bb.d:null broadband demand');
   assert.equal(rec.c3, 0, 'recovery is idempotent once corrupted history rows are cleaned');
+  assert.deepEqual(errors, []);
+});
+
+test('cross-border L2/Public IP split display, calibrated China/global demand, and MEGA/world-event gameplay updates', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+
+  // 1. Set up Qingdao <-> Seoul with 4x pure L2 waves + 1x low-loss premium IP-only wave on EAC-C2C
+  ev(`(()=>{
+    ACT.pickStart({city:'qdo'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();
+    S.cash=1e9;S.lvl=13;S.nextFail=1e9;S.nextEvent=1e9;
+    S.pops.qdo.routers=8;S.pops.qdo.rgen=6;
+    ACT.buildPop({city:'icn'});S.pops.icn.routers=8;S.pops.icn.rgen=6;
+    ACT.buildPop({city:'pek'});S.pops.pek.routers=8;S.pops.pek.rgen=6;
+    S.pops.qdo.bb={d:800};S.pops.pek.bb={d:1200};
+    S.links.push(
+      {id:'l_pq',a:'pek',b:'qdo',kind:'wave',tier:5,km:660,sub:false,cable:null,mo:5000,cut:0,day:0},
+      {id:'l_l2_1',a:'qdo',b:'icn',kind:'wave',tier:5,km:610,sub:true,cable:'c2c',mo:15000,cut:0,day:0,border:true,l2Only:true},
+      {id:'l_l2_2',a:'qdo',b:'icn',kind:'wave',tier:5,km:610,sub:true,cable:'c2c',mo:15000,cut:0,day:0,border:true,l2Only:true},
+      {id:'l_l2_3',a:'qdo',b:'icn',kind:'wave',tier:5,km:610,sub:true,cable:'c2c',mo:15000,cut:0,day:0,border:true,l2Only:true},
+      {id:'l_l2_4',a:'qdo',b:'icn',kind:'wave',tier:5,km:610,sub:true,cable:'c2c',mo:15000,cut:0,day:0,border:true,l2Only:true},
+      {id:'l_ip_1',a:'qdo',b:'icn',kind:'wave',tier:5,km:610,sub:true,cable:'c2c',mo:45000,cut:0,day:0,border:true,premium:true,noL2:true}
+    );
+    S.transit.push(
+      {id:'t_cn',city:'pek',net:'ctc',tier:3,n:4,down:0,hist:[]},
+      {id:'t_kr',city:'icn',net:'ntt',tier:3,n:4,down:0,hist:[]}
+    );
+    S.biz.push(
+      {id:'b_cb1',city:'pek',city2:'icn',name:'Alibaba Cloud DCI',type:'l2vpn',bw:2400,rate:220,reqs:[],route:'normal',mood:100,pm:100,since:0},
+      {id:'b_cb2',city:'qdo',city2:'icn',name:'Seoul Quant Link',type:'hft',bw:800,rate:650,reqs:['lat'],latMax:60,route:'fast',mood:100,pm:100,since:0}
+    );
+    compute();
+  })()`);
+
+  // Map grouping splits L2 waves from Premium IP waves even on the same subsea cable, with separate pills and offset curves
+  const grps = JSON.parse(ev(`JSON.stringify(linkGroups().filter(g=>edgeKey(g[0])==='icn|qdo').map(g=>{
+    const gm=linkGeom(g[0]);
+    return {gk:gKey(g[0]), n:g.length, lab:groupLabel(g, g), mid:gm.pts[Math.floor(gm.pts.length/2)]};
+  }))`));
+  assert.equal(grps.length, 2, 'Qingdao<->Seoul waves split into 2 distinct map bundles (L2 vs Premium IP)');
+  assert.ok(grps.some(g => g.n === 4 && /纯L2/.test(g.lab)), `4x L2 bundle labeled clearly: ${JSON.stringify(grps)}`);
+  assert.ok(grps.some(g => g.n === 1 && /精品IP/.test(g.lab)), `1x Premium IP bundle labeled clearly: ${JSON.stringify(grps)}`);
+  assert.ok(Math.hypot(grps[0].mid[0] - grps[1].mid[0], grps[0].mid[1] - grps[1].mid[1]) > 0.5, 'co-located subsea L2 and IP bundles are visually offset');
+
+  // Selecting an L2 wave opens the link panel with all 5 waves in overlapSwitcher, split routeTotal bars, and split traffic charts
+  ev("selectLink('l_l2_1');ACT.panelFold({k:'s:traf',o:1});ACT.panelFold({k:'tr',o:1});");
+  const panelHtml = ev("document.getElementById('panel').innerHTML");
+  const panelText = ev("document.getElementById('panel').textContent");
+  assert.equal(ev("document.querySelectorAll('#panel .lsw button').length"), 5, 'overlap switcher lists all 5 parallel waves across both planes');
+  assert.match(panelText, /纯L2.*精品IP|精品IP.*纯L2/, 'overlap switcher distinguishes pure L2 and premium IP badges');
+  assert.equal(ev("document.querySelectorAll('#panel .plane-bars .bar').length"), 2, 'routeTotal renders separate Public IP and L2 capacity bars');
+  assert.equal(ev("document.querySelectorAll('#panel .tplane-ip').length"), 1, 'Public IP traffic card rendered');
+  assert.equal(ev("document.querySelectorAll('#panel .tplane-l2').length"), 1, 'L2 Private Circuit traffic card rendered');
+  assert.equal(ev("document.querySelectorAll('#panel .stack[data-plane=\"ip\"]').length"), 1, 'Public IP has its own stacked bar chart');
+  assert.equal(ev("document.querySelectorAll('#panel .stack[data-plane=\"l2\"]').length"), 1, 'L2 plane has its own stacked bar chart');
+  // When viewing an L2 link, the L2 plane card appears first; viewing the IP link puts the IP plane card first
+  assert.equal(ev("document.querySelector('#panel .tplane').classList.contains('tplane-l2')"), true, 'L2 plane shown first when an L2 wave is selected');
+  assert.match(ev("document.querySelector('#panel .tplane-l2').textContent"), /Alibaba Cloud DCI/, 'L2 card lists individual L2 customer names');
+  assert.match(ev("document.querySelector('#panel .tplane-l2').textContent"), /Seoul Quant Link/, 'L2 card lists second L2 customer');
+  assert.doesNotMatch(ev("document.querySelector('#panel .tplane-ip').textContent"), /L2VPN 客户|Alibaba Cloud DCI/, 'Public IP card excludes L2VPN traffic');
+  assert.ok(ev("document.querySelectorAll('#panel .tplane-l2 [data-act=\"custGo\"]').length >= 2"), 'L2 card provides direct custGo links to customers');
+
+  // Plane filter buttons filter cleanly and selecting another route resets UI.trPlane
+  ev("ACT.trPlane({v:'ip'});");
+  assert.equal(ev("document.querySelectorAll('#panel .tplane-ip').length === 1 && document.querySelectorAll('#panel .tplane-l2').length === 0"), true, 'IP filter shows only Public IP card');
+  ev("ACT.trPlane({v:'l2'});");
+  assert.equal(ev("document.querySelectorAll('#panel .tplane-l2').length === 1 && document.querySelectorAll('#panel .tplane-ip').length === 0"), true, 'L2 filter shows only L2 card');
+  ev("selectLink('l_ip_1');");
+  assert.equal(ev("UI.trPlane"), 'l2', 'switching between parallel waves on same route keeps filter');
+  ev("ACT.trPlane({v:'all'});");
+  assert.equal(ev("document.querySelector('#panel .tplane').classList.contains('tplane-ip')"), true, 'IP plane shown first when an IP wave is selected');
+  ev("selectLink('l_pq');");
+  assert.equal(ev("UI.trPlane"), 'all', 'selecting a different route resets trPlane filter');
+  assert.equal(ev("document.querySelectorAll('#panel .tplane').length"), 0, 'regular domestic route keeps compact single-stack traffic section');
+
+  // addParallel preserves cross-border wave mode, and link modal shows existing plane capacity breakdown
+  ev("ACT.addParallel({id:'l_l2_1'});");
+  assert.equal(ev("UI.cnL2Only && !UI.cnPrem"), true, 'addParallel on pure L2 wave preserves L2-only mode');
+  assert.match(ev("document.getElementById('modalCard').textContent"), /公网 IP 1 条.*L2 专线 4 条/, 'link modal summarizes existing IP and L2 planes');
+  ev("ACT.addParallel({id:'l_ip_1'});");
+  assert.equal(ev("!UI.cnL2Only && UI.cnPrem"), true, 'addParallel on premium IP wave preserves premium IP mode');
+  ev("closeModal();");
+
+  // NOC Links tab renders plane badges and split route header totals
+  const nocHtml = ev("linksTab()");
+  assert.match(nocHtml, /纯L2/, 'NOC Links tab shows L2 plane badge');
+  assert.match(nocHtml, /精品IP/, 'NOC Links tab shows Premium IP plane badge');
+
+  // 2. Calibrated China domestic/international + global traffic scales and global BB_CAP
+  assert.ok(ev("CITIES.filter(c=>c.cn).reduce((a,c)=>a+c.P,0) >= 34000"), 'China Mainland total eyeball scale calibrated >= 34,000G');
+  assert.ok(ev("CITY.tok.P >= 2000 && CITY.icn.P >= 1600 && CITY.sin.P >= 800 && CITY.hkg.P >= 1000 && CITY.nyc.P >= 1700 && CITY.lon.P >= 1600 && CITY.fra.P >= 640"), 'major global hubs calibrated');
+  assert.ok(ev("['ctg','cn2','cug','cui','cmi','cm2','ctcp'].reduce((a,id)=>a+NSH[id],0) >= 0.08"), 'global demand toward China international telecom ASNs calibrated >= 8%');
+  assert.ok(ev("['ctg','cn2','cug','cui','cmi','cm2','ctcp','ali','tgi','hwi','bdc'].reduce((a,id)=>a+NSH[id],0) >= 0.12"), 'total China-linked global traffic share calibrated >= 12%');
+  assert.equal(ev("bbCost('tok')"), 48000, 'global megacities respect BB_CAP');
+  assert.equal(ev("bbCost('pek')"), 38000, 'Mainland China cities keep CN_BB_CAP');
+
+  // 3. Expanded China MEGA hubs and new aiboom / xborder demand surge events
+  assert.equal(ev("['hgh','szx','ctu','wuh'].every(c=>MEGA.some(m=>m.c===c))"), true, 'China national computing hubs included in MEGA');
+  ev("S.ev={};S.day=300;S.pops.hgh={day:0,bb:{d:100},boost:0,down:0,routers:2,rgen:3,gen:false};S.pops.lon={day:0,bb:{d:100},boost:0,down:0,routers:2,rgen:3,gen:false};S.pops.osl={day:0,bb:{d:100},boost:0,down:0,routers:2,rgen:3,gen:false};compute();");
+  const baseHgh = ev("R.cityDem.hgh"), baseOsl = ev("R.cityDem.osl");
+  ev("S.ev.aiboom=306;compute();");
+  assert.ok(ev("R.cityDem.hgh") / baseHgh > 1.30 && ev("R.cityDem.osl") / baseOsl > 1.15 && ev("R.cityDem.osl") / baseOsl < 1.25, 'aiboom boosts MEGA hubs +35% and other cities +20%');
+  ev("S.ev={xborder:305};compute();");
+  assert.ok(ev("R.cityDem.hgh") / baseHgh > 1.25 && Math.abs(ev("R.cityDem.osl") / baseOsl - 1) < 0.02, 'xborder boosts China & global trade hubs +30% without affecting non-trade hubs');
+  // Save sanitize preserves active aiboom / xborder timers (within max durations) and HS_EV_DROP excludes them
+  ev("S.ev={aiboom:305,xborder:304};S=migrate(JSON.parse(JSON.stringify(packSave(S))));");
+  assert.equal(ev("S.ev.aiboom===305 && S.ev.xborder===304"), true, 'aiboom and xborder timers survive save/load');
+  assert.equal(ev("HS_EV_DROP.includes('aiboom') && HS_EV_DROP.includes('xborder')"), true, 'Hyperscaler mode excludes aiboom and xborder events');
+  assert.ok(panelHtml.length > 0);
   assert.deepEqual(errors, []);
 });
 })();

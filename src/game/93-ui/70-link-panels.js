@@ -60,6 +60,10 @@ const optShort=k=>OPT[k].n.split(' ').pop();
 const lkEnds=l=>[l.a,l.b].map(c=>cityOn(c)?btn(esc(cityName(c)),'popGo',{city:c},'clink'):esc(cityName(c))).join(' ⇄ ');
 const linkOwnName=l=>l&&l.own&&l.sub?(l.cname||(sysOf(l)&&sysOf(l).name)||''):'';
 const sibLabel=x=>{const nm=linkOwnName(x)||(x.cable&&CAB[x.cable]?CAB[x.cable].name:'');return nm?`${nm} · ${capName(x)}`:capName(x);};
+const borderPlane=l=>l&&l.border&&l.kind==='wave'?(l.l2Only?'l2':l.premium?'prem':'ip'):'';
+const borderPlaneShort=l=>{const p=borderPlane(l);return p==='l2'?tr('link_panels.plane_badge_l2'):p==='prem'?tr('link_panels.plane_badge_prem'):p==='ip'?tr('link_panels.plane_badge_ip'):'';};
+const borderPlaneCol=l=>{const p=borderPlane(l);return p==='l2'?'#7B61FF':p==='prem'?'#D97706':p==='ip'?'#2F8CFF':'';};
+const L2_PAL=['#7B61FF','#2F8CFF','#00B2A9','#9B51E0','#3B82F6','#14B8A6','#6366F1','#0EA5E9'];
 // Overlapping links/systems at the clicked map point (UI.hitStack), or parallel links/systems sharing the same route.
 function overlapItems(curType,curId){
   if(!S||pzOn())return null;
@@ -69,8 +73,8 @@ function overlapItems(curType,curId){
   }
   if(curType==='link'){
     const l=S.links.find(x=>x.id===curId);if(!l)return null;
-    const gk=gKey(l),ek=edgeKey(l),ownSub=l.kind==='df'&&l.own&&l.sub;
-    const same=S.links.filter(x=>gKey(x)===gk||(ownSub&&x.kind==='df'&&x.own&&x.sub&&edgeKey(x)===ek));
+    const gk=gKey(l),ek=edgeKey(l),ownSub=l.kind==='df'&&l.own&&l.sub,bSame=l.border&&l.kind==='wave';
+    const same=S.links.filter(x=>gKey(x)===gk||(ownSub&&x.kind==='df'&&x.own&&x.sub&&edgeKey(x)===ek)||(bSame&&x.border&&x.kind==='wave'&&edgeKey(x)===ek&&x.cable===l.cable));
     if(same.length>1)return {items:same.map(x=>({type:'link',id:x.id})),fromMap:false};
   }else if(curType==='sys'){
     const s=sysGet(curId);if(!s||!S.cabsys)return null;
@@ -101,13 +105,17 @@ function overlapSwitcher(curType,curId){
     if(l.ready>S.day)parts.push(tr('common.under_construction'));
     else if(linkDown(l))parts.push(tr('common.cut'));
     else if(nm!==capName(l))parts.push(capName(l));
-    return {it,on,dot:l.cs&&sysGet(l.cs)?sysCol(l.cs):'',nm,sub:parts.join(' · '),act:'selLink',args:{id:l.id,stay:true}};
+    const bps=borderPlaneShort(l);
+    if(bps)parts.push(bps);
+    if(l.border&&!l.l2Only&&l.noL2&&!l.premium)parts.push(tr('link_panels.ip_only_short'));
+    if(!linkDown(l)&&!(l.ready>S.day)&&l.border){const c=capOf(l),ld=(R.load&&R.load[l.id])||0;if(c>0)parts.push(pct(ld/c));}
+    return {it,on,dot:l.cs&&sysGet(l.cs)?sysCol(l.cs):borderPlaneCol(l),nm,sub:parts.join(' · '),act:'selLink',args:{id:l.id,stay:true}};
   }).filter(Boolean);
   if(rows.length<2)return '';
-  const cnt=new Map();for(const r of rows){const k=r.nm+'|'+r.sub;cnt.set(k,(cnt.get(k)||0)+1);}
+  const cnt=new Map();for(const r of rows){const k=r.nm+'|'+(r.sub.replace(/\s·\s\d+%$/,''));cnt.set(k,(cnt.get(k)||0)+1);}
   const seen=new Map();
   const pills=rows.map(r=>{
-    const k=r.nm+'|'+r.sub,idx=cnt.get(k)>1?(seen.set(k,(seen.get(k)||0)+1),` #${seen.get(k)}`):'';
+    const k=r.nm+'|'+(r.sub.replace(/\s·\s\d+%$/,'')),idx=cnt.get(k)>1?(seen.set(k,(seen.get(k)||0)+1),` #${seen.get(k)}`):'';
     const dot=r.dot?`<span class="dot" style="background:${r.dot}"></span>`:'';
     const lab=`${dot}${esc(r.nm+idx)}${r.sub?` <small>${esc(r.sub)}</small>`:''}`;
     return btn(lab,r.act,r.args,r.on?'pink sm':'ghost sm',false,'',r.on?' aria-current="true"':'');
@@ -150,24 +158,108 @@ function linkCheckControl(l){return pnVet()?`<section><div class="btns" style="m
 // traffic goes to the nearest transit port, or across your network to this one. Only worth asking when something else could take it.
 function carryCtl(t){if(Object.keys(S.pops).length<2||!S.transit.some(x=>x.net!==t.net))return '';const n=esc(netName(t.net));
   return `<div class="btns"><span class="meta" style="align-self:center">${tr('link_panels.traffic_for_net',{net:n})}</span>${segB(tr('link_panels.nearest_port'),'setCarry',{id:t.id,on:0},!(t.carry))}${segB(tr('link_panels.carry_here'),'setCarry',{id:t.id,on:1},t.carry)}</div>${pnNote('up',`<div class="meta">${t.carry?tr('link_panels.every_pop_carries_net_s_traffic',{net:n}):tr('link_panels.at_this_pop_net_s_traffic_always',{net:n})}</div>`)}`;}
+// Per-plane load & capacity stats across all live links on a route (used by routeTotal, trafficSection and NOC Links).
+function routePlaneStats(a,b){
+  const k=edgeKey({a,b}),ls=pairLinks(a,b).filter(x=>x.kind!=='vxc').concat(lpOn()?lpIx().rt.filter(x=>edgeKey(x)===k):[]).filter(x=>!linkDown(x));
+  const rec=R.ef&&R.ef[k],split=ls.some(x=>x.border||x.l2Only||x.noL2);
+  let totLd=0,totCp=0,ipCap=0,l2Cap=0,l2PureCap=0,ipLinks=0,l2Links=0,l2PutSum=0,ipLoadSum=0;
+  for(const x of ls){
+    const c=capOf(x),ld=(R.load&&R.load[x.id])||0,lp=(R.l2put&&R.l2put[x.id])||0;
+    totLd+=ld;totCp+=c;
+    if(x.l2Only){l2Cap+=c;l2PureCap+=c;l2Links++;l2PutSum+=ld;}
+    else if(x.noL2){ipCap+=c;ipLinks++;ipLoadSum+=ld;}
+    else{ipCap+=c;l2Cap+=c;ipLinks++;l2Links++;l2PutSum+=lp;ipLoadSum+=Math.max(0,ld-lp);}
+  }
+  const efL2=(rec&&rec.net&&rec.net.l2vpn)||0;
+  const efTot=rec&&rec.net?Object.values(rec.net).reduce((s,v)=>s+v,0):0;
+  const efIp=Math.max(0,efTot-efL2);
+  const l2Ld=rec?efL2:l2PutSum,ipLd=rec?efIp:ipLoadSum;
+  return {ls,split,totLd,totCp,ipLd,ipCap,l2Ld,l2Cap,l2PureCap,ipLinks,l2Links,hasBoth:efL2>0.01&&efIp>0.01};
+}
 // One line (how much, the biggest source) that unfolds into the picture and the three biggest sources; the rest (more
-// sources, where it enters, where it goes) unfolds again. A busy link opens it by itself with its biggest feeder.
+// sources, where it enters, where it goes) unfolds again. On China cross-border or mixed L2/IP routes, Public IP and
+// L2 Private Circuit charts and breakdowns are shown separately so neither plane masks the other.
 function trafficSection(l,noCheck){
   const rec=R.ef[edgeKey(l)],n=pairLinks(l.a,l.b).length,more=pnOpen('tr'),T=tr('link_panels.what_s_on_this_link'),pre=noCheck?'':linkCheckControl(l);
   if(!rec)return pre+pnSec('traf',T,{sum:tr('link_panels.no_traffic_right_now'),body:()=>''});
   const tot=Object.values(rec.net).reduce((a,b)=>a+b,0)||1;
   const nets=Object.entries(rec.net).sort((a,b)=>b[1]-a[1]);
   const col=id=>id==='junk'?'#FF4D5E':id==='l2vpn'?'#7B61FF':id==='scrub'?'#22C47A':NET[id].col,nm=id=>id==='junk'?tr('common.ddos_junk'):id==='l2vpn'?tr('common.l2vpn_customers'):id==='scrub'?tr('common.scrubbed_traffic'):netName(id);
-  const egs=Object.entries(rec.eg).sort((a,b)=>b[1]-a[1]),u=tot/pairLinks(l.a,l.b).filter(x=>!linkDown(x)).reduce((a,x)=>a+capOf(x),0);
-  const hot=()=>{if(u<0.8||!egs.length)return '';const d=R.egDesc[egs[0][0]];return `<p class="why">${tr('link_panels.biggest_feeder_egress_in_city_set',{egress:esc(d.lab),city:cityName(d.city)})}</p>`;};
-  return pre+pnSec('traf',T,{sum:`${fmtG(tot)}${nets.length?` · ${esc(nm(nets[0][0]))} ${pct(nets[0][1]/tot)}`:''}`,flags:u>=0.8&&egs.length?[['restrictive',pct(u)]]:[],tot:nets.length,body:m=>{if(m===1)return hot();
-  let h=`${n>1?`<p class="note" style="margin-top:0">${tr('link_panels.totals_for_all_n_links_between',{n})}</p>`:''}<div class="stack">${nets.map(([id,v])=>`<i style="width:${v/tot*100}%;background:${col(id)}" title="${esc(nm(id))}"></i>`).join('')}</div>`;
-  h+=`<h4 class="sub4">${tr('common.content_from')}</h4>`+nets.slice(0,more?6:3).map(([id,v])=>`<div class="kv"><span><span class="dot" style="background:${col(id)}"></span>${esc(nm(id))}</span><b>${fmtG(v)} · ${pct(v/tot)}</b></div>`).join('');
-  h+=pnFold('tr',tr('panel_folds.more_where_it_enters'),()=>'');
-  if(more){h+=`<h4 class="sub4">${tr('link_panels.enters_your_network_at')}</h4>`+egs.slice(0,6).map(([k,v])=>{const d=R.egDesc[k];return `<div class="row"><div class="grow"><div class="nm">${esc(d.lab)}</div><div class="meta">${cityName(d.city)} · ${fmtG(v)} · ${pct(v/tot)}</div></div>${btn(tr('common.open'),'goEgress',{city:d.city,k:d.k},'ghost sm')}</div>`;}).join('');
-  const dst=Object.entries(rec.dst).sort((a,b)=>b[1]-a[1]);
-  h+=`<h4 class="sub4">${tr('link_panels.going_to_customers_in')}</h4>`+dst.slice(0,6).map(([c,v])=>`<div class="kv"><span>${cityName(c)}</span><b>${fmtG(v)} · ${pct(v/tot)}</b></div>`).join('');}
-  return h+hot();}});
+  const egs=Object.entries(rec.eg).sort((a,b)=>b[1]-a[1]);
+  const ps=routePlaneStats(l.a,l.b),u=ps.totCp>0?tot/ps.totCp:0;
+  if(!ps.split&&!ps.hasBoth){
+    const hot=()=>{if(u<0.8||!egs.length)return '';const d=R.egDesc[egs[0][0]];return `<p class="why">${tr('link_panels.biggest_feeder_egress_in_city_set',{egress:esc(d.lab),city:cityName(d.city)})}</p>`;};
+    return pre+pnSec('traf',T,{sum:`${fmtG(tot)}${nets.length?` · ${esc(nm(nets[0][0]))} ${pct(nets[0][1]/tot)}`:''}`,flags:u>=0.8&&egs.length?[['restrictive',pct(u)]]:[],tot:nets.length,body:m=>{if(m===1)return hot();
+    let h=`${n>1?`<p class="note" style="margin-top:0">${tr('link_panels.totals_for_all_n_links_between',{n})}</p>`:''}<div class="stack">${nets.map(([id,v])=>`<i style="width:${v/tot*100}%;background:${col(id)}" title="${esc(nm(id))}"></i>`).join('')}</div>`;
+    h+=`<h4 class="sub4">${tr('common.content_from')}</h4>`+nets.slice(0,more?6:3).map(([id,v])=>`<div class="kv"><span><span class="dot" style="background:${col(id)}"></span>${esc(nm(id))}</span><b>${fmtG(v)} · ${pct(v/tot)}</b></div>`).join('');
+    h+=pnFold('tr',tr('panel_folds.more_where_it_enters'),()=>'');
+    if(more){h+=`<h4 class="sub4">${tr('link_panels.enters_your_network_at')}</h4>`+egs.slice(0,6).map(([k,v])=>{const d=R.egDesc[k];return `<div class="row"><div class="grow"><div class="nm">${esc(d.lab)}</div><div class="meta">${cityName(d.city)} · ${fmtG(v)} · ${pct(v/tot)}</div></div>${btn(tr('common.open'),'goEgress',{city:d.city,k:d.k},'ghost sm')}</div>`;}).join('');
+    const dst=Object.entries(rec.dst).sort((a,b)=>b[1]-a[1]);
+    h+=`<h4 class="sub4">${tr('link_panels.going_to_customers_in')}</h4>`+dst.slice(0,6).map(([c,v])=>`<div class="kv"><span>${cityName(c)}</span><b>${fmtG(v)} · ${pct(v/tot)}</b></div>`).join('');}
+    return h+hot();}});
+  }
+  const ipNets=nets.filter(([id,v])=>id!=='l2vpn'&&v>1e-6),ipTot=ipNets.reduce((a,[,v])=>a+v,0);
+  const ipEgs=egs.filter(([k,v])=>!k.startsWith('l2:')&&v>1e-6);
+  const l2Tot=rec.net.l2vpn||0;
+  const l2Items=egs.filter(([k,v])=>k.startsWith('l2:')&&v>1e-6).map(([k,v])=>({k,v,id:k.slice(3),biz:S.biz.find(x=>x.id===k.slice(3)),desc:R.egDesc[k]}));
+  const l2DstMap={},ipDstMap={...rec.dst};
+  for(const it of l2Items){
+    const b=it.biz,srcC=it.desc&&it.desc.city;
+    if(b&&!b.sites){const dstC=b.city===srcC?b.city2:b.city;if(dstC){l2DstMap[dstC]=(l2DstMap[dstC]||0)+it.v;if(ipDstMap[dstC]!==undefined)ipDstMap[dstC]=Math.max(0,ipDstMap[dstC]-it.v);}}
+    else if(b&&b.sites){const sp=b.sites.filter(c=>c!==srcC),sh=sp.length?it.v/sp.length:0;for(const c of sp){l2DstMap[c]=(l2DstMap[c]||0)+sh;if(ipDstMap[c]!==undefined)ipDstMap[c]=Math.max(0,ipDstMap[c]-sh);}}
+    else if(srcC)l2DstMap[srcC]=(l2DstMap[srcC]||0)+it.v;
+  }
+  const ipDst=Object.entries(ipDstMap).filter(([,v])=>v>0.01).sort((a,b)=>b[1]-a[1]);
+  const l2Dst=Object.entries(l2DstMap).filter(([,v])=>v>0.01).sort((a,b)=>b[1]-a[1]);
+  const ipU=ps.ipCap>0?ipTot/ps.ipCap:(ipTot>0.01?1:0),l2U=ps.l2Cap>0?l2Tot/ps.l2Cap:(l2Tot>0.01?1:0),hotU=Math.max(u,ipU,l2U);
+  const hot=()=>{const out=[];
+    if(ipU>=0.8&&ipEgs.length){const d=R.egDesc[ipEgs[0][0]];if(d)out.push(`<p class="why">${tr('link_panels.plane_ip_hot',{egress:esc(d.lab),city:cityName(d.city),pct:pct(ipU)})}</p>`);}
+    if(l2U>=0.8&&l2Items.length){const top=l2Items[0],lab=top.biz?bizName(top.biz):(top.desc?top.desc.lab:top.k);out.push(`<p class="why">${tr('link_panels.plane_l2_hot',{name:esc(lab),pct:pct(l2U)})}</p>`);}
+    return out.join('');};
+  const sum=tr('link_panels.split_traffic_sum',{ip:fmtG(ipTot),l2:fmtG(l2Tot)});
+  const pf=['all','ip','l2'].includes(UI.trPlane)?UI.trPlane:'all';
+  const order=l.l2Only?['l2','ip']:['ip','l2'];
+  const renderIp=()=>{
+    let s=`<div class="tplane tplane-ip"><div class="tplane-hd"><span class="tpbadge ip">${tr('link_panels.plane_ip_title')}</span>${!l.l2Only?` <span class="tag st on">${tr('link_panels.this_link_plane')}</span>`:''}<b class="tplane-val">${fmtG(ipTot)}${ps.ipCap>0?` / ${fmtG(ps.ipCap)}`:''}</b></div>`;
+    if(ps.ipCap>0)s+=`<div class="bar ${barCls(ipU)}"><i style="width:${Math.min(100,ipU*100)}%"></i></div>`;
+    if(ipTot>0.01&&ipNets.length){
+      s+=`<div class="stack" data-plane="ip">${ipNets.map(([id,v])=>`<i style="width:${v/ipTot*100}%;background:${col(id)}" title="${esc(nm(id))} · ${fmtG(v)} (${pct(v/ipTot)})"></i>`).join('')}</div>`;
+      s+=`<h4 class="sub4">${tr('link_panels.plane_ip_sources')}</h4>`+ipNets.slice(0,more?8:4).map(([id,v])=>`<div class="kv"><span><span class="dot" style="background:${col(id)}"></span>${esc(nm(id))}</span><b>${fmtG(v)} · ${pct(v/ipTot)}</b></div>`).join('');
+      if(more){
+        if(ipEgs.length)s+=`<h4 class="sub4">${tr('link_panels.plane_ip_enters')}</h4>`+ipEgs.slice(0,6).map(([k,v])=>{const d=R.egDesc[k];return d?`<div class="row"><div class="grow"><div class="nm">${esc(d.lab)}</div><div class="meta">${cityName(d.city)} · ${fmtG(v)} · ${pct(v/ipTot)}</div></div>${btn(tr('common.open'),'goEgress',{city:d.city,k:d.k},'ghost sm')}</div>`:'';}).join('');
+        if(ipDst.length)s+=`<h4 class="sub4">${tr('link_panels.plane_ip_dests')}</h4>`+ipDst.slice(0,6).map(([c,v])=>`<div class="kv"><span>${cityName(c)}</span><b>${fmtG(v)} · ${pct(v/ipTot)}</b></div>`).join('');
+      }
+    }else s+=`<p class="tpempty">${tr('link_panels.plane_empty_ip')}</p>`;
+    return s+`</div>`;
+  };
+  const renderL2=()=>{
+    let s=`<div class="tplane tplane-l2"><div class="tplane-hd"><span class="tpbadge l2">${tr('link_panels.plane_l2_title')}</span>${!l.noL2?` <span class="tag st on">${tr('link_panels.this_link_plane')}</span>`:''}<b class="tplane-val">${fmtG(l2Tot)}${ps.l2Cap>0?` / ${fmtG(ps.l2Cap)}`:''}</b></div>`;
+    if(ps.l2Cap>0)s+=`<div class="bar ${barCls(l2U)}"><i style="width:${Math.min(100,l2U*100)}%"></i></div>`;
+    if(l2Tot>0.01){
+      if(l2Items.length){
+        s+=`<div class="stack" data-plane="l2">${l2Items.map((it,idx)=>{const lb=it.biz?bizName(it.biz):(it.desc?it.desc.lab:it.k);return `<i style="width:${it.v/l2Tot*100}%;background:${L2_PAL[idx%L2_PAL.length]}" title="${esc(lb)} · ${fmtG(it.v)} (${pct(it.v/l2Tot)})"></i>`;}).join('')}</div>`;
+        s+=`<h4 class="sub4">${tr('link_panels.plane_l2_customers')}</h4>`+l2Items.slice(0,more?10:4).map((it,idx)=>{
+          const b=it.biz,lb=b?bizName(b):(it.desc?it.desc.lab:it.k),c=L2_PAL[idx%L2_PAL.length];
+          const rt=b?(b.sites?tr('link_panels.plane_l2_sites',{n:b.sites.length}):`${cityName(b.city)} ⇄ ${cityName(b.city2)}`):(it.desc?cityName(it.desc.city):'');
+          const kind=b&&BIZ_T[b.type]?BIZ_T[b.type].l:'';
+          const actBtn=b?btn(tr('common.open'),'custGo',{id:b.id},'ghost sm'):(it.desc?btn(tr('common.open'),'goEgress',{city:it.desc.city,k:'l2'},'ghost sm'):'');
+          return `<div class="row"><div class="grow"><div class="nm"><span class="dot" style="background:${c}"></span>${esc(lb)}</div><div class="meta">${[kind,rt,fmtG(it.v),pct(it.v/l2Tot)].filter(Boolean).join(' · ')}</div></div>${actBtn}</div>`;
+        }).join('');
+        if(more&&l2Dst.length)s+=`<h4 class="sub4">${tr('link_panels.plane_l2_dests')}</h4>`+l2Dst.slice(0,6).map(([c,v])=>`<div class="kv"><span>${cityName(c)}</span><b>${fmtG(v)} · ${pct(v/l2Tot)}</b></div>`).join('');
+      }else{
+        s+=`<div class="stack" data-plane="l2"><i style="width:100%;background:#7B61FF" title="${esc(tr('common.l2vpn_customers'))}"></i></div><div class="kv"><span><span class="dot" style="background:#7B61FF"></span>${tr('common.l2vpn_customers')}</span><b>${fmtG(l2Tot)} · 100%</b></div>`;
+      }
+    }else s+=`<p class="tpempty">${tr('link_panels.plane_empty_l2')}</p>`;
+    return s+`</div>`;
+  };
+  return pre+pnSec('traf',T,{sum,flags:hotU>=0.8&&egs.length?[['restrictive',pct(hotU)]]:[],tot:ipNets.length+l2Items.length,body:m=>{
+    if(m===1)return hot();
+    let h=`${n>1?`<p class="note" style="margin-top:0">${tr('link_panels.totals_for_all_n_links_between',{n})}</p>`:''}`;
+    h+=`<div class="seg tpfilt">${segB(tr('link_panels.plane_filter_all'),'trPlane',{v:'all'},pf==='all')}${segB(`${tr('link_panels.plane_ip_short')} · ${fmtG(ipTot)}`,'trPlane',{v:'ip'},pf==='ip')}${segB(`${tr('link_panels.plane_l2_short')} · ${fmtG(l2Tot)}`,'trPlane',{v:'l2'},pf==='l2')}</div>`;
+    for(const p of order)if(pf==='all'||pf===p)h+=(p==='ip'?renderIp():renderL2());
+    h+=pnFold('tr',tr('panel_folds.more_where_it_enters'),()=>'');
+    return h+hot();
+  }});
 }
 // Safari keeps the number field focused through a button tap, and renderPanel() skips a focused field: let go first (#131).
 const metBlur=()=>{const t=$('metIn');if(t&&document.activeElement===t)t.blur();};
@@ -393,6 +485,16 @@ function brListHtml(l,fc){if(osEnd(l))return `<p class="note">${osNoSale(l)}</p>
 // and capacity summed, under the one link's own bar.
 // A parallel link's own load in the Redundancy list, so the full one shows without opening each (#538).
 const sibUse=x=>{const c=capOf(x),ld=(R.load&&R.load[x.id])||0,d=linkDown(x),u=c?ld/c:0;return `<div class="meta">${tr('dashboard.used_of',{used:fmtG(ld),cap:fmtG(c)})}${d?'':' · '+pct(u)}</div><div class="bar ${d?'bad':barCls(u)}"><i style="width:${d?100:Math.min(100,u*100)}%"></i></div>`;};
-function routeTotal(l){const k=edgeKey(l),ls=pairLinks(l.a,l.b).filter(x=>x.kind!=='vxc').concat(lpOn()?lpIx().rt.filter(x=>edgeKey(x)===k):[]).filter(x=>!linkDown(x));if(ls.length<2)return '';
-  let ld=0,cp=0;for(const x of ls){ld+=(R.load&&R.load[x.id])||0;cp+=capOf(x);}const u=cp?ld/cp:0;
-  return `<div class="kv" style="margin-top:6px"><span>${trn('link_panels.route_total',ls.length,{a:cityName(l.a),b:cityName(l.b)})}</span><b>${fmtG(ld)} / ${fmtG(cp)}</b></div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>`;}
+function routeTotal(l){const ps=routePlaneStats(l.a,l.b),ls=ps.ls;if(ls.length<2&&!ps.split)return '';
+  const u=ps.totCp?ps.totLd/ps.totCp:0;
+  let h=ls.length>=2?`<div class="kv" style="margin-top:6px"><span>${trn('link_panels.route_total',ls.length,{a:cityName(l.a),b:cityName(l.b)})}</span><b>${fmtG(ps.totLd)} / ${fmtG(ps.totCp)}</b></div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>`:'';
+  if(ps.split){
+    const ipU=ps.ipCap>0?ps.ipLd/ps.ipCap:(ps.ipLd>0.01?1:0),l2U=ps.l2Cap>0?ps.l2Ld/ps.l2Cap:(ps.l2Ld>0.01?1:0);
+    h+=`<div class="plane-bars">
+      <div class="kv"><span><span class="tpbadge ip">${tr('link_panels.plane_ip_short')}</span> <small class="meta">${trn('link_panels.plane_n_links',ps.ipLinks)}</small></span><b>${ps.ipCap>0?`${fmtG(ps.ipLd)} / ${fmtG(ps.ipCap)}`:tr('link_panels.plane_no_cap')}</b></div>
+      <div class="bar ${ps.ipCap>0?barCls(ipU):'bad'}"><i style="width:${ps.ipCap>0?Math.min(100,ipU*100):0}%"></i></div>
+      <div class="kv"><span><span class="tpbadge l2">${tr('link_panels.plane_l2_short')}</span> <small class="meta">${trn('link_panels.plane_n_links',ps.l2Links)}</small></span><b>${ps.l2Cap>0?`${fmtG(ps.l2Ld)} / ${fmtG(ps.l2Cap)}`:tr('link_panels.plane_no_cap')}</b></div>
+      <div class="bar ${ps.l2Cap>0?barCls(l2U):'bad'}"><i style="width:${ps.l2Cap>0?Math.min(100,l2U*100):0}%"></i></div>
+    </div>`;
+  }
+  return h;}

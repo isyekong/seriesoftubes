@@ -1023,6 +1023,7 @@ const API_VIEW={
  panelAll:{args:[['k','string'],['tot','integer']],doc:'Show every row of a long list in the city or link panel at once.'},
  panelJump:{args:[['k','string']],doc:'Scroll the city panel to one of its sections (the chips at the top of the Peering and Infra tabs).'},
  panelFold:{args:[['k','string'],['o','boolean',false]],doc:'Fold or unfold a block of the city or link panel: a section, a section\'s explanation, the controls of one port, or the full traffic breakdown of a link. A section, an exchange\'s Get a port, the Change of your first transit port and PNI, a "?" and the routers\' Change you unfold stay unfolded on the next POP or link (from the fourth POP on; folding one forgets it).'},
+ trPlane:{args:[['v','string']],doc:'Filter a link panel\'s split traffic breakdown between all planes, public IP only (ip) or L2 private circuits only (l2).'},
  netFind:{args:[['q','string']],doc:'Filter a POP\'s transit, exchange, PNI and cache lists by network name or AS number.'},
  netOnly:{args:[],doc:'Show only the networks you are connected to in a POP\'s lists, or all of them again.'},
  netType:{args:[['t','string']],doc:'Filter a POP\'s transit, exchange, PNI and cache lists by network type (t1, t2, cdn, eye).'},

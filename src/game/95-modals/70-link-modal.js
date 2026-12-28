@@ -7,6 +7,7 @@ function openLinkModal(a,b){
   if(!sib.length)UI.route='diverse';const border=cnCity(a)!==cnCity(b),jn=sib.length?routeJoin(a,b):null,ts=landTrenches(a,b),mult=(sib.length&&!(jn&&jn.k===(ts[0]||{}).k)?DIVERSE:1);
   if(border){const strict=S.ev.gfw>S.day,low=cnPremiumOk(a,b),bh=cnBackhaulIgw(a,b),loss=p=>pct(gfwLoss(p,strict)),l2o=cnL2Forced(a,b)||!!UI.cnL2Only;
     route+=cnChannelInfo(a,b);
+    if(sib.length){const ps=routePlaneStats(a,b);route+=`<p class="note">${tr('link_modal.border_existing_planes',{ipN:ps.ipLinks,ipCap:fmtG(ps.ipCap),l2N:ps.l2Links,l2Cap:fmtG(ps.l2Cap)})}</p>`;}
     if(low){
       route+=`<p class="note">${bh?tr('link_modal.igw_backhaul_note',{city:cityName(cnEnd(a,b)),igw:cityName(bh),x:+cnRate(a,b,false).toFixed(2),p:loss(false),l2x:CN_L2_RATE}):tr('link_modal.cross_border_circuits_lose_p',{x:+cnRate(a,b,false).toFixed(2),p:loss(false)})}</p>`;
       route+=`<div class="seg">${btn(tr('link_modal.l2_only_crossing',{x:CN_L2_RATE}),'cnL2Only',{v:1},l2o?'pink':'ghost')}${btn(tr('common.regular_crossing'),'cnPrem',{v:0},!l2o&&!UI.cnPrem?'pink':'ghost')}${btn(tr('link_modal.low_loss',{p:loss(true)}),'cnPrem',{v:1},!l2o&&UI.cnPrem?'pink':'ghost')}</div>`;
