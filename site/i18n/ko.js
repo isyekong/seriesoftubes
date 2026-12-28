@@ -8967,7 +8967,7 @@
 "title.chaos_in_your_sandbox":"샌드박스 속 혼돈",
 "title.chat_on_signal":"Signal에서 채팅",
 "title.compact_mode":"간소화 도시 모드",
-"title.compact_mode_desc":"대도시, 국가/성도 및 핵심 IX 허브만 표시하고 샤이엔 같은 소도시를 숨깁니다.",
+"title.compact_mode_desc":"대도시, 수도, 핵심 IX 허브, 모든 해저 케이블 육양국 및 광역 국가의 분산 거점을 표시하고 샤이엔 같은 밀집 지역 소도시를 숨깁니다.",
 "title.company_boutique_d":"트레이딩 회사는 1밀리초마다 돈을 내요. 경로는 적지만 아주 빨라요.",
 "title.company_broker_d":"다크 파이버를 깔고 웨이브와 용량을 다른 네트워크에 팔아요.",
 "title.company_global_d":"클래식 게임이에요. 어디서든 성장해서 Tier 3에서 Tier 1까지 올라가요.",

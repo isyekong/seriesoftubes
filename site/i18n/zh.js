@@ -8964,7 +8964,7 @@
 "title.chaos_in_your_sandbox":"沙盒中的混乱程度",
 "title.chat_on_signal":"在 Signal 上交流",
 "title.compact_mode":"精简城市模式",
-"title.compact_mode_desc":"仅显示大城市、国家/省级首府与关键 IX 枢纽，隐藏如美国夏延等小型城市。",
+"title.compact_mode_desc":"显示大城市、首府、关键 IX 枢纽、全部海缆登陆点及广域国家分散节点，仅隐藏密集区小型城市（如美国夏延）。",
 "title.company_boutique_d":"交易公司为每一毫秒付费。线路不多，速度极快。",
 "title.company_broker_d":"开挖光纤，向其他网络出售暗光纤、波道和容量。",
 "title.company_global_d":"经典玩法。在全球扩张，从 T3 ISP 成长为 T1 ISP。",

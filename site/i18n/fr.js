@@ -8965,7 +8965,7 @@
 "title.chaos_in_your_sandbox":"Du chaos dans ton bac à sable",
 "title.chat_on_signal":"Discuter sur Signal",
 "title.compact_mode":"Carte compacte",
-"title.compact_mode_desc":"N’affiche que les grandes villes, capitales nationales ou provinciales et grands IX — masque les petites villes comme Cheyenne.",
+"title.compact_mode_desc":"Affiche les grandes villes, capitales, grands IX, toutes les stations d’atterrissement sous-marines et les pôles espacés des grands pays — masque les petites villes comme Cheyenne.",
 "title.company_boutique_d":"Les firmes de trading paient chaque milliseconde. Peu de routes, mais très rapides.",
 "title.company_broker_d":"Creuse et vends de la dark fiber, des waves et de la capacité aux autres réseaux.",
 "title.company_global_d":"Le jeu classique. Grandis partout et grimpe du Tier 3 au Tier 1.",

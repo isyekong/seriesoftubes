@@ -8965,7 +8965,7 @@
 "title.chaos_in_your_sandbox":"Caos nella tua sandbox",
 "title.chat_on_signal":"Chat su Signal",
 "title.compact_mode":"Mappa compatta",
-"title.compact_mode_desc":"Mostra solo grandi città, capitali nazionali o provinciali e hub IX chiave — nasconde località minori come Cheyenne.",
+"title.compact_mode_desc":"Mostra grandi città, capitali, hub IX chiave, tutte le stazioni di approdo dei cavi sottomarini e i nodi regionali nei paesi estesi — nasconde località minori come Cheyenne.",
 "title.company_boutique_d":"Le società di trading pagano ogni millisecondo. Poche rotte, velocissime.",
 "title.company_broker_d":"Scava e vendi dark fiber, wave e capacità ad altre reti.",
 "title.company_global_d":"Il gioco classico. Cresci ovunque e sali dal Tier 3 al Tier 1.",

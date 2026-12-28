@@ -261,18 +261,41 @@ function cablePair(cid,a,b){const c=CABLE_PAIRS.find(x=>x.cid===cid&&((x.a===a&&
     return a===o?ext:{...ext,a:from,b:o,pts:ext.pts.slice().reverse(),ll:ext.ll.slice().reverse(),...ext.segs&&{segs:ext.segs.slice().reverse()}};}
   return null;}
 const ALLC=CITIES.filter(c=>!c.cn&&!c.ru&&c.cc!=='KP'&&!c.ixOnly).map(c=>c.id);
-/* Compact cities mode: show key IX hubs, national/provincial capitals, and large metros while hiding minor towns (e.g. Cheyenne). */
+/* Compact cities mode: show key IX hubs, national/provincial capitals, large metros, ALL subsea cable landing
+   stations, and geographically spaced regional hubs in spread-out countries, while hiding dense minor towns (e.g. Cheyenne). */
 const COMPACT_SUBNAT=new Set(['US','CA','BR','ID','RU','AU','IN','JP','TW','CN']);
 const COMPACT_KEEP=new Set(['sea','sjc','lax','sfo','dal','chi','ash','was','nyc','mia','atn','den','phx','bos','hou','phl','slc','kcy','hnl','anc','hkg','mfm','tpe','sin','tok','icn','fra','ams','lon','par','mrs','zrh','syd','akl','sao','jnb','cpt','lag','nbo','cai','dxb','auh','doh','ruh','jed','ist','mos','kyv','bom','del','blr','hyd','maa','kul','bkk','jkt','mnl','sgn','han','khi','dac','mex','qro','mty','gdl','tor','mtl','van','cal','ott','bue','scl','bog','lim','pan','sjo','mvd','asu','uio','ccs','sju','rek','dub','osl','cph','hel','sto','ber','muc','ham','dus','bru','vie','prg','waw','bud','buh','mad','bcn','mil','rom','lis','ath','sof','beg','man','edi','lys','osa','fuk','ngo','mel','bne','per','cbr','wlg','gum','jib','add','cas','tun','alg','dkr','abj','acc','dar','mba','lun','hre','vvo','led','ovb','svx']);
-function cityMajor(c){
-  if(!c||c.off)return false;
-  if(c.cn)return !c.campus;
-  if(COMPACT_KEEP.has(c.id))return true;
-  if(c.P>=300)return true;
-  if(c.ix&&c.P>=220)return true;
-  if(c.capital&&!COMPACT_SUBNAT.has(c.cc)&&(c.P>=40||!!c.ix))return true;
-  return false;
+let COMPACT_SET=null;
+function compactSet(){
+  if(COMPACT_SET)return COMPACT_SET;
+  const kept=new Set(),cabEnds=new Set(),live=CITIES.filter(c=>!c.off);
+  for(const p of CABLE_PAIRS){cabEnds.add(p.a);cabEnds.add(p.b);}
+  // 1. Core hubs, Mainland non-campus cities, and ALL subsea cable landing stations (existing cables + landing beaches).
+  for(const c of live){
+    if((c.cn&&!c.campus)||COMPACT_KEEP.has(c.id)||cabEnds.has(c.id)||c.beach||c.P>=300||(c.ix&&c.P>=220)||(c.capital&&!COMPACT_SUBNAT.has(c.cc)&&(c.P>=40||!!c.ix)))kept.add(c.id);
+  }
+  const byCC=new Map();
+  for(const c of live){let a=byCC.get(c.cc);if(!a)byCC.set(c.cc,a=[]);a.push(c);}
+  const rank=(a,b)=>(b.ix?1:0)-(a.ix?1:0)||b.P-a.P||(b.capital?1:0)-(a.capital?1:0)||(a.id<b.id?-1:1);
+  // 2. Never wipe out a country completely: every country keeps at least its primary city.
+  for(const [,cs] of byCC){
+    if(!cs.some(c=>kept.has(c.id))){const best=cs.filter(c=>!c.campus).sort(rank)[0];if(best)kept.add(best.id);}
+  }
+  // 3. Geographically spread-out countries keep well-spaced regional hubs instead of leaving vast blank gaps.
+  for(const [cc,cs] of byCC){
+    const cands=cs.filter(c=>!kept.has(c.id)&&!c.campus).sort(rank);
+    if(!cands.length)continue;
+    const keptCC=cs.filter(c=>kept.has(c.id));
+    for(const c of cands){
+      let minD=Infinity;
+      for(const k of keptCC)minD=Math.min(minD,kmBetween(c.id,k.id));
+      const thr=(c.P>=20||c.ix)?(cc==='US'&&c.P<80?680:480):(cc==='US'?900:720);
+      if(minD>=thr){kept.add(c.id);keptCC.push(c);}
+    }
+  }
+  return COMPACT_SET=kept;
 }
+function cityMajor(c){return !!c&&!c.off&&compactSet().has(c.id);}
 /* City density: a small city (P under 60) does not sit within 300 km of a bigger city in the same country, unless it
    is a cable landing or a capital (tests/regions.test.js enforces it). Cities retired by that rule are marked off:
    they stay in the data so old saves keep their POPs there, but new games never see them. */

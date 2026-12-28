@@ -8967,7 +8967,7 @@
 "title.chaos_in_your_sandbox":"Chaos in deinem Sandkasten",
 "title.chat_on_signal":"Chat auf Signal",
 "title.compact_mode":"Kompakte Karte",
-"title.compact_mode_desc":"Zeigt nur Großstädte, Hauptstädte und zentrale IX-Knoten — kleine Städte wie Cheyenne werden ausgeblendet.",
+"title.compact_mode_desc":"Zeigt Großstädte, Hauptstädte, zentrale IX-Knoten, alle Seekabel-Landestationen und regionale Knoten weitläufiger Länder — kleine Städte wie Cheyenne werden ausgeblendet.",
 "title.company_boutique_d":"Trading-Firmen zahlen für jede Millisekunde. Wenige Routen, dafür sehr schnelle.",
 "title.company_broker_d":"Grab Dark Fiber, verkauf Waves und Kapazität an andere Netze.",
 "title.company_global_d":"Das klassische Spiel. Wachs überall und steig von Tier 3 zu Tier 1 auf.",

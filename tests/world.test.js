@@ -1077,6 +1077,9 @@ test('Compact Map mode (normal & sandbox), English IX naming in zh, Mainland wav
   assert.equal(ev("cityOn('pir')"), false, 'Pierre hidden in compact mode');
   assert.equal(ev("cityOn('gya')"), false, 'Gui\'an campus hidden in compact mode');
   assert.equal(ev("cityOn('pek') && cityOn('ngb') && cityOn('cgo') && cityOn('fra') && cityOn('nyc') && cityOn('hkg')"), true, 'major hubs and provincial capitals stay visible');
+  assert.equal(ev("CITIES.filter(c=>!c.off&&landing(c.id)).every(c=>cityOn(c.id))"), true, 'every subsea cable landing station stays visible in compact mode');
+  assert.equal(ev("cityOn('fuj') && cityOn('bod') && cityOn('drw') && cityOn('hfx') && cityOn('jax') && cityOn('orf')"), true, 'key cable landing cities stay visible');
+  assert.equal(ev("cityOn('mao') && cityOn('bsb') && cityOn('ikt') && cityOn('ywg') && cityOn('yxy') && cityOn('asp') && cityOn('cor') && cityOn('lpb') && cityOn('kla')"), true, 'sparse-country regional hubs and per-country primary cities stay visible');
   assert.equal(ev("offcNow().includes('cys')"), false, 'compact mode filters hidden cities out of customer pool');
   assert.ok(ev("popOffWhy('cys').length > 0"), 'popOffWhy explains hidden compact city');
   ev("ACT.buildPop({city:'cys'});");

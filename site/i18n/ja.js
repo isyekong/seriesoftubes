@@ -8968,7 +8968,7 @@
 "title.chaos_in_your_sandbox":"サンドボックスにカオスを",
 "title.chat_on_signal":"Signalでチャット",
 "title.compact_mode":"コンパクト都市モード",
-"title.compact_mode_desc":"大都市・首都・省都・主要IXハブのみを表示し、シャイアンのような小都市を非表示にします。",
+"title.compact_mode_desc":"大都市・首都・主要IXハブ・すべての海底ケーブル陸揚げ局、広域国の分散拠点を表示し、密集地域の小都市（シャイアン等）を非表示にします。",
 "title.company_boutique_d":"トレーディング会社は1ミリ秒ごとにお金を払う。ルートは少なく、とびきり速く。",
 "title.company_broker_d":"ダークファイバーを掘り、ウェーブや容量をほかのネットワークに売る。",
 "title.company_global_d":"定番のゲーム。どこへでも広がり、Tier 3からTier 1を目指す。",

@@ -8966,7 +8966,7 @@
 "title.chaos_in_your_sandbox":"Chaos in your sandbox",
 "title.chat_on_signal":"Chat on Signal",
 "title.compact_mode":"Compact Map",
-"title.compact_mode_desc":"Show only major cities, national and provincial capitals, and key IX hubs — hides small towns like Cheyenne.",
+"title.compact_mode_desc":"Show major cities, capitals, key IX hubs, all cable landing stations, and well-spaced regional hubs in large countries — hides dense minor towns like Cheyenne.",
 "title.company_boutique_d":"Trading firms pay for every millisecond. Few routes, very fast ones.",
 "title.company_broker_d":"Dig and sell dark fiber, waves and capacity to other networks.",
 "title.company_global_d":"The classic game. Grow everywhere and climb from Tier 3 to Tier 1.",
