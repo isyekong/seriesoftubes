@@ -64,9 +64,13 @@ function* dayPreRun(){
   yield DAY_REST;
   // eyeball growth / churn uses last computed service
   for(const c in S.pops){const p=S.pops[c];if(!p.bb)continue;const sf=sfOf(R,c)*((R.bbF&&R.bbF[c])??1)*rvBbSf(c),P=eyeP(c)*rvBbCap(c)*repCap(c);// Rival ISPs share the city (38-rival-isps.js), and reputation caps it (38-reputation.js)
-    if(sf>=0.9){const g=(CITY[c].be&&!(p.boost>d)?0.35:1)*0.025*(scnRule('boom')?1.5:1)*(p.boost>d?2:1)*sf*(0.7+0.6*(R.peerShare||0))*(CITY[c].cn?1.3:regCont(CITY[c].reg)==='AS'?1.6:1)*qoeGrowthMul(c);p.bb.d+=g*p.bb.d*(1-p.bb.d/P);}
-    else p.bb.d=Math.max(Math.min(3,P),p.bb.d*(1-(0.9-sf)*0.04*repSour())-repOver(p.bb.d,P));
-    repDay(c,sf);}
+    if(Number.isFinite(sf)&&P>0){
+      if(!(p.bb.d>0))p.bb.d=Math.min(3,P);
+      let nextD;
+      if(sf>=0.9){const g=(CITY[c].be&&!(p.boost>d)?0.35:1)*0.025*(scnRule('boom')?1.5:1)*(p.boost>d?2:1)*sf*(0.7+0.6*(R.peerShare||0))*(CITY[c].cn?1.3:regCont(CITY[c].reg)==='AS'?1.6:1)*qoeGrowthMul(c);nextD=p.bb.d+g*p.bb.d*(1-p.bb.d/P);}
+      else nextD=Math.max(Math.min(3,P),p.bb.d*(1-(0.9-sf)*0.04*repSour())-repOver(p.bb.d,P));
+      if(Number.isFinite(nextD))p.bb.d=nextD;}
+    repDay(c,Number.isFinite(sf)?sf:1);}
   return d;}
 function* dayPost(d){
   // Lifeline (#556): the offers the day finds; any new one that touches a POP cut off from home is dropped.
@@ -74,8 +78,8 @@ function* dayPost(d){
   yield* catRun('inc',ddosNewsRun());ddosTrack();
   for(const t of S.transit){(t.hist=t.hist||[]).push(R.useT[t.id]||0);if(t.hist.length>30)t.hist.shift();}
   t1Day(d);// Wholesale: Tier 1 held, a day at a time (49-transit-policy.js)
-  S.cash+=(R.revMo-R.costMo)/monLen(d);
-  S.stats.peak=Math.max(S.stats.peak,R.served);volDay();
+  const dCash=(R.revMo-R.costMo)/monLen(d);if(Number.isFinite(dCash))S.cash+=dCash;
+  if(Number.isFinite(R.served))S.stats.peak=Math.max(S.stats.peak||0,R.served);volDay();
   S.hist=S.hist||[];S.hist.push({d,dem:+R.demand.toFixed(2),srv:+R.served.toFixed(2),c:+(R.egT.c||0).toFixed(2),p:+(R.egT.p||0).toFixed(2),ix:+(R.egT.ix||0).toFixed(2),t:+(R.egT.t||0).toFixed(2),l2:+(R.egT.l2||0).toFixed(2),rev:Math.round(R.revMo),cost:Math.round(R.costMo),cash:Math.round(S.cash),inc:S.inc.length,qoe:R.qoe?R.qoe.score:100});if(S.hist.length>730)S.hist.shift();
   {const top=custLevel();if(top>(S.lvl||1)){for(let lv=(S.lvl||1)+1;lv<=top;lv++){track('level_'+lv);ntc('goal',lvToast(lv),'goal');}S.lvl=top;sfx('coin');}}
   for(const l of S.links){if(l.kind!=='df')continue;

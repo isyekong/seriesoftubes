@@ -166,7 +166,8 @@ function compute(){RW.gen++;fedNetsSync();
   ROUTE.nodes({NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD});const nodeTake=ROUTE.nodeTake,carry=ROUTE.carry;
   const TE=!!(S.te&&S.te.on)&&coreTE(),TR=TE?teRules():null,REACH=coreTeReach();
   const l2SP={},l2Skip=PLANE?(v,e)=>!(e.l2cap>0)||e.l2w===Infinity:null,l2W=e=>e.l2w,l2Lat=e=>(PLANE?e.l2lat:e.lat)+0.05;
-  const l2Spp=A=>PLANE?(l2SP[A]||(l2SP[A]=dijkstra(adj,CIDX[A],l2W,l2Skip))):{D:SPD[A],P:SPP[A]};
+  const l2Spp=A=>{if(!PLANE)return {D:SPD[A],P:SPP[A]};if(l2SP[A])return l2SP[A];const Ai=CIDX[A],bh=PX&&PX.bh.length?PX.bh.find(e=>e.ai===Ai):null;
+    return l2SP[A]=dijkstra(adj,Ai,bh?e=>e===bh?PIE_BH_W:e.l2w:l2W,bh?(v,e)=>!(e.l2cap>0)||(e!==bh&&e.l2w===Infinity):l2Skip);};
   const l2TE=TE&&S.te.l2?l2TeRouter({adj,HAS,NRES,CORE,OUT,TR,REACH,SPD,nodeTake,carry,NN,R2,PLANE,l2Spp}):null;
   R2.l2route={};R2.l2split={};
   /* compute() reads only S, except here: scenic circuits remember yesterday's path in R.l2route and R.efg (deliberate
@@ -205,7 +206,7 @@ function compute(){RW.gen++;fedNetsSync();
       const ek='l2:'+b.id;C.A=A;C.B=B;R2.egDesc[ek]={lab:labOf(b.sites?N_('compute.sd_wan_for_name'):N_('compute.l2vpn_for_name'),'name',b.name),city:A,k:'l2'};
       const routes=l2Routes(A,B,b);
       if(l2TE&&!BIZ_T[b.type].cap&&!(b.pin&&pinRoute(b.pin,edges))&&routes.every(r=>r.path.every(e=>(PLANE?e.l2w:e.w)!==Infinity))){const r=l2TE(A,B,b,routes);amt=r.amt;maxLat=Math.max(maxLat,r.lat);if(r.parts.length)C.parts.push(...r.parts);else C.lat0=Math.max(C.lat0,r.lat);}
-      else{if(routes.length>1)R2.l2split[b.id]=routes.length;for(const {path,ni,share} of routes){let a=b.bw*share;for(const l of path)a=Math.min(a,PLANE?Math.max(0,l.l2cap-(l.l2ld||0)):l.res);for(const i of ni)if(HAS[i])a=Math.min(a,NRES[i]);a=Math.max(0,a);amt+=a;maxLat=Math.max(maxLat,path.reduce((x,e)=>x+(PLANE?e.l2lat:e.lat),0)+path.length*0.05);C.parts.push([path,a,0,ni]);
+      else{if(routes.length>1)R2.l2split[b.id]=routes.length;for(const {path,ni,share} of routes){let a=b.bw*share;for(const l of path)a=Math.min(a,PLANE?Math.max(0,(l.l2cap??l.cap)-(l.l2ld||0)):l.res);for(const i of ni)if(HAS[i])a=Math.min(a,NRES[i]);if(!(a>0))a=0;amt+=a;maxLat=Math.max(maxLat,path.reduce((x,e)=>x+(PLANE?(e.l2lat??e.lat):e.lat),0)+path.length*0.05);C.parts.push([path,a,0,ni]);
         for(const i of ni)if(HAS[i])nodeTake(i,a);
         for(const l of path){l.res-=a;l.ld+=a;if(PLANE)l.l2ld=(l.l2ld||0)+a;carry(l,ek,NN+1,CIDX[B],a);}}}}
     else noPath=true;
@@ -216,7 +217,8 @@ function compute(){RW.gen++;fedNetsSync();
   const L2K=l2Place(L2C,R2,SBY);if(SBY)l2Standby(L2C,L2K,{R2,adj,edges,HAS,NRES,NN,nodeTake,carry,drop:ROUTE.drop,PLANE});
   // Isolate cross-border L2-only capacity before IP, flood, and charter hauls run: IP traffic only sees non-l2Only links.
   if(PLANE)for(const k in edges){const e=edges[k];
-    if(e.ipcap<=0){e.res=0;e.cap=0;continue;}
+    if(e.bh||e.sky)continue;
+    if(!(e.ipcap>0)){e.res=0;e.cap=0;continue;}
     const P=L2K.get(e);
     if(P){let r=0;for(const x of P)if(!x.l.l2Only)r+=Math.max(0,x.c-x.put);e.res=r;}
     else e.res=Math.max(0,e.ipcap-Math.max(0,(e.l2ld||0)-(e.l2pure||0)));

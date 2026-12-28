@@ -9,6 +9,9 @@ const num=(v,d=0)=>{v=+v;return Number.isFinite(v)?v:d;},int=(v,lo,hi,d)=>{v=Mat
 function sanitize(s){
   // A puzzle is never saved; a save that says otherwise is played as a normal game.
   if(s.mode==='puzzle')s.mode='normal';delete s.pz;IXWS=txSaveOn(s);IXSV=s;
+  const nanVal=v=>v===null||(typeof v==='number'&&!Number.isFinite(v));
+  const histNan=h=>!!h&&typeof h==='object'&&(nanVal(h.dem)||nanVal(h.srv)||nanVal(h.cost)||nanVal(h.cash));
+  const rawCashBad=nanVal(s.cash),hadNanHist=Array.isArray(s.hist)&&s.hist.some(histNan),nanBbCities=new Set();
   const arr=k=>{if(!Array.isArray(s[k]))s[k]=[];},obj=k=>{if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};};
   ['links','nni','transit','pni','caches','biz','offers','inc','usedNames','loans','loanOffers','hist','log'].forEach(arr);
   ['pops','ixp','rs','peers','myIx','done','ev','stats','ixn','ixPref','ixSite','confReg','ach','pairMet'].forEach(obj);
@@ -26,7 +29,7 @@ function sanitize(s){
    mkSane(m,o,s);s.monkey=o;}
   qlSane(s);// levels 14 to 16 (60-features/99-quality-levels.js)
   qxSane(s);// levels 17 to 32 (60-features/99-quality-trials.js)
-  for(const c of Object.keys(s.pops)){const p=s.pops[c];if(!isCity(c)||!p||typeof p!=='object'){delete s.pops[c];continue;}if(p.sites!==undefined){p.sites=p.site2?int(p.sites,2,SITE_MAX,2):0;if(p.sites<3)delete p.sites;}p.routers=int(p.routers,1,RMAX*siteN(p),1);if(p.rupDay!==undefined)p.rupDay=num(p.rupDay,-1);if(p.rgen!==undefined)p.rgen=int(p.rgen,0,RG.length-1,0);p.down=num(p.down,0);if(p.bb&&typeof p.bb==='object')p.bb.d=num(p.bb.d,0);else p.bb=null;}
+  for(const c of Object.keys(s.pops)){const p=s.pops[c];if(!isCity(c)||!p||typeof p!=='object'){delete s.pops[c];continue;}if(p.sites!==undefined){p.sites=p.site2?int(p.sites,2,SITE_MAX,2):0;if(p.sites<3)delete p.sites;}p.routers=int(p.routers,1,RMAX*siteN(p),1);if(p.rupDay!==undefined)p.rupDay=num(p.rupDay,-1);if(p.rgen!==undefined)p.rgen=int(p.rgen,0,RG.length-1,0);p.down=num(p.down,0);if(p.bb&&typeof p.bb==='object'){if(nanVal(p.bb.d))nanBbCities.add(c);p.bb.d=num(p.bb.d,0);}else p.bb=null;}
   if(!isCity(s.home))s.home=Object.keys(s.pops)[0]||'fra';
   const lic=s.cnLic;
   if(lic&&lic.state==='ok')s.cnLic=lic.native===true&&cnCity(s.home)&&s.charter!=='hyper'?{state:'ok',ready:0,native:true}:{state:'ok',ready:0};
@@ -202,6 +205,23 @@ function sanitize(s){
   if(s.te){if(typeof s.te!=='object')s.te=null;else{s.te.on=!!s.te.on;s.te.l2=s.te.l2===true;s.te.script=typeof s.te.script==='string'?s.te.script.slice(0,4000):'';
     // Which city each name in the script stands for; older saves get what it meant when it was deployed.
     const a=s.te.at;s.te.at=a&&typeof a==='object'&&!Array.isArray(a)?Object.fromEntries(Object.entries(a).filter(([,c])=>isCity(c)).slice(0,120)):teParse(s.te.script,TE_WAS).at;}}
+  if(rawCashBad||hadNanHist||nanBbCities.size){
+    let lastGood=null;
+    for(let i=s.hist.length-1;i>=0;i--){const h=s.hist[i];if(h&&typeof h==='object'&&!histNan(h)&&typeof h.cash==='number'&&Number.isFinite(h.cash)&&typeof h.srv==='number'&&Number.isFinite(h.srv)){lastGood=h;break;}}
+    if((rawCashBad||(hadNanHist&&s.cash<=0))&&lastGood){s.cash=lastGood.cash;if(s.cash>=0)s.neg=0;}
+    if(hadNanHist){s.hist=s.hist.filter(h=>!histNan(h));for(const h of s.hist)if(h&&typeof h.srv==='number'&&Number.isFinite(h.srv))s.stats.peak=Math.max(s.stats.peak||0,h.srv);}
+    const prevS=S;S=s;try{
+      let rSum=0,rN=0;
+      for(const c of Object.keys(s.pops)){const p=s.pops[c];if(!p.bb||!(p.bb.d>0))continue;
+        if((s.day||0)-(p.day||0)<60)continue;
+        const P=eyeP(c)*rvBbCap(c)*repCap(c);if(P>0){rSum+=clamp(p.bb.d/P,0.05,1);rN++;}}
+      const fill=rN?clamp(rSum/rN,0.15,0.98):0.85;
+      for(const c of Object.keys(s.pops)){const p=s.pops[c];if(!p.bb)continue;
+        if(!(nanBbCities.has(c)||((hadNanHist||rawCashBad)&&!(p.bb.d>0))))continue;
+        const P=Math.max(1,eyeP(c)*rvBbCap(c)*repCap(c)),age=Math.max(0,(s.day||0)-(p.day||0));
+        const frac=age>=240?fill:clamp(fill*(age/240),0.05,fill);
+        p.bb.d=Math.max(Math.min(3,P),+(P*frac).toFixed(2));}
+    }finally{S=prevS;}}
   IXWS=IXSV=null;return s;}
 function migrate(s){sanitize(s);
   // Older saves have one contract per broker sale: fold a carrier's alien waves on one fiber into one contract.

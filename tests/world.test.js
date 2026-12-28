@@ -1538,4 +1538,108 @@ test('calibrated latency budgets: latMaxOf covers multi-hop FIN routes and migra
   assert.equal(o.latMax, ev("latMaxOf('lon','fra')"), 'legacy pending offer latMax also lifted');
   assert.deepEqual(errors, []);
 });
+
+test('Pie satellite backhaul & sky circuits with cross-border l2Only links never produce NaN, and NaN-corrupted saves recover cleanly', (t) => {
+  const { ev, dom, errors } = load();
+  t.after(() => dom.window.close());
+  // 1. Mainland China POPs linked to overseas solely via l2Only cross-border wave (PLANE=true) + Pie satellite backhaul & sky laser links
+  ev(`(()=>{
+    ACT.pickStart({city:'pek'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();
+    S.cash=1e9;S.lvl=14;S.day=500;
+    for(const c of ['gzh','hkg','tok','lon','nyc']){if(!S.pops[c])ACT.buildPop({city:c});}
+    for(const c of ['pek','gzh','hkg','tok','lon','nyc'])S.pops[c].bb={d:150};
+    S.links.push(
+      {id:'l_cn',a:'pek',b:'gzh',kind:'wave',tier:5,km:1900,sub:false,cable:null,mo:5000,cut:0,day:0},
+      {id:'l_l2',a:'gzh',b:'hkg',kind:'wave',tier:5,km:130,sub:false,cable:null,mo:5000,cut:0,day:0,l2Only:true,border:true},
+      {id:'l_sea1',a:'hkg',b:'tok',kind:'wave',tier:5,km:2900,sub:true,cable:null,mo:5000,cut:0,day:0},
+      {id:'l_sea2',a:'tok',b:'nyc',kind:'wave',tier:5,km:10800,sub:true,cable:null,mo:5000,cut:0,day:0},
+      {id:'l_sea3',a:'nyc',b:'lon',kind:'wave',tier:5,km:5600,sub:true,cable:null,mo:5000,cut:0,day:0}
+    );
+    S.transit.push(
+      {id:'t_cn',city:'pek',net:'ctc',tier:3,n:2,down:0,hist:[]},
+      {id:'t_hk',city:'hkg',net:'ntt',tier:3,n:2,down:0,hist:[]},
+      {id:'t_ny',city:'nyc',net:'lvl',tier:3,n:2,down:0,hist:[]}
+    );
+    // Baked laser crust + ground dishes on both Mainland island (pek, gzh) and main overseas backbone (hkg, tok, lon, nyc)
+    S.pie={
+      born:100,co:{name:'TestSky'},fac:true,lines:2,stock:100,
+      rd:{reuse:true,heavy:false,heavyTests:0,las:true,vband:false,eband:false},
+      pads:[],
+      crusts:{
+        short:{cohorts:[{n:1600,day:120,las:true}],queued:0,bk:1,open:150},
+        frozen:{cohorts:[{n:800,day:120,las:true}],queued:0,bk:1,open:150},
+        upper:{cohorts:[],queued:0},flaky:{cohorts:[],queued:0}
+      },
+      dishes:[
+        {id:'d1',city:'pek',ant:16,down:0,band:0},
+        {id:'d2',city:'gzh',ant:16,down:0,band:0},
+        {id:'d3',city:'hkg',ant:16,down:0,band:0},
+        {id:'d4',city:'tok',ant:16,down:0,band:0},
+        {id:'d5',city:'lon',ant:16,down:0,band:0},
+        {id:'d6',city:'nyc',ant:16,down:0,band:0}
+      ],
+      lic:{CN:{state:'ok',until:9999},HK:{state:'ok',until:9999},JP:{state:'ok',until:9999},GB:{state:'ok',until:9999},US:{state:'ok',until:9999}},
+      spat:{},book:{earned:0,spent:0}
+    };
+    // Add both a cross-border L2 circuit and a long-haul low-latency sky-eligible circuit
+    S.biz.push(
+      {id:'b_l2',city:'gzh',city2:'hkg',name:'CB Line',type:'l2vpn',bw:10,rate:200,reqs:[],route:'normal',mood:100,pm:100,since:0},
+      {id:'b_sky',city:'tok',city2:'lon',name:'Sky Fin',type:'hft',bw:5,rate:1500,reqs:['lat'],latMax:200,route:'fast',mood:100,pm:100,since:0}
+    );
+    S=migrate(S);
+    compute();
+  })()`);
+  const r0 = JSON.parse(ev("JSON.stringify({bh:R.pie.bh.length,sky:R.pie.sky,dem:R.demand,srv:R.served,rev:R.revMo,cost:R.costMo,l2:R.l2,l2lat:R.l2lat})"));
+  assert.ok(r0.bh >= 1, 'Mainland island dishes establish satellite backhaul edges');
+  assert.ok(Number.isFinite(r0.dem) && r0.dem > 0, 'demand is finite');
+  assert.ok(Number.isFinite(r0.srv) && r0.srv > 0, 'served is finite (no NaN from Pie+l2Only)');
+  assert.ok(Number.isFinite(r0.rev) && r0.rev > 0, 'revMo is finite');
+  assert.ok(Number.isFinite(r0.cost) && r0.cost > 0, 'costMo is finite');
+  assert.ok(Number.isFinite(r0.l2.b_l2) && r0.l2.b_l2 === 10, 'cross-border l2Only circuit served in full');
+  assert.ok(Number.isFinite(r0.l2.b_sky) && r0.l2.b_sky === 5 && Number.isFinite(r0.l2lat.b_sky), 'sky fast circuit served with finite latency');
+  ev('for(let i=0;i<5;i++)dayTick();');
+  assert.equal(ev('Number.isFinite(S.cash) && Number.isFinite(R.served) && Number.isFinite(R.demand)'), true, 'cash and traffic stay finite over 5 days');
+  assert.equal(ev('Object.values(S.pops).every(p=>!p.bb||Number.isFinite(p.bb.d)&&p.bb.d>0)'), true, 'all broadband POPs stay finite and positive');
+
+  // 2. Corrupted save recovery (both post-reload cash=0 + zeroed bb.d with null hist rows, and raw cash=null + bb.d=null)
+  const rec = JSON.parse(ev(`JSON.stringify((()=>{
+    const base=JSON.parse(JSON.stringify(packSave(S)));
+    base.day=2240;base.cash=0;base.neg=4;base.stats.peak=0;
+    base.pops.pek.day=0;base.pops.pek.bb={d:0};
+    base.pops.gzh.day=0;base.pops.gzh.bb={d:0};
+    base.pops.nyc.day=100;base.pops.nyc.bb={d:eyeP('nyc')*0.9};
+    base.hist=[
+      {d:2232,dem:303014.82,srv:302367.49,rev:169389803,cost:38342993,cash:300009693,inc:0,qoe:100},
+      {d:2233,dem:303073.82,srv:null,rev:87000,cost:null,cash:null,inc:0,qoe:74},
+      {d:2234,dem:null,srv:null,rev:87000,cost:null,cash:null,inc:0,qoe:74}
+    ];
+    const p1=parseSave(JSON.stringify(base));
+    if(p1.err)return {err1:p1.err};
+    const m1=migrate(p1.s);
+    // Raw null cash & null bb.d (before first reload)
+    const rawNull=JSON.parse(JSON.stringify(base));
+    rawNull.cash=null;rawNull.pops.pek.bb.d=null;
+    const p2=parseSave(JSON.stringify(rawNull));
+    if(p2.err)return {err2:p2.err};
+    const m2=migrate(p2.s);
+    // Second load after recovery must be idempotent (cash stays exact even if set to 0 later with clean hist)
+    const cleanZero=JSON.parse(JSON.stringify(m1));
+    cleanZero.cash=0;
+    const m3=migrate(cleanZero);
+    return {
+      c1:m1.cash,neg1:m1.neg,hist1:m1.hist.length,peak1:m1.stats.peak,pek1:m1.pops.pek.bb.d,gzh1:m1.pops.gzh.bb.d,
+      c2:m2.cash,pek2:m2.pops.pek.bb.d,
+      c3:m3.cash
+    };
+  })())`));
+  assert.equal(rec.c1, 300009693, 'recovers cash from last valid history row');
+  assert.equal(rec.neg1, 0, 'clears false negative-cash streak after cash recovery');
+  assert.equal(rec.hist1, 1, 'strips null/NaN history rows');
+  assert.equal(rec.peak1, 302367.49, 'recovers peak traffic from valid history');
+  assert.ok(rec.pek1 > 100 && rec.gzh1 > 100, `recovers wiped broadband demand (pek=${rec.pek1}, gzh=${rec.gzh1})`);
+  assert.equal(rec.c2, 300009693, 'parseSave + migrate accepts and recovers raw cash:null save');
+  assert.ok(rec.pek2 > 100, 'recovers raw bb.d:null broadband demand');
+  assert.equal(rec.c3, 0, 'recovery is idempotent once corrupted history rows are cleaned');
+  assert.deepEqual(errors, []);
+});
 })();
