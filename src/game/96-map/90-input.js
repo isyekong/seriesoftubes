@@ -1,10 +1,10 @@
 /* ---------- hit tests & input ---------- */
-function hitCity(x,y,r=28,ok=null){let best=null,bd=r*iconScale();const KS=visibleKs();const pz=pzOn();for(const C of CITIES){if(!cityOn(C.id))continue;if(pz&&!pzKind(C.id)||ok&&!ok(C.id))continue;for(const k of KS){const [sx,sy]=toS(C.x,C.y,k);const d=Math.hypot(sx-x,sy+4-y);if(d<bd){bd=d;best={id:C.id,sx,sy};}}}return best;}
+function hitCity(x,y,r=26,ok=null){let best=null,bd=r*Math.max(iconScale(),0.65);const KS=visibleKs();const pz=pzOn();for(const C of CITIES){if(!cityOn(C.id))continue;if(pz&&!pzKind(C.id)||ok&&!ok(C.id))continue;for(const k of KS){const [sx,sy]=toS(C.x,C.y,k);const d=Math.hypot(sx-x,sy+4-y);if(d<bd){bd=d;best={id:C.id,sx,sy};}}}return best;}
 // A tap on a city's icon picks the city; in the rest of its (generous) tap circle, a link right under the finger wins,
 // or a short link between two close cities could not be picked at all (#126).
 // On a city's own marker: that tap is for the city, whatever else is drawn close by.
-const cityCore=(x,y)=>{const h=hitCity(x,y);return !!h&&Math.hypot(h.sx-x,h.sy+4-y)<=16*iconScale();};
-function pickCity(x,y){const h=hitCity(x,y);if(!h)return null;if(Math.hypot(h.sx-x,h.sy+4-y)<=16*iconScale())return h;return hitLink(x,y)?null:h;}
+const cityCore=(x,y)=>{const h=hitCity(x,y);return !!h&&Math.hypot(h.sx-x,h.sy+4-y)<=13*iconScale();};
+function pickCity(x,y){const h=hitCity(x,y);if(!h)return null;if(Math.hypot(h.sx-x,h.sy+4-y)<=13*iconScale())return h;return hitLink(x,y)?null:h;}
 // The link under (x,y) within 12 px: its id, or null; hitLinkAt also says how far (px).
 function hitLink(x,y){const h=hitLinkAt(x,y);return h?h.id:null;}
 function hitLinkAt(x,y){if(!S)return null;let best=null,bd=12;const KS=spanKs(mapLinks(S.day).xs),PI=pairIdx();for(const grp of linkGroups()){const l=grp[0];const g=linkGeom(l,PI.get(edgeKey(l)));for(const k of KS){let prev=null;for(const p of g.pts){const q=toS(p[0],p[1],k);if(prev){const d=segDist(x,y,prev,q);if(d<bd){bd=d;best=l.id;}}prev=q;}}}return best&&{id:best,d:bd};}

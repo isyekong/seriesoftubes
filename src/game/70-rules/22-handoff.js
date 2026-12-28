@@ -30,7 +30,7 @@ function handoff(x,t,n){const N=NET[n],T=NET[t];if(!N||N.type!=='cdn'||!N.pops||
   if(!cnCity(x)&&hoHub(x))return null;
   const TI=NET[cnIntlArm(t)]||T;
   const L=hoNear(x,false),h=TI&&TI.pops&&L.find(h=>N.pops.includes(h[0])&&TI.pops.includes(h[0]))||L.find(h=>N.pops.includes(h[0]));
-  return h?{to:h[0],ms:h[1]*(cnCity(x)?1.32:1)*HO_MS+(cnCity(x)?0.85:0)}:null;}
+  return h?{to:h[0],ms:h[1]*latTort(x,h[0])*HO_MS+latMetro(x,h[0])}:null;}
 // For routing: per exit city and carrier, arrays over NET_IDS (one-way ms, the loss, the city index it is handed over in).
 // They hold one entry per network, so hoReset() drops them when the networks change (89-fedplay-nets.js).
 const HO_CACHE=new Map();let HO_BIGN=null;

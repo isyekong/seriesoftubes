@@ -16,7 +16,7 @@ function dfModalBody(a,b,km,pop){
   if(glassLvl()<2)return `<p class="lead" style="margin-top:10px">${tr('fiber_modals.dark_fiber_unlocks_at_customer_level')}</p>`+sea;
   const src=modeOn('autarky')?'build':UI.dfSrc==='build'&&!sc?'build':UI.dfSrc==='spec'&&!rsWhy(a,b)?'spec':'lease',sys=DF_SYS[UI.dfSys]&&techOk('sys',UI.dfSys,DF_SYS[UI.dfSys].lvl)?UI.dfSys:tplSys(),amps=ampCount(km);
   // Real optics: a fiber of your own can be built straight, in hollow-core glass, or both; each shows its latency.
-  const rw=optRw(),lo=rw&&src==='build'&&!sc,st=lo&&!!UI.dfStr,hc=lo&&!!UI.dfHc&&hcOk(km),lat=o=>{const v=linkLat({kind:'df',km,...o});return (v<10?v.toFixed(2):v.toFixed(1))+' ms';};
+  const rw=optRw(),lo=rw&&src==='build'&&!sc,st=lo&&!!UI.dfStr,hc=lo&&!!UI.dfHc&&hcOk(km),lat=o=>{const v=linkLat({kind:'df',a,b,sub:!!sc,km,...o});return (v<10?v.toFixed(2):v.toFixed(1))+' ms';};
   const up=(src==='build'?Math.round(digCost(km)*dfDigX(st,hc)):0)+sysCost(sys)+amps*ampUp(src==='build'&&!sc)*sysHx(sys)+pop,hut=(src==='build'&&!sc&&rw?HUT_MO:AMP_MO)*sysHx(sys),mo=(src==='build'?Math.round(km*0.15):dfLeaseAB(a,b,km))+amps*hut;
   const w=Math.round(waveMo(km,false,4)),dark=src==='spec'?'':glassNoWhy(km,!!sc,src==='build');
   return `${S.ev.gulf>S.day&&gulfPair(a,b)?`<p class="why" style="margin-top:8px">${tr('link_modal.the_borders_around_qatar_are_closed')} ${tr('link_panels.back_in_n_days',{n:S.ev.gulf-S.day})}</p>`:''}<p class="lead" style="margin-top:8px">${tr('fiber_modals.a_fiber_pair_of_your_own',{km:AMP_EVERY})}</p>${[landNote(a,b),stitched(a,b)?tr('land_routes.stitched_from_several_carriers'):''].filter(Boolean).map(t=>`<p class="note">${t}</p>`).join('')}

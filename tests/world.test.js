@@ -1301,4 +1301,89 @@ test('Mainland domestic transit exits via international ASNs, global China share
   assert.equal(ev("R.cone.hnb"), 'cgb', 'R.cone attributes provincial Broadnet to cgb');
   assert.deepEqual(errors, []);
 });
+
+test('calibrated latency physics, sleek zoomed-out/active city icons, and IGW-backhauled exit via non-IGW border stations (Beijing -> Urumqi -> Astana)', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+  ev("ACT.pickStart({city:'pek'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e10;S.lvl=13;S.nextFail=S.nextEvent=1e9;");
+
+  // 1. Realistic latency calibration: global land, China including Hainan overland, subsea speed-of-light floor
+  const rttW = (a, b) => ev(`2*linkLat({kind:'wave',a:'${a}',b:'${b}',km:landKm('${a}','${b}'),sub:false})`);
+  const rttC = (a, b, cid) => ev(`2*linkLat({kind:'wave',a:'${a}',b:'${b}',km:cablePair('${cid}','${a}','${b}').km,sub:true,cable:'${cid}'})`);
+  assert.ok(rttW('nyc', 'lax') >= 60 && rttW('nyc', 'lax') <= 70, `NYC-LA wave RTT realistic (${rttW('nyc', 'lax').toFixed(1)} ms)`);
+  assert.ok(rttW('nyc', 'chi') >= 18 && rttW('nyc', 'chi') <= 22, `NYC-CHI wave RTT realistic (${rttW('nyc', 'chi').toFixed(1)} ms)`);
+  assert.ok(rttW('fra', 'ams') >= 6.5 && rttW('fra', 'ams') <= 9, `FRA-AMS wave RTT realistic (${rttW('fra', 'ams').toFixed(1)} ms)`);
+  assert.ok(rttW('mos', 'vvo') >= 108 && rttW('mos', 'vvo') <= 125, `MOS-VVO Trans-Siberian RTT realistic (${rttW('mos', 'vvo').toFixed(1)} ms)`);
+  assert.ok(rttW('pek', 'hak') > rttW('pek', 'gzh') + 4, `Beijing-Haikou (${rttW('pek', 'hak').toFixed(1)} ms) slower than Beijing-Guangzhou (${rttW('pek', 'gzh').toFixed(1)} ms)`);
+  assert.ok(rttW('gzh', 'hak') >= 9 && rttW('gzh', 'hak') <= 14, `Guangzhou-Haikou RTT realistic (${rttW('gzh', 'hak').toFixed(1)} ms)`);
+  assert.ok(rttC('nyc', 'lon', 'hibx') >= 58 && rttC('nyc', 'lon', 'hibx') <= 60.5, `Hibernia Express obeys glass speed of light (${rttC('nyc', 'lon', 'hibx').toFixed(1)} ms)`);
+  assert.ok(rttC('nyc', 'lon', 'grace') >= 65 && rttC('nyc', 'lon', 'grace') <= 71, `Grace Hopper RTT realistic (${rttC('nyc', 'lon', 'grace').toFixed(1)} ms)`);
+  assert.ok(rttC('sha', 'tok', 'apg') >= 26 && rttC('sha', 'tok', 'apg') <= 33, `Shanghai-Tokyo APG RTT realistic (${rttC('sha', 'tok', 'apg').toFixed(1)} ms)`);
+  assert.ok(rttC('hkg', 'sin', 'ase') >= 29.5 && rttC('hkg', 'sin', 'ase') <= 34, `HKG-SIN ASE RTT realistic (${rttC('hkg', 'sin', 'ase').toFixed(1)} ms)`);
+  assert.ok(rttC('lon', 'par', 'chn') >= 5.5 && rttC('lon', 'par', 'chn') <= 8, `LON-PAR subsea RTT realistic (${rttC('lon', 'par', 'chn').toFixed(1)} ms)`);
+
+  // 2. Smaller zoomed-out iconScale floor, trimmer FAR_R, and sleeker active POP dimensions
+  assert.ok(ev('cam.z=0.35;iconScale()') < 0.62, 'zoomed-out iconScale shrinks below old 0.70 floor');
+  assert.ok(ev('FAR_R[4]') <= 4.5, 'megacity zoomed-out dot stays compact');
+  assert.ok(ev("cityTop('pek',S.pops.pek)") < 20, 'active POP height is trimmer');
+
+  // 3. Direct drag Beijing -> Astana gives physical border relay guidance (Urumqi)
+  ev("ACT.buildPop({city:'urc'});ACT.buildPop({city:'nqz'});ACT.buildPop({city:'fra'});");
+  ev("openLinkModal('pek','nqz');");
+  assert.match(dom.window.document.getElementById('modalCard').textContent, /乌鲁木齐/, 'Beijing -> Astana modal recommends routing via Urumqi border station');
+  ev("closeModal();");
+
+  // 4. Before connecting pek <-> urc domestically, Urumqi <-> Astana is forced L2-only (1.5x)
+  assert.equal(ev("cnBackhaulIgw('urc','nqz')"), null);
+  assert.equal(ev("cnL2Forced('urc','nqz')"), true);
+  ev("UI.via=null;openLinkModal('urc','nqz');");
+  assert.equal(ev("!!document.querySelector('#modalCard [data-act=cnPrem]')"), false, 'without domestic IGW path, Urumqi cannot select public IP crossing');
+  assert.match(dom.window.document.getElementById('modalCard').textContent, /北京|国际出口局/, 'explains connecting to an IGW unlocks public IP backhaul');
+  // Build Urumqi <-> Astana as Pure L2 first
+  ev("ACT.buildLink({tier:1});");
+  const urcLinkId = ev("S.links.at(-1).id");
+  assert.equal(ev("S.links.at(-1).l2Only"), true);
+  assert.equal(ev("isCnIgw('urc')"), false, 'Urumqi never becomes an IGW');
+
+  // 5. Connect Beijing (IGW) <-> Urumqi domestically + Astana <-> Frankfurt + Frankfurt T1 transit
+  ev("UI.via=null;openLinkModal('pek','urc');ACT.buildLink({tier:1});");
+  ev("UI.via=null;openLinkModal('nqz','fra');ACT.buildLink({tier:1});");
+  ev("const ft=NETS.find(n=>sellsAt(n,'fra')&&n.type==='t1');ACT.buyTransit({city:'fra',net:ft.id,tier:1});ACT.launchBB({city:'pek'});S.pops.pek.bb.d=500;compute();");
+  assert.equal(ev("cnBackhaulIgw('urc','nqz')"), 'pek', 'Beijing IGW anchors Urumqi border crossing');
+  assert.equal(ev("cnL2Forced('urc','nqz')"), false, 'IGW-backhauled public IP unlocked on Urumqi <-> Astana');
+
+  // New modal on Urumqi <-> Astana still defaults to safe L2-only, while exposing Regular & Low-Loss IGW Backhaul buttons
+  ev("UI.via=null;openLinkModal('urc','nqz');");
+  assert.equal(ev("UI.cnL2Only"), true, 'non-IGW border station defaults to L2-only until opted in');
+  assert.equal(ev("!!document.querySelector('#modalCard [data-act=cnPrem]')"), true, 'IGW backhaul unlocks Regular & Low-Loss options');
+  assert.match(dom.window.document.getElementById('modalCard').textContent, /经 北京 国际出口局回传承载/);
+  ev("closeModal();");
+
+  // 6. Switch existing Urumqi <-> Astana L2 wave to Low-Loss IGW Backhaul in link panel -> public IP flows Beijing -> Urumqi -> Astana -> Frankfurt!
+  ev(`selectLink(${JSON.stringify(urcLinkId)});`);
+  assert.match(dom.window.document.getElementById('panel').textContent, /锚定国际出口局.*北京/);
+  ev(`ACT.setBorderMode({id:${JSON.stringify(urcLinkId)},mode:'premium'});compute();`);
+  assert.equal(ev(`!!S.links.find(l=>l.id===${JSON.stringify(urcLinkId)}).l2Only`), false);
+  assert.equal(ev(`S.links.find(l=>l.id===${JSON.stringify(urcLinkId)}).premium`), true);
+  assert.equal(ev(`S.links.find(l=>l.id===${JSON.stringify(urcLinkId)}).noL2`), true);
+  assert.ok(ev(`(R.load[${JSON.stringify(urcLinkId)}] || 0) > 0`), 'Beijing public IP exits physically via Urumqi -> Astana -> Frankfurt');
+
+  // Traceroute from Beijing to Akamai transits Urumqi -> Astana -> Frankfurt; Google still stops at Beijing IGW!
+  const trAkm = JSON.parse(ev("JSON.stringify(traceroute('pek',{net:'akm'},'normal'))"));
+  assert.equal(trAkm.ok, true);
+  assert.match(trAkm.text, /\.urc\..*\.nqz\..*\.fra\./s, 'Beijing -> Akamai physically crosses Urumqi -> Astana -> Frankfurt');
+  const trGgl = JSON.parse(ev("JSON.stringify(traceroute('pek',{net:'ggl'},'normal'))"));
+  assert.equal(trGgl.blocked, true);
+  assert.match(trGgl.text, /igw\.pek\.cn-gw\.net/);
+  assert.doesNotMatch(trGgl.text, /\.nqz\./, 'GFW-blocked traffic stops at Beijing IGW before leaving Urumqi');
+
+  // 7. Cutting Beijing <-> Urumqi immediately halts public IP over Urumqi <-> Astana (Urumqi is not an IGW!)
+  ev("const d=S.links.find(l=>edgeKey(l)==='pek|urc');d.cut=S.day+5;compute();");
+  assert.equal(ev("cnBackhaulIgw('urc','nqz')"), null, 'no live IGW backhaul while Beijing-Urumqi is cut');
+  assert.equal(ev("R.cnNoIgw && R.cnNoIgw.urc"), 1, 'Urumqi flagged as unanchored when domestic backhaul to Beijing breaks');
+  assert.equal(ev(`R.load[${JSON.stringify(urcLinkId)}] || 0`), 0, 'zero public IP crosses Urumqi-Astana without a live IGW anchor');
+  ev(`selectLink(${JSON.stringify(urcLinkId)});`);
+  assert.match(dom.window.document.getElementById('panel').textContent, /至国际出口局的境内回传已中断/);
+  assert.deepEqual(errors, []);
+});
 })();

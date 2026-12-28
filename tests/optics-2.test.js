@@ -703,26 +703,28 @@ test('Real optics: straight builds and hollow core cut the latency of your own l
   const base = ev("sysCost('roadm')+ampCount(kmBetween('fra','ams'))*ampUp(true)"), dig = ev("digCost(kmBetween('fra','ams'))");
   const days = ev("dfBuildDays(kmBetween('fra','ams'))");
   const std = order(ev, 'ams', false, false);
-  assert.ok(Math.abs(std.lat - std.km * 1.1 / 200) < 1e-9);
+  const expStd = ev(`linkLat({kind:'df',own:true,a:'fra',b:'ams',sub:false,km:${std.km}})`);
+  const expSt = ev(`linkLat({kind:'df',own:true,straight:true,a:'fra',b:'ams',sub:false,km:${std.km}})`);
+  assert.ok(Math.abs(std.lat - expStd) < 1e-9);
   assert.equal(std.paid, base + dig);
   assert.equal(std.days, days);
   const st = order(ev, 'ams', true, false);
   assert.ok(st.straight && !st.hc);
-  assert.ok(Math.abs(st.lat - st.km * 1.03 / 200) < 1e-9);
+  assert.ok(st.lat < std.lat && Math.abs(st.lat - expSt) < 1e-9);
   assert.equal(st.paid, base + Math.round(dig * 1.6));
   assert.ok(st.days > days * 1.4, 'half again the build time');
   const hc = order(ev, 'ams', false, true);
   assert.ok(hc.hc && !hc.straight);
-  assert.ok(Math.abs(hc.lat - hc.km * 1.1 / 200 * 0.68) < 1e-9);
+  assert.ok(Math.abs(hc.lat - expStd * 0.68) < 1e-9);
   assert.equal(hc.paid, base + dig * 5);
   const both = order(ev, 'ams', true, true);
-  assert.ok(Math.abs(both.lat - both.km * 1.03 / 200 * 0.68) < 1e-9);
+  assert.ok(Math.abs(both.lat - expSt * 0.68) < 1e-9);
   // The order screen shows both choices, and the panel of a hollow-core fiber what it saves.
   ev("UI.lmode='df';UI.dfSrc='build';openLinkModal('fra','ams')");
   assert.deepEqual(btns(ev, 'dfStraight'), [false, false]);
   assert.deepEqual(btns(ev, 'dfHollow'), [false, false]);
   ev("closeModal();UI.sel={type:'link',id:S.links.find(l=>l.hc&&!l.straight).id};renderPanel()");
-  assert.match(ev("$('panel').innerHTML"), new RegExp((hc.km * 1.1 / 200 * 0.32).toFixed(2)));
+  assert.match(ev("$('panel').innerHTML"), new RegExp((expStd * 0.32).toFixed(2)));
   assert.deepEqual(errors, []);
 });
 
@@ -766,7 +768,7 @@ test('without Real optics nothing is offered and nothing changes', () => {
   ev("closeModal();UI.dfStr=UI.dfHc=true");
   const l = order(ev, 'ams', true, true);
   assert.deepEqual([l.straight, l.hc], [false, false]);
-  assert.ok(Math.abs(l.lat - l.km * 1.1 / 200) < 1e-9);
+  assert.ok(Math.abs(l.lat - ev(`linkLat({kind:'df',own:true,a:'fra',b:'ams',sub:false,km:${l.km}})`)) < 1e-9);
   assert.deepEqual(errors, []);
 });
 })();

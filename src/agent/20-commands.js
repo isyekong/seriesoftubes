@@ -220,6 +220,8 @@ const API_CMD={
   doc:'Hold a link in reserve: its capacity fills last.'},
  toggleNoL2:{args:[['id','entityId']],watch:['links.#id'],
   doc:'Toggle L2 circuit admission (IP-only vs IP+L2) on a non-L2-only China cross-border wave.'},
+ setBorderMode:{args:[['id','entityId'],['mode','string']],watch:['links.#id'],
+  doc:'Switch a China cross-border wave between l2 (Pure L2/IPLC), regular (IGW Public IP), and premium (low-loss IGW IP). Non-IGW border stations require a live domestic link to a licensed Mainland IGW.'},
 /* ---------- fabrics and VXCs ---------- */
  buyNni:{args:[['city','cityId'],['prov','fabId'],['tier','nniTier']],
   quote:a=>{const ex=nniPort(a.city,a.prov),n=ex?(ex.n||1):1,m=NNI[a.tier]?NNI[a.tier].mo*n:undefined;return {setup:m,monthly:m};},

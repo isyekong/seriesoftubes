@@ -65,7 +65,7 @@ function govClrDay(d){const G=S.gov;
 function govClrWhyTxt(cc,w,no){const n=esc(ccName(cc));const why=w.k==='pop'?tr('gov.clr_why_pop',{city:esc(cityName(w.c)),bloc:tr(GOV_BLOC_N[GOV_BLOC[CITY[w.c].cc]])}):tr('gov.clr_why_clr',{country:esc(ccName(w.cc))});
   return no?tr('gov.clr_refused',{country:n,why}):tr('gov.clr_warn',{country:n,why});}
 // Two cities of one country close enough for a relay's 5 ms, that something you could build reaches in time.
-function govSpawnPair(t,T,all,d){const ps=[];for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)if(kmBetween(all[i],all[j])<=GOV_TELE_KM)ps.push([all[i],all[j]]);if(!ps.length)return;
+function govSpawnPair(t,T,all,d){const ps=[];for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)if(kmBetween(all[i],all[j])<=GOV_TELE_KM&&latMaxOf(all[i],all[j])<=5)ps.push([all[i],all[j]]);if(!ps.length)return;
   const [a,b]=govPick(ps,'p|'+d),latMax=latMaxOf(a,b);if(!(Math.min(latFloor(a,b),bestLat(a,b))<=latMax))return;
   const bw=govPick(T.opts,'b|'+d),nm=govName(T,d);S.offers.push({id:uid(),city:a,city2:b,name:nm,type:t,bw,rate:Math.round(T.pay/bw),reqs:GOV_REQ[t].slice(),latMax,exp:d+40});}
 // Election night: results for one night or two, from the country's biggest city where you are.

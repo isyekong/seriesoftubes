@@ -36,29 +36,30 @@ function hatPaint(y,s){const w=s/2;ctx.save();ctx.strokeStyle='#1E2640';ctx.line
 // Zoomed out a city is a small picture (a dot, or your POP's box), kept as a sprite; a POP in trouble glows under it.
 function drawCityFar(C,sx,sy,sc,now,lyOverride){
   const p=S.pops[C.id],down=p&&p.down>S.day,sel=UI.sel&&UI.sel.type==='city'&&UI.sel.id===C.id,hov=UI.hover===C.id||(UI.snap&&UI.snap.id===C.id);
-  if(p&&!down&&R.cityDem[C.id]>0&&sfOf(R,C.id)<0.9)dot(sx,sy,12,'rgba(255,77,94,1)',.35+.25*Math.sin(now/200));
+  const fsc=clamp(0.45+cam.z*0.75,0.62,1);
+  if(p&&!down&&R.cityDem[C.id]>0&&sfOf(R,C.id)<0.9)dot(sx,sy,8.5*fsc,'rgba(255,77,94,1)',.35+.25*Math.sin(now/200));
   const t=cTier(C.id),ph=sel?Math.floor(now/40)%8:-1,f=(p?1:0)|(down?2:0)|(p&&p.site2?4:0)|(p&&(p.routers||1)>=2?8:0)|(hov?16:0)|(hasIxAt(C.id)?32:0)|(CM.off.has(C.id)?64:0)|(CM.inc.has(C.id)?128:0)|(p&&HAT?256:0);
   // The key, kept per city and built again only when the picture changes.
   let m=FKEY.get(C.id);if(!m||m.f!==f||m.t!==t||m.ph!==ph)FKEY.set(C.id,m={f,t,ph,k:'far|'+t+'|'+f+'|'+ph});
-  stamp(m.k,36,36,18,18,1,sx,sy,()=>cityFarStatic(C,p,down,sel,hov,ph));
-  if(CM.dish&&CM.dish.has(C.id))dishBadge(sx+(p?10:6),sy+(p?6:5),CM.dish.get(C.id),CM.dl&&CM.dl[C.id]);
-  if(CM.rv){const rk=CM.rv.get(C.id);if(rk)rvBadge(sx-(p?10:6),sy+(p?7:5),rk,0.8*clamp(cam.z/0.6,1,1.4));} // the rivals in this city (Rival ISPs)
-  if(lyOverride!==null&&(p||sel||hov||spStop(C.id))){ctx.font=`800 ${p?12:11}px "Baloo 2", sans-serif`;const t=cityName(C.id),wk=C.id+(p?1:0);let tw=LBLF.get(wk);if(tw===undefined)LBLF.set(wk,tw=cityTextWidth(t,p?12:11)+12);const ly=lyOverride==null?sy+15:lyOverride;
-    pill(t,ctx.font,tw,16,8,p?'#FF4F9A':'#FFFFFF',p?'#FFFFFF':'#1E2640','#1E2640',1.6,sx,ly,1);}
+  stamp(m.k,28,28,14,14,fsc,sx,sy,()=>cityFarStatic(C,p,down,sel,hov,ph));
+  if(CM.dish&&CM.dish.has(C.id))dishBadge(sx+(p?7:5)*fsc,sy+(p?5:4)*fsc,CM.dish.get(C.id),CM.dl&&CM.dl[C.id],fsc*0.85);
+  if(CM.rv){const rk=CM.rv.get(C.id);if(rk)rvBadge(sx-(p?7:5)*fsc,sy+(p?5:4)*fsc,rk,0.72*fsc);} // the rivals in this city (Rival ISPs)
+  if(lyOverride!==null&&(p||sel||hov||spStop(C.id))){const fs=p?10.5:10;ctx.font=`800 ${fs}px "Baloo 2", sans-serif`;const t=cityName(C.id),wk=C.id+(p?1:0);let tw=LBLF.get(wk);if(tw===undefined)LBLF.set(wk,tw=cityTextWidth(t,fs)+9);const ly=lyOverride==null?sy+11:lyOverride;
+    pill(t,ctx.font,tw,14,7,p?'#FF4F9A':'#FFFFFF',p?'#FFFFFF':'#1E2640','#1E2640',1.4,sx,ly,0.8);}
 }
 function cityFarStatic(C,p,down,sel,hov,ph){ctx.strokeStyle='#1E2640';
-  if(sel){ctx.strokeStyle='#FF4F9A';ctx.lineWidth=2.5;ctx.setLineDash([4,4]);ctx.lineDashOffset=-ph;ctx.beginPath();ctx.arc(0,0,p?14:9,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.strokeStyle='#1E2640';}
+  if(sel){ctx.strokeStyle='#FF4F9A';ctx.lineWidth=2;ctx.setLineDash([3.5,3.5]);ctx.lineDashOffset=-ph;ctx.beginPath();ctx.arc(0,0,p?9.5:6.5,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.strokeStyle='#1E2640';}
   if(p){
-    const col=down?'#8A91A8':'#FF4F9A';ctx.lineWidth=1.8;
-    if(p.site2){ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(9,6);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=col;rr(5,3,9,7,3);ctx.fill();ctx.stroke();}
-    if((p.routers||1)>=2){ctx.fillStyle=down?'#6E7590':'#D63B7F';rr(-6,-7,15,10,4);ctx.fill();ctx.stroke();}
-    ctx.fillStyle=col;rr(-8,-5,16,10,4);ctx.fill();ctx.stroke();
-    if(HAT)hatPaint(-5,12);
+    const col=down?'#8A91A8':'#FF4F9A';ctx.lineWidth=1.5;
+    if(p.site2){ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(6.5,4);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=col;rr(3.5,2,6.5,5,2);ctx.fill();ctx.stroke();}
+    if((p.routers||1)>=2){ctx.fillStyle=down?'#6E7590':'#D63B7F';rr(-4,-5,10,7,2.5);ctx.fill();ctx.stroke();}
+    ctx.fillStyle=col;rr(-5.5,-3.5,11,7,2.8);ctx.fill();ctx.stroke();
+    if(HAT)hatPaint(-3.5,8);
   }else{// The dot grows with the city's eyeballs; a megacity glows a little (75-city-size.js).
-    const t=cTier(C.id),r=FAR_R[t]*(hov?1.3:1);if(t===4){ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(0,0,r+4.5,0,7);ctx.fill();}
-    ctx.fillStyle=hasIxAt(C.id)?'#FFD23F':'#FFFFFF';ctx.lineWidth=t>=3?1.6:1.3;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();ctx.stroke();}
-  if(CM.off.has(C.id)){ctx.fillStyle='#16A866';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(p?9:5,p?-7:-5,3,0,7);ctx.fill();ctx.stroke();}
-  if(CM.inc.has(C.id)){ctx.fillStyle='#FF4D5E';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(p?-9:-5,p?-7:-5,3.4,0,7);ctx.fill();ctx.stroke();}}
+    const t=cTier(C.id),r=FAR_R[t]*(hov?1.25:1);if(t===4){ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.arc(0,0,r+2.8,0,7);ctx.fill();}
+    ctx.fillStyle=hasIxAt(C.id)?'#FFD23F':'#FFFFFF';ctx.lineWidth=t>=3?1.4:1.1;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();ctx.stroke();}
+  if(CM.off.has(C.id)){ctx.fillStyle='#16A866';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p?6.5:4,p?-5:-4,2.2,0,7);ctx.fill();ctx.stroke();}
+  if(CM.inc.has(C.id)){ctx.fillStyle='#FF4D5E';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p?-6.5:-4,p?-5:-4,2.5,0,7);ctx.fill();ctx.stroke();}}
 // A city's picture is painted once per state and kept as a sprite (citySprite). What moves every frame is painted on top
 // (cityMoving): the lights, the steam, a flashing IX, the hot badges and the offer bubble. The rings and the glow move too,
 // but in steps (cityPhase), so their sprite changes only at a step; so does its scale (sprQ(), 59-gl-sprites.js).
@@ -76,10 +77,10 @@ function cityIX(C,p,t,h,hot,now){const mine=!!myIxAt(C.id),joined=hasIxAt(C.id),
 function siteDark(id,p){for(let i=1;i<siteN(p);i++)if(siteDown(id,'abcd'[i]))return i;return 0;}
 // Everything about the city that does not move, in the city's own frame (origin on the city). Drawn into a sprite, so
 // it reads only what citySprite() puts in the key.
-function cityStatic(C,p,t,cs,k,ph,st){const down=st.down;
-  if(st.feed){ctx.strokeStyle='#FF8A3D';ctx.lineWidth=4;ctx.setLineDash([3,5]);ctx.beginPath();ctx.arc(0,-6*k,36*k,0,7);ctx.stroke();ctx.setLineDash([]);}
-  if(st.sel){ctx.strokeStyle='#FF4F9A';ctx.lineWidth=3;ctx.setLineDash([6,6]);ctx.lineDashOffset=-ph.sel;ctx.beginPath();ctx.arc(0,-6*k,30*k,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;}
-  if(ph.dd>=0){ctx.strokeStyle='#FF4D5E';ctx.lineWidth=3;ctx.setLineDash([4,4]);ctx.lineDashOffset=ph.dd;ctx.beginPath();ctx.arc(0,-6*k,33*k,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;}
+function cityStatic(C,p,t,cs,k,ph,st){const down=st.down,rk=p?0.78:1;
+  if(st.feed){ctx.strokeStyle='#FF8A3D';ctx.lineWidth=3.5;ctx.setLineDash([3,5]);ctx.beginPath();ctx.arc(0,-5*k,36*rk*k,0,7);ctx.stroke();ctx.setLineDash([]);}
+  if(st.sel){ctx.strokeStyle='#FF4F9A';ctx.lineWidth=2.6;ctx.setLineDash([6,6]);ctx.lineDashOffset=-ph.sel;ctx.beginPath();ctx.arc(0,-5*k,30*rk*k,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;}
+  if(ph.dd>=0){ctx.strokeStyle='#FF4D5E';ctx.lineWidth=2.6;ctx.setLineDash([4,4]);ctx.lineDashOffset=ph.dd;ctx.beginPath();ctx.arc(0,-5*k,33*rk*k,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;}
   ctx.scale(k*cs,k*cs);
   ctx.fillStyle='rgba(30,38,64,.2)';ctx.beginPath();ctx.ellipse(0,9,p?20:SKY_W[t]/2+5,5,0,0,7);ctx.fill();
   const h=p?18:SKY_H[t];
@@ -137,31 +138,31 @@ function cityMoving(C,p,t,cs,k,sx,sy,now,h,st,hot){const down=st.down,K=k*cs;
   if(hot&&p){let y=-14;const pulse=.75+.25*Math.sin(now/200);for(const kk of ['r','t','p','c']){if(!hot[kk])continue;const bx=sx-29*K,by=sy+y*K;dot(bx,by,6.5*K,'#FF4D5E',pulse);
     stamp('hotb|'+HOTL[kk],18,18,9,9,K,bx,by,g=>{g.lineWidth=2;g.strokeStyle='#1E2640';g.beginPath();g.arc(0,0,6.5,0,7);g.stroke();g.fillStyle='#fff';g.font='900 8px Nunito, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(HOTL[kk],0,0.5);},true);y+=14;}}
   // The offer bubble bobs over the city.
-  if(st.off)stamp('offer|'+(st.big?2:1),30,28,15,12,K,sx-2*K,sy+(-h-16+Math.sin(now/250)*3)*K,g=>{g.fillStyle='#fff';g.strokeStyle='#1E2640';g.lineWidth=2.2;g.beginPath();g.ellipse(0,0,11,9,0,0,7);g.fill();g.stroke();
+  if(st.off)stamp('offer|'+(st.big?2:1),30,28,15,12,K,sx-2*K,sy+(-h-16+Math.sin(now/250)*3)*K,g=>{g.fillStyle='#fff';ctx.strokeStyle='#1E2640';ctx.lineWidth=2.2;g.beginPath();g.ellipse(0,0,11,9,0,0,7);g.fill();g.stroke();
     g.beginPath();g.moveTo(-3,8);g.lineTo(-5,14);g.lineTo(2,8);g.fill();g.fillStyle=st.big?'#FF4F9A':'#16A866';g.font='900 13px "Baloo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(st.big?'$$':'$',0,1);},true);}
 function drawCity(C,sx,sy,sc,now,lyOverride,dem){
   if(CM.far)return drawCityFar(C,sx,sy,sc,now,lyOverride);
   const hot=(UI.hotMap||{})[C.id];
   const p=S.pops[C.id],down=p&&p.down>S.day,sel=UI.sel&&UI.sel.type==='city'&&UI.sel.id===C.id,hov=UI.hover===C.id||(UI.snap&&UI.snap.id===C.id);
   // No room for its skyline here: a quiet dot, a little bigger for bigger cities, until you zoom in (cityRoom).
-  if(dem&&!p&&!sel&&!hov){const r=(2.6+cTier(C.id)*0.35)*sc,rq=Math.round(r*4)/4,fill=hasIxAt(C.id)?'#FFD23F':'#FFFFFF',S2=Math.ceil(rq*2+4);
+  if(dem&&!p&&!sel&&!hov){const r=(2.3+cTier(C.id)*0.3)*sc,rq=Math.round(r*4)/4,fill=hasIxAt(C.id)?'#FFD23F':'#FFFFFF',S2=Math.ceil(rq*2+4);
     const qk=rq*8+(fill==='#FFFFFF'?0:1);let key=QKEY.get(qk);if(!key)QKEY.set(qk,key=['quiet',rq,fill].join('|'));
-    const e=spriteHas(key)||spriteEntry(key,S2,S2,S2/2,S2/2,g=>{g.translate(S2/2,S2/2);g.fillStyle=fill;g.strokeStyle='#1E2640';g.lineWidth=1.6;g.beginPath();g.arc(0,0,rq,0,7);g.fill();g.stroke();});
-    blit(e,sx-e.ax,sy+2*sc-e.ay,e.w,e.h);if(CM.rv){const rk=CM.rv.get(C.id);if(rk)rvBadge(sx-rq-1,sy+2*sc+rq,rk,0.85*sc);}return;}
-  const t=cTier(C.id),cs=p?1:CSC[t],k=sc*(hov?1.15:1),kq=sprQ(k);
+    const e=spriteHas(key)||spriteEntry(key,S2,S2,S2/2,S2/2,g=>{g.translate(S2/2,S2/2);g.fillStyle=fill;g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,rq,0,7);g.fill();g.stroke();});
+    blit(e,sx-e.ax,sy+2*sc-e.ay,e.w,e.h);if(CM.rv){const rk=CM.rv.get(C.id);if(rk)rvBadge(sx-rq-1,sy+2*sc+rq,rk,0.8*sc);}return;}
+  const t=cTier(C.id),cs=p?0.76:CSC[t],k=sc*(hov?1.12:1),kq=sprQ(k);
   const ixn=ixName(C.id),ixDraw=!!ixn&&(ixShown(C.id,p)||(hot&&hot.ix)||sel||hov),ixHot=!!(ixDraw&&hot&&hot.ix);
   const st={down:!!down,feed:!!(UI.feed&&UI.feed.has(C.id)),sel:!!sel,inc:CM.inc.has(C.id),ixDraw,ixHot,off:CM.off.has(C.id),big:CM.big.has(C.id)};
   const ph=cityPhase(C,p,sel,now),spr=citySprite(C,p,t,cs,kq,ph,st),r=k/kq;
   // The glow of a city in trouble pulses: a disc each frame, under the picture (as it was under the skyline).
-  if(ph.gl>=0)dot(sx,sy-6*k,26*k,'rgba(255,77,94,1)',.35+.25*(2*ph.gl/7-1));
+  if(ph.gl>=0)dot(sx,sy-(p?4:6)*k,(p?19:26)*k,'rgba(255,77,94,1)',.35+.25*(2*ph.gl/7-1));
   blit(spr,sx-spr.ax*r,sy-spr.ay*r,spr.w*r,spr.h*r);
   cityMoving(C,p,t,cs,k,sx,sy,now,p?18:SKY_H[t],st,hot);
-  if(CM.dish&&p&&CM.dish.has(C.id))dishBadge(sx,sy-13*k,CM.dish.get(C.id),CM.dl&&CM.dl[C.id],k); // between the antennas: the corners are taken
-  if(CM.rv){const rk=CM.rv.get(C.id);if(rk)rvBadge(sx-13*k,sy+3*k,rk,k);} // the rivals in this city (Rival ISPs)
+  if(CM.dish&&p&&CM.dish.has(C.id))dishBadge(sx,sy-10*k,CM.dish.get(C.id),CM.dl&&CM.dl[C.id],k*0.85); // between the antennas: the corners are taken
+  if(CM.rv){const rk=CM.rv.get(C.id);if(rk)rvBadge(sx-(p?10:13)*k,sy+3*k,rk,k*(p?0.85:1));} // the rivals in this city (Rival ISPs)
   // label
   if((cam.z>=0.62||p||sel||hov)&&(lyOverride!==null||hov)){
-    ctx.font=`800 ${p?13:12}px "Baloo 2", sans-serif`;const t=cityName(C.id),tw=LBLW[C.id+(p?1:0)]||(LBLW[C.id+(p?1:0)]=cityTextWidth(t,p?13:12)+14),ly=lyOverride==null?sy+16*sc+8:lyOverride;
-    pill(t,ctx.font,tw,19,9,p?'#FF4F9A':'#FFFFFF',p?'#FFFFFF':'#1E2640','#1E2640',2,sx,ly+0.5,0.5);
+    const fs=p?11.5:11;ctx.font=`800 ${fs}px "Baloo 2", sans-serif`;const t=cityName(C.id),tw=LBLW[C.id+(p?1:0)]||(LBLW[C.id+(p?1:0)]=cityTextWidth(t,fs)+11),ly=lyOverride==null?sy+(p?12:15)*sc+7:lyOverride;
+    pill(t,ctx.font,tw,17,8.5,p?'#FF4F9A':'#FFFFFF',p?'#FFFFFF':'#1E2640','#1E2640',1.8,sx,ly+0.5,0.5);
   }
 }
 

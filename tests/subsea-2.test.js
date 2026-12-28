@@ -192,7 +192,7 @@ test('orders, previews, saved paths and map geometry agree; legacy cables retain
     ev("S.links.push({id:'legacy',a:'lag',b:'bde',kind:'df',own:true,sub:true,seaDesign:'optimized',sys:'roadm',km:7515,ch:[],ready:0,mo:1,cut:0});S=migrate(JSON.parse(JSON.stringify(S)))");
     assert.equal(ev('S.links.at(-1).seaPath'), undefined);
     assert.equal(ev('S.links.at(-1).km'), 7515);
-    assert.equal(ev('linkLat(S.links.at(-1))'), 37.575);
+    assert.equal(ev('linkLat(S.links.at(-1))'), 40.328);
     ev('S.links.at(-1).seaPath=[[0,0],[NaN,1]];S=sanitize(S)');
     assert.equal(ev('S.links.at(-1).seaPath'), undefined, 'invalid path data is discarded');
     assert.deepEqual(errors, []);

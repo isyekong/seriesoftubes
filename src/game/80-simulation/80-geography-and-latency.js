@@ -30,20 +30,39 @@ const landX=(a,b)=>!isSub(a,b)&&xCont(CITY[a],CITY[b]);
 function landMult(a,b){if(isSub(a,b))return 1;if(uaePair(a,b))return 3;return (andesPair(a,b)?2:1)*(nullPair(a,b)?NULLARBOR:1)*(rainPair(a,b)?2:1)*(borderPair(a,b)?2:1);}
 function landWhy(a,b){if(isSub(a,b))return '';if(uaePair(a,b))return tr('geography_and_latency.inside_the_uae_only_the_two');
   const r=[];if(stitched(a,b))r.push(tr('land_routes.stitched_from_several_carriers'));if(andesPair(a,b))r.push(tr('geography_and_latency.this_route_crosses_the_andes_2'));if(nullPair(a,b))r.push(tr('geography_and_latency.this_route_crosses_the_nullarbor_x',{x:NULLARBOR}));if(borderPair(a,b))r.push(tr('geography_and_latency.this_route_crosses_a_border_in'));if(rainPair(a,b))r.push(tr('geography_and_latency.this_route_goes_into_the_amazon'));return r.join(' ');}
-// Right-of-way tortuosity beyond open-plains 1.3× (Mainland China railway/highway ducts, Tibetan Plateau, Hexi Corridor, karst & high mountain ranges) and Mainland metro OTN/ODF terminal floor.
+// Realistic fiber physics: light in silica glass (~200 km/ms one-way = 10 ms RTT per 1,000 km actual fiber),
+// terrain & right-of-way tortuosity over great-circle distance, metro/OTN terminal floor, and subsea slack + CLS backhaul.
+const SUB_SLACK=1.04,SUB_METRO=1.25;
 function latTort(a,b){
-  if(!a||!b||!CITY[a]||!CITY[b]||(!cnCity(a)&&!cnCity(b)))return 1;
-  if(a==='lxa'||b==='lxa'||a==='xnn'||b==='xnn')return 1.72;
-  if(a==='urc'||b==='urc')return 1.52;
-  if(a==='kmg'||b==='kmg'||a==='gya'||b==='gya'||a==='kwe'||b==='kwe'||a==='ckg'||b==='ckg')return 1.44;
-  if(CITY[a].cc==='RU'||CITY[b].cc==='RU')return 1.42;
-  return 1.38;
+  if(!a||!b||!CITY[a]||!CITY[b])return 1;
+  const A=CITY[a],B=CITY[b];
+  if(cnCity(a)||cnCity(b)){
+    if(a==='lxa'||b==='lxa'||a==='xnn'||b==='xnn')return 1.68;
+    if(a==='urc'||b==='urc')return 1.48;
+    if(a==='kmg'||b==='kmg'||a==='gya'||b==='gya'||a==='kwe'||b==='kwe'||a==='ckg'||b==='ckg')return 1.42;
+    if(A.cc==='RU'||B.cc==='RU'||['KZ','KG','TJ','UZ','PK','NP'].includes(A.cc)||['KZ','KG','TJ','UZ','PK','NP'].includes(B.cc))return 1.40;
+    return 1.38;
+  }
+  if(andesPair(a,b)||A.cc==='RU'||B.cc==='RU')return 1.38;
+  if((A.cc==='IT'||B.cc==='IT')&&['CH','AT','DE','FR'].includes(A.cc==='IT'?B.cc:A.cc))return 1.32;
+  const dev=c=>c.reg==='EU'||c.reg==='AM'||c.reg==='OC'||['JP','KR','TW','SG','HK'].includes(c.cc);
+  return dev(A)&&dev(B)?1.22:1.30;
 }
-const latMetro=(a,b)=>a&&b&&CITY[a]&&CITY[b]&&(cnCity(a)||cnCity(b))?0.85:0;
+function latMetro(a,b){if(!a||!b||!CITY[a]||!CITY[b])return 0;return cnCity(a)||cnCity(b)?0.85:0.75;}
+function landEffTort(a,b,km,straight){
+  const base=latTort(a,b),tort=straight?1+(base-1)*0.45:base;
+  const gc=a&&b&&CITY[a]&&CITY[b]?kmBetween(a,b):km;
+  const det=gc>0&&km>gc*1.15?Math.min(km/gc,1.5):1;
+  return det>1?Math.max(1.08,tort/Math.pow(det,0.65)):tort;
+}
 function linkLat(l){if(l.kind==='lp')return lpLat(l);if(l.spans)return l.spans.reduce((a,p)=>a+linkLat(p),0);
   const f=l.kind==='spec'?1.25:l.kind==='df'?(l.own?(l.sub?seaLatencyFactor(l):l.straight?STRAIGHT.lat:1.1):1.25):l.kind==='vxc'?1.4:l.cable?(CAB[l.cable].lat||1):1.3;
-  const sub=!!(l.sub||l.cable||(l.a&&l.b&&isSub(l.a,l.b))),cnDom=!!(l.a&&l.b&&CITY[l.a]&&CITY[l.b]&&cnCity(l.a)&&cnCity(l.b));
-  return (l.km*(sub?1:latTort(l.a,l.b))*f/200+(!sub||cnDom?latMetro(l.a,l.b):0))*(l.hc?HC.lat:1);}
+  const sub=l.sub!==undefined?!!l.sub:!!(l.cable||(l.a&&l.b&&isSub(l.a,l.b)));
+  if(sub){const exp=l.cable==='hibx'||(l.kind==='df'&&l.own&&l.seaDesign==='express');
+    return (l.km*f*(exp?1:SUB_SLACK)/200+SUB_METRO)*(l.hc?HC.lat:1);}
+  const straight=l.kind==='df'&&l.own&&!!l.straight;
+  const metro=latMetro(l.a,l.b)*(straight?0.6:1);
+  return (l.km*landEffTort(l.a,l.b,l.km,straight)*f/200+metro)*(l.hc?HC.lat:1);}
 /* Wave prices differ a lot by market (TeleGeography): Europe's dense, competitive metro and
    long-haul routes are cheap (Frankfurt–London 100G ≈ $1,150/mo), the US costs more, and
    routes into Africa are several times dearer (Africa–Europe ≈ 5.9× London–New York).
@@ -116,27 +135,28 @@ let LATW=null;const LAT_FIN=['nyc','chi','lon','fra','tok','sin','hkg','ams','as
 function latWarm(ms){if(!S||!S.pops)return;latGeoSync();const t=performance.now();
   for(;;){if(!LATW){const a=Object.keys(S.pops).concat(LAT_FIN).find(c=>CITY[c]&&!LATF.has(c));if(!a)return;LATW={a,g:latFloorRun(a)};}
     const s=LATW.g.next();if(s.done){if(!LATF.has(LATW.a))LATF.set(LATW.a,s.value);LATW=null;}if(performance.now()-t>ms)return;}}
-// The cable hops: each pair a cable lands at both ends, at the fastest one's km (×0.9 at most), by city index as in
-// landGraph(). A frozen border closes them too.
+// The cable hops: each pair a cable lands at both ends, at the fastest one's km (×1.0 at best: speed of light in glass),
+// by city index as in landGraph(). A frozen border closes them too.
 function latCables(){if(LATK)return LATK;const n=CITIES.length,best=new Map(),deg=new Int32Array(n);
-  for(const c of CABLE_PAIRS){const u=CIDX[c.a],v=CIDX[c.b],k=pairK(u,v),w=c.km*Math.min(0.9,CAB[c.cid].lat||1);if(u!==v&&!geoNoTalk(c.a,c.b)&&!(best.get(k)<=w))best.set(k,w);}
+  for(const c of CABLE_PAIRS){const u=CIDX[c.a],v=CIDX[c.b],k=pairK(u,v),w=c.km*Math.min(1,CAB[c.cid].lat||1);if(u!==v&&!geoNoTalk(c.a,c.b)&&!(best.get(k)<=w))best.set(k,w);}
   for(const k of best.keys()){deg[Math.floor(k/n)]++;deg[k%n]++;}
   const off=new Int32Array(n+1);for(let i=0;i<n;i++)off[i+1]=off[i]+deg[i];const at=off.slice(0,n),nb=new Int32Array(off[n]),w=new Float64Array(off[n]);
   for(const [k,x] of best){const u=Math.floor(k/n),v=k%n;nb[at[u]]=v;w[at[u]++]=x;nb[at[v]]=u;w[at[v]++]=x;}
   return LATK={off,nb,w};}
 /* The search itself, over the land hops (landGraph(): your own fiber over land, ×1.1) and the cable hops, closest city
    first from a binary heap: the hops are the pairs something can be built between, about 350 a city, not every pair on
-   the map. A hop's cost is worked out as it always was (km×1.1/200 + 0.05, the cheaper of land and cable), so the floors
-   are the same numbers to the last bit. It pauses every 32 cities, and while landStep() is still building the graph. */
+   the map. It pauses every 32 cities, and while landStep() is still building the graph. */
 function* latFloorRun(a){while(!landStep())yield;const n=CITIES.length,src=CIDX[a],H={D:new Float64Array(n).fill(Infinity),hp:new Int32Array(n),pos:new Int32Array(n).fill(-1),n:0};let k=0;
   latPush(H,src,0);while(H.n){if((++k&31)===0)yield;latSettle(H,LANDG,latCables(),src);}
   return H.D;}
 // A binary heap of the cities found so far, closest first (pos: a city's place in it, -1 not found yet, -2 settled).
 function latPush(H,v,d){const {D,hp,pos}=H;D[v]=d;let i=pos[v];if(i<0)i=H.n++;while(i>0){const p=(i-1)>>1,x=hp[p];if(D[x]<=d)break;hp[i]=x;pos[x]=i;i=p;}hp[i]=v;pos[v]=i;}
+const landFloorHop=(a,b,km)=>km*landEffTort(a,b,km,false)*1.1/200+latMetro(a,b)+0.05;
+const subFloorHop=w=>w/200+SUB_METRO+0.05;
 // Settles the closest city and tries every hop out of it (a settled city is never closer by a hop from a farther one).
 function latSettle(H,G,C,src){const {D,hp,pos}=H,u=hp[0],x=hp[--H.n],hn=H.n;pos[u]=-2;
   if(hn){const d=D[x];let i=0;for(;;){let c=2*i+1;if(c>=hn)break;if(c+1<hn&&D[hp[c+1]]<D[hp[c]])c++;if(D[hp[c]]>=d)break;hp[i]=hp[c];pos[hp[i]]=i;i=c;}hp[i]=x;pos[x]=i;}
   if(u!==src&&NO_TRANSIT[u])return;
-  const ud=D[u],nb=G.nb,km=G.km;
-  for(let e=G.off[u],e1=G.off[u+1];e<e1;e++){const v=nb[e],d=ud+km[e]*1.1/200+0.05;if(d<D[v])latPush(H,v,d);}
-  for(let e=C.off[u],e1=C.off[u+1];e<e1;e++){const v=C.nb[e],d=ud+C.w[e]/200+0.05;if(d<D[v])latPush(H,v,d);}}
+  const ud=D[u],nb=G.nb,km=G.km,ua=CITIES[u].id;
+  for(let e=G.off[u],e1=G.off[u+1];e<e1;e++){const v=nb[e],d=ud+landFloorHop(ua,CITIES[v].id,km[e]);if(d<D[v])latPush(H,v,d);}
+  for(let e=C.off[u],e1=C.off[u+1];e<e1;e++){const v=C.nb[e],d=ud+subFloorHop(C.w[e]);if(d<D[v])latPush(H,v,d);}}

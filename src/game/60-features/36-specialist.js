@@ -6,7 +6,9 @@ const FIN=['nyc','chi','lon','fra','tok','sin','hkg','ams','ash'];
 // What a capability brings in, and why the offer says it came.
 const SPOT_W={lat:N_('specialist.spotted_your_ms_ms_a_b_path'),df:N_('specialist.spotted_your_cap_of_dark_fiber'),div:N_('specialist.spotted_your_two_diverse_paths_a'),eye:N_('specialist.spotted_your_broadband_in_a_one')};
 const SPOT_BIG=12,SPOT_DF=0.75;
-const latMaxOf=(a,b)=>{const sub=isSub(a,b),no=noTalk(a,b),cnDom=!!(CITY[a]&&CITY[b]&&cnCity(a)&&cnCity(b));return +((kmBetween(a,b)*(sub||no?1:latTort(a,b))/200*1.35)+((!sub||cnDom)&&!no?latMetro(a,b):0)).toFixed(1);};
+const latMaxOf=(a,b)=>{const sub=isSub(a,b),no=noTalk(a,b);
+  if(sub)return +((kmBetween(a,b)*1.35*SUB_SLACK/200)+SUB_METRO).toFixed(1);
+  return +((kmBetween(a,b)*(no?1:latTort(a,b))*1.35/200)+(no?0:latMetro(a,b))).toFixed(1);};
 // Within a latency budget as the player reads it: paths show to 0.1 ms, so 42.24 ms shows as, and meets, 42.2 (#423).
 const latOk=(v,max)=>+(+v).toFixed(1)<=max;
 let BIGEYE=null;const bigEye=()=>BIGEYE||(BIGEYE=CITIES.slice().sort((x,y)=>y.P-x.P).slice(0,SPOT_BIG).map(c=>c.id));
@@ -87,7 +89,7 @@ const glassLvl=()=>broker()?LEVELS.length:lvl();
 const RG_GLASS=Math.max(...Object.values(OPT).map(o=>o.rg)),rgGlass=g=>broker()&&!!RG[g]&&RG[g].cls<=RG_GLASS,rgOpen=g=>!!RG[g]&&(RG[g].lvl<=lvl()||rgGlass(g));
 const latPay=()=>charter()==='boutique'?LAT_PAY:1;
 // The fastest a leased wave or fiber gets between two cities: overland, or the quickest cable on the route.
-function leasedLat(a,b){let best=isSub(a,b)?Infinity:landKm(a,b)*1.25/200;for(const c of cablesFor(a,b))best=Math.min(best,c.km*Math.min(CAB[c.cid].lat||1,1.25)/200);return best;}
+function leasedLat(a,b){let best=isSub(a,b)?Infinity:linkLat({kind:'spec',a,b,km:landKm(a,b),sub:false});for(const c of cablesFor(a,b))best=Math.min(best,linkLat({kind:'wave',a,b,km:c.km,sub:true,cable:c.cid}),linkLat({kind:'spec',a,b,km:c.km,sub:true}));return best;}
 const ownGlass=l=>l.kind==='df'&&l.own&&dfOn(l);
 let SOLC=null;
 function solRoutes(){const k=S.day+'|'+S.links.length+'|'+S.links.reduce((n,l)=>n+(l.ch||[]).length,0);if(SOLC&&SOLC.s===S&&SOLC.k===k)return SOLC.v;

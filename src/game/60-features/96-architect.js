@@ -28,7 +28,7 @@ const AR_RUNS=[
   {add:['nyc'],t:tr('architect.usa_1')},
   {add:['chi'],t:tr('architect.usa_2')},
   {gold:['nyc'],t:tr('architect.usa_3')},
-  {lat:['nyc','chi',8],t:tr('architect.usa_4')},
+  {lat:['nyc','chi',10.5],t:tr('architect.usa_4')},
   {add:['dal','sjc'],t:tr('architect.usa_5')},
   {gold:['sjc'],t:tr('architect.usa_6')},
  ]},

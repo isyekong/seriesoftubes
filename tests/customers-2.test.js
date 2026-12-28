@@ -155,7 +155,7 @@ test('today\'s path lists its tight spans, with a button that opens the link', (
 test('the window names the path routing uses, at routing\'s latency: not a standby link\'s, and over an express wave', (t) => {
   // Direct: s is the fastest but on standby, f is one 400G channel, w has the room. The way round is quicker than f: d to
   // Boston, then an express wave x to Ashburn over Philadelphia, an optical site with no POP. Another circuit fills x.
-  const { ev, errors } = game(t, 'S.links=[];' + fib('s', 'nyc', 'ash', 300, 'ts') + fib('f', 'nyc', 'ash', 500, 'tf', 1) + fib('w', 'nyc', 'ash', 900, 'tw') +
+  const { ev, errors } = game(t, 'S.links=[];' + fib('s', 'nyc', 'ash', 300, 'ts') + fib('f', 'nyc', 'ash', 750, 'tf', 1) + fib('w', 'nyc', 'ash', 1000, 'tw') +
     fib('d', 'nyc', 'bos', 130, 'td') + fib('p', 'bos', 'phl', 110, 'tp', 0) + fib('q', 'phl', 'ash', 110, 'tq', 0) +
     "S.links[0].standby=true;S.roadm={phl:{s:1}};S.lps=[{id:'x',a:'bos',b:'ash',path:['p','q'],o:'tp16',regen:[]}];S.te={on:true,l2:true,day:0,script:'',at:{}};" +
     circuit(2000) + "Object.assign(S.biz[0],{route:'fast',reqs:['lat'],latMax:1});S.biz.unshift({...S.biz[0],id:'j',city:'bos',bw:1600,route:'normal',reqs:[],latMax:undefined});");
@@ -451,7 +451,7 @@ test('#273 latency offers still come where a build meets the ceiling', () => {
   assert.ok(offers.length > 0, 'London–New York has latency offers');
   for (const [a, b, max] of offers) assert.ok(ev(`latFloor('${a}','${b}')`) <= max, `${a}–${b} within ${max} ms is buildable`);
   // The floor is what bestLat() would read on the links it describes: a wave on the fastest London–New York cable.
-  const f = ev("latFloor('lon','nyc')"), c = ev("Math.min(...cablesFor('lon','nyc').map(c=>c.km*Math.min(0.9,CAB[c.cid].lat||1)))/200+0.05");
+  const f = ev("latFloor('lon','nyc')"), c = ev("Math.min(...cablesFor('lon','nyc').map(c=>subFloorHop(c.km,CAB[c.cid].lat||1)))");
   assert.ok(Math.abs(f - c) < 1e-9);
   assert.deepEqual(errors, []);
 });

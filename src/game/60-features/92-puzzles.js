@@ -52,8 +52,8 @@ function pzRoutes(a,b){const out=[],sub=isSub(a,b);
   // A stitched land route costs at least what the sea does, as in the main game (stitchX()).
   if(!sub){const km=landKm(a,b),m=pzMood(a,b,true);let f=landMult(a,b)*pzMood(a,b,false);
     if(stitched(a,b)){f=Math.max(f,WAVE_SUBX*m);for(const c of cablesFor(a,b))f=Math.max(f,waveKm(c.km)*WAVE_SUBX*CAB[c.cid].price*m/waveKm(km));}
-    out.push({via:'land',cab:null,km,sub:false,f,ms:km*1.3/200});}
-  for(const c of cablesFor(a,b))if(!out.some(r=>r.via===c.cid))out.push({via:c.cid,cab:c.cid,km:c.km,sub:true,f:CAB[c.cid].price*pzMood(a,b,true),ms:c.km*(CAB[c.cid].lat||1)/200});
+    out.push({via:'land',cab:null,km,sub:false,f,ms:linkLat({kind:'wave',a,b,km,sub:false})});}
+  for(const c of cablesFor(a,b))if(!out.some(r=>r.via===c.cid))out.push({via:c.cid,cab:c.cid,km:c.km,sub:true,f:CAB[c.cid].price*pzMood(a,b,true),ms:linkLat({kind:'wave',a,b,km:c.km,sub:true,cable:c.cid})});
   return out;}
 const pzMo=(r,tier,div)=>Math.round(waveMo(r.km,r.sub,tier)*r.f*(div?DIVERSE:1));
 const pzLinkCost=(r,tier,div)=>pzMo(r,tier,div)*PZ_YEAR;// leased waves have no setup fee: a year of rent

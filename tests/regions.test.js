@@ -239,8 +239,8 @@ test('old owned cables keep their latency and premium designs work without a lea
   const { ev, dom, errors } = load();
   try {
     ev('ACT.start({})');
-    assert.equal(ev("linkLat({kind:'df',own:true,sub:true,km:6405})"), 6405 * 1.1 / 200);
-    assert.equal(ev("linkLat({kind:'df',own:true,sub:false,seaDesign:'express',km:6405})"), 6405 * 1.1 / 200, 'land fiber is unchanged');
+    assert.equal(ev("linkLat({kind:'df',own:true,sub:true,km:6405})"), ev("linkLat({kind:'df',own:true,sub:true,seaDesign:'standard',km:6405})"));
+    assert.equal(ev("linkLat({kind:'df',own:true,sub:false,seaDesign:'express',km:6405})"), ev("linkLat({kind:'df',own:true,sub:false,km:6405})"), 'land fiber is unchanged');
     const q = JSON.parse(ev("JSON.stringify(['standard','optimized','express'].map(d=>seaQuote('cbo','nyc',d)))"));
     assert.ok(q[0].ms > q[1].ms && q[1].ms > q[2].ms);
     assert.deepEqual(errors, []);

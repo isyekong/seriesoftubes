@@ -185,11 +185,11 @@ test('stars come from traffic: capacity, latency caps, best effort and N-1 under
   ev("pzBegin(pzDef('baltic'))");
   build(ev, links(REF.baltic.three).filter((s) => s[0] !== '@route'));
   e = evalP(ev);
-  assert.ok(!e.goal && e.flows[1].ms > 8.8, `the metric path is too slow (${e.flows[1].ms})`);
+  assert.ok(!e.goal && e.flows[1].ms > 11.5, `the metric path is too slow (${e.flows[1].ms})`);
   assert.ok(ev("!!document.querySelector('#pzBox [data-act=pzRoute]')"), 'the card has the circuit\'s route switch');
   ev("document.querySelector('#pzBox [data-act=pzRoute][data-args*=fast]').click()");
   e = evalP(ev);
-  assert.ok(e.goal && e.flows[1].ms <= 8.8, 'lowest latency goes via Helsinki');
+  assert.ok(e.goal && e.flows[1].ms <= 11.5, 'lowest latency goes via Helsinki');
   ev('ACT.pzUndo({})');
   assert.equal(ev("S.biz[0].route"), 'normal', 'undo takes the route back');
   // The main game's metric control works in a puzzle and moves the traffic: Backup only on the road pushes the

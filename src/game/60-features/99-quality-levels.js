@@ -82,9 +82,9 @@ function qlRoutes(){if(QL_RT.R===R&&QL_RT.d===S.day&&QL_RT.S===S&&QL_RT.L.length
 // The cities on the fastest path itself, for a route that is too slow: back from b, each time to the city the floor
 // reached it from. Only the window asks.
 function qlVia(a,b){const D=qlFloors(a),C=latCables(),G=qlLand(),s=CIDX[a],P=[];let v=CIDX[b];
-  while(D[v]>=0&&isFinite(D[v])&&P.length<20){let u=-1;
-    for(let e=G.off[v];e<G.off[v+1]&&u<0;e++)if(Math.abs(D[G.nb[e]]+G.km[e]*1.1/200+0.05-D[v])<1e-9)u=G.nb[e];
-    for(let e=C.off[v];e<C.off[v+1]&&u<0;e++)if(Math.abs(D[C.nb[e]]+C.w[e]/200+0.05-D[v])<1e-9)u=C.nb[e];
+  while(D[v]>=0&&isFinite(D[v])&&P.length<20){let u=-1;const vc=CITIES[v].id;
+    for(let e=G.off[v];e<G.off[v+1]&&u<0;e++)if(Math.abs(D[G.nb[e]]+landFloorHop(CITIES[G.nb[e]].id,vc,G.km[e])-D[v])<1e-9)u=G.nb[e];
+    for(let e=C.off[v];e<C.off[v+1]&&u<0;e++)if(Math.abs(D[C.nb[e]]+subFloorHop(C.w[e])-D[v])<1e-9)u=C.nb[e];
     if(u<0||u===s)break;P.unshift(CITIES[u].id);v=u;}
   return P;}
 const qlFast=()=>{const L=qlRoutes();return L.length===15&&L.every(x=>x.ok);};

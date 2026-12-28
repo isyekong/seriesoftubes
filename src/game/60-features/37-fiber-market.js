@@ -53,7 +53,7 @@ function cmHeat(r,p,d,fc){return clamp(cmCycle(r.k,d)*(fc?1:cmNoise(r.k,d))*cmSh
 // What a route is: its cities, its fiber (yours, if any), how far and how fast. Without fiber, as you could dig it
 // (over land where it can be, at your own fiber's 1.1 path factor).
 function cmRoute(a,b,ls=[]){const k=a<b?a+'|'+b:b+'|'+a,km=ls.length?Math.min(...ls.map(l=>l.km)):linkKm(a,b),sub=ls.length?ls.some(l=>l.sub):isSub(a,b);
-  const lat=ls.length?Math.min(...ls.map(linkLat)):km*1.1/200,gc=kmBetween(a,b)/200,st=gc>0?lat/gc:2,fin=CM_FIN.includes(a)&&CM_FIN.includes(b);
+  const lat=ls.length?Math.min(...ls.map(linkLat)):linkLat({kind:'df',own:true,a,b,km,sub}),gc=sub?(kmBetween(a,b)/200+SUB_METRO):(kmBetween(a,b)*latTort(a,b)/200+latMetro(a,b)),st=gc>0?lat/gc:2,fin=CM_FIN.includes(a)&&CM_FIN.includes(b);
   // Latency is dominated by the length of the route: a short, straight one sells fast waves at a premium (up to +50%,
   // +80% between two trading cities).
   const lp=1+0.5*clamp((1.5-st)/0.4,0,1)*(fin?1.6:1);

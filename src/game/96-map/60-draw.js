@@ -125,17 +125,19 @@ function drawFrame(now){
   // Zoomed in, crowded small cities give way to bigger ones and become dots (75-city-size.js).
   const csc=cityScale(sc);if(farL)for(const v of vis)v.dem=false;else cityRoom(vis,csc);
   if(pzOn()&&!farL)for(const v of vis)if(pzQuiet(v.C.id))v.dem=true;
-  for(const v of vis){if(farL){const r=FAR_R[cTier(v.C.id)]+3;rects.push({x:v.sx-r,y:v.sy-r,w:2*r,h:2*r});continue;}
-    if(v.dem){dots.push({x:v.sx-5*csc,y:v.sy-5*csc,w:10*csc,h:10*csc});continue;}const h=cityTop(v.C.id,S.pops[v.C.id])*csc;rects.push({x:v.sx-v.r,y:v.sy-h,w:2*v.r,h:h+10*csc});}
-  for(const v of vis){const p=S.pops[v.C.id];ctx.font=`800 ${p?13:12}px "Baloo 2", sans-serif`;const tw=(LBLW[v.C.id+(p?1:0)]||(LBLW[v.C.id+(p?1:0)]=cityTextWidth(cityName(v.C.id),p?13:12)+14));
+  for(const v of vis){if(farL){const r=(S.pops[v.C.id]?6:FAR_R[cTier(v.C.id)])+2;rects.push({x:v.sx-r,y:v.sy-r,w:2*r,h:2*r});continue;}
+    if(v.dem){dots.push({x:v.sx-4.5*csc,y:v.sy-4.5*csc,w:9*csc,h:9*csc});continue;}const h=cityTop(v.C.id,S.pops[v.C.id])*csc;rects.push({x:v.sx-v.r,y:v.sy-h,w:2*v.r,h:h+8*csc});}
+  for(const v of vis){const p=S.pops[v.C.id],fs=farL?(p?10.5:10):(p?11.5:11);ctx.font=`800 ${fs}px "Baloo 2", sans-serif`;
+    const wk=v.C.id+(p?1:0),tw=farL?(LBLF.get(wk)||(LBLF.set(wk,cityTextWidth(cityName(v.C.id),fs)+9),LBLF.get(wk))):(LBLW[wk]||(LBLW[wk]=cityTextWidth(cityName(v.C.id),fs)+11));
     if((farL&&prio(v)>1&&UI.hover!==v.C.id)||v.dem){v.ly=null;continue;}
-    const h=farL?6:cityTop(v.C.id,p);const below=farL?v.sy+15:v.sy+16*csc+8,above=farL?v.sy-15:v.sy-h*csc-17*csc;let ly=null;
-    for(const y of [below,above]){const r={x:v.sx-tw/2-2,y:y-10,w:tw+4,h:21};if(!hit(r)&&!dots.hits(r)){ly=y;rects.push(r);labs.push(r);break;}}
+    const h=farL?5:cityTop(v.C.id,p),lh=farL?16:19,lyh=lh/2;
+    const below=farL?v.sy+11:v.sy+(p?12:15)*csc+7,above=farL?v.sy-11:v.sy-h*csc-14*csc;let ly=null;
+    for(const y of [below,above]){const r={x:v.sx-tw/2-2,y:y-lyh,w:tw+4,h:lh};if(!hit(r)&&!dots.hits(r)){ly=y;rects.push(r);labs.push(r);break;}}
     // A big city keeps its name even where that covers the dots of small ones around it (Moscow, Los Angeles).
-    if(ly===null&&!farL&&cTier(v.C.id)>=3)for(const y of [below,above]){const r={x:v.sx-tw/2-2,y:y-10,w:tw+4,h:21};if(!hit(r)){ly=y;rects.push(r);labs.push(r);break;}}
+    if(ly===null&&!farL&&cTier(v.C.id)>=3)for(const y of [below,above]){const r={x:v.sx-tw/2-2,y:y-lyh,w:tw+4,h:lh};if(!hit(r)){ly=y;rects.push(r);labs.push(r);break;}}
     // Your POPs may sit over a city icon, but not over another name: that one waits until you zoom in.
-    if(ly===null&&prio(v)===1)for(const y of [below,above]){const r={x:v.sx-tw/2,y:y-10,w:tw,h:21};if(!labs.hits(r)){ly=y;rects.push(r);labs.push(r);break;}}
-    if(ly===null&&(prio(v)===0||(prio(v)===1&&(v.C.id===S.home||UI.hover===v.C.id)))){ly=below;const r={x:v.sx-tw/2,y:below-10,w:tw,h:21};rects.push(r);labs.push(r);}
+    if(ly===null&&prio(v)===1)for(const y of [below,above]){const r={x:v.sx-tw/2,y:y-lyh,w:tw,h:lh};if(!labs.hits(r)){ly=y;rects.push(r);labs.push(r);break;}}
+    if(ly===null&&(prio(v)===0||(prio(v)===1&&(v.C.id===S.home||UI.hover===v.C.id)))){ly=below;const r={x:v.sx-tw/2,y:below-lyh,w:tw,h:lh};rects.push(r);labs.push(r);}
     v.ly=ly;}
   if(SPM)spDrawPads(vis,csc,farL);
   // a Hyperscaler's users under the cities, its regions and troubled metros over them (87-hyper-layer.js)

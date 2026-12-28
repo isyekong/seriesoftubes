@@ -15,7 +15,7 @@ const game = t => { const h = load(); t.after(() => h.dom.window.close()); h.ev(
 const J = (ev, x) => JSON.parse(ev(`JSON.stringify(${x})`));
 // The exchange's members that buy transit from someone, smallest first; plenty of traffic with each of them (the
 // routing would put the real numbers back, so tests feed again after an action); one network's day of the month.
-const buyers = ev => J(ev, "ixMembers('fra').map(id=>NET[id]).filter(n=>n.up&&n.up.length).sort((a,b)=>a.share-b.share).map(n=>n.id)");
+const buyers = ev => J(ev, "ixMembers('fra').map(id=>NET[id]).filter(n=>n.up&&n.up.length&&n.pol!=='restrictive'&&n.pol!=='paid').sort((a,b)=>a.share-b.share).map(n=>n.id)");
 const feed = (ev, g = 5000) => ev(`for(const id of ixMembers('fra'))R.demTo[id]=${g}`);
 const decide = (ev, id) => ev(`txDecide(NET['${id}'],S.day)`);
 const asks = ev => J(ev, 'S.tx.ask.map(a=>[a.net,a.k,a.city])');

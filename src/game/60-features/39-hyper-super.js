@@ -12,7 +12,7 @@
 const HS_CL={lv:9,flv:11,odds:0.03,g:[6400,12800,19200,25600],wk:[4,6],prem:1.8,lim:[1.35,2],frontier:{g:12800,wk:6,f:0.5,d:365}};
 const HS_FRONTIER=['Omniscient Toaster','The Last Autocomplete','Galaxy Brain Ultra','Infinite Context Lasagna'];
 // A leg's latency limit, ms one way: the straight line at HS_CL.lim[0] of light in fibre, plus HS_CL.lim[1].
-const hsClLim=(a,b)=>Math.round((kmBetween(a,b)*HS_CL.lim[0]/200+HS_CL.lim[1])*10)/10;
+const hsClLim=(a,b)=>Math.round((isSub(a,b)?(kmBetween(a,b)*HS_CL.lim[0]*SUB_SLACK/200+SUB_METRO+HS_CL.lim[1]):(kmBetween(a,b)*latTort(a,b)*HS_CL.lim[0]/200+latMetro(a,b)+HS_CL.lim[1]))*10)/10;
 /* Three live regions on two continents or more: the two nearest regions on different continents (a, b), and the region
    nearest either of them (c), joined to whichever is nearer. null when there is no such trio. */
 function hsClPick(rs){let best=null;for(const a of rs)for(const b of rs){if(a>=b||CITY[a].reg===CITY[b].reg||hsWall(a,b))continue;const k=kmBetween(a,b);if(!best||k<best.k)best={a,b,k};}

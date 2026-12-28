@@ -178,7 +178,8 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
         hop(`${slug(C1.name)}-cust.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(C1.id)%250}`,0.4,tr('traceroute.net_hands_it_to_its_customer',{net:netName(T),to:netName(C1)})+(g1?' · GFW':''),g1);
         for(let i=1;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
           const gStep=!V.cn&&C.cn&&gfwOn&&!gfwDone?gfwP:0;if(gStep)gfwDone=true;
-          hop(`${slug(C.name)}-cust.${far}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
+          const hopCity=!V.cn&&C.cn?cnCarrierIgw(far,C.id):far,hopMs=!V.cn&&C.cn?segMs(far,hopCity)*2+0.4:1.2;
+          hop(`${slug(C.name)}-cust.${hopCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,hopMs,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
       }else if(!T.cn&&!T.cnGw&&N.cn&&ANC[N.id].some(u=>NET[u]&&NET[u].cnGw)){
         // Overseas transit reaching a domestic Mainland China ASN hands off offshore to its Chinese international gateway ASN first.
         const gwId=ANC[N.id].find(u=>NET[u]&&NET[u].cnGw),GW=NET[gwId],ch=coneChain(gwId,N.id),far=pickFar(e.city,T.pops,GW,true);
@@ -186,7 +187,8 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
         hop(`${slug(GW.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(GW.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(GW)}));
         for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
           const gStep=!V.cn&&C.cn&&gfwOn&&!gfwDone?gfwP:0;if(gStep)gfwDone=true;
-          hop(`${slug(C.name)}-cust.${far}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
+          const hopCity=!V.cn&&C.cn?cnCarrierIgw(far,C.id):far,hopMs=!V.cn&&C.cn?segMs(far,hopCity)*2+0.4:1.2;
+          hop(`${slug(C.name)}-cust.${hopCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,hopMs,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
       }else{
         const far=pickFar(e.city,T.pops,N,cnCity(e.city)&&!N.cn);
         let fromC=e.city;
