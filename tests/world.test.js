@@ -1751,4 +1751,74 @@ test('cross-border L2/Public IP split display, calibrated China/global demand, a
   assert.ok(panelHtml.length > 0);
   assert.deepEqual(errors, []);
 });
+
+test('traceroute places GFW hop and loss at Mainland China IGW, never on Taipei/Tokyo/HK/overseas cities', (t) => {
+  const { ev, dom, errors } = load({ lang: 'zh', navigatorLanguage: 'zh-CN' });
+  t.after(() => dom.window.close());
+
+  // 1. Reproduce user topology: cgo -> sjw -> pek (IGW) -> jin -> hfe -> foc -> tpe (TSE-1) -> tok -> JPNAP Tokyo -> IIJ
+  ev(`(()=>{
+    ACT.pickStart({city:'cgo'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();
+    S.cash=1e9;S.lvl=13;S.nextFail=1e9;S.nextEvent=1e9;
+    const cs=['cgo','sjw','pek','jin','hfe','foc','tpe','tok'];
+    for(const c of cs){if(!S.pops[c])ACT.buildPop({city:c});S.pops[c].routers=6;S.pops[c].rgen=6;}
+    const pairs=[['cgo','sjw',410],['sjw','pek',280],['pek','jin',410],['jin','hfe',590],['hfe','foc',760],['tpe','tok',2100]];
+    for(const [a,b,km] of pairs)S.links.push({id:'l_'+a+'_'+b,a,b,kind:'wave',tier:5,km,sub:a==='tpe',cable:null,mo:5000,cut:0,day:0});
+    S.links.push({id:'l_foc_tpe',a:'foc',b:'tpe',kind:'wave',tier:5,km:260,sub:true,cable:'tse',mo:25000,cut:0,day:0,border:true,premium:true,noL2:true});
+    ACT.buyIx({city:'tok',tier:2});S.rs.tok=true;S.peers['iij@tok']=true;
+    compute();
+  })()`);
+
+  const trOut = JSON.parse(ev("JSON.stringify(traceroute('cgo',{net:'iij'},'scenic'))"));
+  assert.equal(trOut.ok, true, 'cgo -> IIJ reachable via pek IGW backhaul + foc->tpe->tok');
+  const outLines = trOut.text.split('\n');
+  const gfwLines = outLines.filter(l => /GFW/.test(l));
+  assert.equal(gfwLines.length, 1, `exactly one GFW hop in outbound trace:\n${trOut.text}`);
+  assert.match(gfwLines[0], /igw\.pek\.cn-gw\.net.*2\.0%.*北京 国际出口局 \(IGW\) · GFW/, `GFW hop placed at Beijing IGW:\n${gfwLines[0]}`);
+  const tpeLine = outLines.find(l => /\.tpe\./.test(l));
+  assert.ok(tpeLine && !/GFW/.test(tpeLine), `Taipei hop must NOT carry GFW label:\n${tpeLine}`);
+  const pekIdx = outLines.findIndex(l => /\.pek\.moedove|\.pek\./.test(l) && !/igw\.pek/.test(l));
+  const igwIdx = outLines.findIndex(l => /igw\.pek\.cn-gw\.net/.test(l));
+  const focIdx = outLines.findIndex(l => /\.foc\./.test(l));
+  assert.ok(pekIdx > 0 && igwIdx === pekIdx + 1 && igwIdx < focIdx, `Beijing IGW GFW hop immediately follows Beijing router before Fuzhou:\n${trOut.text}`);
+  // Zero loss before Beijing IGW, 2.0% from Beijing IGW onward
+  assert.match(outLines[pekIdx], /0\.0%/, 'Beijing router itself has 0.0% loss before GFW');
+  assert.match(outLines[igwIdx], /2\.0%/, 'Beijing IGW hop introduces 2.0% GFW loss');
+
+  // 2. Direct exit from an IGW (pek -> tok via direct wave): GFW at igw.pek.cn-gw.net BEFORE Tokyo
+  ev("S.links.push({id:'l_pek_tok',a:'pek',b:'tok',kind:'wave',tier:5,km:2100,sub:false,cable:null,mo:25000,cut:0,day:0,border:true,premium:true,noL2:true});compute();");
+  const trDir = JSON.parse(ev("JSON.stringify(traceroute('pek',{net:'iij'},'normal'))"));
+  assert.match(trDir.text, /igw\.pek\.cn-gw\.net.*2\.0%.*北京 国际出口局 \(IGW\) · GFW/);
+  const tokLine = trDir.text.split('\n').find(l => /\.cr1\.tok\./.test(l));
+  assert.ok(tokLine && !/GFW/.test(tokLine), `Tokyo hop must NOT carry GFW label:\n${tokLine}`);
+
+  // 3. Inbound overseas -> Mainland China domestic network (tok -> pek -> cgo): GFW at Beijing IGW, never at Tokyo
+  ev("ACT.buyTransit({city:'cgo',net:'ctc',tier:2});compute();");
+  const trIn = JSON.parse(ev("JSON.stringify(traceroute('tok',{net:'tcs'},'normal'))"));
+  assert.equal(trIn.ok, true);
+  const inGfw = trIn.text.split('\n').filter(l => /GFW/.test(l));
+  assert.equal(inGfw.length, 1, `exactly one GFW hop in inbound trace:\n${trIn.text}`);
+  assert.match(inGfw[0], /igw\.pek\.cn-gw\.net.*北京 国际出口局 \(IGW\) · GFW/, `inbound GFW placed at Beijing IGW:\n${inGfw[0]}`);
+  assert.doesNotMatch(trIn.text.split('\n').find(l => /\.tok\./.test(l)) || '', /GFW/);
+
+  // 4. Mainland domestic transit to overseas (cgo -> China Telecom -> CTG -> overseas -> IIJ): GFW on igw.*.china-telecom.net, never on HK/Tokyo
+  ev("S.links=S.links.filter(l=>!l.border);compute();");
+  const trTr = JSON.parse(ev("JSON.stringify(traceroute('cgo',{net:'iij'},'normal'))"));
+  const trGfw = trTr.text.split('\n').filter(l => /GFW/.test(l));
+  assert.equal(trGfw.length, 1, `domestic transit has single GFW hop:\n${trTr.text}`);
+  assert.match(trGfw[0], /igw\.(pek|sha|gzh|kmg|hak)\.china-telecom\.net.*国际出口局 \(IGW\) · GFW/, `transit GFW placed on carrier Mainland IGW:\n${trGfw[0]}`);
+  assert.equal(trTr.text.split('\n').filter(l => /ae-2\.core\./.test(l) && /GFW/.test(l)).length, 0, 'overseas carrier core hop never carries GFW label');
+
+  // 5. Overseas transit to Chinese international gateway (tok -> NTT -> CTG) and Mainland ASN (tok -> NTT -> CTC): GFW on Mainland IGW, never on Tokyo/HK
+  ev("ACT.buyTransit({city:'tok',net:'ntt',tier:2});compute();");
+  for (const dstNet of ['ctg', 'ctc']) {
+    const trInTr = JSON.parse(ev(`JSON.stringify(traceroute('tok',{net:'${dstNet}'},'normal'))`));
+    const inTrGfw = trInTr.text.split('\n').filter(l => /GFW/.test(l));
+    assert.equal(inTrGfw.length, 1, `overseas transit tok -> ${dstNet} has single GFW hop:\n${trInTr.text}`);
+    assert.match(inTrGfw[0], /igw\.(pek|sha|gzh|kmg|hak)\..*\.net.*国际出口局 \(IGW\) · GFW/, `overseas transit tok -> ${dstNet} places GFW on Mainland IGW:\n${inTrGfw[0]}`);
+    assert.equal(trInTr.text.split('\n').filter(l => /\.(tok|hkg)\./.test(l) && /GFW/.test(l)).length, 0, `tok/hkg hops never carry GFW for ${dstNet}`);
+  }
+
+  assert.deepEqual(errors, []);
+});
 })();

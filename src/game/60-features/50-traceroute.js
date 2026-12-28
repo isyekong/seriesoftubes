@@ -92,14 +92,49 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
   const timeout=(note='')=>{cumLoss=1;rows.push({n:n++,timeout:true,loss:1,note});};
   hop(`lo0.cr1.${src}.${me}`,ip(hstr(src),1),0,tr('traceroute.city_your_router',{city:cityName(src)}));
   // Through orbit: up at one dish, across space with lasers, down at the other, each hop's round trip as compute() priced it.
-  let gfwP=0,gfwOn=false,gfwDone=false;
-  const walk=path=>{for(const h of path){const l=h.l;if(l.bh){const b=l.bh,cr=CRUSTS[b.cr],e={bh:{city:b.city,land:b.land,cr:b.cr,las:b.las,km:b.km}};
+  let gfwP=0,gfwOn=false,gfwDone=false,lastIgw=null;
+  const emitIgwGfw=(igw,cNet=null,extraMs=0.4,extraLoss=0)=>{
+    lastIgw=igw;gfwDone=true;
+    const lp=1-(1-extraLoss)*(1-gfwP);
+    const host=cNet?`igw.${igw}.${slug(cNet.name)}.net`:`igw.${igw}.cn-gw.net`;
+    const addr=cnIgwIp(cNet?cNet.id:'ctc',igw);
+    const note=(cNet?tr('traceroute.cn_igw_carrier_hop',{net:netName(cNet),city:cityName(igw)}):tr('traceroute.cn_igw_hop',{city:cityName(igw)}))+' · GFW';
+    hop(host,addr,extraMs,note,lp);
+  };
+  const hopDesc=l=>l.kind==='df'?tr('common.own_dark_fiber'):l.kind==='spec'?tr('spectrum.rented_from',{host:WAVECO[l.host]}):l.kind==='vxc'?tr('common.fabric_circuit'):l.kind==='lp'?tr('optical_grid.express_wave'):l.cable?CAB[l.cable].name:tr('common.terrestrial_wave');
+  const walk=path=>{
+    // When public IP crosses China's border on your backbone, GFW inspection happens at the Mainland China IGW (never at a foreign city like Taipei/Tokyo/HK).
+    let gOutIdx=-2,gOutCity=null,gInIdx=-1;
+    if(gfwOn&&!gfwDone){
+      const bi=path.findIndex(h=>cnCity(h.from)!==cnCity(h.to));
+      if(bi>=0){
+        if(cnCity(path[bi].from)){
+          let gi=-1;for(let i=bi-1;i>=0;i--)if(isCnIgw(path[i].to)){gi=i;break;}
+          if(gi>=0){gOutIdx=gi;gOutCity=path[gi].to;}
+          else if(isCnIgw(src)){gOutIdx=-1;gOutCity=src;}
+          else{gOutIdx=bi-1;gOutCity=path[bi].from;}
+        }else{
+          let gi=-1;for(let i=bi;i<path.length;i++)if(isCnIgw(path[i].to)){gi=i;break;}
+          gInIdx=gi>=0?gi:bi;
+        }
+      }
+    }
+    if(gOutIdx===-1&&gOutCity)emitIgwGfw(gOutCity);
+    for(let i=0;i<path.length;i++){const h=path[i],l=h.l;if(l.bh){const b=l.bh,cr=CRUSTS[b.cr],e={bh:{city:b.city,land:b.land,cr:b.cr,las:b.las,km:b.km}};
       for(const x of pieBhHops(e,h.from===b.city)){const ms=x.ms*2+0.05;if(x.k==='up')hop(`dish.${x.city}.${me}`,ip(hstr(x.city),5),ms,tr('traceroute.sky_up',{city:cityName(x.city),crust:tr(cr.n)}));
         else if(x.k==='las')hop(`laser.${b.cr}.${me}`,`10.255.${hstr(b.cr)%250}.${(x.km|0)%250}`,ms,tr('traceroute.sky_laser',{km:Math.round(x.km).toLocaleString()}));
-        else hop(`dish.${x.city}.${me}`,ip(hstr(x.city),6),ms,tr('traceroute.sky_down',{city:cityName(x.city)}));}continue;}
-    let lp=trLinkLoss(l),gNote='';
-    if(gfwOn&&!gfwDone&&cnCity(h.from)!==cnCity(h.to)){lp=1-(1-lp)*(1-gfwP);gfwDone=true;gNote=' · GFW';}
-    const lat=linkLat(l)*2+0.15;hop(`ae${1+hstr(l.id)%9}.cr1.${h.to}.${me}`,ip(hstr(h.to),2),lat,`${cityName(h.to)} · ${l.kind==='df'?tr('common.own_dark_fiber'):l.kind==='spec'?tr('spectrum.rented_from',{host:WAVECO[l.host]}):l.kind==='vxc'?tr('common.fabric_circuit'):l.kind==='lp'?tr('optical_grid.express_wave'):l.cable?CAB[l.cable].name:tr('common.terrestrial_wave')} · ${capName(l)}${gNote}`,lp);}};
+        else hop(`dish.${x.city}.${me}`,ip(hstr(x.city),6),ms,tr('traceroute.sky_down',{city:cityName(x.city)}));}
+      if(i===gOutIdx&&gOutCity)emitIgwGfw(gOutCity);
+      else if(i===gInIdx)emitIgwGfw(h.to);
+      continue;}
+      const lp=trLinkLoss(l),lat=linkLat(l)*2+0.15;
+      if(i===gInIdx){
+        emitIgwGfw(h.to,null,lat,lp);
+        hop(`ae${1+hstr(l.id)%9}.cr1.${h.to}.${me}`,ip(hstr(h.to),2),0.4,`${cityName(h.to)} · ${hopDesc(l)} · ${capName(l)}`,0);
+      }else{
+        hop(`ae${1+hstr(l.id)%9}.cr1.${h.to}.${me}`,ip(hstr(h.to),2),lat,`${cityName(h.to)} · ${hopDesc(l)} · ${capName(l)}`,lp);
+        if(i===gOutIdx&&gOutCity)emitIgwGfw(gOutCity);
+      }}};
   if(to.city){const path=P.path(to.city),head=`traceroute to ${to.city}.${me} (${cityName(to.city)}), 30 hops max`;
     if(!path){timeout(tr('traceroute.no_working_path_between_these_pops'));const f=trFormat(head,rows);return {...f,why:tr('traceroute.no_path_every_route_between_these'),loss:1,rtt:null,hops:rows.length,ok:false};}
     walk(path);const bw=trBhWhy(bh,path),f=trFormat(head,rows);return {...f,why:bw+(S.te&&S.te.on?trn('traceroute.internal_path_over_n_link_chosen',path.length):trn('traceroute.internal_path_over_n_link_chosen_8620',path.length)),loss:cumLoss,rtt,hops:rows.length,ok:true};}
@@ -150,54 +185,66 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
       cand=meet.length?meet:big.length?big:NP1.length?NP1:(NP0&&NP0.length?NP0:[fromC]);
     return cand.reduce((a,c)=>kmBetween(fromC,c)<kmBetween(fromC,a)?c:a,cand[0]);};
   if(e.k==='t'){const T=NET[e.tnet];asPath.push(T.asn);
-    const sameNetGfw=T.id===N.id&&gfwOn&&!gfwDone?gfwP:0;if(sameNetGfw)gfwDone=true;
-    hop(`be-${S.asn}.${e.city}.${slug(T.name)}.net`,`203.0.113.${hstr(e.city)%250}`,0.4,tr('traceroute.hand_off_to_net',{net:netName(T)}),1-(1-pLoss)*(1-sameNetGfw));
-    if(T.id!==N.id){
+    hop(`be-${S.asn}.${e.city}.${slug(T.name)}.net`,`203.0.113.${hstr(e.city)%250}`,0.4,tr('traceroute.hand_off_to_net',{net:netName(T)}),pLoss);
+    if(T.id===N.id){
+      if(gfwOn&&!gfwDone){const igw=cnCarrierIgw(e.city,T.id),igwMs=igw!==e.city?segMs(e.city,igw)*2+0.3:0.4;emitIgwGfw(igw,T,igwMs);}
+    }else{
       const armId=cnCity(e.city)&&!N.cn?cnIntlArm(T.id,e.prem):null,ARM=armId&&NET[armId]||null;
       const eveLoss=realEco()&&N.type==='cdn'?txEve(T.id):0;
       if(ARM){
-        // Mainland domestic transit (AS4134/4837/9808/17622) carries to its licensed IGW and hands off to its international ASN before exiting abroad.
+        // Mainland domestic transit (AS4134/4837/9808/17622) carries to its licensed IGW (GFW) and hands off to its international ASN before exiting abroad.
         const igw=cnCarrierIgw(e.city,T.id),igwMs=igw!==e.city?linkLat({kind:'wave',a:e.city,b:igw,km:landKm(e.city,igw),sub:false})*2+0.3:0.4;
-        hop(`igw.${igw}.${slug(T.name)}.net`,cnIgwIp(T.id,igw),igwMs,tr('traceroute.cn_igw_carrier_hop',{net:netName(T),city:cityName(igw)}));
-        const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;
+        if(gfwOn&&!gfwDone)emitIgwGfw(igw,T,igwMs);
+        else hop(`igw.${igw}.${slug(T.name)}.net`,cnIgwIp(T.id,igw),igwMs,tr('traceroute.cn_igw_carrier_hop',{net:netName(T),city:cityName(igw)}));
         if((T.up||[]).includes(N.id)){
           const far=pickFar(igw,null,N,true);
-          hop(`ae-2.core.${far}.${slug(N.name)}.net`,cnIgwIp(N.id,far),segMs(igw,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(N),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
+          hop(`ae-2.core.${far}.${slug(N.name)}.net`,cnIgwIp(N.id,far),segMs(igw,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(N),city:cityName(far)}):'');
         }else{
           asPath.push(ARM.asn);
           hop(`${slug(ARM.name)}-gw.${igw}.${slug(T.name)}.net`,cnIgwIp(ARM.id,igw),0.5,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(ARM)}));
           const far=pickFar(igw,(ARM.pops||[]).filter(c=>!cnCity(c)),N,true);
-          hop(`ae-2.core.${far}.${slug(ARM.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(igw,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(ARM),city:cityName(far)})+(gHop?' · GFW':''):'',gHop);
+          hop(`ae-2.core.${far}.${slug(ARM.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(igw,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(ARM),city:cityName(far)}):'');
           hop(`${slug(N.name)}-peer.${far}.${slug(ARM.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(ARM),to:netName(N)}),eveLoss);
         }
       }else if(CONE_S[T.id].has(N.id)&&coneChain(T.id,N.id).length>2){
         // Multi-hop customer cone via transit (e.g. carrier -> China Broadnet AS7641 -> provincial Broadnet, or overseas T1 -> CTG/CUG/CMI -> CN domestic).
         const ch=coneChain(T.id,N.id),C1=NET[ch[1]],far=pickFar(e.city,T.pops,C1,!T.cn&&!C1.cn);
         hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(e.city,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)}):'');
-        const g1=!T.cn&&C1.cn&&gfwOn&&!gfwDone?gfwP:0;if(g1)gfwDone=true;
-        hop(`${slug(C1.name)}-cust.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(C1.id)%250}`,0.4,tr('traceroute.net_hands_it_to_its_customer',{net:netName(T),to:netName(C1)})+(g1?' · GFW':''),g1);
+        if(!T.cn&&C1.cn&&gfwOn&&!gfwDone){
+          const igw=cnCarrierIgw(far,C1.id);
+          emitIgwGfw(igw,C1,segMs(far,igw)*2+0.4);
+        }else{
+          hop(`${slug(C1.name)}-cust.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(C1.id)%250}`,0.4,tr('traceroute.net_hands_it_to_its_customer',{net:netName(T),to:netName(C1)}));
+        }
         for(let i=1;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
-          const gStep=!V.cn&&C.cn&&gfwOn&&!gfwDone?gfwP:0;if(gStep)gfwDone=true;
-          const hopCity=!V.cn&&C.cn?cnCarrierIgw(far,C.id):far,hopMs=!V.cn&&C.cn?segMs(far,hopCity)*2+0.4:1.2;
-          hop(`${slug(C.name)}-cust.${hopCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,hopMs,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
+          if(!V.cn&&C.cn&&gfwOn&&!gfwDone){
+            const igw=cnCarrierIgw(far,C.id);
+            emitIgwGfw(igw,C,segMs(far,igw)*2+0.4);
+          }else{
+            const hopCity=lastIgw&&C.cn?lastIgw:far;
+            hop(`${slug(C.name)}-cust.${hopCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));
+          }}
       }else if(!T.cn&&!T.cnGw&&N.cn&&ANC[N.id].some(u=>NET[u]&&NET[u].cnGw)){
         // Overseas transit reaching a domestic Mainland China ASN hands off offshore to its Chinese international gateway ASN first.
         const gwId=ANC[N.id].find(u=>NET[u]&&NET[u].cnGw),GW=NET[gwId],ch=coneChain(gwId,N.id),far=pickFar(e.city,T.pops,GW,true);
         hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(e.city,far)*2+0.3,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)}):'');
         hop(`${slug(GW.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(GW.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(GW)}));
         for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
-          const gStep=!V.cn&&C.cn&&gfwOn&&!gfwDone?gfwP:0;if(gStep)gfwDone=true;
-          const hopCity=!V.cn&&C.cn?cnCarrierIgw(far,C.id):far,hopMs=!V.cn&&C.cn?segMs(far,hopCity)*2+0.4:1.2;
-          hop(`${slug(C.name)}-cust.${hopCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,hopMs,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)})+(gStep?' · GFW':''),gStep);}
+          if(!V.cn&&C.cn&&gfwOn&&!gfwDone){
+            const igw=cnCarrierIgw(far,C.id);
+            emitIgwGfw(igw,C,segMs(far,igw)*2+0.4);
+          }else{
+            const hopCity=lastIgw&&C.cn?lastIgw:far;
+            hop(`${slug(C.name)}-cust.${hopCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3+i)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));
+          }}
       }else{
         const far=pickFar(e.city,T.pops,N,cnCity(e.city)&&!N.cn);
         let fromC=e.city;
         if(gfwOn&&!gfwDone&&cnCity(e.city)&&!N.cn){
           const igw=cnCarrierIgw(e.city,T.id),igwMs=igw!==e.city?linkLat({kind:'wave',a:e.city,b:igw,km:landKm(e.city,igw),sub:false})*2+0.3:0.4;
-          hop(`igw.${igw}.${slug(T.name)}.net`,cnIgwIp(T.id,igw),igwMs,tr('traceroute.cn_igw_carrier_hop',{net:netName(T),city:cityName(igw)}));
+          emitIgwGfw(igw,T,igwMs);
           fromC=igw;
         }
-        const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;
         const ic=carrierIcBetween(T.id,N.id,e.city);
         const anc=ANC[N.id]||[],topId=anc.length?anc[anc.length-1]:null,ch=topId&&topId!==T.id&&NET[topId]?coneChain(topId,N.id):null;
         if(ic&&ic.kind==='detour'&&ic.via&&CITY[ic.via]){
@@ -205,21 +252,26 @@ function traceroute(src,to,mode){mode=TR_MODES.includes(mode)?mode:'normal';cons
           fromC=ic.via;
         }
         const icCongLoss=ic&&ic.kind==='congested'?ic.loss:0,icCongMs=ic&&ic.kind==='congested'?ic.ms*2:0,icCongNote=ic&&ic.kind==='congested'?' · '+tr('ic.tr_congested',{carrier:netName(T),peer:netName(ic.peer)}):'';
+        let endC=far;
         if(ch&&ch.length>=3){
-          const TOP=NET[topId],farTop=pickFar(fromC,T.pops,TOP,cnCity(e.city)&&!TOP.cn);
-          hop(`ae-2.core.${farTop}.${slug(T.name)}.net`,`203.0.113.${(hstr(farTop)+7)%250}`,segMs(fromC,farTop)*2+0.3+icCongMs,CITY[farTop]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(farTop)})+(gHop?' · GFW':'')+icCongNote:icCongNote,1-(1-gHop)*(1-icCongLoss));
+          const TOP=NET[topId],farTop=pickFar(fromC,T.pops,TOP,cnCity(e.city)&&!TOP.cn);endC=farTop;
+          hop(`ae-2.core.${farTop}.${slug(T.name)}.net`,`203.0.113.${(hstr(farTop)+7)%250}`,segMs(fromC,farTop)*2+0.3+icCongMs,CITY[farTop]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(farTop)})+icCongNote:icCongNote,icCongLoss);
           hop(`${slug(TOP.name)}-peer.${farTop}.${slug(T.name)}.net`,`198.51.100.${hstr(TOP.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(TOP)}),eveLoss);
           for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);
-            hop(`${slug(C.name)}-cust.${farTop}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+5+i)%250}`,1.1,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));}
+            if(!V.cn&&C.cn&&gfwOn&&!gfwDone){const igw=cnCarrierIgw(farTop,C.id);emitIgwGfw(igw,C,segMs(farTop,igw)*2+0.4);}
+            else hop(`${slug(C.name)}-cust.${lastIgw&&C.cn?lastIgw:farTop}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+5+i)%250}`,1.1,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));}
         }else{
-          hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(fromC,far)*2+0.3+icCongMs,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)})+(gHop?' · GFW':'')+icCongNote:icCongNote,1-(1-gHop)*(1-icCongLoss));
+          hop(`ae-2.core.${far}.${slug(T.name)}.net`,`203.0.113.${(hstr(far)+7)%250}`,segMs(fromC,far)*2+0.3+icCongMs,CITY[far]?tr('traceroute.net_carries_it_to_city',{net:netName(T),city:cityName(far)})+icCongNote:icCongNote,icCongLoss);
           hop(`${slug(N.name)}-peer.${far}.${slug(T.name)}.net`,`198.51.100.${hstr(N.id)%250}`,0.4,tr('traceroute.net_hands_it_to_to',{net:netName(T),to:netName(N)}),eveLoss);
         }
+        if(gfwOn&&!gfwDone){const gwNet=N.cn||N.cnGw?N:T,igw=cnCarrierIgw(endC,gwNet.id);emitIgwGfw(igw,gwNet,igw!==endC?segMs(endC,igw)*2+0.3:0.4);}
       }}}
-  else if(e.k==='ix'){const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;hop(`${slug(ixName(e.city))}.peering.${e.city}`,`185.0.${hstr(e.city)%250}.${hstr(N.id)%250}`,0.3,tr('traceroute.across_the_ix_switch',{ix:ixName(e.city)}),1-(1-pLoss)*(1-gHop));}
-  else if(e.k==='p'){const gHop=gfwOn&&!gfwDone?gfwP:0;if(gHop)gfwDone=true;hop(`pni-${slug(NET[e.via||N.id].name)}.${e.city}.${me}`,ip(hstr(N.id),3),0.2,tr('traceroute.private_cross_connect'),1-(1-pLoss)*(1-gHop));}
+  else if(e.k==='ix'){hop(`${slug(ixName(e.city))}.peering.${e.city}`,`185.0.${hstr(e.city)%250}.${hstr(N.id)%250}`,0.3,tr('traceroute.across_the_ix_switch',{ix:ixName(e.city)}),pLoss);
+    if(gfwOn&&!gfwDone){const gwNet=NET[e.via||N.id]||N,igw=cnCarrierIgw(e.city,gwNet.id);emitIgwGfw(igw,gwNet,igw!==e.city?segMs(e.city,igw)*2+0.3:0.4);}}
+  else if(e.k==='p'){hop(`pni-${slug(NET[e.via||N.id].name)}.${e.city}.${me}`,ip(hstr(N.id),3),0.2,tr('traceroute.private_cross_connect'),pLoss);
+    if(gfwOn&&!gfwDone){const gwNet=NET[e.via||N.id]||N,igw=cnCarrierIgw(e.city,gwNet.id);emitIgwGfw(igw,gwNet,igw!==e.city?segMs(e.city,igw)*2+0.3:0.4);}}
   // Down the cone one customer at a time: the shortest chain of upstreams from the peer to the network, each AS on the path.
-  if(e.via){const ch=coneChain(e.via,N.id);for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);hop(`${slug(C.name)}-cust.${e.city}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));}}
+  if(e.via){const ch=coneChain(e.via,N.id);for(let i=0;i<ch.length-1;i++){const V=NET[ch[i]],C=NET[ch[i+1]];asPath.push(V.asn);const cCity=lastIgw&&C.cn?lastIgw:e.city;hop(`${slug(C.name)}-cust.${cCity}.${slug(V.name)}.net`,`198.51.100.${(hstr(V.id)+3)%250}`,1.2,tr('traceroute.net_hands_it_to_its_customer',{net:netName(V),to:netName(C)}));}}
   else if(e.k==='c'){hop(`cache-${slug(N.name)}.${e.city}.${me}`,ip(hstr(N.id),4),0.1,tr('traceroute.embedded_cache_in_your_rack'),pLoss);}
   asPath.push(N.asn);if(e.k!=='c')hop(`www.${slug(N.name)}.example`,`198.51.100.${(hstr(N.id)+1)%250}`,0.5+(e.k==='t'?1:0.2),`${netName(N)}`);
   const order=e.tc?(e.via?tr('traceroute.a_transit_customer_s_customers_come'):tr('traceroute.a_transit_customer_s_port_beats')):e.via?tr('traceroute.a_peer_s_customers_come_after'):{c:tr('traceroute.caches_beat_pnis'),p:tr('traceroute.pnis_beat_ix_peering'),ix:tr('traceroute.ix_peering_beats_transit'),t:tr('traceroute.transit_is_the_last_resort')}[e.k];
