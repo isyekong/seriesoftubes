@@ -89,7 +89,7 @@ const hsLive=c=>!!S.hs&&siteLive(S.hs.rg,c)&&popUp(c)&&!hsOff(c);
 const hsRgs=()=>S.hs?Object.keys(S.hs.rg).filter(hsLive).sort():[];
 const hsSlots=c=>HS_T[S.hs.rg[c].t].slots+hsAzSlots(c);
 const hsTen=()=>S.biz.filter(b=>b.type==='cloud');
-const hsSlotsUsed=c=>hsTen().filter(b=>b.rg===c).length+hsTrainSlotsAt(c);
+const hsSlotsUsed=c=>hsTen().filter(b=>b.rg===c).length+hsTrainSlotsAt(c)+(S.hub?opsChinaSlots(c):0);
 const hsSlotFree=()=>hsRgs().some(r=>hsSlotsUsed(r)<hsSlots(r));
 // The grid a metro has for everyone, town included (seeded, 40 to 600 MW; power itself comes later).
 const hsGridP=c=>Math.round(clamp(40+CITY[c].P*0.25+hstr('grid|'+c)%120,40,600));
@@ -205,7 +205,7 @@ function hsFlows(R2,flow,DEMTO,X){const H=S.hs;if(!H||!hyper())return null;
   const NT={},FH={},ZN={};
   const origins=hsOriginIds(H.origins).map(id=>NETS.indexOf(NET[id])).filter(j=>j>=0);
   out.originBase=0;
-  for(const cc of Object.keys(H.cc).sort()){const I=ccInfo(cc);if(!I)continue;const D=hsVidD(H.cc[cc].d),ES=hsEdgeSh(),o={D,v:null,st:0,parts:[],home:null,want:0,got:0,short:0,nd:0};out.cc[cc]=o;
+  for(const cc of Object.keys(H.cc).sort()){const I=ccInfo(cc);if(!I)continue;const D=hsVidD(H.cc[cc].d)*(R2.tide?opsTideScale(I.main,'video'):1),ES=hsEdgeSh(),o={D,v:null,st:0,parts:[],home:null,want:0,got:0,short:0,nd:0};out.cc[cc]=o;
     // Edge nodes in partner networks serve the static share of the users behind them; their connections end there.
     const nets=hsfNets(I,PN),E=rgs.length?hsfEdgeCut(cc,D,nets,out):null,xs=E?E.st:0,xu=E?E.u:0;FH[cc]=D>0?xu/D:0;if(E){o.nd=xs;o.parts.push(...E.parts);}
     // Local-only markets keep their original domestic mix. Placement below

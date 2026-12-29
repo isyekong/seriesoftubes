@@ -26,7 +26,8 @@ function fireEvent(){
   if(['mnl','ceb','hkg','tok','icn','sha','jkt'].some(c=>S.pops[c]))opts.push('typhoon');
   if(S.pops.icn&&!S.krExit)opts.push('krexit');if(S.pops.icn&&!(S.ev.krroute>S.day))opts.push('krroute');
   if(Object.keys(S.pops).some(cnCity)||R.gfwCross>1)opts.push('golden','gfw','xborder');
-  if(Object.keys(S.pops).some(cnCity))opts.push('double11');
+  // Operations already schedules Singles' Day around 11 November, with advance notice.
+  if(!opsOn()&&Object.keys(S.pops).some(cnCity))opts.push('double11');
   if(S.transit.some(t=>t.net==='cog'))opts.push('depeer','depeer');
   if(Object.keys(S.peers).some(k=>k.startsWith('drz@'))||Object.keys(S.rs).length)opts.push('cake');
   const e=pick(opts);

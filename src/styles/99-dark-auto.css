@@ -830,6 +830,28 @@
 :where(:root.dark) .pc-detail-head{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .pc-detail>.btns{background:var(--paper);color:var(--ink)}
 }
+:where(:root.dark) .tide-chart{background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%)}
+:where(:root.dark) .tide-chart i{background:linear-gradient(var(--t2),color-mix(in srgb,var(--t2) 44%,var(--paper)));color:var(--ink)}
+:where(:root.dark) .tide-chart i.tight{background:var(--warn);color:var(--on)}
+:where(:root.dark) .tide-chart i.picked{background:var(--me)}
+:where(:root.dark) .tide-axis{color:var(--ink2)}
+:where(:root.dark) #tideBar{background:var(--paper);color:var(--ink)}
+:where(:root.dark) #tideBar [data-act=tideExit]{color:var(--ink);background:var(--soft)}
+:where(:root.dark) #modal.hub #modalCard{color:var(--ink);background:var(--paper)}
+:where(:root.dark) .hub-title{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .hub-title small,:where(:root.dark) .hub-kpi small,:where(:root.dark) .hub-meta,:where(:root.dark) .hub-banner small{color:var(--ink2)}
+:where(:root.dark) .hub-main nav{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .hub-main nav .b{color:var(--ink)}
+:where(:root.dark) .hub-main nav .b[aria-current]{background:var(--sun);color:var(--on)}
+:where(:root.dark) .hub-body{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .hub-select select{color:var(--ink);background:var(--paper)}
+:where(:root.dark) .hub-card,:where(:root.dark) .hub-kpi,:where(:root.dark) .hub-banner{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .hub-banner{background:linear-gradient(105deg,color-mix(in srgb,var(--t2) 10%,var(--paper)),var(--paper));color:var(--ink)}
+:where(:root.dark) .hub-pill{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .hub-globe{background:#7acde9;color:var(--on)}
+@media(max-width:740px),(max-height:560px){
+:where(:root.dark) .hub-jump .hub-select{color:var(--ink2)}
+}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

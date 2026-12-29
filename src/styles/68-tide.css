@@ -1,0 +1,25 @@
+.tide-chart{position:relative;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:clamp(1px,.4vw,5px);align-items:end;height:112px;margin-top:12px;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%);border-bottom:2px solid var(--ink)}
+.tide-chart i{box-sizing:border-box;border-radius:6px 6px 0 0;background:linear-gradient(var(--t2),color-mix(in srgb,var(--t2) 44%,var(--paper)))}
+.tide-chart i.tight{background:var(--warn)}
+.tide-chart i.picked{background:var(--me);box-shadow:inset 0 0 0 2px var(--edge)}
+.tide-chart b{position:absolute;left:0;right:0;border-top:2px dashed var(--bad);pointer-events:none}
+.tide-axis,.tide-controls,.tide-cap{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tide-axis{color:var(--ink2);font-size:12px;font-weight:800}
+.tide-seek{width:100%;margin:0;display:block;box-sizing:border-box;accent-color:var(--me);cursor:pointer;height:32px;min-width:0;touch-action:pan-y}
+#tideHours{margin-bottom:9px}
+#tideRead,#tideBar output{font-weight:850;font-variant-numeric:tabular-nums}
+#tideBar{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:16px;box-sizing:border-box;width:clamp(320px,35vw,490px);max-width:96vw;border:2px solid var(--edge);box-shadow:0 4px var(--edge);border-radius:18px;background:var(--paper);font-size:13px;line-height:1.25;margin:0;padding:4px 12px 8px}
+#tideBar .b{padding:4px 9px;min-height:36px}
+#tideBar [data-act=tideExit]{cursor:pointer;color:var(--ink);background:var(--soft);font-weight:900;font-size:20px;line-height:1;border:0;width:34px;height:34px;border-radius:12px}
+#tideBar .tide-controls{margin-top:4px}
+#tideBar .tide-seek{min-width:64px}
+body:has(#tideBar) #lensBar,body.sheet-open #tideBar{display:none}
+@media(max-width:760px),(pointer:coarse){
+  #tideBar{bottom:calc(var(--tabbar,62px) + 12px)}
+  #tideBar .b,#tideBar [data-act=tideExit],.tide-seek{min-width:44px;min-height:44px}
+}
+@media(max-height:500px) and (orientation:landscape){#tideBar{bottom:12px}}
+#tideBar output{font-size:12px}
+@media(min-width:761px) and (min-height:501px){
+  body:has(#tideBar) #toasts{bottom:136px}
+}

@@ -35,7 +35,7 @@ function deskForecast(plan=0){
   const events=deskSchedule(),loans=(S.loans||[]).map(l=>({...l})),rows=[];
   // A lender's revenue share stops with the last statement. An equity investor's
   // share continues. The base matches the revenue sources used by compute().
-  const shareBase=['eyeballs','business','ix','pf','orbit'].reduce((n,k)=>n+(R.rev[k]||0),0);
+  const shareBase=revenueShareBase(R.rev);
   const base=R.costMo-(R.cost.loans||0)-(R.cost.revshare||0),cut=l=>Math.round((R.cost.transit||0)*(l.cut||0.3));
   let cash=S.cash-plan,low=cash,lowDay=S.day,short=cash<0?S.day:null,orders=0;
   let recurring=0,income=0,debt=0,shares=0,pending=0;

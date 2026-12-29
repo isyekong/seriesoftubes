@@ -81,6 +81,7 @@ function* dayPost(d){
   t1Day(d);// Wholesale: Tier 1 held, a day at a time (49-transit-policy.js)
   const dCash=(R.revMo-R.costMo)/monLen(d);if(Number.isFinite(dCash))S.cash+=dCash;
   careerDay(d,dCash);
+  if(S.hub)hubDay(R);
   if(S.proc)procDay(d);
   if(Number.isFinite(R.served))S.stats.peak=Math.max(S.stats.peak||0,R.served);volDay();
   S.hist=S.hist||[];S.hist.push({d,...fedWeekSample(),dem:+R.demand.toFixed(2),srv:+R.served.toFixed(2),c:+(R.egT.c||0).toFixed(2),p:+(R.egT.p||0).toFixed(2),ix:+(R.egT.ix||0).toFixed(2),t:+(R.egT.t||0).toFixed(2),l2:+(R.egT.l2||0).toFixed(2),rev:Math.round(R.revMo),cost:Math.round(R.costMo),cash:Math.round(S.cash),inc:S.inc.length,qoe:R.qoe?R.qoe.score:100});if(S.hist.length>730)S.hist.shift();

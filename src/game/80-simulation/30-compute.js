@@ -103,7 +103,7 @@ function compute(){RW.gen++;fedNetsSync();
   // Real economics: carriers hand content over at the big hubs and fill up toward it every evening (22-handoff.js).
   const eco=realEco();
   for(let i=0;i<E.length;i++){const e=E[i];e.xi=i;e.J=0;e.byC=null;e.desc=null;e.dup=ekN[e.ek]>1;e.told=false;e.hp=e.pref==='high'?0:1;e.dt=e.k==='ix'?PNI_TIE:0;e.ci=CIDX[e.city];e.cn=cnCity(e.city);e.ts=-1;if(e.k==='t'){let t=TSL.get(e.id);if(t===undefined)TSL.set(e.id,t=TSL.size);e.ts=t;if(eco){const H=hoArrays(e.city,e.net);e.ho=H.ms;e.hoL=H.loss;e.hoC=H.to;e.eve=txEve(e.net);}else{e.ho=null;e.hoL=null;e.hoC=null;e.eve=0;}}
-    EXGFW[i]=gfwLoss(e.prem||e.pnc,strict,e.net);
+    EXGFW[i]=e.k==='t'&&opsOn()?ocnTransitLoss(e.prem,strict,e.net):gfwLoss(e.prem||e.pnc,strict,e.net);
     if(e.k==='p')PNIJ[i]=LOC_NIX.get(e.net)??NET_IDS.indexOf(e.net);
     if(XC)continue;
     // Index loops or forEach (same order): for…of here made an iterator result per exit and network.
@@ -122,18 +122,21 @@ function compute(){RW.gen++;fedNetsSync();
   FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),NCNG=NETS.map(n=>!!n.cnGw),flow=(ci,j,rem,cache,bz)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
   // Customer demand per city, added up in S.biz order (what filtering S.biz for each city would give).
   const bizBw={};for(const b of S.biz){const T=BIZ_T[b.type];if(!T.l2&&!T.fiber&&!T.cloud&&(!T.event||eventLive(b))){if(T.orbit){const g=PX&&PX.gs[b.id],gx=g&&PX.gx[b.id];if(gx)for(const [c,v] of gx)bizBw[c]=(bizBw[c]||0)+v;else if(g)bizBw[g]=(bizBw[g]||0)+PX.term[b.id];continue;}const v=bizBw[b.city];bizBw[b.city]=(v===undefined?0:v)+b.bw;}}
+  if(opsOn())opsTideBegin(R2);
   // Traffic shares by network index, and their sums, for each share table (and with Russia's throttle).
   const shArr=new Map(),shSum=new Map(),DEMTO=new Float64Array(NN),loc=scnRule('local');
   const XBORDER_HUBS=new Set(['hkg','sin','tok','icn','lax','nyc','lon','fra','ams','syd']);
   (()=>{for(const c of Object.keys(S.pops)){
-    const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const eye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);const biz=bizBw[c]??0;const d0=eye+biz;
+    const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const baseEye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);let eye=baseEye,biz=bizBw[c]??0;
+    if(R2.tide)[eye,biz]=opsTideLoad(R2.tide,c,baseEye,biz);
+    const d0=eye+biz;
     // Goggle video is throttled in Russia (#70): people there get half of it, so they ask for half. It is not
     // traffic you failed to deliver, and it does not cross your links only to be thrown away.
     const ru=ruCity(c),thr=n=>n==='ggl'&&ru?0.5:1;let sa=shArr.get(SH),sm=shSum.get(SH);if(!sa){shArr.set(SH,sa=NETS.map(n=>SH[n.id]||0));shSum.set(SH,sm=[]);}
     // This city's own split: its traffic to networks that sell to homes goes mostly to the ones whose users are near (#48).
     const ls=cityShares(SH,c);
     const tt=sm[+ru]||(sm[+ru]=[NETS.reduce((t,n,j)=>t+sa[j]*thr(n.id),0),NETS.reduce((t,n,j)=>t+sa[j],0)]),lf=loc?NETS.reduce((t,n,j)=>t+(R2.reachable[n.id]?ls[j]*thr(n.id):0),0)/(tt[0]||1):1,d=d0*tt[0]/(tt[1]||1)*lf;
-    R2.cityEye[c]=eye;R2.cityDem[c]=d;R2.citySrv[c]=0;R2.demand+=d;
+    R2.cityEye[c]=baseEye;R2.cityDem[c]=d;R2.citySrv[c]=0;R2.demand+=d;
     for(let j=0;j<NN;j++)DEMTO[j]=(DEMTO[j]||0)+d0*ls[j]*thr(NETS[j].id);
     if(!popUp(c))continue;
     R2.cityBlocked=R2.cityBlocked||{};
@@ -196,7 +199,8 @@ function compute(){RW.gen++;fedNetsSync();
     R2.l2route[key]=out.map(r=>({keys:r.path.map(e=>e.id),ns:cityIds(r.ni),share:r.share}));return out;};
   // What each circuit carried and where ([path, Gbps, te, cities]), for l2Place() below: R2.l2lat comes from there.
   const L2C=[];
-  (()=>{for(const b of S.biz){if(!BIZ_T[b.type].l2)continue;
+  const circuitQueue=opsOn()?opsTidePools(hubCircuits(R2)):S.biz;
+  (()=>{for(const b of circuitQueue){if(!BIZ_T[b.type].l2)continue;
     // An SD-WAN is hub-and-spoke: one circuit from the first site to each of the others.
     const pairs=b.sites?b.sites.slice(1).map(x=>[b.sites[0],x]):[[b.city,b.city2]];let minF=1,maxLat=0,tot=0,noPath=false;const C={b,parts:[],lat0:0,noPath:false,A:'',B:'',T:null};L2C.push(C);
     for(let [A,B] of pairs){let amt=0;
@@ -205,8 +209,16 @@ function compute(){RW.gen++;fedNetsSync();
     // Lifeline: a circuit with an end cut off from home is not carried (both ends share an island, so one end tells).
     if(popUp(A)&&popUp(B)&&(PLANE?l2Spp(A).D[CIDX[B]]<Infinity:SPD[A]&&SPD[A][CIDX[B]]<Infinity)&&!(UT!==null&&UT[CIDX[A]])){
       const ek='l2:'+b.id;C.A=A;C.B=B;R2.egDesc[ek]={lab:labOf(b.sites?N_('compute.sd_wan_for_name'):N_('compute.l2vpn_for_name'),'name',b.name),city:A,k:'l2'};
-      const routes=l2Routes(A,B,b);
-      if(l2TE&&!BIZ_T[b.type].cap&&!(b.pin&&pinRoute(b.pin,edges))&&routes.every(r=>r.path.every(e=>(PLANE?e.l2w:e.w)!==Infinity))){const r=l2TE(A,B,b,routes);amt=r.amt;maxLat=Math.max(maxLat,r.lat);if(r.parts.length)C.parts.push(...r.parts);else C.lat0=Math.max(C.lat0,r.lat);}
+      // Residency applies to every hop. A shorter international detour is not a
+      // legal fallback for a domestic workload, even when it is the only path.
+      let routes;
+      if(b.hubLocal){
+        const ai=CIDX[A],bi=CIDX[B],dom=cnCity(A);
+        const {D,P}=dijkstra(adj,ai,l2Lat,(v,e)=>!!CN_MAINLAND[v]!==dom||e.l2cap<=0||e.l2w===Infinity,bi);
+        if(!Number.isFinite(D[bi])){noPath=true;minF=0;continue;}
+        routes=[{...walkI(P,ai,bi),share:1}];
+      }else routes=l2Routes(A,B,b);
+      if(!b.hubLocal&&l2TE&&!BIZ_T[b.type].cap&&!(b.pin&&pinRoute(b.pin,edges))&&routes.every(r=>r.path.every(e=>(PLANE?e.l2w:e.w)!==Infinity))){const r=l2TE(A,B,b,routes);amt=r.amt;maxLat=Math.max(maxLat,r.lat);if(r.parts.length)C.parts.push(...r.parts);else C.lat0=Math.max(C.lat0,r.lat);}
       else{if(routes.length>1)R2.l2split[b.id]=routes.length;for(const {path,ni,share} of routes){let a=b.bw*share;for(const l of path)a=Math.min(a,PLANE?Math.max(0,(l.l2cap??l.cap)-(l.l2ld||0)):l.res);for(const i of ni)if(HAS[i])a=Math.min(a,NRES[i]);if(!(a>0))a=0;amt+=a;maxLat=Math.max(maxLat,path.reduce((x,e)=>x+(PLANE?(e.l2lat??e.lat):e.lat),0)+path.length*0.05);C.parts.push([path,a,0,ni]);
         for(const i of ni)if(HAS[i])nodeTake(i,a);
         for(const l of path){l.res-=a;l.ld+=a;if(PLANE)l.l2ld=(l.l2ld||0)+a;carry(l,ek,NN+1,CIDX[B],a);}}}}
@@ -216,6 +228,7 @@ function compute(){RW.gen++;fedNetsSync();
     // Same answer as diversePaths(), which would rebuild today's live links for every customer.
     if((b.reqs||[]).includes('diverse')){const k=b.city+'>'+b.city2;R2.div[b.id]=divMemo[k]??(divMemo[k]=disjointI(b.city,b.city2));}}})();
   const L2K=l2Place(L2C,R2,SBY);if(SBY)l2Standby(L2C,L2K,{R2,adj,edges,HAS,NRES,NN,nodeTake,carry,drop:ROUTE.drop,PLANE});
+  if(R2.hubFlows)opsTideDeliver(R2,L2C);
   // Isolate cross-border L2-only capacity before IP, flood, and charter hauls run: IP traffic only sees non-l2Only links.
   if(PLANE)for(const k in edges){const e=edges[k];
     if(e.bh||e.sky)continue;
@@ -309,6 +322,7 @@ function compute(){RW.gen++;fedNetsSync();
   for(const e of TORD){const m=R2.tNet[e.id]={},b=e.ts*NN;for(const j of TNK[e.ts])m[NET_IDS[j]]=TNA[b+j];}
   R2.peerShare=R2.served>0?R2.peered/R2.served:0;
   for(const e of E){if(e.k==='t')R2.useT[e.id]=(R2.useT[e.id]||0)+e.used;else if(e.k==='ix')R2.useIx[e.id]=e.used;else if(e.k==='p')R2.usePni[e.id]=e.used;else R2.useCache[e.id]=e.used;}})();
+  if(R2.tide)opsTideFinish(R2,E);
   computeMoney(R2,PX);
   // R.fl: from this call's own columns, made into objects only when something asks.
   flDefine(R2,{NF,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
@@ -316,7 +330,7 @@ function compute(){RW.gen++;fedNetsSync();
   R=R2;UI.hotMap=hotByCity();
 }
 // The kinds of revenue R.rev can hold, in the order they are added up.
-const REV_KEYS=['eyeballs','business','ix','pf','grant','gov','orbit','fed'];
+const REV_KEYS=['eyeballs','business','ix','pf','grant','gov','orbit','fed','hub'];
 // What the network costs and earns per month, from what compute() routed.
 function computeMoney(R2,PX=null){
   const C=R2.cost,V=R2.rev,pm=S.priceMul;
@@ -328,7 +342,7 @@ function computeMoney(R2,PX=null){
   if(S.roadm)C.optical+=osMoAll();
   C.links=S.links.reduce((a,l)=>a+(l.mo||0),0);
   C.nni=(S.nni||[]).reduce((a,x)=>a+nniMo(x),0);
-  const htd=histToday();for(const t of S.transit)R2.p95[t.id]=p95(t,R2.useT[t.id]||0,htd);const txc=realEco()?(R2.txc=txDeals(R2.p95)):null;C.transit=S.transit.reduce((a,t)=>a+transitMo(t,R2.p95[t.id],txc&&txc[txKey(t)]||null),0);
+  const htd=histToday();for(const t of S.transit)R2.p95[t.id]=p95(t,R2.useT[t.id]||0,htd,R2.tide);const txc=realEco()?(R2.txc=txDeals(R2.p95)):null;C.transit=S.transit.reduce((a,t)=>a+transitMo(t,R2.p95[t.id],txc&&txc[txKey(t)]||null),0);
   C.ix=Object.keys(S.ixp).reduce((a,c)=>a+ixMo(c),0);
   C.pni=S.pni.reduce((a,p)=>a+pniMo(p,R2.usePni[p.id]||0),0);
   C.caches=cachesMo();
@@ -346,7 +360,8 @@ function computeMoney(R2,PX=null){
   if(PX)pieMoney(PX,R2,V);
   // The UK grant for Pitcairn, its satellite tier once orbit is known; the Rural Digital Pie Fund (99-pie-subsidies.js).
   {const on=grantOn(R2),sky=!on&&!!PX&&grantSky(R2);V.grant=on?GRANT_MO:sky?GRANT_SKY_MO:0;if(PX)V.gov=pieGovMo();if(PX)R2.pie.gov={rdf:V.gov||0,sky:sky?GRANT_SKY_MO:0};}
-  C.revshare=(S.loans||[]).reduce((a,l)=>a+(BANKS[l.bank].equity||l.bal>0?l.share||0:0),0)*(V.eyeballs+V.business+V.ix+V.pf+(V.orbit||0));
+  if(opsOn())hubMoney(R2,V,C);
+  C.revshare=(S.loans||[]).reduce((a,l)=>a+(BANKS[l.bank].equity||l.bal>0?l.share||0:0),0)*revenueShareBase(V);
   if(S.fed||S.fedp)fedMoney(C,V,R2);
   R2.costMo=Object.values(C).reduce((a,b)=>a+b,0);
   // Only these kinds count as revenue (the Money tab lists the same ones, 57-money.js); every cost counts.

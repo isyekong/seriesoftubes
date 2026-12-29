@@ -1,7 +1,9 @@
 // The last 29 days plus today. Once dayTick() has written today into t.hist (S.hist then ends on today too), that
 // sample is today's own: leave it out, or every recompute later that day counts today twice and drops a day.
 const histToday=()=>{const H=S.hist,l=H&&H[H.length-1];return !!l&&l.d===S.day;};
-function p95(t,cur,today=histToday()){const a=t.hist||[],n=Math.max(0,a.length-(today&&a.length?1:0)),h=a.slice(Math.max(0,n-29),n).concat([cur]).sort((a,b)=>a-b);return h[Math.max(0,Math.ceil(.95*h.length)-1)];}
+function p95(t,cur,today=histToday(),tide=null){
+  if(tide)return opsTideBill(t,tide.ports['$'+t.id],today);
+  const a=t.hist||[],n=Math.max(0,a.length-(today&&a.length?1:0)),h=a.slice(Math.max(0,n-29),n).concat([cur]).sort((a,b)=>a-b);return h[Math.max(0,Math.ceil(.95*h.length)-1)];}
 const gulfPair=(a,b)=>!!((CITY[a].qa&&(CITY[b].gcc||CITY[b].uae))||(CITY[b].qa&&(CITY[a].gcc||CITY[a].uae)));
 // A link a closed border has taken dark ('runet', 'gulf' or ''): no repair for it, so the panels name it instead (#329).
 const borderShut=l=>S.ev.runet>S.day&&ruCity(l.a)!==ruCity(l.b)?'runet':S.ev.gulf>S.day&&gulfPair(l.a,l.b)?'gulf':'';
@@ -45,4 +47,6 @@ function nniPort(c,prov){return (S.nni||[]).find(x=>x.city===c&&x.prov===prov);}
 // What a fabric port can book: its speed times its members, a LAG at 95% like every bundle (lagCap).
 function nniCap(pt){return pt&&NNI[pt.tier]?lagCap(NNI[pt.tier].g,pt.n):0;}
 const nniMo=x=>NNI[x.tier]?NNI[x.tier].mo*(x.n||1):0;
+// Revenue subject to lender and equity shares, shared by bills and the cash forecast.
+const revenueShareBase=v=>(v.eyeballs||0)+(v.business||0)+(v.ix||0)+(v.pf||0)+(v.orbit||0)+(v.hub||0);
 function repayCost(l,B){return B.equity?Math.round(l.amount*3):Math.round(Math.max(l.bal,B.crypto&&l.got?l.got:0)*1.02);}

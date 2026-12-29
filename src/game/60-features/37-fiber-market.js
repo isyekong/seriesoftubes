@@ -107,7 +107,7 @@ function cmIdx(r,p,s,i,d,fc){const D=cmDem(r,p,d,fc),H=cmHeat(r,p,d,fc);return c
 let CM_MW=null,CM_V=0;
 function mwG(l){if(!S||!S.biz)return 0;if(!CM_MW||CM_MW.b!==S.biz||CM_MW.n!==S.biz.length||CM_MW.v!==CM_V){const m=new Map();
     for(const b of S.biz)if(b.type==='mwave'&&b.link)m.set(b.link,(m.get(b.link)||0)+(b.slots||0)*(b.g||100));if(S.fed)fedWaveSold(m);CM_MW={b:S.biz,n:S.biz.length,v:CM_V,m};}
-  return CM_MW.m.get(l.id)||0;}
+  return (CM_MW.m.get(l.id)||0)+(S.hub&&opsOn()?hubCableReserved(l):0);}
 // How much of a product a fiber has spare, after the share kept back for your own traffic (spectrum slots, or lit
 // capacity your traffic is not using). A wave rides one channel, so an 800G or 1.6T one needs an optic that big. A pair
 // is never kept back: it is glass you are not lighting.

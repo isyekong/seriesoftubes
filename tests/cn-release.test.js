@@ -129,3 +129,19 @@ test('after a silent update the previous player notes still open manually and th
   assert.equal(ev("pickWebUpdate({version:'1.3.0',build:'new',branchNote:'commit subject'},{version:'1.3.0',build:'old'}).note"),'');
   assert.deepEqual(errors,[]);
 });
+
+test('prerelease notes and both changelogs resolve to the published tag while normal versions keep their links',()=>{
+  const g=require('./harness').load(),{ev}=g;
+  try{
+    ev(`Object.assign(RELEASE_TAGS,{'1.5.0':'v1.5.0-beta.1'});
+      for(const v of ['1.5.0','1.4.0'])RELEASE_ARCHIVE[v]={en:['Play'],zh:['体验']};`);
+    for(const [v,tag] of [['1.5.0','v1.5.0-beta.1'],['1.4.0','v1.4.0']]){
+      for(const [lang,file] of [['zh','CHANGELOG.zh-CN.md'],['en','CHANGELOG.md']]){
+        const links=ev(`releaseContent('${lang}','${v}')`);
+        assert.ok(links.includes('/blob/'+tag+'/'+file));
+        assert.ok(links.includes('/releases/tag/'+tag+'"'));
+      }
+    }
+    assert.deepEqual(g.errors,[]);
+  }finally{g.dom.window.close();}
+});

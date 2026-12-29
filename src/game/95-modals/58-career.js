@@ -20,7 +20,8 @@ function careerCard(){
   const phase=late?a?careerTitle(a.k)+' · '+(a.done?'✓':Math.min(27,careerGood(a))+'/27'):tr('career.pick'):tr('career.expand');
   return `<section class="career compact" id="careerCard"><h3>${phase}</h3>
     ${c.plan?`<p>${tr('career.focus')} · ${careerTitle(c.plan.k)}</p>`:''}
-    <div class="btns">${late?careerNav('track',tr('career.track')):''}
+    ${hubStatusLine()}
+    <div class="btns">${hubEligible(S)&&(late||opsOn())?btn(hubLabel(),'hubOpen',{},'sun'):''}${late?careerNav('track',tr('career.track')):''}
     ${report?careerNav('report',tr('career.month'),'pink'):!late?careerNav('track',tr('common.settings')):''}
     ${late?careerNav('season',c.sea?careerSeaLabel(c.sea):tr('career.season')):''}</div></section>`;
 }

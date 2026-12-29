@@ -1,6 +1,7 @@
 /* ================= AGENT API: what the state and the results hold =================
    One line per field of S and of R (tests/tooling.test.js fails on a field without one). */
 const API_STATE_DOC={
+ hub:{type:'map',doc:'Operations, null until enabled on a network. start and last are day numbers, strict selects SLA penalties. tide holds scheduling and port samples, market holds bids and contracts, cn holds regional work, marine holds subsea reservations and group holds units, equipment and annual snapshots.'},
  v:{type:'integer',doc:'Save format version.'},
  name:{type:'string',doc:'Your network\'s name.'},
  asn:{type:'integer',doc:'Your AS number.'},
@@ -151,6 +152,12 @@ API_STATE_DOC.ppol.doc+=' A Wholesale game also has mine: only on my exchange.';
 API_STATE_DOC.offers.doc+=' A Wholesale game that holds Tier 1 is offered tenders (type tender, reqs tier1 and one more), which sign only with a Tier 1 carrier.';
 API_STATE_DOC.biz.doc+=' A transit customer (type tcust) may hold pt [port size as an index into the port catalog, ports]: its port on your router, which takes router ports and pays the port\'s monthly fee on top of its rate. A tender (type tender) stays 90 days after Tier 1 is lost (tx.t1.l) and leaves then unless it is held again.';
 const API_RESULTS_DOC={
+ tide:{type:'map',doc:'Operations only. UTC demand curves and delivered samples by transit port.'},
+ hubBw:{type:'map',doc:'Requested busy-hour Gbps by operating project id.'},
+ hubFlows:{type:'array',doc:'Projects with delivered Gbps, shared circuit, reserved capacity, endpoints and route.'},
+ hubMedium:{type:'map',doc:'Share of each project on a direct fiber or owned strand and the active player waves carrying it.'},
+ hubMoney:{type:'map',doc:'Monthly project income and cost by ledger. Included in network revenue and costs.'},
+ hubPlant:{type:'map',doc:'Monthly support fees and technology savings in Operations.'},
  pie:{type:'map',doc:'Orbit this compute (only with a rocket company): revenue (rev; 0 while the founder has orbit billing down, with billOff what it would have been; including patchy: {mo, cr} from patchy-sky customers who pay from 10% coverage, before a crust carries anything, and fade out between 40% and 60%), service per orbit customer, landing dishes, flows through the sky, backhaul for cut-off POPs (bh), crust and dish load, government money (gov).'},
  nt:{type:'map',doc:'Traffic per network through transit, by net id.'},
  tNet:{type:'map',doc:'Traffic per network you hand to each upstream, by "net@upstream".'},

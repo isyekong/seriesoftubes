@@ -112,7 +112,7 @@ function routeCore(){
           // Evening congestion on the carrier's ports to the big content networks.
           if(e.eve>0&&HBG[nr]===1){EVL[ci]+=ok*e.eve;}}if(EGT[kx]===0&&!EGO.includes(kx))EGO.push(kx);EGT[kx]+=ok;if(!NEG[nr]){NEG[nr]=R2.netEg[NET_IDS[nr]]={c:0,p:0,ix:0,t:0};NEO.push(nr);}NEA[nr*4+kx]+=ok;
       // Where each flow left (the PNI list asks what a PNI here would take over, #175).
-      if(e.J>0){const m=e.byC||(e.byC=new Map()),v=m.get(ci);if(v){v[0]+=ok;if(bz)v[1]+=ok;}else m.set(ci,[ok,bz?ok:0]);}
+      if(e.J>0||kx===0&&R2.tide){const m=e.byC||(e.byC=new Map()),v=m.get(ci);if(v){v[0]+=ok;if(bz)v[1]+=ok;}else m.set(ci,[ok,bz?ok:0]);}
       if(kx===0){FGT[F]+=ok;FTI[F]=e.xi;}else if(kx===1){FGI[F]+=ok;FII[F]=e.xi;}else if(kx===2){if(e.ci===ci&&PNIJ[x]===nr)FGH[F]+=ok;else FGP[F]+=ok;}}
     return amt;
   };

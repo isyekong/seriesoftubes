@@ -23,7 +23,30 @@ function l2Take(LK,e,a,T){if(!e.links||e.links.length<2)return e.l2lat!==undefin
 // Returns edge → its links with what circuits put on each. sby: some link is on standby, so l2Standby() may want T.
 function l2Place(C,R2,sby){const LK=new Map(),ord=C.slice().sort((x,y)=>{const p=l2Budget(x.b),q=l2Budget(y.b);return p<q?-1:p>q?1:0;});
   for(const c of ord){if(c.noPath){R2.l2lat[c.b.id]=Infinity;continue;}let m=c.lat0;const T=c.T=sby&&l2Budget(c.b)<Infinity?[]:null;
-    for(const [path,a,te] of c.parts){let t=0;if(te)for(const e of path)t+=l2Take(LK,e,a,T)+0.05;else{for(const e of path)t+=l2Take(LK,e,a,T);t+=path.length*0.05;}m=Math.max(m,t);}
+    for(const [path,a,te] of c.parts){
+      // Attribute a direct project only to strands that actually carried it.
+      // A leased wave waiting on standby cannot earn a partner-day or an
+      // owned-fibre premium merely because the endpoints match.
+      const trace=c.b.hubJob&&path.length===1?[]:null;
+      let t=0;
+      if(te)for(const e of path)t+=l2Take(LK,e,a,trace||T)+0.05;
+      else{for(const e of path)t+=l2Take(LK,e,a,trace||T);t+=path.length*0.05;}
+      m=Math.max(m,t);
+      if(trace){
+        const e=path[0];
+        if(e.links?.length===1)trace.push([{l:e.links[0]},a]);
+        for(const [{l},taken] of trace)if(taken>0){
+          // Share of the routed pool. The tide allocator applies the individual
+          // customer's delivery fraction after honoring congestion priorities.
+          const portion=taken/R2.l2[c.b.id];
+          for(const job of c.b.parts){
+            const q=R2.hubMedium[job.id]??={glass:0,owned:0,partners:[]};
+            if(l.kind==='df'){q.glass+=portion;if(ownGlassL(l))q.owned+=portion;}
+            if(l.fwv&&!q.partners.includes(l.fwv))q.partners.push(l.fwv);
+          }
+        }
+      }
+    }
     R2.l2lat[c.b.id]=m;}
   return LK;}
 // The slowest link a Gbps need on the fastest ones with room (own: what the circuit gives back there); Infinity: no room.

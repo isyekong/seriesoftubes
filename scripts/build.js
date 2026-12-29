@@ -19,6 +19,12 @@ const OUT = path.resolve(ROOT, process.env.OUT || '_site');
 const die = (msg) => { console.error(`error: ${msg}`); process.exit(1); };
 const gitOut = (args) => { try { return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 
+// Prereleases can have a separate tag while retaining a numeric save version.
+const RELEASE_TAGS = PKG.releaseTags || {};
+for (const [v, tag] of Object.entries(RELEASE_TAGS)) {
+  if (!/^\d+\.\d+\.\d+$/.test(v) || typeof tag !== 'string' || !tag.startsWith('v'+v+'-') ||
+      !/^v[0-9.]+-[A-Za-z0-9.-]+$/.test(tag)) die('Invalid prerelease tag for '+v);
+}
 if (!/^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$/.test(VERSION)) die(`VERSION '${VERSION}' is not a semantic version`);
 if (UPSTREAM_VERSION && !/^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$/.test(UPSTREAM_VERSION)) die(`UPSTREAM_VERSION '${UPSTREAM_VERSION}' is not a semantic version`);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(BUILD_DATE)) die(`BUILD_DATE '${BUILD_DATE}' is not YYYY-MM-DD`);
@@ -80,7 +86,7 @@ function relayFeed() {
   if (sec !== undefined && (typeof sec !== 'string' || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(sec))) die(`package.json relaySecurity '${sec}' is not a version x.y.z`);
   const m = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8').match(new RegExp(`^## \\[${VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\] — (\\d{4}-\\d{2}-\\d{2})`, 'm'));
   const f = { v: 1, version: VERSION, released: m ? m[1] : BUILD_DATE, security: sec === VERSION,
-    notes: `https://github.com/isyekong/seriesoftubes/releases/tag/v${VERSION}` };
+    notes: `https://github.com/isyekong/seriesoftubes/releases/tag/${RELEASE_TAGS[VERSION] || 'v'+VERSION}` };
   if (sec) f.minSafe = sec;
   return f;
 }
@@ -99,7 +105,8 @@ if (!html.includes(PH)) die('release-notes placeholder missing from the page');
 // This edition only ships reviewed player copy. Older page templates also have a story slot.
 const story = '[]', PS = '/*__RELEASE_STORY__*/[]';
 if (!html.includes(PS)) die('release-story placeholder missing from the page');
-const withNotes=html.replace('/*__ANNOUNCE_NOTES__*/false',String(announce));
+const withNotes=html.replace('/*__ANNOUNCE_NOTES__*/false',String(announce))
+  .replace('/*__RELEASE_TAGS__*/{}', () => JSON.stringify(RELEASE_TAGS));
 fs.writeFileSync(page, withNotes.replace('/*__NOTE_ARCHIVE__*/{}', () => JSON.stringify(archive).replace(/</g, '\\u003c')).replace('/*__LOCALE_NOTES__*/{}', () => JSON.stringify(locales).replace(/</g, '\\u003c')).replace(PH, () => notes.replace(/</g, '\\u003c')).replace(PS, () => story.replace(/</g, '\\u003c')));
 // Minified once its text is final (the notes above went into comment placeholders), so the CSP hashes what ships.
 fs.writeFileSync(page, require('./lib/minify').minifyPage(fs.readFileSync(page, 'utf8')));

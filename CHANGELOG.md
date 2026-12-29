@@ -6,6 +6,16 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-29
+
+- Open Operations in a normal or sandbox network to preview the impact on today's bills, then choose Relaxed or Strict SLA terms for that save. Existing saves start with Operations off. Ranked games, puzzles and scenarios retain their usual rules.
+- Inspect 24-hour traffic curves, link forecasts and peak replays. Shift backups away from daytime work and compare the costs of temporary capacity, priority changes and new builds.
+- Trade eight types of bandwidth contracts, set automatic orders and respond to price wars. Compete against three rivals for eight key accounts each quarter. Rates, latency, headroom and delivery history shape your share.
+- Develop 31 mainland markets with separate three-stage goals for backbone, low-latency, fiber wholesale and cloud operators. Plan multi-carrier access, regional backhaul and westbound compute around holiday and shopping peaks.
+- Zhengzhou now has base demand comparable to Chengdu and Guangzhou. All three cities can host licensed partner regions and take AI training and real-time inference orders, with an initial ceiling of 800 Gbps.
+- Open five types of business unit, migrate an acquired network in stages or sell capacity before a submarine cable enters service. Plan equipment renewals, invest in technology and simulate failures of one or two links, a city or a region.
+- Deliver joint bids over two real legs, including active waves leased from other players. Review expansion costs, market share and service quality on the strategic map, annual snapshots and quarterly reports.
+
 ## [1.4.0] — 2026-12-29
 
 - Expand a private network interconnect (PNI) in a city to see requirements, traffic, prices and delivery time. Compare ports, recurring charges and usage fees in one cart across cities. Purchases require confirmation, including a fresh review when a port, contract or price changes.
@@ -1664,7 +1674,7 @@ And in On-call and BGP at 3 a.m., a **chaos monkey** sometimes moves into your n
 - Tap your network's name in the top left for a menu to export or import a
   save, or start a new network.
 
-## [1.5.0] — 2026-10-23
+## [Upstream 1.5.0] — 2026-10-23
 
 - Several transits in the same city now share the load instead of filling one
   after the other. The same goes for any exits that are equally close: traffic

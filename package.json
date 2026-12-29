@@ -1,6 +1,9 @@
 {
   "name": "seriesoftubes",
-  "version": "1.4.0",
+  "version": "1.5.0",
+  "releaseTags": {
+    "1.5.0": "v1.5.0-beta.1"
+  },
   "upstreamVersion": "5.21.0",
   "relayMin": "5.2.1",
   "relaySecurity": "4.1.0",

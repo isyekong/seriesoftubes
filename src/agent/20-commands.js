@@ -835,6 +835,11 @@ const API_CMD={
 };
 
 const API_VIEW={
+ hubOpen:{args:[['tab','string',false]],doc:'Inspect Operations for this network. Tabs are home, tide, market, clients, china, group, plant, atlas, alliance and report. Before activation this shows a preview.'},
+ openTideSpan:{args:[['id','entityId']],doc:'View the 24-hour forecast for a link when Operations is enabled.'},
+ tideLive:{args:[],doc:'Toggle current time on the open traffic map.'},
+ tideExit:{args:[],doc:'Close the traffic map.'},
+ tideReturn:{args:[],doc:'Leave the traffic map and inspect the forecast.'},
  procOpen:{args:[['city','cityId',false],['tab','string',false],['kind','string',false]],doc:'Inspect the purchase center catalog, plans, delivery reports and orders.'},
  procView:{args:[['tab','string']],doc:'Open the catalog, orders, plan, review, policy or cart tab of the purchase center.'},
  qlWorks:{args:[['city','cityId']],doc:'Review traffic lost in this city during the current metro drill.'},
@@ -1181,6 +1186,7 @@ const API_PLAYER_OWNS={apiFedJoin:1,startScn:1,startWeekly:1,pzStart:1,pzWeekly:
 /* Actions no tool runs, by reason: files, storage slots, settings and the title screen are not the game's, and time
    moves only through advance (or the page's own clock). */
 const API_WHY={
+  desk:'Operations orders use player choices and live confirmations in the network window',
   time:'use advance to move time, or wait when the clock runs on its own',wrclock:'the War Room clock moves with war_room_run on the agent\'s clock; a running clock runs it at one war-room second per second, and no one pauses it',start:'use new_game',files:'use load_save or export_save',
   slots:'saved networks in browser storage are not part of this game',prefs:'device and player settings are not part of the game',
   browser:'it needs the browser itself (a share sheet, the clipboard, an install prompt or a reload)',
@@ -1188,6 +1194,7 @@ const API_WHY={
   cloud:'cloud accounts and cloud saves are the player\'s choice',
 };
 const API_DENY={
+  hubDo:'desk',tideReplay:'browser',
   titleRanked:'start',worldRealm:'fed',titleCopy:'start',titleSoloStart:'start',titleRetryServers:'fed',
   fuEntry:'fed',fuUseSlot:'fed',fuBlockedBack:'fed',fuPauseGo:'fed',fuResume:'fed',fuRetry:'fed',
   fpInvite:'fed',fpInviteUse:'fed',fpInviteDismiss:'fed',fpInviteCopy:'fed',fpCityAll:'fed',fpPartnerMap:'fed',fpCities:'fed',

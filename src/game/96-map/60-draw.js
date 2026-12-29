@@ -35,13 +35,13 @@ function drawFrame(now){
   }
   }
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  if(!S)return;
+  if(!S){if(TIDE_MAP)opsTideMapStop();return;}
   const sc=iconScale(),day=S.day;zoomHold(sc,G);
   // cable systems
-  const lens=mapLens();if(!lens?.cables)drawCables(cabKs());
+  const lens=mapLens();if(!TIDE_MAP&&!lens?.cables)drawCables(cabKs());
   // links
   AR_PILLS.length=0;
-  const far=lodFar(),ML=lensLines(mapLinks(day)),LG=ML.LG,GM=ML.GM,PI=ML.PI,lk=spanKs(ML.xs),nLines=linesOnScreen(GM,lk);
+  const far=lodFar(),ML=TIDE_MAP?opsTideMap(mapLinks(day),ks):lensLines(mapLinks(day)),LG=ML.LG,GM=ML.GM,PI=ML.PI,lk=spanKs(ML.xs),nLines=linesOnScreen(GM,lk);
   const plan=mapDensity(nLines,z,CW,CH),{dense,compact}=plan,busy=nLines>MAP_BUSY,lineSc=dense?sc*.6:sc;
   // On dense networks keep alarms, labels and geometry steady. Omit moving
   // packet sprites while the camera is under the pointer, then resume on lift.
@@ -128,7 +128,7 @@ function drawFrame(now){
   const vis=[];for(const C of CITIES){const sy=(C.y-cam.y)*cam.z+CH/2;if(sy<-60||sy>CH+60)continue;if(!cityOn(C.id))continue;if(pzHide(C.id))continue;for(const k of ks){const sx=(C.x+k*W-cam.x)*cam.z+CW/2;if(sx<-60||sx>CW+60)continue;vis.push({C,sx,sy});}}
   const prio=v=>(UI.sel&&UI.sel.type==='city'&&UI.sel.id===v.C.id||spStop(v.C.id)?0:S.pops[v.C.id]?1:2);vis.sort((a,b)=>prio(a)-prio(b)||b.C.P-a.C.P);
   const rects=new RGrid(),labs=new RGrid(),dots=new RGrid(),hit=(r)=>rects.hits(r);
-  const farL=far||compact;
+  const farL=far||compact||!!TIDE_MAP;
   let nLab=0;
   for(const [x,y] of flags){const box={x:x-10,y:y-10,w:20,h:20};rects.push(box);labs.push(box);}
   // Which cities show an offer bubble (a big one?) or an incident marker, worked out once for all of them.
@@ -141,6 +141,7 @@ function drawFrame(now){
   for(const v of vis){if(farL){const r=(S.pops[v.C.id]?6:FAR_R[cTier(v.C.id)])+2;rects.push({x:v.sx-r,y:v.sy-r,w:2*r,h:2*r});continue;}
     if(v.dem){dots.push({x:v.sx-4.5*csc,y:v.sy-4.5*csc,w:9*csc,h:9*csc});continue;}const h=cityTop(v.C.id,S.pops[v.C.id])*csc;rects.push({x:v.sx-v.r,y:v.sy-h,w:2*v.r,h:h+8*csc});}
   for(const v of vis){const p=S.pops[v.C.id],fs=farL?(p?10.5:10):(p?11.5:11);ctx.font=`800 ${fs}px "Baloo 2", sans-serif`;
+    if(TIDE_MAP&&prio(v)>0&&UI.hover!==v.C.id&&v.C.id!==S.home&&v.C.P<800){v.ly=null;continue;}
     if(dense&&v.rank>2&&(nLab>=plan.labels||spacing.hits({x:v.sx-24,y:v.sy-14,w:48,h:28}))){
       v.ly=null;continue;
     }

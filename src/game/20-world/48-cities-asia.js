@@ -71,7 +71,7 @@ const CITIES_ASIA=[
  {id:'lhw',name:'Lanzhou',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:350,cn:true,arpu:0.65,ix:'',dc:'Hand-Pulled Noodle Racks'},
  {id:'nng',name:'Nanning',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:640,cn:true,arpu:0.65,ix:'',dc:'Green City Colo'},
  {id:'kwe',name:'Guiyang',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:520,cn:true,arpu:0.65,ix:'',dc:'Big Data Valley Halls'},
- {id:'cgo',name:'Zhengzhou',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:1150,cn:true,arpu:0.65,ix:'ZZ-BIX Zhengzhou',dc:'Central Plains National Hub DC'},
+ {id:'cgo',name:'Zhengzhou',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:2000,cn:true,arpu:0.65,ix:'ZZ-BIX Zhengzhou',dc:'Central Plains National Hub DC'},
  {id:'wuh',name:'Wuhan',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:1200,cn:true,arpu:0.65,ix:'',dc:'Three Towns Junction DC'},
  {id:'sjw',name:'Shijiazhuang',x:0,y:0,land:'eu',reg:'CN',cc:'CN',capital:true,P:750,cn:true,arpu:0.65,ix:'',dc:'Railway Junction Racks'},
  {id:'hak',name:'Haikou',x:0,y:0,land:'hai',reg:'CN',cc:'CN',capital:true,P:380,cn:true,arpu:0.65,beach:true,ix:'',dc:'Coconut Palm Racks'},

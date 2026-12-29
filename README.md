@@ -7,7 +7,7 @@ the internet really works. Play it at **[seriesoftubes.yuanli.moe](https://serie
 > - [**Latest release / 最新正式版**](https://github.com/isyekong/seriesoftubes/releases/latest) · **Repository / 本仓库:** [isyekong/seriesoftubes](https://github.com/isyekong/seriesoftubes) · **Live Site / 在线游玩:** [seriesoftubes.yuanli.moe](https://seriesoftubes.yuanli.moe)
 > - **Upstream / 原仓库:** [fjaeckel/seriesoftubes](https://github.com/fjaeckel/seriesoftubes) ([seriesoftub.es](https://seriesoftub.es), by Frederic Jung) · **Upstream Version / 上游版本:** `v5.21.0`
 
-[English changelog](CHANGELOG.md) · [中文更新日志](CHANGELOG.zh-CN.md) · [1.1.0 体验改版](docs/ux-1.1.0.md) · [发布与回退](docs/cn-release.md)
+[English changelog](CHANGELOG.md) · [中文更新日志](CHANGELOG.zh-CN.md) · [运营中心上手指南](docs/operations.zh-CN.md) · [1.1.0 体验改版](docs/ux-1.1.0.md) · [发布与回退](docs/cn-release.md)
 
 ![Series of Tubes](site/images/og-image.png)
 

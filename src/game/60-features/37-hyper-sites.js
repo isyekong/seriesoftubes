@@ -26,11 +26,13 @@ const HS_SITES={
  cas:'m', // Casablanca: a cloud region for Morocco
  cbf:800, // Council Bluffs, IA: power, land and workers by the Missouri; a central US region
  cbr:'m', // Canberra: government cloud regions
+ cgo:'m', // Zhengzhou: regional compute and cloud services via the licensed partner
  chi:'m', // Chicago: a North Central US region and campuses out west of the city
  cmh:900, // Columbus, OH: regions and a gigawatt AI campus in New Albany next door
  cph:'m', // Copenhagen: a Danish region
  cpq:'m', // Campinas: a Brazilian region outside São Paulo
  cpt:'m', // Cape Town: African regions
+ ctu:'m', // Chengdu: regional compute and cloud services via the licensed partner
  cys:300, // Cheyenne, WY: cheap wind and cold air; a West Central US region
  dal:'m', // Dallas: regions and campuses across North Texas
  del:'m', // Delhi: a region for North India
@@ -42,6 +44,7 @@ const HS_SITES={
  fra:'m', // Frankfurt: regions for Germany
  gvl:400, // Gävle: a Swedish region two hours north of Stockholm
  gya:600, // Gui'an, Guizhou: mountain-cooled campuses where China's phone makers and clouds keep their data
+ gzh:'m', // Guangzhou: regional compute and cloud services via the licensed partner
  hel:'m', // Helsinki: a Finnish region
  hkg:'m', // Hong Kong: regions for the city
  hmn:400, // Hamina: an old paper mill turned cloud campus, cooled by the Baltic

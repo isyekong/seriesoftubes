@@ -2,7 +2,7 @@
    No foreign cloud runs mainland regions itself: AWS's are operated by licensed local partners (Sinnet in Beijing, NWCD
    in Ningxia) and Azure's by 21Vianet, each walled off from the rest of its cloud, its customers signed with the partner.
    So here: from level HS_CN.lv, file with a local partner (S.cnLic, the licence the Tubular game's joint venture uses,
-   granted after its wait). Then Beijing, Shanghai and the campus towns may hold regions, Chinese users may be launched,
+   granted after its wait). Then eligible mainland metros and campus towns may hold regions, Chinese users may be launched,
    and the partner keeps HS_CN.share of what they pay. Nothing crosses the wall (hsWall): Chinese users only in Chinese
    regions (38-hyper-residency.js), those regions for no one else, and no replica, lake or training run across. */
 const HS_CN={lv:7,lic:2000000,share:0.35,days:CN_LIC_DAYS};
