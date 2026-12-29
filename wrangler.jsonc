@@ -2,6 +2,7 @@
   "name": "seriesoftubes",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "preview_urls": true,
   "vars": {
     "FED_PUBLIC_URL": "wss://seriesoftubes.yuanli.moe/fed",
     "FED_SERVER_NAME": "Series of Tubes CN Official"
@@ -41,5 +42,18 @@
   ],
   "triggers": {
     "crons": ["0 4 * * *"]
+  },
+  "previews": {
+    "vars": {
+      "FED_SERVER_NAME": "Series of Tubes Preview"
+    },
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "FED_RELAY",
+          "class_name": "FedRelayDO"
+        }
+      ]
+    }
   }
 }
