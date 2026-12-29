@@ -36,8 +36,11 @@ function waveBought(l,q,r){
   const count=(waveLast()?.count||0)+1;
   const receipt=WAVE_LAST={s:S,id:l.id,summary,index:r.index,count,until:performance.now()+700};
   toast(`<b>${tr('desk.receipt')}</b><br>${summary}`,'good',count>=2?[{l:tr('desk.delegate'),act:'optxOpen',args:{wave:1}}]:[],{a:'link',v:l.id});
+  if(r.index>=0)renderDash();
+  // A dense dashboard can take longer than the entire guard to redraw.
+  // Start the protected interval after the price buttons have moved.
+  receipt.until=performance.now()+700;
   if(r.index<0)return;
-  renderDash();
   function release(){
     if(waveLast()!==receipt)return;
     if(pressing){WAVE_TIMER=setTimeout(release,120);return;}

@@ -22,7 +22,10 @@ function l2Take(LK,e,a,T,strands){if(!e.links||e.links.length<2)return e.l2lat!=
 // C: [{b, parts: [[path, Gbps, te, cities]…], lat0: the latency of a circuit TE found no room for, noPath}] in customer order.
 // The sums go in the order each router always added them up, so a circuit on single links gets the very same number.
 // Returns edge → its links with what circuits put on each. sby: some link is on standby, so l2Standby() may want T.
-function l2Place(C,R2,sby){const LK=new Map(),ord=C.slice().sort((x,y)=>{const p=l2Budget(x.b),q=l2Budget(y.b);return p<q?-1:p>q?1:0;});
+function l2Place(C,R2,sby){const LK=new Map(),ord=C.slice().sort((x,y)=>{// Named circuits already passed per-strand admission. Place those
+    // first so an unpinned circuit can fill the other bundle members.
+    if(!!x.b.strands!==!!y.b.strands)return x.b.strands?-1:1;
+    const p=l2Budget(x.b),q=l2Budget(y.b);return p<q?-1:p>q?1:0;});
   for(const c of ord){if(c.noPath){R2.l2lat[c.b.id]=Infinity;continue;}let m=c.lat0;const T=c.T=sby&&l2Budget(c.b)<Infinity?[]:null;
     for(const [path,a,te] of c.parts){
       // Attribute a direct project only to strands that actually carried it.

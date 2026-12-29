@@ -40,6 +40,13 @@ function hubAlertList(){
       }
     }
   }
+  // Local orders are tied to a specific buyer and city. A sale can also
+  // open at any endpoint in the listing, leaving that handoff clickable.
+  const sale=maOffers()[0];
+  if(sale){
+    const city=[sale.home,...sale.rows.map(x=>x.c)].find(c=>!seen.has(c));
+    if(city)add(city,'group',tr('ops.ma.sale')+' · '+cityName(sale.home),null,sale.id);
+  }
   if(hubUnlocked('clients')){
     const expanded=HUB_ATLAS?.layer==='clients',due=omStart(omTarget(S.day,market))-S.day<=7;
     const groups=new Map();
@@ -64,7 +71,7 @@ function hubAlertList(){
   return out;
 }
 function hubMapSignals(){
-  const visible=opsOn()&&UI.started&&!SPM&&!S.lost&&!TIDE_MAP&&!HUB_ATLAS?.h&&!pzOn();
+  const visible=opsOn()&&!maMapOn()&&UI.started&&!SPM&&!S.lost&&!TIDE_MAP&&!HUB_ATLAS?.h&&!pzOn();
   if(!visible){
     if(HUB_SIGNALS){HUB_SIGNALS.el.remove();HUB_SIGNALS=null;}
     return;
@@ -102,6 +109,7 @@ Object.assign(ACT,{
   hubSignal:d=>{
     if(!opsOn()||!HUB_SIGNALS||HUB_SIGNALS.s!==S||HUB_SIGNALS.r!==R)return;
     if(!HUB_SIGNALS.list.some(a=>a.d.part===d.part&&a.d.id===d.id&&a.d.city===d.city&&a.d.contract===d.contract))return;
+    if(d.part==='group'&&d.contract)return maOpen(d.contract,d.city);
     if(d.part==='trade')omView().side='sell';
     ACT.hubPanel(d);
   }

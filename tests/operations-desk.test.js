@@ -202,3 +202,22 @@ test('Desk market shows the first eligible route, leaves out disabled ones and e
   assert.match(panel().querySelector('.desk-market b').textContent, /0$/);
   assert.ok(panel().querySelector('.desk-market').textContent.includes(ev("tr('market.not_selling')")));
 });
+
+test('the 700 ms wave tap guard starts when the new dashboard is visible, even after a slow redraw', t => {
+  const {ev,doc}=desk(t);
+  const rows=[...doc.querySelectorAll('#linksSec [data-act=upLink]:enabled')];
+  const first=JSON.parse(rows[0].dataset.args),next=rows.find(b=>JSON.parse(b.dataset.args).id!==first.id);
+  assert.ok(next);
+  const second=next.dataset.args;
+  ev(`window.elapsed=100;
+    Object.defineProperty(performance,'now',{value:()=>elapsed,configurable:true});
+    const originalDash=renderDash;
+    renderDash=()=>{originalDash();elapsed+=920;};`);
+  rows[0].click();
+  const cash=ev('S.cash');
+  assert.ok(ev('waveLast()?.until>=performance.now()+700'));
+  ev(`elapsed+=699;ACT.upLink(${second})`);
+  assert.equal(ev('S.cash'),cash);
+  ev(`elapsed+=2;ACT.upLink(${second})`);
+  assert.ok(ev('S.cash')<cash);
+});

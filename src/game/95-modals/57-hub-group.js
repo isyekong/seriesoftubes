@@ -37,20 +37,11 @@ function hubGroupPanel(tab){
       ${hubKv(t('累计现金流','Cash flow to date'),fmt$(x.cash))}
       ${S.day-x.since<90?`<small>${t('可退出日期','Exit available')} ${hubDate(x.since+90)}</small>`:opsBtn(t('停止经营','Wind down'),'closeUnit',{k:x.k})}</section>`;}).join('')}</div>`;
 }
-function hubTakeoverPanel(){
+function hubTakeoverPanel(c){
   const t=opsT,g=hubG(),j=g.job,n=g.last;
   let h=n?`<p>${t('最近交割','Latest integration')} · ${hubDate(n.d)} · ${t('留存','Retained')} ${n.kept}/${n.n} · ${fmt$(n.cash)}</p>`:'';
-  if(!j){
-    const q=hubJobQuote();
-    if(q){
-      const offer=(full,l)=>opsBtn(l+' '+fmt$(hubJobPrice(q,full)),'acquire',{full,price:hubJobPrice(q,full),home:q.home},full?'pink sm':'sm',S.cash<hubJobPrice(q,full)||!!chFrozen());
-      h+=`<h3>${hubEscCity(q.home)} · ${hubUnit(q.k)}</h3>
-        ${q.rows.map(x=>hubKv(hubEscCity(x.c),fmtG(x.g))).join('')}
-        ${hubKv(t('整合后预计月结余','Full service margin'),hubMo(q.price*.72))}
-        <p>${t('每周可迁移一个站点。第 90 天验收，交付达 95% 的站点再经营一年。整体接管的老线路可双跑 45 天，每月租金为该站点收入的 115%。仅接客户时每站有 30 天迁移期。','Move one site each week. On day 90, sites at 95% delivery renew for a year. A full purchase includes 45 days of optional overlap at 115% of each site’s revenue. Customers alone allow 30 days to migrate each site.')}</p>
-        <div class="hub-actions">${offer(true,t('整体接管','Buy estate'))} ${offer(false,t('仅接客户','Customers only'))}</div>`;
-    }else h+=`<p>${t('每季度更新。需要一条至少 20G 的可用主营线路。','New listings each quarter. Requires an eligible primary span of 20G or more.')}</p>`;
-  }else{
+  const fresh=maPanel(c);
+  if(j){
     const l=hubJobLedger(j,R),age=S.day-j.start;
     h+=`<h3>${hubEscCity(j.home)} · ${age>=90?t('运营期','Operating'):t('迁移期','Migration')}</h3>
       ${hubKv(age>=90?t('合同截止','Term ends'):t('验收日期','Review'),hubDate(j.start+(age>=90?455:90)))}
@@ -65,7 +56,7 @@ function hubTakeoverPanel(){
           ${opsBtn(t('查看节点','Inspect'),'focus',{city:x.c},'ghost sm')}</div></div>`;
       }).join('')}`;
   }
-  return `<section class="hub-banner"><small>${t('资产出售 · 90 天旧网整合','90-day network takeover')}</small>${h}</section>`;
+  return fresh+(!h?'':`<section class="hub-banner"><small>${t('资产出售 · 90 天旧网整合','90-day network takeover')}</small>${h}</section>`);
 }
 function hubJointPanel(){
   const t=opsT,g=hubG(),q=hubJointDraft(),u=hubDraft(),j=g.bid;

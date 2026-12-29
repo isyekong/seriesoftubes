@@ -860,6 +860,14 @@
 :where(:root.dark) #hubAtlasBar{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .hub-legend{color:var(--ink2)}
 :where(:root.dark) .hub-legend i{background:linear-gradient(90deg,#2463D1,#00B88B,#FAAE18,#E93B77);color:var(--on)}
+:where(:root.dark) .ma-controls small{color:var(--ink2)}
+:where(:root.dark) .ma-scenarios,:where(:root.dark) .ma-asset,:where(:root.dark) .ma-history,:where(:root.dark) .ma-confirm{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .ma-confirm{border:2px solid #df4263}
+:where(:root.dark) .ma-green{background:#03CE82}
+:where(:root.dark) .ma-orange{background:#FFA31A;color:var(--on)}
+:where(:root.dark) .ma-red{background:#FE3658;color:var(--on)}
+:where(:root.dark) .ma-blue{background:#3382FE;color:var(--on)}
+:where(:root.dark) #maMapBar{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

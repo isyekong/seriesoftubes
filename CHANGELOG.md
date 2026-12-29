@@ -6,6 +6,11 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-29
+
+- Inspect networks, customers and debt on the map. Compare the cost of taking over a whole network, buying the backbone or keeping only the customers. You can also let rivals bid.
+- You have 90 days to integrate an acquisition. Follow the four colors on the map, move one batch at a time and roll it back if necessary. Review affected customers and exit fees before removing a line.
+
 ## [1.8.0] — 2026-12-29
 
 - Serve interactive AI and local content from Zhengzhou, or send batch training west. Compare transit, power and backup costs as you choose a site.

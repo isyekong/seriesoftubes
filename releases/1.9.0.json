@@ -1,0 +1,39 @@
+{
+  "announce": false,
+  "zh": [
+    "在地图上查看待售网络、客户和负债。比较整网接手、只买骨干或只接客户的现金压力，也可以让其他运营商竞购。",
+    "交割后有 90 天整合新旧网络。沿着四色线路逐批割接，出现故障时可单独回退一批。拆线前能看到赔偿和受影响的客户。"
+  ],
+  "en": [
+    "Inspect networks, customers and debt on the map. Compare the cost of taking over a whole network, buying the backbone or keeping only the customers. You can also let rivals bid.",
+    "You have 90 days to integrate an acquisition. Follow the four colors on the map, move one batch at a time and roll it back if necessary. Review affected customers and exit fees before removing a line."
+  ],
+  "de": [
+    "Prüfe Netze, Kunden und Schulden auf der Karte. Vergleiche den Kauf des ganzen Netzes, des Backbones oder nur der Kundenverträge. Du kannst auch Mitbewerber bieten lassen.",
+    "Für die Integration hast du 90 Tage. Vier Farben zeigen den Stand der Umschaltung. Nimm einzelne Schritte zurück und prüfe vor dem Abbau betroffene Kunden und Gebühren."
+  ],
+  "es": [
+    "Examina redes, clientes y deudas en el mapa. Compara la compra de la red completa, la troncal o la cartera de clientes. También puedes dejar pujar a la competencia.",
+    "Dispones de 90 días para integrar la red. Sigue los cuatro colores y revierte un lote si falla. Antes de retirar una línea verás los clientes afectados y las penalizaciones."
+  ],
+  "fr": [
+    "Inspectez réseaux, clients et dettes sur la carte. Reprenez tout le réseau, le cœur du réseau ou les seuls contrats clients. Vous pouvez aussi laisser vos concurrents enchérir.",
+    "Vous avez 90 jours pour intégrer le réseau. Suivez les quatre couleurs et annulez la migration d’un lot si nécessaire. Vérifiez les clients touchés et les indemnités avant de retirer une liaison."
+  ],
+  "it": [
+    "Esamina reti, clienti e debiti sulla mappa. Acquista la rete intera, la dorsale o solo i contratti dei clienti. Puoi anche lasciare che siano i rivali a fare offerte.",
+    "Hai 90 giorni per integrare la rete. Segui i quattro colori e annulla la migrazione di un singolo lotto in caso di problemi. Prima di rimuovere una linea puoi vedere penali e clienti coinvolti."
+  ],
+  "ja": [
+    "売りに出たネットワークの顧客や負債を地図から確認。全体、基幹網のみ、顧客契約のみの費用を比べたり、競合に入札を任せたりできます。",
+    "統合期間は 90 日間です。地図の 4 色を目印に段階的に切り替え、障害が起きたグループだけを元に戻せます。撤去前に違約金と影響を受ける顧客も確認できます。"
+  ],
+  "ko": [
+    "지도에서 매물의 고객과 부채를 확인하세요. 네트워크 전체, 백본, 고객 계약을 인수할 때의 비용을 비교하거나 경쟁사에 입찰을 맡길 수 있습니다.",
+    "인수 후 90일 안에 네트워크를 통합하세요. 네 가지 색으로 진행 상황을 확인하고 문제가 생긴 그룹만 복구할 수 있습니다. 회선을 철거하기 전에 위약금과 영향을 받는 고객을 확인하세요."
+  ],
+  "pt": [
+    "Consulte redes, clientes e dívidas no mapa. Compare o custo de comprar a rede toda, a rede principal ou apenas os contratos dos clientes. Também pode deixar os rivais licitar.",
+    "Tem 90 dias para integrar a rede. Siga as quatro cores e reverta um lote se for preciso. Antes de remover uma linha, confira os clientes afetados e as penalizações."
+  ]
+}

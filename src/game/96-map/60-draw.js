@@ -35,6 +35,7 @@ function drawFrame(now){
   }
   }
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(MA_FOCUS&&!maMapOn())maMapEnd();
   if(HUB_ATLAS&&(!opsOn()||S!==HUB_ATLAS.s||!UI.started||S.lost||SPM))hubAtlasEnd();
   if(HUB_ATLAS?.h){hubMapSignals();hubAtlasDraw(ks);return;}
   if(!S){hubMapSignals();if(TIDE_MAP)opsTideMapStop();return;}
@@ -125,6 +126,7 @@ function drawFrame(now){
       ctx.font='800 13px "Baloo 2", sans-serif';tip=[t,ctx.font,ctx.measureText(t).width+18,(ax+tx)/2,(ay+ty)/2-22];}
   }
   if(HUB_ATLAS)hubAtlasDraw(ks);
+  if(MA_FOCUS)maMapDraw(lk);
   // cities
   UI.feed=null;UI.dest=null;if(UI.sel&&UI.sel.type==='link'){const sl=S.links.find(x=>x.id===UI.sel.id);const rec=sl&&R.ef[edgeKey(sl)];if(rec){const egKeys=Object.keys(rec.eg).filter(k=>sl.l2Only?k.startsWith('l2:'):sl.noL2?!k.startsWith('l2:'):true);UI.feed=new Set(egKeys.map(k=>R.egDesc[k]&&R.egDesc[k].city).filter(Boolean));if(sl.l2Only){const ld=new Set();for(const k of egKeys){const b=S.biz.find(x=>x.id===k.slice(3));if(b)for(const c of bCities(b))ld.add(c);}UI.dest=ld;}else UI.dest=new Set(Object.keys(rec.dst));}}
   // Place labels: your POPs and the selected city first, then others; a label that would overlap moves above its city or hides.

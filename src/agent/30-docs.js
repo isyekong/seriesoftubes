@@ -4,7 +4,7 @@ const API_STATE_DOC={
  dynamic:{type:"string",doc:"Automatic unlock choice for Operations, empty to keep classic traffic."},
  econEdition:{type:"integer",doc:"Operations tariff generation. Zero for pre-market networks awaiting a transition preview."},
  journal:{type:"map",doc:"Annual network checkpoints, dated physical asset changes and milestones, from the first known topology."},
- hub:{type:'map',doc:'Operations, null until enabled on a network. start and last are day numbers, strict selects SLA penalties. tide holds scheduling and port samples, market holds bids and contracts, cn holds regional work, marine holds subsea reservations and group holds units, equipment and annual snapshots.'},
+ hub:{type:'map',doc:'Operations, null until enabled on a network. start and last are day numbers, strict selects SLA penalties. tide holds scheduling and port samples, market holds bids and contracts, cn holds regional work, marine holds subsea reservations, ma holds offers and signed estates with their migration and loan schedules, and group holds units, equipment and annual snapshots.'},
  v:{type:'integer',doc:'Save format version.'},
  name:{type:'string',doc:'Your network\'s name.'},
  asn:{type:'integer',doc:'Your AS number.'},

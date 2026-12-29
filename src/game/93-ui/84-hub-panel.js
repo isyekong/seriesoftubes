@@ -17,7 +17,7 @@ function hubCityTools(c){
       add('cnPath',tr('ops.trade.directions'));
       if(!cnPark(CITY[c]))add('cnTrade',tr('ops.trade.local'));
     }
-    if(hubUnlocked('group')&&(hubG().job||hubDraft().layer==='rival'&&HUB_ATLAS))add('group',tr('ops.map.m_a'));
+    if(maSelection(c).length||hubUnlocked('group')&&(hubG().job||hubDraft().layer==='rival'&&HUB_ATLAS))add('group',tr('ops.map.m_a'));
     items.push(btn(tr('ops.map.tide_map'),'hubInline',{action:'tideMap',d:{city:c}},'ghost sm'));
   }
   if(!items.length)return '';
@@ -29,7 +29,7 @@ function hubCityTools(c){
       if(here==='cnPath')form=ocnPathPanel(ocnView());
       if(here==='cnTrade')form=ocnTradePanel(ocnView());
     }
-    if(here==='group'&&hubUnlocked('group'))form=hubTakeoverPanel();
+    if(here==='group'&&(hubUnlocked('group')||maSelection(c).length))form=hubTakeoverPanel(c);
   }
   return hubAtlasInfo(c)+`<div class="btns hub-mini">${items.join('')}</div>`+(form?hubSheet(form):'');
 }
@@ -74,6 +74,10 @@ Object.assign(ACT,{
       if(['china','cnPath','cnTrade'].includes(part))hubTarget({tab:'china',city:c});
       if(part==='cnTrade'&&contract&&ocnTradeBuyer(c,contract)){
         Object.assign(ocnView(),{tradeNet:contract,tradeTo:null});
+      }
+      if(part==='group'&&!contract){
+        const v=maView(),list=maSelection(c),p=list.find(x=>x.id===v.id)||list[0];
+        if(p)Object.assign(v,{id:p.id,c,review:null});
       }
       if(part==='clients'){
         const rows=omLots(omRoutes(R,true)).filter(x=>x.v&&omClientCities(x).includes(c));

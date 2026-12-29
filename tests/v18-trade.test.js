@@ -39,6 +39,8 @@ test('A map quote commits once, uses shared provincial headroom and earns only a
   const ev=trade(t);
   ev("join('sha','pek');compute()");
   assert.ok(ev("hubAlertList().some(x=>x.part==='cnTrade'&&x.d.city==='sha')"));
+  assert.ok(ev(`const sale=maOffers()[0],marker=hubAlertList().find(x=>x.part==='group'&&x.d.contract===sale.id);
+    marker&&marker.d.city!=='sha'&&[sale.home,...sale.rows.map(x=>x.c)].includes(marker.d.city)`));
   ev("ACT.hubPanel({city:'sha',part:'cnTrade',contract:'mds'});window.sheet=()=>document.querySelector('.hub-sheet .trade-cn')");
   assert.ok(ev("sheet()&&ocnView().tradeNet==='mds'"));
   ev("ACT.hubInline({action:'cnTradeSelect',d:{key:'mark',v:90}});window.before=ocnProvinceRoom('sha');window.money=S.cash;window.offer=ocnTradeDraft(ocnView()).offer;");

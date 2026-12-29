@@ -299,6 +299,7 @@ function rvBurn(d,w){const V=S.rv,x=V.r[w],D=RV_ROSTER[x.k];if(!D.bust||x.out)re
   // The list is fixed now: the same customers on the day it is offered and the day it is bought.
   const B={w,d,n:0,price:0,until:d+30},L=rvBustList(B,Math.min(RV_BUY_MAX,Math.max(3,x.n)));B.n=L.length;B.price=Math.round(RV_BUY*L.reduce((a,b)=>a+bizMo(b),0)/1000)*1000;
   B.L=L.map(b=>({id:b.id,c:b.city,t:b.type,bw:b.bw,name:b.name,rate:b.rate}));
+  if(maFromBust(B))return;
   if(!B.n){V.bust=B;rvBustEnd(false,true);return;}V.bust=B;
   toast(`${D.i} ${rvHead(D.bust,'bust|'+x.k,{n:B.n})}<br>${tr('rivals.takeover_offer',{rival:esc(D.n),price:fmt$(B.price),mo:fmt$(B.price/RV_BUY),date:dateStr(B.until)})}`,'goal',
     [{l:tr('rivals.buy',{price:fmt$(B.price)}),act:'rvBuy',args:{}},{l:tr('rivals.pass'),act:'rvPass',args:{}}]);sfx('coin');}

@@ -31,7 +31,7 @@ const jnMid=(x,y)=>x.a===y.a||x.a===y.b?x.a:x.b===y.a||x.b===y.b?x.b:null;
 // Can these two fibers be joined? '' if so, else why not; null when they are not two fibers that meet at one POP.
 // Only dark fiber of your own joins: rented spectrum (kind 'spec') rides the host's line system and is never joined.
 // part: only some of their spare pairs (68-fiber-pairs.js), so what is lit on the two does not matter.
-function jnWhy(x,y,part){const ok=l=>l&&l.kind==='df'&&l.own&&!l.sub&&!l.cable&&!l.seat&&!l.cs;if(!optRw()||!ok(x)||!ok(y)||x===y)return null;
+function jnWhy(x,y,part){const ok=l=>l&&l.kind==='df'&&l.own&&!l.ma&&!l.sub&&!l.cable&&!l.seat&&!l.cs;if(!optRw()||!ok(x)||!ok(y)||x===y)return null;
   const b=jnMid(x,y);if(!b||jnOther(x,b)===jnOther(y,b)||noTalk(jnOther(x,b),jnOther(y,b)))return null;
   // Two fibers in one trench would only double back through it.
   {const u=linkUnits(y);if(linkUnits(x).some(k=>u.includes(k)))return null;}

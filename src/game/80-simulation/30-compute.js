@@ -199,7 +199,7 @@ function compute(){RW.gen++;fedNetsSync();
       if(prev.reduce((x,r)=>x+cost(r),0)<=pick2.reduce((x,r)=>x+cost(r),0)*1.1)out=prev;}
     R2.l2route[key]=out.map(r=>({keys:r.path.map(e=>e.id),ns:cityIds(r.ni),share:r.share}));return out;};
   // What each circuit carried and where ([path, Gbps, te, cities]), for l2Place() below: R2.l2lat comes from there.
-  const L2C=[];
+  const L2C=[];let reserved;
   const circuitQueue=opsOn()?opsTidePools(hubCircuits(R2,clients)):S.biz;
   (()=>{for(const b of circuitQueue){if(!BIZ_T[b.type].l2)continue;
     // An SD-WAN is hub-and-spoke: one circuit from the first site to each of the others.
@@ -220,7 +220,22 @@ function compute(){RW.gen++;fedNetsSync();
         routes=[{...walkI(P,ai,bi),share:1}];
       }else routes=l2Routes(A,B,b);
       if(!b.hubLocal&&l2TE&&!BIZ_T[b.type].cap&&!(b.pin&&pinRoute(b.pin,edges))&&routes.every(r=>r.path.every(e=>(PLANE?e.l2w:e.w)!==Infinity))){const r=l2TE(A,B,b,routes);amt=r.amt;maxLat=Math.max(maxLat,r.lat);if(r.parts.length)C.parts.push(...r.parts);else C.lat0=Math.max(C.lat0,r.lat);}
-      else{if(routes.length>1)R2.l2split[b.id]=routes.length;for(const {path,ni,share} of routes){let a=b.bw*share;for(const l of path)a=Math.min(a,PLANE?Math.max(0,(l.l2cap??l.cap)-(l.l2ld||0)):l.res);for(const i of ni)if(HAS[i])a=Math.min(a,NRES[i]);if(!(a>0))a=0;amt+=a;maxLat=Math.max(maxLat,path.reduce((x,e)=>x+(PLANE?(e.l2lat??e.lat):e.lat),0)+path.length*0.05);C.parts.push([path,a,0,ni]);
+      else{if(routes.length>1)R2.l2split[b.id]=routes.length;for(const {path,ni,share} of routes){let a=b.bw*share;for(const l of path)a=Math.min(a,PLANE?Math.max(0,(l.l2cap??l.cap)-(l.l2ld||0)):l.res);for(const i of ni)if(HAS[i])a=Math.min(a,NRES[i]);
+        // An explicitly named strand is a hard reservation. The two copies
+        // during a handover cannot borrow each other's parallel wave.
+        if(b.strands){
+          reserved??=new Map();
+          for(const e of path){
+            const l=e.links?.find(l=>!l.noL2&&b.strands.includes(l.id));
+            if(!l){a=0;break;}
+            a=Math.min(a,capOf(l)-(reserved.get(l)||0));
+          }
+          if(a>0)for(const e of path){
+            const l=e.links.find(l=>!l.noL2&&b.strands.includes(l.id));
+            reserved.set(l,(reserved.get(l)||0)+a);
+          }
+        }
+        if(!(a>0))a=0;amt+=a;maxLat=Math.max(maxLat,path.reduce((x,e)=>x+(PLANE?(e.l2lat??e.lat):e.lat),0)+path.length*0.05);C.parts.push([path,a,0,ni]);
         for(const i of ni)if(HAS[i])nodeTake(i,a);
         for(const l of path){l.res-=a;l.ld+=a;if(PLANE)l.l2ld=(l.l2ld||0)+a;carry(l,ek,NN+1,CIDX[B],a);}}}}
     else noPath=true;

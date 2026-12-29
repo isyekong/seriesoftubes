@@ -15,13 +15,14 @@ function hubClean(raw,s){
     cn:opsChinaClean(raw.cn,s),cnPath:ocnPathClean(raw.cnPath,s),
     cnAwards:ocnAwardClean(raw.cnAwards,s),cnTrade:ocnTradeClean(raw.cnTrade,s),
     marine:hubCableClean(raw.marine,s),
-    group:hubGroupClean(raw.group,s)};
+    ma:maClean(raw.ma,s),group:hubGroupClean(raw.group,s)};
 }
 function opsStart(strict=false){
   if(!hubEligible(S)||S.lost||S.hub||chFrozen())return false;
   S.hub=hubClean({strict},S);
   if(!S.econEdition)hubActivateLegacy();
   S.econEdition=1;
+  maRefresh();
   if(!S.journal){S.journal=journalNew(S.day);journalScan(R);}
   return true;
 }
@@ -46,6 +47,7 @@ function hubCircuits(r,clients){
   add(ocnPathFlows());
   add(ocnTradeFlows());
   add(hubGroupFlows());
+  add(maFlows());
   add(opsMarketFlows());
   if(clients)add(omRoutedCircuits(clients));
   return list;
@@ -64,6 +66,7 @@ function hubMoney(r,V,C){
   book('cnPath',ocnPathFinance(r));
   book('plant',hubCableFinance(r));
   book('group',hubGroupFinance(r));
+  book('merger',maFinance(r));
   hubTransition(r,C);
 }
 function hubDay(r){
@@ -78,4 +81,5 @@ function hubDay(r){
   ocnPathDay(r);
   hubCableDay(r);
   hubGroupDay(r);
+  maDay(r);
 }
