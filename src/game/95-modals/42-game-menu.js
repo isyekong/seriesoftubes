@@ -11,6 +11,7 @@ const MENU_MARK={
   toTitle:'M3 6V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18',
   newgame:'M12 4v16M4 12h16',
   opsOpen:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h2m4 0h12M8 4h4v4H8zm5 6h4v4h-4zM5 16h4v4H5z',
+  procOpen:'M2 4h3l3 12h12l2-9H6M10 20h.1M18 20h.1M11 11h6',
   utilities:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 11v3m6-3v3',
   nocWindow:'M3 4h18v13H3zM12 17v4m-4 0h8M6 11h3l2-4 3 7 2-3h2',
   puzzleMenu:'M3 4h6a3 3 0 1 0 6 0h5v6a3 3 0 1 1 0 6v5h-6a3 3 0 1 0-6 0H3v-5a3 3 0 1 1 0-6Z',
@@ -63,7 +64,7 @@ function gameMenuHtml(){
     ${btn(menuIcon('newgame')+`<span>${tr('title.build_a_network')}<small>${tr('menu.keep')}</small></span>`,'newgame',{},'',false,tr('slots.new_keeps_current'))}
   </div>
   <div class="menu-tiles">
-    <section><h3>${tr('menu.tools')}</h3>${menuAction('opsOpen',tr('ops.standing_orders'))}${menuAction('utilities',tr('utilities.title'))}
+    <section><h3>${tr('menu.tools')}</h3>${menuAction('procOpen',tr('proc.title'))}${menuAction('opsOpen',tr('ops.standing_orders'))}${menuAction('utilities',tr('utilities.title'))}
       ${LIVE?'':menuAction('nocWindow',tr('menu.noc_in_its_own_window'),'hide-sm',tr('noc.open_in_its_own_window'))}${menuAction('share',tr('common.share'))}
     </section>
     <section><h3>${tr('menu.play')}</h3>${fuMenuTile().map(([,l,a])=>menuAction(a,l)).join('')}${menuAction('scenarios',tr('common.scenarios'))}${menuAction('puzzleMenu',tr('puzzles.puzzles'))}</section>

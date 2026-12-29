@@ -18,13 +18,30 @@ const slotOkId=id=>typeof id==='string'&&/^[a-z0-9]{1,24}$/.test(id);
 const slotRaw=id=>slotOkId(id)?lsGet(SLOT_K+id)??(id===SLOT_MAIN?lsGet(SLOT_OLD):null):null;
 // ---------- the index: read like a save, never trusted ----------
 function slotClean(e){if(!e||typeof e!=='object'||!slotOkId(e.id))return null;
-  return {id:e.id,...(typeof e.multi==='boolean'?{multi:e.multi}:{}),name:String(e.name==null?'':e.name).slice(0,24),asn:int(e.asn,0,4294967294,0),mode:['normal','sandbox','scenario'].includes(e.mode)?e.mode:'normal',
+  return {id:e.id,...slotEntryFields(e),name:String(e.name==null?'':e.name).slice(0,24),asn:int(e.asn,0,4294967294,0),mode:['normal','sandbox','scenario'].includes(e.mode)?e.mode:'normal',
     preset:typeof e.preset==='string'&&own(PRESETS,e.preset)?e.preset:'oncall',scn:typeof e.scn==='string'?e.scn.slice(0,60):null,day:int(e.day,0,1e7,0),
     tier:['Tier 1','Tier 2','Tier 3'].includes(e.tier)?e.tier:null,cash:num(e.cash,0),at:num(e.at,0),size:int(e.size,0,1e10,0),seq:int(e.seq,0,1e15,0),gz:!!e.gz,
     // A save marked damaged (bv: the game version that could not load it) is tried again by the next version: the fault is
     // usually in the game, and the save itself is fine once it is fixed.
     ...(e.broken&&e.bv===APP_VERSION?{broken:true,bv:e.bv}:{broken:false})};}
-const slotMeta=(s,tier)=>({multi:fedEligible(s),name:s.name,asn:s.asn,mode:s.mode,preset:s.rules&&s.rules.preset,scn:s.scn&&s.scn.name||null,day:s.day,cash:s.cash,tier});
+// A compact index powers both pickers. It contains no connection addresses or private identity material.
+function slotEntryFields(e){
+  if(typeof e.multi!=='boolean')return {};
+  const out={multi:e.multi,play:null,networkId:null,ranked:e.ranked===true};
+  if(typeof e.home==='string'&&own(CITY,e.home))out.home=e.home;
+  if(typeof e.charter==='string'&&own(CHARTERS,e.charter))out.charter=e.charter;
+  if(Number.isSafeInteger(e.popCount))out.popCount=int(e.popCount,0,1e5,0);
+  if(['joined','paused'].includes(e.play))out.play=e.play;
+  if(Array.isArray(e.challenges))out.challenges=GAME_MODS.filter(m=>e.challenges.includes(m));
+  if(typeof e.networkId==='string'&&!FdK(e.networkId))out.networkId=e.networkId;
+  return out;
+}
+function slotEntry(s){
+  const f=s.fed,identity=fedHasPriv(f);
+  return slotEntryFields({multi:fedEligible(s),home:s.home,charter:s.charter,popCount:Object.keys(s.pops||{}).length,
+    challenges:s.rules?.mods,ranked:f?.ranked,networkId:identity?f.key.pub:null,play:identity?(f.on?'joined':f.pausedAt?'paused':null):null});
+}
+const slotMeta=(s,tier)=>({...slotEntry(s),name:s.name,asn:s.asn,mode:s.mode,preset:s.rules&&s.rules.preset,scn:s.scn&&s.scn.name||null,day:s.day,cash:s.cash,tier});
 function slotKeys(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k===SLOT_OLD)out.old=true;else if(k&&k.startsWith(SLOT_K)&&slotOkId(k.slice(SLOT_K.length)))out.push(k.slice(SLOT_K.length));}}catch(e){}return out;}
 // An index entry rebuilt from the save itself. A compressed one can only be read in the background: slotFix() fills it in.
 function slotFromKey(id){const raw=slotRaw(id)||'';if(raw.startsWith(GZ))return slotClean({id,gz:true,size:raw.length});

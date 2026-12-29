@@ -84,7 +84,11 @@ function fedSiteOriginUrl(){try{if(typeof location==='undefined'||!/^https?:$/.t
   const host=location.hostname.toLowerCase()==='localhost'?'127.0.0.1':location.hostname.toLowerCase();
   const u=`wss://${host}${location.port?':'+location.port:''}/fed`;return FdUrl(u)?'':u;}catch(e){return '';}}
 const fedSiteUrl=()=>(FED_SITE.info&&FED_SITE.info.url)||fedSiteOriginUrl();
-const fedIsSiteUrl=u=>{if(typeof u!=='string'||!u)return false;const o=fedSiteOriginUrl();return (!!FED_SITE.info&&u===FED_SITE.info.url)||(!!o&&u===o);};
+const fedRankedUrl=()=>FED_SITE.info?.ranked?.url||(fedSiteUrl()?fedSiteUrl()+'/ranked':'');
+const fedIsRankedUrl=u=>!!u&&(u===FED_SITE.info?.ranked?.url||u===fedSiteOriginUrl()+'/ranked'||u===fedRankedUrl());
+const fedIsSiteUrl=u=>!!u&&(u===FED_SITE.info?.url||u===fedSiteOriginUrl()||fedIsRankedUrl(u));
+const fedSiteInfoFor=u=>fedIsRankedUrl(u)?FED_SITE.info?.ranked:fedIsSiteUrl(u)?FED_SITE.info:null;
+const fedSlotPath=(action,u)=>'/api/mp/'+action+(fedIsRankedUrl(u)?'?ranked=1':'');
 function fedSiteReconnect(){const M=FED.live;if(!M)return;
   for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){c.tries=0;c.calm=0;fedDial(c);}}
 function fedSiteDisconnect(){const M=FED.live;if(!M)return;
@@ -99,30 +103,38 @@ async function fedSiteInfoLoad(force=false){if(fedWorker())return null;
     const ac=typeof AbortController==='function'?new AbortController():null,t=FED.set(()=>ac&&ac.abort(),FED.T.fetch);
     const r=await fn('/api/mp/info',ac?{signal:ac.signal,credentials:'same-origin',cache:'no-cache'}:{credentials:'same-origin',cache:'no-cache'});FED.clear(t);
     if(!r||!r.ok)return null;const j=await r.json();if(!j||!j.configured||!j.entry||FdUrl(j.url))return null;
-    const rs=await fwDo('reg',{entries:[j.entry],now:fedNow()}),v=rs&&rs[0];if(!v||v.id!==j.serverId)return null;
-    FED_SITE.at=fedNow();
-    return FED_SITE.info={url:j.url,serverId:j.serverId,name:v.sum.name,online:Number(j.online||0),netsCount:Number(j.netsCount||0),
-      maxNetsPerUser:Number(j.maxNetsPerUser||5),requiresAuth:j.requiresAuth!==false,
-      sum:{...v.sum,listed:Number.isSafeInteger(j.entry.listed)?j.entry.listed:null,answered:Number.isSafeInteger(j.entry.answered)?j.entry.answered:fedNow(),site:true}};
+    const ranked=j.ranked?.entry&&j.ranked.url===j.url+'/ranked'?j.ranked:null;
+    const rs=await fwDo('reg',{entries:ranked?[j.entry,ranked.entry]:[j.entry],now:fedNow()});
+    const read=(info,v,limit)=>{
+      if(!info||!v||v.id!==info.serverId||!v.sum.nodes.some(n=>n.url===info.url))return null;
+      return {url:info.url,serverId:info.serverId,name:v.sum.name,online:Number(info.online||0),netsCount:Number(info.netsCount||0),
+        maxNetsPerUser:Number(info.maxNetsPerUser||limit),requiresAuth:info.requiresAuth!==false,
+        sum:{...v.sum,listed:Number.isSafeInteger(info.entry.listed)?info.entry.listed:null,
+          answered:Number.isSafeInteger(info.entry.answered)?info.entry.answered:fedNow(),site:true}};
+    };
+    const info=read(j,rs?.[0],5);if(!info)return null;
+    if(ranked&&ranked.serverId!==info.serverId)info.ranked=read(ranked,rs?.[1],1);
+    FED_SITE.at=fedNow();return FED_SITE.info=info;
   }catch(e){return null;}finally{FED_SITE.p=null;}})();}
 /* Development only (§9.1): a page loaded from a loopback host dials a *.localhost node over plain ws://, so a relay on
    the same machine needs no certificate. Same-origin local dev /fed also uses ws://<location.host>/fed so cookies ride along. */
 const FED_LOOP=/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.localhost)$/;
 const fedSock=(u,h=typeof location!=='undefined'?location.hostname:'')=>{
-  if(typeof location!=='undefined'&&location.protocol==='http:'&&FED_LOOP.test(h)&&fedIsSiteUrl(u))return 'ws://'+location.host+'/fed';
+  if(typeof location!=='undefined'&&location.protocol==='http:'&&FED_LOOP.test(h)&&fedIsSiteUrl(u))return 'ws://'+location.host+(fedIsRankedUrl(u)?'/fed/ranked':'/fed');
   return FED_LOOP.test(h)&&/^wss:\/\/[a-z0-9.-]+\.localhost(?=[:/]|$)/.test(u)?'ws'+u.slice(3):u;};
-// The relay reactivates an inactive binding on contact. A resumed save needs an active slot
-// on the current account. Only an explicit Join may request a fresh or released slot.
+// The relay reactivates a released binding on contact. Resume only active slots or
+// the current account's approved ranked opening still waiting for its first connection.
 function fedSitePause(c,reason){
   fedHang(c);c.tries=0;c.calm=0;fedSt(c,'offline',reason);
 }
 async function fedSiteResume(c){
   const user=CLOUD.user,check=c.bindingCheck={};
   fedSt(c,'connecting');
-  const r=await cloudApi('/api/mp/my-networks').catch(()=>null);
+  const r=await cloudApi(fedSlotPath('my-networks',c.url)).catch(()=>null);
   if(c.bindingCheck!==check||!fedLive(c)||CLOUD.user!==user)return;
   if(!r?.ok||!Array.isArray(r.data?.networks)){fedDrop(c,'offline');return;}
-  if(!r.data.networks.some(n=>n.active&&n.pubKey===c.M.fed.key.pub)){
+  const key=c.M.fed.key.pub,pending=fedIsRankedUrl(c.url)&&key&&r.data.pendingNetwork===key;
+  if(!pending&&!r.data.networks.some(n=>n.active&&n.pubKey===key)){
     fedSitePause(c,'unbound');return;
   }
   fedDial(c,true);
@@ -161,7 +173,7 @@ function fedDrop(c,why,min=0,cut){fedErrLog(c.node,fedSrvOk(c),why);fedHang(c);i
 async function fedLearn(c,srvs){const L=srvs||await fedServers();return fedLive(c)?fedNodesSet(c,L):null;}
 function fedNodesSet(c,L){const e=c.srv&&c.srvOk===true?L.find(x=>x.id===c.srv):L.find(x=>(x.nodes||[]).some(n=>n.url===c.url));if(!e)return null;
   // Only public nodes to fail over to, unless the joined URL is itself local (fedHeardOk).
-  const cur=c.nodes[c.ni%c.nodes.length],loc=!fedPublicUrl(c.url);c.nodes=[c.url,...e.nodes.map(n=>n.url).filter(u=>u!==c.url&&fedHeardOk(u,loc))];c.ni=Math.max(0,c.nodes.indexOf(cur));return e;}
+  const cur=c.nodes[c.ni%c.nodes.length],loc=!fedPublicUrl(c.url);c.nodes=[c.url,...e.nodes.map(n=>n.url).filter(u=>u!==c.url&&!fedIsRankedUrl(c.url)&&!fedIsRankedUrl(u)&&fedHeardOk(u,loc))];c.ni=Math.max(0,c.nodes.indexOf(cur));return e;}
 async function fedLearnAll(M){if(!fedMine(M))return;const s=await fedServers();for(const c of M.conns.values())await fedLearn(c,s);}
 function fedSend(c,m){const t=JSON.stringify(m);if(!c.ws||fedSize(t)>FED_FRAME)return false;try{c.ws.send(t);c.lastOut=fedNow();return true;}catch(e){return false;}}
 // A request: resolves with the answer frame, or null on timeout or a lost connection. many: answers come as several
@@ -376,8 +388,8 @@ async function fedRecsRun(c,items,more=false){const now=fedNow(),me=c.M.fed.key.
   if(!await fedAnnBatch(keys,async()=>{
   for(let i=0;i<L.length;i++){if(!fedLive(c))return false;const chk=ck[i];if(!chk||!chk.ok)continue;n++;const r=chk.rec,heard=chk.slot??fedSlot(now);
     if(['announce','stats','offer','accept','decline'].includes(r.kind))await fedHeard(r.key,heard);
-    if(r.kind==='announce')await fedAnnPut(chk,heard,c.srv);
-    else if(r.kind==='leave')await fedLeft(r.key,r.t);
+    if(r.kind==='announce')await fedAnnPut(chk,heard,c.srv,!!c.M.fed.ranked);
+    else if(r.kind==='leave')await fedLeft(r.key,r.t,!!c.M.fed.ranked);
     // Votes only from an operator of a voting registry server, hide lists only from an operator of their server.
     else if(r.kind==='shun'||r.kind==='unshun'){if(c.op&&!voters)voters=await fedVoters();if(c.op&&fedVoteOk(voters,r))votes.push(chk);}
     // Reports only for an operator of the server they name, from that server's own node (§5.10).
@@ -505,8 +517,11 @@ async function fedCatalogLoad(){
         out.push({...r.sum,listed:Number.isSafeInteger(e.listed)?e.listed:null,answered:Number.isSafeInteger(e.answered)?e.answered:null});}}}
   if(!okReg&&!siteInfo)return false;/* the cache stays */
   if(!okReg){const prev=(await fedGet('kv','registry'))||{asOf:0,servers:[]};asOf=prev.asOf||0;
-    out=(prev.servers||[]).filter(s=>s&&s.id!==siteInfo.serverId);}
-  if(siteInfo&&siteInfo.sum){out=out.filter(s=>s.id!==siteInfo.serverId);out.unshift(siteInfo.sum);
+    out=(prev.servers||[]).filter(s=>s&&!s.site);}
+  if(siteInfo?.sum){
+    const rooms=[siteInfo,siteInfo.ranked].filter(Boolean);
+    out=out.filter(s=>!rooms.some(room=>room.serverId===s.id));
+    out.unshift(...rooms.map(room=>room.sum));
     asOf=Math.max(asOf,fedDiv(now,FED_DAY)*FED_DAY);}
   await fedPut('kv','registry',{asOf,at:now,servers:out});fedEmit('catalog',{source:'registry'});return true;}
 // Names and descriptions as the game shows them: no markup, no invisible characters (fedSafeName).
@@ -549,7 +564,7 @@ async function fedServersRead(now){const reg=(await fedGet('kv','registry'))||{s
   return fedCatalogMerge(reg.servers.map(s=>({id:s.id,server:s})),gos,now).map(row=>{const i=info.get(row.id)||byRid.get(row.id+' '+row.rid)||{};
     const site=Boolean(i.site||(row.nodes||[]).some(n=>n&&fedIsSiteUrl(n.url)));
     // Cleaned again on reading: entries cached before fedSum cleaned them.
-    return {...row,name:fedSafeName(row.name),sync:i.sync,noLogs:i.noLogs,langs:i.langs||[],desc:i.desc?fedSafeDesc(i.desc):'',listed:i.listed??null,answered:i.answered??null,site,online:site&&FED_SITE.info?FED_SITE.info.online:null,relays:rel.has(row.id)?rel.get(row.id).impl:{}};});}
+    return {...row,name:fedSafeName(row.name),sync:i.sync,noLogs:i.noLogs,langs:i.langs||[],desc:i.desc?fedSafeDesc(i.desc):'',listed:i.listed??null,answered:i.answered??null,site,online:site?fedSiteInfoFor(row.nodes.find(n=>fedIsSiteUrl(n.url))?.url)?.online??null:null,relays:rel.has(row.id)?rel.get(row.id).impl:{}};});}
 /* Who may vote and hide, at the head of each server's chain as the catalog has it. fedVoters: the voting registry
    servers (§10.7) as Map id -> operator keys; fedOpOf: whether key operates server id. */
 async function fedVoters(){const reg=await fedGet('kv','registry'),m=new Map();if(!reg||!Array.isArray(reg.servers))return m;

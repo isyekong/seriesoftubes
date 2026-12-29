@@ -37,10 +37,10 @@ function cachePlan(city,boxes=S.caches){const p=S&&S.pops[city];if(!p)return nul
   return add;}
 // The plan with its quote: the ports it takes and those free (counting ports walks the whole network), the monthly rent.
 function utilityCaches(city){const add=cachePlan(city);if(!add)return null;
-  return {add,ports:cachePortsAdd(city,add),key:add.map(c=>c.net+'@'+c.site).join(','),mo:add.reduce((a,x)=>a+cacheMo(x),0),free:Math.max(0,portsMax(city)-portsUsed(city))};}
+  return {add,ports:cachePortsAdd(city,add),key:add.map(c=>c.net+'@'+c.site).join(','),mo:add.reduce((a,x)=>a+cacheMo(x),0),free:Math.max(0,portsMax(city)-portsUsed(city)-pniResv(city))};}
 // Greedy subset of a city's planned cache boxes that fit into its currently free router ports.
 function utilityCachesFit(city,add){if(!S||!S.pops[city]||!add||!add.length)return [];
-  const free=portsMax(city)-portsUsed(city)+1e-9,n={a:0,b:0,c:0,d:0};
+  const free=portsMax(city)-portsUsed(city)-pniResv(city)+1e-9,n={a:0,b:0,c:0,d:0};
   for(const x of cachesAt(city))n[x.site||'a']+=cacheG(x);
   const base=cachePortsOf(city,n),fit=[];
   for(const x of add){const s=x.site||'a',g=cacheG(x);n[s]+=g;

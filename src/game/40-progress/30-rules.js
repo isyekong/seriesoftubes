@@ -30,7 +30,7 @@ const NORMAL_PRESETS=['soft','freeze','oncall','bgp'];
 /* Levels: named bundles of a preset and challenges, picked on the title (S.rules.level). Nothing new underneath: a level
    is exactly its preset and mods, a Hyperscaler goes without the ones not for it (modOk), and anything else is 'custom'. Old saves have none. */
 const DIFF={relaxed:{p:'soft',m:[],i:'🛋️',b:1,t:tr('title.lvtag_easy'),c:'#9BDA6C',n:tr('title.level_relaxed'),d:tr('title.level_relaxed_d')},
- normal:{p:'oncall',m:['economics'],was:[[]],i:'🕘',b:2,t:tr('title.lvtag_normal'),c:'#57C4E5',n:tr('title.level_normal'),d:tr('title.level_normal_d')},
+ normal:{p:'oncall',m:[],was:[['economics']],i:'🕘',b:2,t:tr('title.lvtag_normal'),c:'#57C4E5',n:tr('title.level_normal'),d:tr('title.level_normal_d')},
  realistic:{p:'oncall',m:['optics','geopolitics','rivals','economics'],was:[['optics','geopolitics','rivals']],i:'🚨',b:3,t:tr('title.lvtag_hard'),c:'#FFD23F',n:tr('title.level_realistic'),d:tr('title.level_realistic_line')},
  extreme:{p:'bgp',m:['optics','geopolitics','rivals','perseverance','lifeline','scrubshift','economics'],was:[['optics','geopolitics','rivals','perseverance','lifeline','scrubshift'],['optics','geopolitics','rivals','perseverance','lifeline']],i:'🧯',b:4,t:tr('title.lvtag_brutal'),c:'#FF7A9C',n:tr('title.level_extreme'),d:tr('title.level_extreme_d')}};
 const diffMods=(l,ch)=>DIFF[l].m.filter(m=>modOk(m,ch));

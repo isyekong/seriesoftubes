@@ -62,8 +62,8 @@
         being able to see what was offered, at what price, or why someone said no;</li>
       <li>a report you send about another network: which network and the reason you picked, for the operators of
         that server;</li>
-      <li>your real country, while "Share my country" is on. It is on when you join, until you turn it off in the
-        Multimode sheet. The server looks it up from your connection in a country-only database.</li>
+      <li>your real region, while "Share my region" is on. It is on when you join, until you turn it off in the
+        Multimode sheet. The server looks it up from your connection in a database of country and territory codes.</li>
     </ul>
     <p>While you play, your game also sends its current numbers (the same as above, nothing more) every 10 seconds when
       they changed, so the leaderboards show what is happening now. Servers keep them only in memory, never on disk,
@@ -81,8 +81,8 @@
     </ul>
 
     <h2>What servers never keep</h2>
-    <p>IP addresses, any location finer than a country, or your device, browser, time zone, email or account. A server
-      uses your connection's address only in memory, to look up the country and to slow down floods for a few minutes,
+    <p>IP addresses, any location finer than a region, or your device, browser, time zone, email or account. A server
+      uses your connection's address only in memory, to look up the region and to slow down floods for a few minutes,
       and never writes it down or passes it on. Servers listed in the game promise that nothing in front of them logs
       addresses either. Server logs hold counts, error codes and network keys, never addresses.</p>
     <p>Community servers are run by players, while the built-in official server on <code>seriesoftubes.yuanli.moe</code>
@@ -104,9 +104,9 @@
       iPhone and iPad app, below, counts the same way), and this page loads no counter at all.</p>
     <p>The counter is <a href="https://github.com/fjaeckel/ridiculytics">ridiculytics</a>, made by the game's author and
       run on our own server. It has no database and writes nothing to disk: it only keeps running counts in memory, by
-      page, by the site you came from (its host name only), by country, browser, operating system, device type and screen
+      page, by the site you came from (its host name only), by region, browser, operating system, device type and screen
       size class, and by the names of game moments. Your IP address is used only while your visit is being counted, to
-      look up the country, and is never stored or logged. Unique visitors are counted with a one-way hash salted with a
+      look up the region, and is never stored or logged. Unique visitors are counted with a one-way hash salted with a
       secret that changes every 24 hours and is never written down, so visits cannot be linked across days or across
       sites.</p>
 

@@ -9,6 +9,8 @@
 // - Full cryptographic verification (Ed25519 signatures, canonical JSON, receipts, proofs, bound
 //   auth, and spot-checkable `rank` / `rankwhy` answers matching 84-fed-rules.js byte-for-byte).
 
+import {initWorld, recordSeason, pruneWorld, retireOperator, restoreOperator, worldPopulation, worldSummary, worldStandings, enterWorld} from './world.js';
+
 export const MAX_NETS_PER_USER = 5;
 export const FED_SUBPROTOCOL = 'tubes-fed.1';
 
@@ -967,6 +969,16 @@ export class FedRelayDO {
       "CREATE TABLE IF NOT EXISTS excluded (" +
       "pub_key TEXT PRIMARY KEY, reason TEXT NOT NULL, by_admin TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)"
     );
+    this.sqlRun('CREATE TABLE IF NOT EXISTS ranked_admission (network TEXT PRIMARY KEY, owner TEXT NOT NULL)');
+    if (!this.kvGet('ranked_pending_v1')) {
+      // Older rooms kept expiring tickets, including used ones. Preserve only the latest
+      // approval for each player, and never turn a released binding into a pending one.
+      this.sqlRun('DELETE FROM ranked_admission WHERE rowid NOT IN (SELECT MAX(rowid) FROM ranked_admission GROUP BY owner) ' +
+        'OR network IN (SELECT pub_key FROM identities) OR owner IN (SELECT user_id FROM identities WHERE active=1)');
+      this.sqlRun('CREATE UNIQUE INDEX IF NOT EXISTS ranked_pending_owner ON ranked_admission(owner)');
+      this.kvPut('ranked_pending_v1', true);
+    }
+    initWorld(this);
     this.schemaReady = true;
   }
 
@@ -984,7 +996,11 @@ export class FedRelayDO {
     );
   }
 
-  async ensureInit(reqUrl) {
+  get networkLimit() {
+    return this.cfg?.ranked ? 1 : MAX_NETS_PER_USER;
+  }
+
+  async ensureInit(reqUrl, ranked = false) {
     this.ensureSchema();
     if (this.cfg) return this.cfg;
     if (this.initPromise) return this.initPromise;
@@ -995,10 +1011,10 @@ export class FedRelayDO {
         return this.cfg;
       }
       const now = this.nowSec();
-      const url = canonicalWsUrlFromRequest(reqUrl || 'https://seriesoftubes.yuanli.moe/fed', this.env);
+      const url = canonicalWsUrlFromRequest(reqUrl || 'https://seriesoftubes.yuanli.moe/fed', this.env) + (ranked ? '/ranked' : '');
       const rawName = (this.env && typeof this.env.FED_SERVER_NAME === 'string' && this.env.FED_SERVER_NAME.trim()) || 'Series of Tubes CN Official';
-      const name = FdName(rawName) ? 'Series of Tubes CN Official' : rawName;
-      const desc = (this.env && typeof this.env.FED_SERVER_DESC === 'string' && this.env.FED_SERVER_DESC.trim()) ||
+      const name = ranked ? 'Ranked League' : FdName(rawName) ? 'Series of Tubes CN Official' : rawName;
+      const desc = ranked ? 'One fresh standard network per player. Independent standings and seasonal alliances.' : (this.env && typeof this.env.FED_SERVER_DESC === 'string' && this.env.FED_SERVER_DESC.trim()) ||
         'Official Cloudflare Durable Objects relay (site account required, max 5 active networks per account).';
       const opKey = await fedNewKey();
       const nodeKey = await fedNewKey();
@@ -1021,7 +1037,7 @@ export class FedRelayDO {
         now
       );
       const epoch = fedB64(fedRandomBytes(9));
-      const cfg = { serverId, url, name, desc, opKey, nodeKey, genesis, server, epoch, createdAt: now };
+      const cfg = { ranked, serverId, url, name, desc, opKey, nodeKey, genesis, server, epoch, createdAt: now };
       this.kvPut('server_cfg', cfg);
       this.cfg = cfg;
       return cfg;
@@ -1606,7 +1622,13 @@ export class FedRelayDO {
         return;
       }
       const key = f.key;
-      const existing = this.sqlFirst('SELECT pub_key, user_id, active FROM identities WHERE pub_key = ?', key);
+      const identity = () => this.sqlFirst('SELECT pub_key, user_id, active FROM identities WHERE pub_key = ?', key);
+      let existing = identity(), asn;
+      if (!existing) {
+        asn = await fedAsn(key);
+        // Another tab could have switched candidates or finished binding during the lookup.
+        existing = identity();
+      }
       if (existing) {
         if (existing.user_id !== sess.userId) {
           this.setSess(ws, sess);
@@ -1615,7 +1637,7 @@ export class FedRelayDO {
         }
         if (Number(existing.active) === 0) {
           const cnt = this.sqlFirst('SELECT COUNT(*) AS c FROM identities WHERE user_id = ? AND active = 1', sess.userId);
-          if (Number(cnt ? cnt.c : 0) >= MAX_NETS_PER_USER) {
+          if (Number(cnt ? cnt.c : 0) >= this.networkLimit) {
             this.setSess(ws, sess);
             this.sendErr(ws, f.id, 'too_many');
             return;
@@ -1624,6 +1646,7 @@ export class FedRelayDO {
             'UPDATE identities SET active = 1, username = ?, display_name = ?, last_seen = ? WHERE pub_key = ?',
             sess.username, sess.displayName, now, key
           );
+          if (this.cfg.ranked) this.sqlRun('DELETE FROM ranked_admission WHERE owner=?', sess.userId);
           this.lastSeenTouch.set(key, now);
         } else {
           const lastTouch = this.lastSeenTouch.get(key) || 0;
@@ -1636,21 +1659,26 @@ export class FedRelayDO {
           }
         }
       } else {
+        if (this.cfg.ranked && !this.sqlFirst('SELECT 1 FROM ranked_admission WHERE network=? AND owner=?',key,sess.userId)) {
+          this.sendErr(ws, f.id, 'refused');
+          return;
+        }
         const cnt = this.sqlFirst('SELECT COUNT(*) AS c FROM identities WHERE user_id = ? AND active = 1', sess.userId);
-        if (Number(cnt ? cnt.c : 0) >= MAX_NETS_PER_USER) {
+        if (Number(cnt ? cnt.c : 0) >= this.networkLimit) {
           this.setSess(ws, sess);
           this.sendErr(ws, f.id, 'too_many');
           return;
         }
-        const asn = await fedAsn(key);
         this.sqlRun(
-          "INSERT INTO identities (pub_key, user_id, username, display_name, net_name, asn, bound_at, last_seen, active) " +
+          "INSERT OR IGNORE INTO identities (pub_key, user_id, username, display_name, net_name, asn, bound_at, last_seen, active) " +
           "VALUES (?, ?, ?, ?, '', ?, ?, ?, 1)",
           key, sess.userId, sess.username, sess.displayName, asn, now, now
         );
+        if (this.cfg.ranked) this.sqlRun('DELETE FROM ranked_admission WHERE owner=?', sess.userId);
         this.lastSeenTouch.set(key, now);
       }
 
+      if (!this.sqlFirst('SELECT 1 FROM excluded WHERE pub_key=?',key)) restoreOperator(this,key,now);
       if (!Array.isArray(sess.proved)) sess.proved = [];
       if (!sess.proved.includes(key)) {
         if (sess.proved.length >= 4) {
@@ -1677,6 +1705,9 @@ export class FedRelayDO {
         return;
       }
       const rec = chk.rec;
+      if (this.cfg.ranked && rec.kind === 'stats' && (rec.body.mode !== 'normal' || rec.body.ai)) {
+        this.sendErr(ws,f.id,'refused');return;
+      }
       // Enforce account ownership: client can only submit records signed by keys proved on this authenticated session
       if (!Array.isArray(sess.proved) || !sess.proved.includes(rec.key)) {
         this.setSess(ws, sess);
@@ -1769,13 +1800,16 @@ export class FedRelayDO {
       const stored = this.sqlFirst('SELECT seq, id, kind, key, to_key, offer_id, t, slot, cc, raw, rcpt FROM records WHERE id = ?', chk.id);
 
       // Post-insert side effects
+      if (rec.kind === 'stats') recordSeason(this, rec, now);
       if (rec.kind === 'announce') {
         this.sqlRun(
           'UPDATE identities SET net_name = ?, asn = ?, last_seen = ? WHERE pub_key = ?',
           String(rec.body.name || '').slice(0, 40), Number(rec.body.asn || 0), now, rec.key
         );
         this.lastSeenTouch.set(rec.key, now);
+        this.worldSummary = null;
       } else if (rec.kind === 'leave') {
+        retireOperator(this, rec.key, now);
         this.liveStates.delete(rec.key);
         this.sqlRun("DELETE FROM records WHERE key = ? AND kind != 'leave' AND t <= ?", rec.key, rec.t);
         this.sqlRun('UPDATE identities SET active = 0, last_seen = ? WHERE pub_key = ?', now, rec.key);
@@ -1807,6 +1841,9 @@ export class FedRelayDO {
         this.setSess(ws, sess);
         if (f.id) this.sendErr(ws, f.id, 'shunned');
         return;
+      }
+      if (this.cfg.ranked && (rec.body.mode !== 'normal' || rec.body.ai)) {
+        if (f.id) this.sendErr(ws,f.id,'refused');return;
       }
       const prevAt = this.lastStateAt.get(rec.key) || 0;
       if (now - prevAt < 4) {
@@ -1934,12 +1971,21 @@ export class FedRelayDO {
     }
   }
 
+  recordDisconnect(ws) {
+    const now = this.nowSec();
+    for (const key of this.getSess(ws)?.proved || []) {
+      this.sqlRun('UPDATE identities SET last_seen=? WHERE pub_key=? AND active=1', now, key);
+      this.lastSeenTouch.delete(key);
+    }
+  }
+
   webSocketClose(ws) {
+    this.recordDisconnect(ws);
     try { ws.close(); } catch {}
   }
 
   webSocketError(ws) {
-    try { ws.close(); } catch {}
+    this.webSocketClose(ws);
   }
 
   /* ---------- Internal HTTP & WebSocket Upgrade Entry Point ---------- */
@@ -1947,6 +1993,8 @@ export class FedRelayDO {
   onlineKeysSet() {
     const set = new Set();
     for (const ws of this.getSockets()) {
+      // A hibernating relay can still list a closing socket until its close callback runs.
+      if (ws.readyState != null && ws.readyState !== 1) continue;
       const sess = this.getSess(ws);
       if (sess && Array.isArray(sess.proved)) {
         for (const k of sess.proved) set.add(k);
@@ -1963,6 +2011,7 @@ export class FedRelayDO {
       const matchUser = userId && sess.userId === userId;
       const matchKey = pubKey && Array.isArray(sess.proved) && sess.proved.includes(pubKey);
       if (matchUser || matchKey) {
+        this.recordDisconnect(ws);
         try { ws.close(1008, 'kicked'); } catch {}
         closed++;
       }
@@ -1971,6 +2020,7 @@ export class FedRelayDO {
   }
 
   cleanupRecords(now) {
+    pruneWorld(this, now);
     const statsCut = now - 10 * FED_DAY;
     const dealsCut = now - 30 * FED_DAY;
     const annCut = now - 35 * FED_DAY;
@@ -1992,12 +2042,12 @@ export class FedRelayDO {
   async fetch(request) {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
-    await this.ensureInit(request.url);
+    await this.ensureInit(request.url, request.headers.get('x-sot-realm') === 'ranked');
     const now = this.nowSec();
 
     // 1) WebSocket Upgrade: /fed (already authenticated & origin-checked by worker/index.js)
     const upgrade = (request.headers.get('upgrade') || '').toLowerCase();
-    if (url.pathname === '/fed' && upgrade === 'websocket') {
+    if (url.pathname === (this.cfg.ranked?'/fed/ranked':'/fed') && upgrade === 'websocket') {
       if (this.getSockets().length >= FED_MAX_CLIENTS) {
         return jsonOut({ error: 'busy' }, 503);
       }
@@ -2011,7 +2061,7 @@ export class FedRelayDO {
       const isAdmin = request.headers.get('x-sot-is-admin') === '1';
       const rawCc = (request.headers.get('x-sot-cc') || '').toUpperCase();
       const cc = !FdCC(rawCc) ? rawCc : '';
-      const reqUrl = canonicalWsUrlFromRequest(request.url, null);
+      const reqUrl = canonicalWsUrlFromRequest(request.url, null) + (this.cfg.ranked ? '/ranked' : '');
 
       const PairCtor = (this.env && this.env.WebSocketPair) || globalThis.WebSocketPair;
       const pair = new PairCtor();
@@ -2043,16 +2093,17 @@ export class FedRelayDO {
 
     // 2) Public info for game client catalog: GET /internal/info
     if (url.pathname === '/internal/info' && method === 'GET') {
-      const onlineSockets = this.getSockets().length;
+      const counts = worldSummary(this);
       const netsRow = this.sqlFirst('SELECT COUNT(*) AS c FROM identities WHERE active = 1');
       return jsonOut({
         serverId: this.cfg.serverId,
         url: this.cfg.url,
         name: this.cfg.name,
         desc: this.cfg.desc,
-        online: onlineSockets,
+        online: counts.online,
+        players: counts.total,
         netsCount: Number(netsRow ? netsRow.c : 0),
-        maxNetsPerUser: MAX_NETS_PER_USER,
+        maxNetsPerUser: this.networkLimit,
         requiresAuth: true,
         entry: {
           v: 1,
@@ -2063,6 +2114,39 @@ export class FedRelayDO {
           answered: fedDiv(now, FED_DAY) * FED_DAY,
         },
       });
+    }
+
+    // These rows are for the worker only. Never return them directly to the browser.
+    if (url.pathname === '/internal/world' && method === 'GET') {
+      const summary = url.searchParams.get('summary') === '1';
+      return jsonOut({players:summary ? worldSummary(this).players : [...worldPopulation(this).players]});
+    }
+    if (url.pathname === '/internal/ranked-start' && method === 'POST' && this.cfg.ranked) {
+      const owner = url.searchParams.get('userId');
+      const body = await request.json().catch(()=>null);
+      const rec = body?.announce;
+      const checked = rec?.kind==='announce' && await fedCheckRecord(rec,now,new Set(['announce']));
+      if (!owner || !checked?.ok || Math.abs(rec.t-now)>600 || rec.body.day>1 || rec.body.pops.length!==1 ||
+          this.sqlFirst('SELECT 1 FROM excluded WHERE pub_key=?',rec.key)) return jsonOut({error:'ranked_ineligible'},409);
+      const current=this.sqlFirst('SELECT pub_key FROM identities WHERE user_id=? AND active=1',owner);
+      if (current && current.pub_key!==rec.key) return jsonOut({error:'max_nets'},409);
+      // Check the announcement's age on submission only. A dropped first connection may
+      // resume days later. Replacing a candidate or taking the slot consumes the approval.
+      const bound = this.sqlFirst('SELECT user_id FROM identities WHERE pub_key=?', rec.key);
+      const pending = this.sqlFirst('SELECT owner FROM ranked_admission WHERE network=?', rec.key);
+      if ((bound && bound.user_id !== owner) || (pending && pending.owner !== owner)) return jsonOut({error:'ranked_ineligible'},409);
+      if (!bound) this.sqlRun('INSERT OR REPLACE INTO ranked_admission(network,owner) VALUES (?,?)',rec.key,owner);
+      return jsonOut({ok:true});
+    }
+    if (url.pathname === '/internal/league') {
+      const user = url.searchParams.get('userId');
+      if (!user) return jsonOut({error:'unauthorized'}, 401);
+      if (method === 'POST') {
+        const body = await request.json().catch(() => null);
+        const error = enterWorld(this, user, body || {}, now);
+        if (error) return jsonOut({error}, 409);
+      }
+      return jsonOut(worldStandings(this, user, now, method === 'GET' && url.searchParams.get('prev') === '1'));
     }
 
     // 3) User's own bound networks: GET /internal/user-networks?userId=...
@@ -2087,7 +2171,9 @@ export class FedRelayDO {
         excludeReason: exMap.has(r.pub_key) ? exMap.get(r.pub_key).reason : '',
       }));
       const activeCount = networks.filter((x) => x.active).length;
-      return jsonOut({ networks, activeCount, maxNetsPerUser: MAX_NETS_PER_USER });
+      const pendingNetwork = this.cfg.ranked && !activeCount
+        ? this.sqlFirst('SELECT network FROM ranked_admission WHERE owner=?', userId)?.network : undefined;
+      return jsonOut({ networks, activeCount, maxNetsPerUser: this.networkLimit, pendingNetwork });
     }
 
     // 4) User unbind own network: POST /internal/user-unbind
@@ -2099,6 +2185,7 @@ export class FedRelayDO {
       const row = this.sqlFirst('SELECT user_id FROM identities WHERE pub_key = ?', pubKey);
       if (!row || row.user_id !== userId) return jsonOut({ error: 'not_found' }, 404);
       this.sqlRun('UPDATE identities SET active = 0 WHERE pub_key = ?', pubKey);
+      retireOperator(this, pubKey, now);
       this.liveStates.delete(pubKey);
       const kicked = this.kickBy({ pubKey });
       return jsonOut({ ok: true, kicked });
@@ -2182,7 +2269,7 @@ export class FedRelayDO {
         reportsCount: Number(byKind.report || 0),
         totalRecords,
         recordsByKind: byKind,
-        maxNetsPerUser: MAX_NETS_PER_USER,
+        maxNetsPerUser: this.networkLimit,
         networks,
         reports,
       });
@@ -2200,6 +2287,7 @@ export class FedRelayDO {
         'ON CONFLICT(pub_key) DO UPDATE SET reason = excluded.reason, by_admin = excluded.by_admin, at = excluded.at',
         pubKey, reason, byAdmin, now
       );
+      retireOperator(this, pubKey, now);
       this.liveStates.delete(pubKey);
       this.broadcastExcluded();
       const kicked = this.kickBy({ pubKey });
@@ -2212,6 +2300,7 @@ export class FedRelayDO {
       const pubKey = body && typeof body.pubKey === 'string' ? body.pubKey : '';
       if (FdK(pubKey)) return jsonOut({ error: 'bad_key' }, 400);
       this.sqlRun('DELETE FROM excluded WHERE pub_key = ?', pubKey);
+      if (this.sqlFirst('SELECT 1 FROM identities WHERE pub_key=? AND active=1',pubKey)) restoreOperator(this,pubKey,now);
       this.broadcastExcluded();
       return jsonOut({ ok: true });
     }
@@ -2233,6 +2322,7 @@ export class FedRelayDO {
             'ON CONFLICT(pub_key) DO UPDATE SET reason = excluded.reason, by_admin = excluded.by_admin, at = excluded.at',
             r.pub_key, reason, byAdmin, now
           );
+          retireOperator(this, r.pub_key, now);
           this.liveStates.delete(r.pub_key);
         }
         if (rows.length) this.broadcastExcluded();
@@ -2247,6 +2337,7 @@ export class FedRelayDO {
       const pubKey = body && typeof body.pubKey === 'string' ? body.pubKey : '';
       if (FdK(pubKey)) return jsonOut({ error: 'bad_key' }, 400);
       this.sqlRun('UPDATE identities SET active = 0 WHERE pub_key = ?', pubKey);
+      retireOperator(this, pubKey, now);
       this.liveStates.delete(pubKey);
       const kicked = this.kickBy({ pubKey });
       return jsonOut({ ok: true, kicked });

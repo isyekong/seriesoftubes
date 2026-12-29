@@ -53,6 +53,7 @@ for (const other of [false, true]) {
     const slot = ev('UI.slot');
     click('[data-act=cloudClose]');
     assert.equal(ev('CLOUD.afterAuth'), null);
+    assert.ok(find('[data-fu=confirm]'), 'cancel returns to the chosen server');
     if (other) {
       ev("ACT.toTitle();UI.nm='Demo B';ACT.start({})");
       assert.notEqual(ev('UI.slot'), slot);
@@ -82,7 +83,8 @@ test('official multiplayer waits for confirmation on the original save after log
   const panel = find('[data-fu=confirm]');
   assert.ok(panel);
   assert.match(panel.textContent, /Demo A/);
-  assert.ok(panel.textContent.includes(URL1));
+  assert.equal(JSON.parse(find('[data-act=fuJoin][data-args*=confirm]').dataset.args).url, URL1);
+  assert.ok(panel.textContent.includes('Packet Lunch'));
   assert.ok(panel.textContent.includes(ev("tr('fedui.visible_here')")));
   assert.equal(ev('CLOUD.afterAuth'), null);
   assert.equal(ev('UI.slot'), slot);
@@ -196,6 +198,9 @@ test('restored cloud servers are offered only for that save and require confirma
   assert.deepEqual(net.opened, [url]);
   assert.equal(ev('fuRestored().length'), 0);
   click('[data-act=fuLeave]');
+  assert.equal(ev('S.fed.on'), true);
+  click('[data-act=fuPauseGo]');
+  assert.equal(ev('S.fed.pausedUrl'), url);
   ev("ACT.fuOpen({v:'join'})");
   assert.ok(find('[data-act=fuJoin][data-args*=private]'));
   assert.deepEqual(errors, []);

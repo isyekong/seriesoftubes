@@ -35,3 +35,6 @@ AuthKey_*
 /relay/.env.*
 !/relay/.env.example
 /relay/docker-compose.*.yml
+
+# Local Workers simulator state and generated bundles
+.wrangler/

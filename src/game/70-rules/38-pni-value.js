@@ -53,11 +53,11 @@ function pniWant(c,n){const X=pniIdx();if(X.w===undefined){const C=R.flc;X.w=nul
       X.w={K,U,T,I,P,ni:new Map(NET_IDS.map((id,j)=>[id,j]))};}}
   const W=X.w;if(!W){const o=pniFlows(c)[n];return o?o.t+o.ix+o.p+o.u:0;}
   const ci=CIDX[c],j=W.ni.get(n);if(ci===undefined||j===undefined||j>=W.K)return 0;const k=ci*W.K+j;return W.T[k]+W.I[k]+W.P[k]+W.U[k];}
-function pniVal(id,c){const o=pniFlows(c)[id]||{t:0,ix:0,p:0,h:0,u:0,T:{},I:{}},want=o.t+o.ix+o.p+o.u;
+function pniVal(id,c,choice){const o=pniFlows(c)[id]||{t:0,ix:0,p:0,h:0,u:0,T:{},I:{}},want=o.t+o.ix+o.p+o.u;
   const lo=pniMin(id);let tier=-1;for(let i=lo;i<PORT.length;i++)if(portShown(i)){tier=i;if(PORT[i].g*0.8>=want)break;}
-  if(tier<0)tier=lo;const g=Math.min(want,PORT[tier].g),gt=Math.min(o.t,g);let saved=0;
+  if(tier<0)tier=lo;if(choice!==undefined)tier=choice;const g=Math.min(want,tier===-1?1:PORT[tier].g),gt=Math.min(o.t,g);let saved=0;
   if(gt>0){const L=[];for(const tid in o.T){const t=S.transit.find(x=>x.id===tid);if(!t)continue;const q=R.p95[tid]??(R.useT[tid]||0),x=gt*o.T[tid]/o.t;L.push([t,q,x]);}saved=txSaved(L);}
-  const cost=pniMo({net:id,city:c,tier,n:1},g);
+  const cost=pniMo({net:id,city:c,tier:Math.max(0,tier),g1:tier===-1,n:1},g);
   // Then what you drop today for want of room, then a hot exchange port's share.
   const drop=Math.min(o.u,g-gt);let ixLeft=g-gt-drop,hot=0;for(const x in o.I){if(ixLeft<=0)break;const m=Math.min(ixLeft,o.I[x]);ixLeft-=m;const cp=S.ixp[x]!==undefined?ixCap(x):0;if(cp>0&&(R.useIx[x]||0)>=PNI_HOT*cp)hot+=m;}
   const val=saved-cost,worth=g>=1&&(val>0||hot>=1||drop>=1)&&!txDark(id);// a dark network takes no PNI

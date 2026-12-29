@@ -1,0 +1,66 @@
+{
+  "announce": false,
+  "en": [
+    "See PNI quotes right in the list. Review your purchase list and confirm available items before paying.",
+    "Take an eligible single-player save into multiplayer. The global player list shows who’s online and offline.",
+    "Negotiate PNI terms with other players and review counteroffers before applying again.",
+    "Cloud providers can enable origin pulls for selected CDNs. Each gets 2% of eligible outbound traffic. Total traffic stays the same.",
+    "Save a cloud snapshot as a new network without overwriting the original."
+  ],
+  "zh": [
+    "在 PNI 列表里就能查看报价。付款前可核对采购清单，确认本次能买的项目。",
+    "符合条件的单人存档可以直接加入联机。全球玩家列表会显示谁在线、谁离线。",
+    "可以和其他玩家协商 PNI 互联条件，查看对方的还价后再申请。",
+    "云服务商可按需为 CDN 启用回源。每家启用回源的 CDN 分得可分配出口流量的 2%，流量总量不变。",
+    "云端快照可以另存为新网络，原存档不会被覆盖。"
+  ],
+  "de": [
+    "Sieh dir PNI-Angebote direkt in der Liste an. Prüfe vor dem Bezahlen deine Einkaufsliste und bestätige die verfügbaren Posten.",
+    "Wechsle mit einem geeigneten Spielstand vom Einzelspieler- in den Mehrspielermodus. Die weltweite Spielerliste zeigt, wer online und wer offline ist.",
+    "Verhandle PNI-Konditionen mit anderen Spielern und prüfe ihre Gegenangebote, bevor du erneut anfragst.",
+    "Als Cloud-Anbieter kannst du CDN-Abrufe vom Ursprungsserver aktivieren. Jedes ausgewählte CDN erhält 2 % des dafür geeigneten ausgehenden Verkehrs. Das Gesamtvolumen bleibt gleich.",
+    "Speichere einen Cloud-Snapshot als neues Netz, ohne den ursprünglichen Spielstand zu überschreiben."
+  ],
+  "es": [
+    "Consulta las ofertas de PNI sin salir de la lista. Antes de pagar, revisa la lista de compras y confirma los artículos disponibles.",
+    "Puedes pasar al multijugador con una partida individual que cumpla los requisitos. La lista mundial muestra quién está conectado y quién no.",
+    "Negocia las condiciones de los PNI con otros jugadores y revisa sus contraofertas antes de volver a solicitarlos.",
+    "Como proveedor de nube, puedes activar las consultas al origen de las CDN que elijas. Cada una recibe el 2 % del tráfico de salida apto para distribuirse. El volumen total no cambia.",
+    "Guarda una instantánea de la nube como una red nueva sin sobrescribir la partida original."
+  ],
+  "fr": [
+    "Consultez les offres de PNI directement dans la liste. Avant de payer, vérifiez votre liste d’achats et confirmez les articles disponibles.",
+    "Passez en multijoueur avec une sauvegarde solo éligible. La liste mondiale indique les joueurs en ligne et hors ligne.",
+    "Négociez les conditions des PNI avec d’autres joueurs et examinez leurs contre-offres avant de refaire une demande.",
+    "Les fournisseurs cloud peuvent activer les requêtes à l’origine pour les CDN de leur choix. Chacun reçoit 2 % du trafic sortant admissible, sans modifier le volume total.",
+    "Enregistrez un instantané cloud sous forme de nouveau réseau sans écraser la sauvegarde d’origine."
+  ],
+  "it": [
+    "Consulta i preventivi PNI direttamente nell’elenco. Prima di pagare, controlla la lista degli acquisti e conferma le voci disponibili.",
+    "Puoi passare al multigiocatore con un salvataggio in solitaria che soddisfi i requisiti. L’elenco globale mostra chi è online e chi è offline.",
+    "Negozia le condizioni dei PNI con altri giocatori e valuta le loro controproposte prima di inviare una nuova richiesta.",
+    "Come fornitore cloud puoi attivare le richieste all’origine per le CDN che scegli. Ognuna riceve il 2% del traffico in uscita distribuibile. Il volume totale resta invariato.",
+    "Salva uno snapshot cloud come nuova rete senza sovrascrivere il salvataggio originale."
+  ],
+  "ja": [
+    "PNI の見積もりを一覧で確認できます。支払い前に購入リストを見直し、今回購入できる項目を確定できます。",
+    "条件を満たすシングルプレイのセーブデータでマルチプレイに参加できます。世界のプレイヤー一覧でオンライン・オフラインの状態がわかります。",
+    "ほかのプレイヤーと PNI の接続条件を交渉し、相手の対案を確認してから再申請できます。",
+    "クラウド事業者は CDN ごとにオリジン取得を有効にできます。対象の送信トラフィックを各 CDN に 2% ずつ割り当て、総量は変わりません。",
+    "元のセーブデータを上書きせずに、クラウドのスナップショットを新しいネットワークとして保存できます。"
+  ],
+  "ko": [
+    "목록에서 바로 PNI 견적을 확인할 수 있습니다. 결제 전에 구매 목록을 검토하고 지금 구매할 수 있는 항목을 확정하세요.",
+    "조건을 충족하는 싱글 플레이 저장 파일로 멀티플레이에 참여할 수 있습니다. 전 세계 플레이어 목록에서 온라인·오프라인 상태를 확인하세요.",
+    "다른 플레이어와 PNI 연결 조건을 협상하고 상대방의 수정 제안을 검토한 뒤 다시 신청할 수 있습니다.",
+    "클라우드 사업자는 CDN별로 원본 가져오기를 켤 수 있습니다. 선택한 CDN마다 분배 가능한 송신 트래픽의 2%가 할당되며 총량은 그대로입니다.",
+    "원래 저장 파일을 덮어쓰지 않고 클라우드 스냅샷을 새 네트워크로 저장할 수 있습니다."
+  ],
+  "pt": [
+    "Consulte as cotações de PNI na própria lista. Antes de pagar, revise a lista de compras e confirme os itens disponíveis.",
+    "Entre no multijogador com uma partida individual salva que atenda aos requisitos. A lista global mostra quem está online e quem está offline.",
+    "Negocie as condições de PNI com outros jogadores e avalie as contrapropostas antes de enviar uma nova solicitação.",
+    "Como provedor de nuvem, você pode ativar buscas na origem para as CDNs que escolher. Cada uma recebe 2% do tráfego de saída disponível para distribuição. O volume total não muda.",
+    "Salve um snapshot da nuvem como uma nova rede sem sobrescrever a partida original."
+  ]
+}

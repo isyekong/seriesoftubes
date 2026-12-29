@@ -229,6 +229,7 @@ function sanitize(s){
         p.bb.d=Math.max(Math.min(3,P),+(P*frac).toFixed(2));}
     }finally{S=prevS;}}
   if(s.career)careerSane(s);
+  if(s.proc)procSanitize(s);
   IXWS=IXSV=null;return s;}
 function migrate(s){sanitize(s);
   // Older saves have one contract per broker sale: fold a carrier's alien waves on one fiber into one contract.

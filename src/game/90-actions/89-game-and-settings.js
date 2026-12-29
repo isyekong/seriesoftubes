@@ -1,20 +1,32 @@
 Object.assign(ACT,{
  randomName:()=>{const input=$('nmIn');if(input)input.value=UI.nm=randomNetworkName(input.value);},
- start:()=>{if(UI.asnTxt&&!asnOk(+UI.asnTxt)){toast(tr('title.asn_not_usable'),'bad');if(!$('asnIn'))titleStep('co');const i=$('asnIn');if(i){i.classList.add('bad');i.focus();}return;}const nm=(($('nmIn')&&$('nmIn').value)||UI.nm||randomNetworkName()).slice(0,24),home=homeOk(UI.startCity)?UI.startCity:'fra';
-   if(UI.tstep==='server'&&!titleServerReady()){
+ start:({solo=false}={})=>{if(UI.asnTxt&&!asnOk(+UI.asnTxt)){toast(tr('title.asn_not_usable'),'bad');if(!$('asnIn'))titleStep('co');const i=$('asnIn');if(i){i.classList.add('bad');i.focus();}return;}const nm=(($('nmIn')&&$('nmIn').value)||UI.nm||randomNetworkName()).slice(0,24),home=homeOk(UI.startCity)?UI.startCity:'fra';
+   if(UI.tstep==='lvl'&&$('fsTog')?.getAttribute('aria-checked')==='true'&&fedIsSiteUrl(fsSel())){
+     UI.onlineSetup={fromLevel:true,prev:{tstep:'lvl'},game:S,slot:UI.slot};
+     return titleStep('server');
+   }
+   const setup=UI.onlineSetup,review=!!setup&&UI.tstep==='server';
+   if(setup&&(!review||setup.game!==S||setup.slot!==UI.slot))return;
+   if(review&&!solo&&titleRankBlocked())return titleServerAction();
+   if(review&&!solo&&!titleServerReady()){
      toast(fsOnline()?tr('title.pick_server_first'):tr('fedui.multiplayer_needs_a_connection'),'bad');return;
    }
-   if(UI.tstep==='server'&&titleServerLogin()){
+   if(review&&!solo&&titleServerLogin()){
      ACT.cloudOpen({afterAuth:{act:'titleServer',setup:UI.onlineSetup}});return;
    }
-   const fed=fsChoice();
-   if(UI.tstep==='server'&&!fed){toast(tr('title.pick_server_first'),'bad');return;}
-   UI.onlineSetup=null;
+   if(review&&!solo&&fedIsSiteUrl(fsSel())&&CLOUD.user){
+     if(!fuAccount(fsSel())){titleServerAction();return;}
+     if(fuSlotsFull(true,fsSel()))return ACT.fuOpen({v:'bindings',back:'setup',ranked:fedIsRankedUrl(fsSel())});
+   }
+   const fed=review&&solo?false:fsChoice();
+   if(review&&!solo&&!fed){toast(tr('title.pick_server_first'),'bad');return;}
+   const approval=review&&fed?cloudScope():null;
+   if(review){UI.fs=null;UI.fu=null;UI.onlineSetup=null;UI.tstep=null;}
    if(UI.mode==='sandbox'){beginGame(nm,home,{mode:'sandbox',rules:{chaos:own(CHAOS,UI.sbChaos)?UI.sbChaos:'none',mods:UI.mods.includes('compact')?['compact']:[]}});return;}
    // Picked on the title (UI.tco): the company is signed at start and the level stored. Without it, the classic start.
    const pr=NORMAL_PRESETS.includes(UI.preset)?UI.preset:'oncall',ch=own(CHARTERS,UI.tco)?UI.tco:undefined,mods=UI.mods.filter(m=>modOk(m,ch)),level=ch?diffOf(pr,mods,ch):undefined;
    if(ch)tMem({c:ch,l:level,h:home,p:pr,m:mods});
-   beginGame(nm,home,{mode:'normal',preset:pr,rules:{mods,level},charter:ch,fed});},
+   beginGame(nm,home,{mode:'normal',preset:pr,rules:{mods,level},charter:ch,fed,approval});},
  // The title's steps and their choices; choices toggle in place, so nothing typed or picked is lost.
  titleStep:({s})=>{if(['home','co','lvl','sb','server'].includes(s))titleStep(s);},
  titleCo:({k})=>{if(!own(CHARTERS,k))return;UI.tco=k;homeRefresh();document.querySelectorAll('.tco').forEach(b=>{const on=b.dataset.co===k;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});},

@@ -19,11 +19,11 @@ function conns(){const out=[],pn=(tier,n)=>(n||1)>1?`${n}×${PORT[tier].n} LAG`:
 // nx looks up the next size in that kind of port's own table: fabric ports (NNI) stop at 400G.
 function connUp(r){if(r.mine)return '';const nx=(t,T=PORT)=>T[t+1]&&portShown(t+1)?t+1:-1;let h='';
   if(r.k==='t'){const t=S.transit.find(x=>x.id===r.id);if(!t)return '';const n=t.n||1,i=nx(t.tier);
-    if(i>=0){const a={port:PORT[i].n,cost:fmt$(PORT[i].setup*n),mo:fmt$(PORT[i].tmo*n)};h+=btn(n>1?tr('common.upgrade_all_to_port_cost_mo',a):tr('common.upgrade_port_cost_mo_mo',a),'buyTransit',{city:t.city,net:t.net,tier:i},'sm',S.cash<PORT[i].setup*n||!portOk(t.city,i));}
-    if(n<LAG_MAX)h+=btn(tr('common.lag_member_cost_mo_mo',{cost:fmt$(PORT[t.tier].setup),mo:fmt$(PORT[t.tier].tmo)}),'lagT',{id:t.id,d:1},'sm',S.cash<PORT[t.tier].setup||!portOk(t.city,t.tier));}
+    if(i>=0){const a={port:PORT[i].n,cost:fmt$(PORT[i].setup*n),mo:fmt$(PORT[i].tmo*n*tmX(t))};h+=btn(n>1?tr('common.upgrade_all_to_port_cost_mo',a):tr('common.upgrade_port_cost_mo_mo',a),'buyTransit',{city:t.city,net:t.net,tier:i},'sm',S.cash<PORT[i].setup*n||!portOk(t.city,i));}
+    if(n<LAG_MAX)h+=btn(tr('common.lag_member_cost_mo_mo',{cost:fmt$(PORT[t.tier].setup),mo:fmt$(PORT[t.tier].tmo*tmX(t))}),'lagT',{id:t.id,d:1},'sm',S.cash<PORT[t.tier].setup||!portOk(t.city,t.tier));}
   else if(r.k==='p'){const p=S.pni.find(x=>x.id===r.id);if(!p)return '';if(!pniOn(p)||p.up||msfNope(p.net,p.city))return `<span class="meta">${!pniOn(p)||p.up?tr('common.on_order'):''}</span>`;const n=p.n||1,i=p.g1?0:nx(p.tier),c=i>=0?(1500+PORT[i].setup/2)*n:0;
-    if(i>=0){const a={port:PORT[i].n,cost:fmt$(c),mo:fmt$(PORT[i].pni*n)};h+=btn(n>1?tr('common.upgrade_all_to_port_cost_mo',a):tr('common.upgrade_port_cost_mo_mo',a),'pni',{city:p.city,net:p.net,tier:i},'sm',!portOk(p.city,i)||S.cash<c);}
-    if(n<pniLagMax(p.city))h+=btn(tr('common.lag_member_cost_mo_mo',{cost:fmt$(1500+PORT[p.tier].setup/2),mo:fmt$(PORT[p.tier].pni)}),'lagP',{id:p.id,d:1},'sm',S.cash<1500+PORT[p.tier].setup/2);}
+    if(i>=0){const a={port:PORT[i].n,cost:fmt$(c),mo:fmt$(pniPortUnitMo(i,p.city)*n)};h+=btn(n>1?tr('common.upgrade_all_to_port_cost_mo',a):tr('common.upgrade_port_cost_mo_mo',a),'pni',{city:p.city,net:p.net,tier:i},'sm',!portOk(p.city,i)||S.cash<c);}
+    if(n<pniLagMax(p.city))h+=btn(tr('common.lag_member_cost_mo_mo',{cost:fmt$(1500+PORT[p.tier].setup/2),mo:fmt$(pniPortUnitMo(p.tier,p.city,p.g1))}),'lagP',{id:p.id,d:1},'sm',S.cash<1500+PORT[p.tier].setup/2);}
   else if(r.k==='ix'){const c=r.id,city=ixCity(c),n=(S.ixn||{})[c]||1,i=nx(S.ixp[c]);
     if(!modeOn('outcast')&&i>=0)h+=btn(tr('common.upgrade_port_price',{port:PORT[i].n,price:portMo(ixPortMo(c,i)*n)}),'buyIx',{city:c,tier:i},'sm',(!!S.pops[city]&&!portOk(city,i))||(!S.pops[city]&&i>1));
     if(!modeOn('outcast')&&S.pops[city]&&!S.myIx[c]&&n<LAG_MAX)h+=btn(tr('common.lag_member_price',{price:portMo(ixPortMo(c,S.ixp[c]))}),'lagIx',{city:c,d:1},'sm',S.cash<ixPortMo(c,S.ixp[c]));}
@@ -38,7 +38,7 @@ function connDown(r){if(r.mine)return '';const dn=(port,price,act,args,fee)=>btn
     if(t.tier>0)h+=dn(PORT[t.tier-1].n,portMo(PORT[t.tier-1].tmo*n*tmX(t)),'downT',{id:t.id},etfTo(t,{tier:t.tier-1}));if(n>1)h+=less('lagT',{id:t.id},etfTo(t,{n:n-1}));}
   else if(r.k==='p'){const p=S.pni.find(x=>x.id===r.id);if(!p)return '';const n=p.n||1,chase=btn(tr('common.chase_it'),'pniChase',{id:p.id},'ghost sm');
     if(!pniOn(p))return chase;
-    if(p.up)h+=chase;else if(!p.g1&&p.tier>pniMin(p.net)&&!msfNope(p.net,p.city))h+=dn(PORT[p.tier-1].n,portMo(PORT[p.tier-1].pni*n),'downP',{id:p.id},etfDiff(etfP,p,{tier:p.tier-1}));
+    if(p.up)h+=chase;else if(!p.g1&&p.tier>pniMin(p.net)&&!msfNope(p.net,p.city))h+=dn(PORT[p.tier-1].n,portMo(pniPortUnitMo(p.tier-1,p.city)*n),'downP',{id:p.id},etfDiff(etfP,p,{tier:p.tier-1}));
     if(n>1)h+=less('lagP',{id:p.id},etfDiff(etfP,p,{n:n-1}));}
   else if(r.k==='ix'){const c=r.id,n=(S.ixn||{})[c]||1;
     if(n>1)h+=less('lagIx',{city:c});if(S.ixp[c]>0)h+=dn(PORT[S.ixp[c]-1].n,portMo(ixPortMo(c,S.ixp[c]-1)*n),'downIx',{city:c});}
@@ -49,10 +49,17 @@ function connEtf(r){if(r.k==='t')return etfT(S.transit.find(x=>x.id===r.id));if(
 function connX(r){if(r.mine)return '';const on=UI.confirm==='cc:'+r.k+':'+r.id;
   return btn(on?etfSure(connEtf(r),r.k==='ix'?tr('common.really_leave'):r.k==='t'?tr('common.really_cancel'):tr('common.really_remove')):r.k==='ix'?tr('common.leave_ix'):r.k==='t'?tr('common.cancel'):r.k==='c'&&r.n>1?tr('common.box_6ee3'):r.k==='nni'?tr('common.remove_port'):tr('common.remove'),'connCancel',{k:r.k,id:r.id},on?'red sm':'ghost sm');}
 function connMatch(r,F){return (!F.k||r.k===F.k)&&(!F.city||r.city===F.city)&&(!F.net||r.net===F.net||(r.nets&&r.nets.includes(F.net)))&&(!F.hot||(r.cap>0&&r.use/r.cap>=0.8));}
+// Keep the exact search and filters in the command, including clicks relayed from a second NOC window.
+function connHits(all,q){
+  return !q?all:all.filter(r=>deskMatch(q,r.id,deskCity(r.city),r.name,r.port,deskNet(r.net),r.k)||r.nets?.some(id=>deskMatch(q,deskNet(id))));
+}
+function connRows(filter={f:UI.cf,q:deskQuery('conn')}){
+  return connHits(conns(),filter.q).filter(r=>connMatch(r,filter.f||{}));
+}
 function connSection(){const all=conns(),F=UI.cf||{};
   let h=`<div class="panel2" id="connSec" style="margin-top:12px"><h3>${tr('common.connections')}</h3>${listIntro(all.length,tr('connections.every_port_that_connects_you_to'))}`;
   if(!all.length)return h+`<p class="empty">${tr('connections.no_connections_yet_buy_transit_or')}</p></div>`;
-  const q=deskQuery('conn'),hits=!q?all:all.filter(r=>deskMatch(q,r.id,deskCity(r.city),r.name,r.port,deskNet(r.net),r.k)||r.nets?.some(id=>deskMatch(q,deskNet(id))));
+  const q=deskQuery('conn'),hits=connHits(all,q),filter={q,f:F};
   h+=deskSearchBox('conn');
   const cnt=k=>hits.filter(r=>r.k===k&&connMatch(r,{...F,k:null})).length,hotAll=hits.filter(r=>connMatch(r,{...F,hot:true})).length;
   h+=`<div class="seg" style="margin-bottom:6px">${segB(tr('dashboard.all_n',{n:hits.filter(r=>connMatch(r,{...F,k:null})).length}),'connF',{f:'k',v:''},!F.k)}${CONN_ORD.filter(k=>all.some(r=>r.k===k)).map(k=>segB(`${tr(CONN_K[k])} (${cnt(k)})`,'connF',{f:'k',v:k},F.k===k)).join('')}</div>`;
@@ -65,9 +72,9 @@ function connSection(){const all=conns(),F=UI.cf||{};
   const cmp=connCmp(),rows=hits.filter(r=>connMatch(r,F)).map(r=>({r,v:val(r),o:CONN_ORD.indexOf(r.k),c:cityName(r.city)}))
     .sort((a,b)=>(a.v<b.v?-1:a.v>b.v?1:0)*dir||a.o-b.o||cmp(a.c,b.c)||cmp(a.r.name,b.r.name)).map(x=>x.r);
   const tc=rows.reduce((a,r)=>a+r.cap,0),tu=rows.reduce((a,r)=>a+r.use,0),tm=rows.reduce((a,r)=>a+r.mo,0);
-  const pRows=rows.filter(r=>r.k==='t'||r.k==='p'||r.k==='ix'),tRows=rows.filter(r=>r.k==='t'),hotGrow=pRows.filter(r=>!r.mine&&r.cap>0&&r.use/r.cap>=0.8);
+  const pRows=rows.filter(r=>r.k==='t'||r.k==='p'||r.k==='ix'),tRows=rows.filter(r=>r.k==='t'),hotGrow=pRows.filter(r=>!r.mine&&S.pops[r.city]&&r.cap>0&&r.use/r.cap>=0.8);
   const myIxN=Object.keys(S.myIx||{}).length;
-  if(pRows.length>1||hotGrow.length||myIxN)h+=`<div class="bbar">${myIxN?btn('🏛️ '+tr('myix.manage_n',{n:myIxN}),'myIxOpen',{},'sm'):''}${hotGrow.length?btn('⚡ '+tr('batch.grow_hot_n',{n:hotGrow.length}),'connBatchHot',{},'pink sm'):''}${pRows.length>1?`<span class="blab">${tr('batch.pref_label')}</span>${Object.keys(PREF).map(v=>btn(PREF[v],'connBatchPref',{v},'ghost sm')).join('')}`:''}${tRows.length>1&&Object.keys(S.pops).length>=2?btn(tr('batch.carry_all'),'connBatchCarry',{on:1},'ghost sm')+btn(tr('batch.nearest_all'),'connBatchCarry',{on:0},'ghost sm'):''}</div>`;
+  if(pRows.length>1||hotGrow.length||myIxN)h+=`<div class="bbar">${myIxN?btn('🏛️ '+tr('myix.manage_n',{n:myIxN}),'myIxOpen',{},'sm'):''}${hotGrow.length?btn('⚡ '+tr('batch.grow_hot_n',{n:hotGrow.length}),'connBatchHot',{review:1,filter},'pink sm'):''}${pRows.length>1?`<span class="blab">${tr('batch.pref_label')}</span>${Object.keys(PREF).map(v=>btn(PREF[v],'connBatchPref',{filter,v},'ghost sm')).join('')}`:''}${tRows.length>1&&Object.keys(S.pops).length>=2?btn(tr('batch.carry_all'),'connBatchCarry',{filter,on:1},'ghost sm')+btn(tr('batch.nearest_all'),'connBatchCarry',{filter,on:0},'ghost sm'):''}</div>`;
   // A row says what the port is and how full; its buttons (bigger, smaller, cancel) unfold under it, one row at a time:
   // on a phone as a card, on a wide screen as a table row one line high.
   const ck=r=>'c:'+r.k+':'+r.id;

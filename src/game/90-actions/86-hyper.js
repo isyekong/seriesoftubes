@@ -1,5 +1,14 @@
 /* ---------- The Hyperscaler's actions (37-hyper.js) ---------- */
+FREEZE_ACTS.push('hsOrigin');
 Object.assign(ACT,{
+ hsOrigin:({net,on})=>{
+   if(!hyper()||!S.hs||typeof on!=='boolean'||typeof net!=='string'||!hsOriginEligible(NET[net]))return;
+   const ids=hsOriginIds(S.hs.origins);
+   if(ids.includes(net)===on||on&&ids.length>=HS_ORIGIN_MAX)return;
+   const next=on?[...ids,net]:ids.filter(id=>id!==net);
+   if(next.length)S.hs.origins=next;else delete S.hs.origins;
+   sfx('click');after();
+ },
  // Launch in a country: a marketing push and a privacy policy nobody reads; the first users sign up at once.
  hsVidLaunch:()=>{if(!hyper()||!S.hs)return;const w=hsVidWhy();if(w){toast(w,'bad');sfx('err');return;}if(!spend(HS_VID.cost))return;
    S.hs.vid={since:S.day};toast(`📺 ${tr('hyper_video.launched',{days:HS_VID.ramp})}`,'goal');sfx('build');after();},

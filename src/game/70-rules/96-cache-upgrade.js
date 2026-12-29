@@ -7,7 +7,7 @@ const cacheUpMo=xs=>xs.reduce((a,x)=>a+cacheMo(cacheBox(x.city))-cacheMo(x),0);
 // Router ports the boxes xs (all at city c) would take on top of today's, once upgraded.
 function cacheUpPorts(c,xs){const up=new Set(xs),n={a:0,b:0,c:0,d:0},b=cacheBox(c);for(const x of cachesAt(c))n[x.site||'a']+=cacheG(up.has(x)?b:x);return cachePortsOf(c,n)-cachePorts(c);}
 // The undersized boxes at c that fit the free router ports, in their order: a city with too few ports gets what fits.
-function cacheUpFit(c,xs){const free=portsMax(c)-portsUsed(c)+1e-9;let k=xs.length;while(k>0&&cacheUpPorts(c,xs.slice(0,k))>free)k--;return xs.slice(0,k);}
+function cacheUpFit(c,xs){const free=portsMax(c)-portsUsed(c)-pniResv(c)+1e-9;let k=xs.length;while(k>0&&cacheUpPorts(c,xs.slice(0,k))>free)k--;return xs.slice(0,k);}
 const cacheUpSet=xs=>{for(const x of xs){const b=cacheBox(x.city);if(b.g)x.g=b.g;else delete x.g;}};
 /* Every undersized box on the network: [{city, ids, mo}] for what fits, cities where none fit (full), the boxes and
    the rent they add in all, and a key of the ids, so a confirmation upgrades exactly the list it showed. */

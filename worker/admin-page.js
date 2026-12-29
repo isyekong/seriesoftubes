@@ -114,6 +114,7 @@ function showToast(msg, kind = 'ok') {
 }
 
 async function api(path, opts = {}) {
+  if (path.startsWith('/api/admin/mp/') && STATE.ranked) path += '?ranked=1';
   const res = await fetch(path, { credentials: 'same-origin', ...opts });
   const ct = res.headers.get('content-type') || '';
   const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : {};
@@ -132,6 +133,7 @@ const STATE = {
   mp: null,
   mpQ: '',
   mpFilter: 'all',
+  ranked: false,
   loginErr: '',
 };
 const REASON_LBL = { cheating: '作弊', offensive_name: '违规名称', spam: '刷屏骚扰', abuse: '滥用攻击', legal: '合规下架' };
@@ -252,6 +254,7 @@ function renderMpSection() {
       '<div class="toolbar">' +
         '<h2 style="margin:0;font-size:16px">🌐 联机网络列表（' + list.length + ' / ' + Number(mp.totalNetworks || 0) + '）</h2>' +
         '<div class="acts">' +
+          '<select id="mpRealm" class="sm-sel" aria-label="服务器"><option value="main">休闲服</option><option value="ranked"' + (STATE.ranked?' selected':'') + '>竞技服</option></select>' +
           '<select id="mpFilterSel" class="sm-sel">' +
             '<option value="all"' + (STATE.mpFilter === 'all' ? ' selected' : '') + '>全部网络</option>' +
             '<option value="online"' + (STATE.mpFilter === 'online' ? ' selected' : '') + '>仅在线</option>' +
@@ -403,6 +406,12 @@ function renderDashboard() {
       b.addEventListener('click', () => handleOp(b.dataset.op, b.dataset.id));
     });
   } else if (STATE.mp && STATE.mp.configured) {
+    if ($('mpRealm')) $('mpRealm').addEventListener('change', async e => {
+      const ranked=e.target.value==='ranked';
+      const res=await fetch('/api/admin/mp/overview'+(ranked?'?ranked=1':''),{credentials:'same-origin'}).catch(()=>null);
+      if (!res?.ok) {showToast('服务器暂时无法访问','bad');renderDashboard();return;}
+      STATE.ranked=ranked;STATE.mp=await res.json();renderDashboard();
+    });
     if ($('mpFilterSel')) $('mpFilterSel').addEventListener('change', (e) => { STATE.mpFilter = e.target.value; renderDashboard(); });
     if ($('mpSearchForm')) $('mpSearchForm').addEventListener('submit', (e) => { e.preventDefault(); STATE.mpQ = $('mpQIn').value.trim(); renderDashboard(); });
     if ($('btnMpCleanup')) $('btnMpCleanup').addEventListener('click', async () => {

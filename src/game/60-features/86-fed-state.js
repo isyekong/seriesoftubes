@@ -28,10 +28,14 @@ function fedSanitize(s){const f=s.fed;if(!f||typeof f!=='object'||Array.isArray(
   o.share=f.share!==false;o.joined=int(f.joined,1e6);o.last=int(f.last,1e10);
   // Queued records are this network's own, signed: only kept with the key that signed them.
   if(o.key&&o.key.priv&&Array.isArray(f.out))o.out=fedOutClean(f.out,o.key.pub);
-  o.on=f.on===true&&!!(o.key&&o.key.priv)&&o.servers.length>0&&fedEligible(s);
+  // Never resume a mixed list of casual and ranked servers, including an older or imported save.
+  if(f.ranked===true)o.ranked=true;
+  o.servers=o.servers.filter(url=>fedIsRankedUrl(url)===!!o.ranked);
+  o.on=f.on===true&&!!(o.key&&o.key.priv)&&o.servers.length>0&&fedEligible(s)&&(!o.ranked||fedRankedCompany(s));
   if(!o.on){
     for(const d of o.deals)d.on=false;
     if(int(f.pausedAt,1e11))o.pausedAt=f.pausedAt;
+    if(o.pausedAt&&typeof f.pausedUrl==='string'&&!FdUrl(f.pausedUrl)&&fedIsRankedUrl(f.pausedUrl)===!!o.ranked)o.pausedUrl=f.pausedUrl;
   }
   s.fed=o;
   // A joined save starts its session once loaded; any other save loaded in this tab ends the one running.
@@ -69,7 +73,7 @@ function fedDealClean(d){if(!d||typeof d!=='object'||Array.isArray(d)||FdId(d.id
   return {id:d.id,deal:d.deal,key:d.key,name:typeof d.name==='string'&&!FdName(d.name.slice(0,40))?fedSafeName(d.name.slice(0,40)):'AS?',
     asn:Number.isSafeInteger(d.asn)&&d.asn>=0&&d.asn<=4294967295?d.asn:0,start,end,terms:JSON.parse(fedCanon(T)),role,st,
     on:d.on===true&&st==='run',...(st==='over'&&Number.isSafeInteger(d.closedAt)?{closedAt:d.closedAt}:{}),rep:Number.isSafeInteger(d.rep)&&d.rep>=0&&d.rep<=2e9?d.rep:0,why:typeof d.why==='string'?d.why.slice(0,16):'',ai:d.ai===true,renews:FdId(d.renews)?null:d.renews,
-    heard:t(d.heard)||0,box:FdBox(d.box)?null:d.box};}
+    ...fedCounterSaved(d),heard:t(d.heard)||0,box:FdBox(d.box)?null:d.box};}
 
 /* ---------- shared saves and bug reports never carry a way to act as the network ---------- */
 // The save with its private key, its queued records and any operator key taken out (a copy; s is untouched).
@@ -123,16 +127,49 @@ const fedOnLocal=(f=S&&S.fed)=>!!f&&Array.isArray(f.servers)&&f.servers.some(u=>
 const fedHeardOk=(u,local)=>!FdUrl(u)&&(fedPublicUrl(u)||!!local);
 // The node to join a catalog server at: the registry's first (public by construction), else the first one allowed.
 function fedJoinUrl(s){const L=(s&&Array.isArray(s.nodes)?s.nodes:[]).map(n=>n&&n.url);return s&&s.source==='registry'?L[0]:L.find(u=>fedHeardOk(u,fedOnLocal()));}
-// Why this save cannot join now, or null: 'mode' (not a normal game), 'crypto' (no WebCrypto Ed25519), 'url', 'full'.
+// A ranked identity stays in its own room after a pause or a move. Only a fresh standard network
+// may apply for a new identity. Never alter an existing company's rules to enter the league.
+function fedRankedCompany(s){
+  return fedEligible(s)&&s.charter==='global'&&s.chartSet&&s.rules?.preset==='oncall'&&
+    Object.keys(RULE_OK).every(k=>s.rules[k]===undefined||s.rules[k]===RULE_DEF[k]);
+}
+function fedRoomWhy(url,s=S){
+  const f=s?.fed;
+  if(!fedIsRankedUrl(url))return f?.ranked?'rank_exclusive':null;
+  if(!fedRankedCompany(s))return 'rank_blocked';
+  if(f?.ranked)return fedHasPriv(f)&&f.servers.every(fedIsRankedUrl)?null:'rank_blocked';
+  if(s.day!==0||Object.keys(s.pops).length!==1||f?.key||f?.ai||f?.servers?.length||f?.joined||f?.deals?.length||
+    s.fedp?.annAt||s.links.length||s.biz.length||s.transit.length)return 'rank_blocked';
+  return null;
+}
+// Why this save cannot join now, or null.
 async function fedJoinWhy(url){if(!fedEligible())return 'mode';if(FdUrl(url))return 'url';
+  const room=fedRoomWhy(url);if(room)return room;
   if(S.fed&&!S.fed.servers.includes(url)&&S.fed.servers.length>=FED_MAX_SERVERS)return 'full';
   return await fedCan()?null:'crypto';}
 /* Joins this save to a server (a node URL). The first join makes the key pair; a save without its private key (an
    imported one) gets a new identity. Gives null or why not (fedJoinWhy). */
-async function fedJoin(url){const s=S,why=await fedJoinWhy(url);if(why||s!==S)return why||'mode';
-  if(!s.fed)s.fed=fedNewState();const f=s.fed;
-  if(!fedHasPriv(f)){const k=await fedNewKey();if(S!==s)return 'mode';f.key=k;f.out=[];f.deals=[];f.joined=0;if(s.fedp)s.fedp.rq=[];}
-  if(!f.servers.includes(url))f.servers.push(url);f.on=true;delete f.pausedAt;
+async function fedJoin(url,valid){const s=S,why=await fedJoinWhy(url);if(why||s!==S||valid&&!valid())return why||'mode';
+  const prior=s.fed,f=prior||fedNewState();
+  const current=()=>S===s&&s.fed===prior&&(!valid||valid());
+  if(!fedHasPriv(f)){
+    const key=await fedNewKey();if(!current())return 'mode';
+    if(fedIsRankedUrl(url)){
+      // The identity is temporary until the server approves its first-day announcement.
+      const fresh={...fedNewState(),ranked:true,key,joined:fedDiv(fedNow(),FED_DAY)},ctx=cloudScope();
+      if(!CLOUD.user||fedRoomWhy(url,s))return 'rank_blocked';
+      const announce=await fedSignMine('announce',await fedAnnBody({...s,fed:fresh}),fresh);
+      if(!current()||!cloudCurrent(ctx))return 'mode';
+      const r=await cloudApi('/api/mp/ranked-start',{method:'POST',signal:ctx.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({announce})});
+      if(!current()||!cloudCurrent(ctx))return 'mode';
+      if(!r.ok||!r.data?.ok)return r.data?.error==='ranked_ineligible'?'rank_blocked':r.data?.error==='max_nets'?'max_nets':'rank_retry';
+      Object.assign(f,fresh);
+    }else{f.key=key;f.out=[];f.deals=[];f.joined=0;}
+    if(s.fedp)s.fedp.rq=[];
+  }
+  s.fed=f;
+  if(!f.servers.includes(url))f.servers.push(url);f.on=true;delete f.pausedAt;delete f.pausedUrl;
   // The day joined is the founded every announce says, and it never changes (§5.1): a save that announced without one keeps that.
   if(!f.joined&&!(s.fedp&&s.fedp.annAt))f.joined=fedDiv(fedNow(),FED_DAY);
   fedSaved();fedWake(url);return null;}
@@ -150,7 +187,7 @@ async function fedQuit(){const s=S,f=s?.fed;if(!fedHasPriv(f))return false;
   for(const u of f.servers)fedDel('kv',fedExclKey(u,me)).catch(()=>{});
   for(const d of f.deals)if(d.st!=='over'){d.st='over';d.why='mine';d.closedAt=r.t;}
   if(s.fedp)s.fedp.rq=[];
-  f.on=false;f.out=[];f.key=null;f.servers=[];fedOff();fedSaved();fedWake();return true;}
+  f.on=false;f.out=[];f.key=null;f.servers=[];delete f.pausedAt;delete f.pausedUrl;fedOff();fedSaved();fedWake();return true;}
 /* Off: the other players' networks go too. Kept, nothing would ever refresh or reach them, and customers would keep
    asking for traffic to them for good (#450). A rejoin rebuilds them from the server. */
 function fedOff(){

@@ -124,7 +124,7 @@ function fedCondMiss(cond,o){const m=[];if(!cond)return m;
   if(o.shared<cond.minShared)m.push({l:'shared',n:cond.minShared-o.shared});
   if(cond.rpki&&!o.rpki)m.push({l:'rpki'});if(cond.tier1&&!o.tier1)m.push({l:'tier1'});if(!cond.ai&&o.ai)m.push({l:'ai'});
   return m;}
-const FEDP_MISS={newcomer:N_('fedplay.miss_newcomer'),mbps:N_('fedplay.miss_mbps'),ratio:N_('fedplay.miss_ratio'),shared:N_('fedplay.miss_shared'),rpki:N_('fedplay.miss_rpki'),tier1:N_('fedplay.miss_tier1'),ai:N_('fedplay.miss_ai'),
+const FEDP_MISS={limit:N_('fedplay.miss_limit'),newcomer:N_('fedplay.miss_newcomer'),mbps:N_('fedplay.miss_mbps'),ratio:N_('fedplay.miss_ratio'),shared:N_('fedplay.miss_shared'),rpki:N_('fedplay.miss_rpki'),tier1:N_('fedplay.miss_tier1'),ai:N_('fedplay.miss_ai'),
   ix:N_('fedplay.miss_ix'),pop:N_('fedplay.miss_pop'),ends:N_('fedplay.miss_ends'),gear:N_('fedplay.miss_gear'),room:N_('fedplay.miss_room'),terms:N_('fedplay.miss_terms'),declines:N_('fedplay.miss_declines'),quiet:N_('fedplay.miss_quiet'),link:N_('fedplay.miss_link'),myix:N_('fedplay.miss_myix'),excluded:N_('fedplay.miss_excluded'),
   cfpop:N_('fedplay.miss_cfpop'),ix2:N_('fedplay.miss_ix2'),ixsell:N_('fedplay.miss_ixsell'),cofull:N_('fedplay.miss_cofull'),cash:N_('fedplay.miss_cash'),fair:N_('fedplay.miss_fair'),noix:N_('fedplay.miss_noix'),
   bb:N_('hyper_fed.miss_bb'),cap:N_('hyper_fed.miss_cap'),cloud:N_('hyper_fed.miss_cloud'),launch:N_('hyper_fed.miss_launch'),region:N_('hyper_fed.miss_region')};

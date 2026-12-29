@@ -49,7 +49,7 @@ function fedDuplicateRequest(f,key,deal,T){
     const sites=fedPeeringSites(key,T.via);
     return T.at.some(c=>sites.has(c));
   }
-  return f.deals.some(d=>d.key===key&&d.deal===deal&&d.st!=='over'&&JSON.stringify(d.terms)===JSON.stringify(T));
+  return f.deals.some(d=>d.key===key&&d.deal===deal&&d.st!=='over'&&fedCanon(d.terms)===fedCanon(T));
 }
 function fedReviewEstimate(n,deal){
   if(!n||!['peering','pni'].includes(deal))return '';

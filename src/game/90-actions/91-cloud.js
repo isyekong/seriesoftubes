@@ -1,4 +1,7 @@
 const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudPassToggle','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
+// Requests can outlast the account sheet. Keep their result without navigating
+// away from a map, lobby or different save the player opened in the meantime.
+const cloudViewing=view=>CLOUD.view===view&&!$('modal').hidden&&$('modal').classList.contains('cloud-dialog');
 Object.assign(ACT,{
  cloudCurrentOpen:()=>{
    const id=UI.slot;
@@ -10,7 +13,7 @@ Object.assign(ACT,{
  },
  cloudOpen:({afterAuth}={})=>{CLOUD.afterAuth=afterAuth||null;CLOUD.authTab='login';CLOUD.authErr='';CLOUD.lastErr='';cloudModal();if(!CLOUD.ready||CLOUD.offline)cloudBoot(true);else if(CLOUD.user)cloudFetchSlots();},
  cloudAdmin:()=>{if(CLOUD.user&&CLOUD.user.isAdmin)window.open('/admin','_blank','noopener');},
- cloudClose:()=>{const intent=CLOUD.afterAuth;CLOUD.afterAuth=null;CLOUD.view=null;CLOUD.authErr='';if(titleReturnToPicker(intent))return;if(S&&UI.started)closeModal();else{showTitle();$('cloudTitleBar')?.querySelector('button')?.focus({preventScroll:true});}},
+ cloudClose:()=>{const intent=CLOUD.afterAuth;CLOUD.afterAuth=null;CLOUD.view=null;CLOUD.authErr='';if(titleReturnToPicker(intent)||fuCancelLogin(intent)||fuCloudBack())return;if(S&&UI.started)closeModal();else{showTitle();$('cloudTitleBar')?.querySelector('button')?.focus({preventScroll:true});}},
  cloudPassToggle:({id})=>{
    if(!['clPass','clPass2','clCurPw','clNewPw','clNewPw2'].includes(id))return;
    const el=$(id),b=el?.closest('.entry-field')?.querySelector('button');if(!b)return;
@@ -79,8 +82,8 @@ Object.assign(ACT,{
    cloudSetUser(null);CLOUD.authErr='';CLOUD.afterAuth=null;
    if(typeof fedSiteDisconnect==='function')fedSiteDisconnect();
    toast(tr('cloud.logged_out'),'');sfx('click');
-   cloudRefreshUi();
-   if(!UI.started)showTitle();else cloudModal();
+   cloudRefreshUi(true);
+   if(cloudViewing('main')&&!UI.started)showTitle();
  },
  cloudProfileOpen:()=>cloudProfileModal(),
  cloudProfileSubmit:async()=>{
@@ -164,9 +167,9 @@ Object.assign(ACT,{
      if(UI.confirm!==key){cloudConfirm(key);return;}
    }
    UI.confirm=null;
-   if(choice==='local'){const r=await cloudUpload(c.slotId,{manual:true,expectedRev:c.cloud.rev});if(r.ok)cloudModal();}
-   else if(choice==='cloud'){const r=await cloudDownload(c.slotId,{openAfter:!UI.started,expectedRev:c.cloud.rev,backup:true});if(r.ok&&UI.started)closeModal();}
-   else if(choice==='both'){const r=await cloudCopyLocal(c.slotId,true);if(r.ok)cloudModal();}
+   if(choice==='local'){const r=await cloudUpload(c.slotId,{manual:true,expectedRev:c.cloud.rev});if(r.ok&&cloudViewing('conflict'))cloudModal();}
+   else if(choice==='cloud'){const r=await cloudDownload(c.slotId,{openAfter:!UI.started,expectedRev:c.cloud.rev,backup:true});if(r.ok&&UI.started&&cloudViewing('conflict'))closeModal();}
+   else if(choice==='both'){const r=await cloudCopyLocal(c.slotId,true);if(r.ok&&cloudViewing('conflict'))cloudModal();}
  },
  cloudSnaps:({id})=>{if(slotOkId(id))cloudLoadSnapshots(id);},
  cloudSnapRestore:({id,rev,asNew})=>{
@@ -175,7 +178,7 @@ Object.assign(ACT,{
    if(!asNew&&UI.confirm!==key){cloudConfirm(key);return;}
    UI.confirm=null;
    return cloudDownload(id,{rev:Number(rev),asNew:!!asNew,openAfter:!asNew&&!UI.started}).then(r=>{
-     if(!r.ok)return;
+     if(!r.ok||!cloudViewing('snaps')||CLOUD.snapsFor!==id)return;
      if(asNew)cloudModal();
      else if(UI.started&&id===UI.slot)closeModal();
      else if(UI.started)cloudModal();

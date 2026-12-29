@@ -13,7 +13,7 @@ function nocCongested(l){
   const cap=capOf(l);return cap>0&&load/cap>=0.85&&!cktFull(l,0.85);
 }
 function renderHUD(){
-  cloudRenderHud();lensBar();updateClockLabels();
+  cloudRenderHud();worldHud();lensBar();updateClockLabels();
   // No clock (puzzles): there is no time to speed up, so the speed buttons go.
   // A locked clock has no buttons: whoever locked it shows what it runs at (HOOKS.hud).
   {const ck=!S||rule('clock'),lk=UI.clockLocked;for(const v of [0,0.5,1,2,4,8]){const b=$('sp'+v);if(b){b.classList.toggle('on',!lk&&UI.speed===v);b.hidden=lk||!ck;}}HOOKS.hud?.();}

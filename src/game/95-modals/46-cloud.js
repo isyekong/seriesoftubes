@@ -49,6 +49,7 @@ function cloudRenderView(){
   $('modalCard').scrollTop=top;
 }
 function cloudDialog(view,title,body,eyebrow=tr('cloud.eyebrow')){
+  if(!$('modal').hidden&&$('lobbyNetworks'))CLOUD.entryBack={title:!UI.started,game:S,slot:UI.slot,top:$('modalCard').scrollTop};
   CLOUD.view=view;
   openModal(`<div class="cl-head"><div class="grow"><div class="cl-kicker">${eyebrow}</div><h2>${title}</h2></div>
     <button class="x" data-act="cloudClose" aria-label="${tr('common.close')}">×</button></div>
@@ -116,8 +117,10 @@ function cloudAuthModal(refresh){
   const register=CLOUD.authTab==='register',joining=['fuJoin','titleServer'].includes(CLOUD.afterAuth?.act);
   const title=register?tr('cloud.signup_title'):CLOUD.afterAuth?tr('fedui.site_login_and_join'):tr('cloud.auth_title');
   const desc=joining?tr('cloud.join_prompt'):register?'':tr('cloud.auth_desc');
+  const url=CLOUD.afterAuth?.url||fsSel();
   const prev=$('clUser')?.value||'';
   cloudDialog('main',title,`
+    ${joining?`<p class="entry-ticket">${esc(CLOUD.afterAuth.act==='titleServer'?UI.nm:S?.name||'')} · ${esc(fedSiteInfoFor(url)?.name||fuSrvOf(url)?.name||url||'')}</p>`:''}
     ${desc?`<p class="note">${desc}</p>`:''}
     <div id="clStatus"${CLOUD.lastErr?'':' hidden'}>${cloudNotice()}</div>
     <div class="cl-tabs">${btn(register?tr('cloud.tab_login'):tr('cloud.tab_register'),'cloudAuthTab',{t:register?'login':'register'},'ghost sm')}</div>

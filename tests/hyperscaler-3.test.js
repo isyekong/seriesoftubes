@@ -671,7 +671,7 @@ test('the NOC dashboard has a Cloud tab in this charter only', (t) => {
     assert.equal(tabs[1], 'cloud', `right after the overview (${name})`);
     ev("ACT.dashTab({k:'cloud'})");
     const card = doc.getElementById('dashCard'), txt = card.textContent;
-    assert.match(txt, /Countries[\s\S]*Regions[\s\S]*Region pairs[\s\S]*Hauls to front doors/);
+    assert.match(txt, /Markets[\s\S]*Regions[\s\S]*Region pairs[\s\S]*Hauls to front doors/);
     // Countries worst first.
     const qs = [...card.querySelectorAll('#hnocCc .lpct')].map((b) => parseInt(b.textContent, 10));
     assert.equal(qs.length, 3);

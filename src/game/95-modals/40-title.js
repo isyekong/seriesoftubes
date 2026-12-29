@@ -4,7 +4,7 @@ const homeOk=c=>own(CITY,c)&&!CITY[c].off&&(!UI.mods.includes('compact')||cityMa
 const homeIsle=c=>UI.mode!=='sandbox'&&UI.mods.includes('lifeline')&&!!isleOf(c,UI.mods);
 // The drawer follows the challenges: a home they rule out goes back to Frankfurt, and the line under the drawer says why.
 function homeRefresh(){const c=UI.startCity,moved=own(CITY,c)&&!homeOk(c);if(moved)UI.startCity='fra';const s=$('homeSel');if(s)s.outerHTML=homePick();
-  const mode=$('entryMode');if(mode)mode.textContent=entryModeLabel();
+  const mode=$('entryMode');if(mode)mode.textContent=UI.onlineSetup?tr('title.no_challenges'):entryModeLabel();
   const why=moved&&homeIsle(c)?`<b>${esc(tr('title.home_isle',{city:cityName(c)}))}</b> `:'',w=$('homeWhat'),t=$('tSum');if(w)w.innerHTML=why+homeWhat();if(t&&moved)t.innerHTML=why+tSum();}
 const START5=['fra','nyc','sin','sao','syd'];
 // One drawer for the home city: the five suggested homes first, then every city with transit by continent.
@@ -58,10 +58,10 @@ function titleResumeHtml(){
   </div>`;
 }
 function titlePrepare(){
-  slotIdx(true);
+  CLOUD.entryBack=null;slotIdx(true);
   if(UI.nm==null)UI.nm=randomNetworkName();
   if(UI.asnSug==null)UI.asnSug=asnSuggest();
-  if(UI.onlineSetup)Object.assign(UI,UI.onlineSetup);
+  titleSetupRestore();
   UI.tstep='home';UI.onlineSetup=null;
 }
 function showTitle(){
@@ -72,10 +72,11 @@ function showTitle(){
     <div id="cloudTitleBar">${cloudTitleBarInner()}</div>
   </div>${fuInviteNote()}
   <div id="titleResume" aria-live="polite">${SLOT.recent}</div>
-  <div class="title-start">
-    <button class="door tbuild" data-door="normal" data-act="titleStep" data-args='{"s":"co"}'><i aria-hidden="true">＋</i><b>${tr('title.build_a_network')}</b></button>
-    <button class="door" id="titlePlay" data-act="titleLobby"${fsCan()?'':' hidden'}>${fuIcon()}<b>${tr('title.online_door')}</b></button>
+  <div class="title-start entry-start">
+    <button class="door tbuild" data-door="normal" data-act="titleStep" data-args='{"s":"co"}'><i aria-hidden="true">＋</i><b>${tr('title.build_a_network')}</b><small>${tr('mpentry.solo_first')}</small></button>
+    <button class="door" id="titlePlay" data-act="titleLobby"${fsCan()?'':' hidden'}>${fuIcon()}<b>${tr('title.online_door')}</b><small>${tr('mpentry.connect')}</small></button>
   </div>
+  <div class="title-roster">${worldRosterButton()}</div>
   ${slotsHtml()}
   <details class="title-extras entry-doors"><summary>${tr('title.puzzles')} · ${tr('common.scenarios')} · ${tr('common.sandbox')}</summary>
   <div class="doors">${DOORS.map(([k,i,n,d])=>`<button class="door" data-door="${k}" data-act="${k==='puzzle'?'puzzleDoor':'scenarios'}" data-args='{}'><i aria-hidden="true">${i}</i><b>${n}</b><span>${d}</span>${k==='puzzle'&&pzWkNew()||k==='scn'&&wsNew()?`<em class="pznew">${tr('puzzles.new_this_sunday')}</em>`:''}</button>`).join('')}</div>
@@ -136,10 +137,11 @@ function entryModeLabel(level=UI.tlv){
   const mods=own(DIFF,level)?diffMods(level,UI.tco):UI.mods;
   return mods.some(m=>GAME_MODS.includes(m))?tr('entry.solo'):tr('entry.multi');
 }
-function tCoHtml(savedName){return `<div class="tstep">${tBack('home')}<h2>${tr('specialist.what_are_you_building')}</h2>
+function tCoHtml(savedName){return `<div class="tstep">${tBack('home')}<h2>${UI.onlineSetup?.ranked?tr('mpentry.rank_start'):UI.onlineSetup?tr('title.online_new'):tr('specialist.what_are_you_building')}</h2>
   ${savedName?`<p class="note" role="status">${tr('slots.saved_on_exit',{name:esc(savedName)})}</p>`:''}
-  <p id="entryMode" class="entry-mode">${entryModeLabel()}</p>
-  ${titleNameHtml()}<div class="tcos" role="radiogroup">${CO_ORDER.map(k=>{const C=CHARTERS[k],on=k===UI.tco;
+  <p id="entryMode" class="entry-mode">${UI.onlineSetup?tr('title.no_challenges'):entryModeLabel()}</p>
+  ${UI.onlineSetup?.copy?`<p class="entry-hint">${UI.onlineSetup.ranked?tr('mpentry.rank_copy'):tr('mpentry.copy_hint')}</p>`:''}
+  ${titleNameHtml()}<div class="tcos" role="radiogroup">${(UI.onlineSetup?.ranked?['global']:CO_ORDER).map(k=>{const C=CHARTERS[k],on=k===UI.tco;
   return `<button class="chopt tco${on?' on':''}" role="radio" aria-checked="${on}" data-co="${k}" data-act="titleCo" data-args='{"k":"${k}"}'><span class="chi" aria-hidden="true">${C.i}</span><span class="cht"><b>${tr(C.n)}</b><span>${tr(CO_D[k])}</span>${k==='global'?`<span class="entry-first">${tr('entry.first')}</span>`:''}</span></button>`;}).join('')}</div>
   <label class="f" id="homeLbl" for="homeSel">${tr('title.pick_your_home_city')}</label>${homePick()}<p class="note" id="homeWhat">${homeWhat()}</p>
   <div class="btns cta tgo">${btn(UI.onlineSetup?tr('title.server_next'):tr('title.next_how_real'),'titleStep',{s:UI.onlineSetup?'server':'lvl'},'pink big')}</div></div>`;}
@@ -164,9 +166,11 @@ function tSbHtml(){const ch=own(CHAOS,UI.sbChaos)?UI.sbChaos:'none';
   <div style="margin-top:10px">${modeSwitchHtml('compact')}</div>
   <label class="f" id="homeLbl" for="homeSel">${tr('title.pick_your_home_city')}</label>${homePick()}<p class="note" id="homeWhat">${homeWhat()}</p>
   <div class="btns cta tgo">${btn(tr('common.start_building'),'start',{},'pink big')}</div></div>`;}
-function titleStep(s,savedName){if(s==='home'){
+function titleStep(s,savedName){
+  if(UI.onlineSetup?.fromLevel&&s==='lvl')UI.onlineSetup=null;
+  if(s==='home'){
     if(UI.onlineSetup&&UI.tstep==='co'){
-      Object.assign(UI,UI.onlineSetup);UI.onlineSetup=null;titleLobby();
+      titleJoinBack();
     }else showTitle();
     return;
   }if(s!=='sb')tDefaults();else UI.mode='sandbox';

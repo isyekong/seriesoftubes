@@ -26,7 +26,7 @@ function fedDealState(d){const now=fedNow();
   return d.end===null?tr('fedplay.s_open'):trn('fedplay.s_left',Math.max(0,Math.ceil((d.end-now)/FED_DAY)));}
 function fedDealRow(d){const now=fedNow(),soon=d.st==='run'&&d.end!==null&&d.end-now<7*FED_DAY,renew=d.role!=='sell'&&d.deal!=='cofound'&&!fedRenewal(S.fed,d.id,d.key)&&(soon||d.st==='over'&&d.why!=='excluded'&&d.why!=='muted');
   return `<div class="row"><div class="grow"><div class="nm">${fedDealName(d.deal)}${d.role==='sell'?` <span class="meta">${tr('fedplay.you_sell')}</span>`:''}${d.terms&&fedOwn(d.terms,'founded')?` <span class="tag fp-new">${tr('fedplay.newcomer_price')}</span>`:''}</div><div class="meta">${esc(fedTermsText(d.deal,d.terms))}</div><div class="meta">${esc(fedDealState(d))}</div>${fpContractTime(d)}${hsfRepLine(d)}</div>
-    ${renew?btn(tr('fedplay.renew'),'fpRenew',{id:d.id},'sm'):''}${d.st!=='over'?btn(d.deal==='peering'?tr('fedplay.depeer'):tr('fedplay.end'),'fpEnd',{id:d.id},'ghost sm'):''}</div>`;}
+    ${renew?btn(tr('fedplay.renew'),'fpRenew',{id:d.id,review:true},'sm'):''}${d.st!=='over'?btn(d.deal==='peering'?tr('fedplay.depeer'):tr('fedplay.end'),'fpEndReview',{id:d.id},'ghost sm'):''}</div>`;}
 
 /* ---------- the players card, at the top of the networks tab ---------- */
 function fedPlayCard(){const f=S.fed,P=S.fedp,nets=S.fedn?S.fedn.nets:[];
@@ -69,6 +69,7 @@ function fedNetModal(key){const n=fedNetOf(key);if(!n){closeModal();return;}UI.f
   if(xs)h+=`<p class="note">${tr(S.fed.deals.some(d=>d.key===key&&d.st==='run')?N_('fedplay.excluded_running'):N_('fedplay.excluded_new'),{servers:xs})}</p>`;
   else if(n.fst==='fading')h+=`<p class="note">${tr('fedplay.fading_note')}</p>`;else if(n.fst==='dark')h+=`<p class="note">${tr('fedplay.dark_note')}</p>`;
   h+=fpNetWaiting(key,bk);
+  if(!bk?.rv)h+=fpPniPicker(n,p,B);
   h+=`<p class="meta">${tr('fedplay.you_and_them',{in:fmtG(p.in/1000),out:fmtG(p.out/1000),ix:trn('fedplay.n_shared_ix',p.ix.length),pops:trn('fedplay.n_shared_pop_cities',p.pops.length)})}</p>`;
   // On-net growth: how far it has come with a direct deal, or what one would bring.
   {const od=fedOnNetDays(S,key,fedNow());if(od>=0)h+=`<p class="meta fp-onnet">📈 ${trn('fedplay.onnet_line',od,{pct:'+'+Math.round((n.fb||0)/10)+'%'})}</p>`;
@@ -91,9 +92,9 @@ function fedNetModal(key){const n=fedNetOf(key);if(!n){closeModal();return;}UI.f
   h+=`<h3 class="fp-sub">${tr('fedplay.ask_for')}</h3>`;
   // Each kind of request as a block; the one a button opened this sheet for (UI.fpFocus) comes first, so it is in view on a phone.
   const asks=[],ask=(deal,o,fields,extra='',label=tr('common.request'))=>{const x=fedOffer(key,deal,o),mode=B.auto[deal],covered=fedReviewMatch(key,deal,x.terms);
-    const existing=deal==='peering'&&x.terms&&x.terms.at.some(c=>fedPeeringSites(key,x.terms.via).has(c));
+    const existing=!x.miss.length&&x.terms&&fedDuplicateRequest(S.fed,key,deal,x.terms);
     asks.push({deal,h:`<div class="fp-ask${UI.fpFocus===deal?' fp-focus':''}" data-deal="${deal}"><div class="nm">${fedDealName(deal)} <span class="meta">${tr(fedOwn(FEDP_AUTO,mode)?FEDP_AUTO[mode]:mode===undefined&&deal==='cofound'?FEDP_AUTO.decline:FEDP_AUTO.review)}</span></div>${fields?`<div class="trsel">${fields}</div>`:''}${x.terms&&!x.miss.length?`<p class="meta">${esc(fedTermsText(deal,x.terms))}</p>`:''}${extra}
-      ${x.miss.length?`<p class="why">${esc(fedMissText(x.miss))}</p>`:''}<div class="btns">${covered?btn(tr('fedplay.review'),'fpQueue',{id:covered.id},'ghost sm'):existing?`<span class="meta">${tr('fedplay.err_dup')}</span>`:btn(label,'fpReq',{key,deal,...o},'sm',!!x.miss.length||!S.fed.on)}</div></div>`});return '';};
+      ${x.miss.length?`<p class="why">${esc(fedMissText(x.miss))}</p>`:''}<div class="btns">${covered?btn(tr('fedplay.review'),'fpQueue',{id:covered.id},'ghost sm'):existing?`<span class="meta">${tr('fedplay.err_dup')}</span>`:btn(label,'fpReq',{key,deal,...o,review:true},'sm',!!x.miss.length||!S.fed.on)}</div></div>`});return '';};
   {const o=sel['peering.via']==='pni'?{via:'pni',at:sel['peering.at']}:{via:'ix',at:sel['peering.at']},wait=fedReviewAt(key,'peering',o.via);
     for(const c of fedPeeringSites(key,o.via))wait.add(c);
     const cs=(o.via==='pni'?p.pops:p.ix).filter(c=>!wait.has(c));
@@ -103,8 +104,7 @@ function fedNetModal(key){const n=fedNetOf(key);if(!n){closeModal();return;}UI.f
     const tiers=[...new Set([1000,...R0.transit.commit.map(c=>c.mbps)])].sort((a,b)=>a-b);
     h+=ask('transit',o,(p.pops.length?fpSel(tr('fedplay.where'),'transit.at',p.pops.map(c=>[c,fpCity(c)]),o.at):'')+fpSel(tr('fedplay.commit'),'transit.mbps',tiers.map(m=>[m,fpSpeed(m)]),o.mbps)+fpSel(tr('fedplay.term'),'transit.term',FEDP_TERMS.filter(t=>t>=R0.transit.term).concat(R0.transit.term).filter((t,i,l)=>l.indexOf(t)===i).sort((a,b)=>a-b).map(t=>[t,trn('fedplay.n_days',t)]),o.term),
       x.terms&&ce<Infinity?`<p class="meta">${x.terms.perGbps>ce?tr('fedplay.dearer_than_computer',{price:fmt$(ce)}):tr('fedplay.cheaper_than_computer',{price:fmt$(ce)})}</p>`:'');}
-  if(R0.pni){const o={at:sel['pni.at']||p.pops[0],mbps:+sel['pni.mbps']||R0.pni.ports[0].mbps};
-    h+=ask('pni',o,(p.pops.length?fpSel(tr('fedplay.where'),'pni.at',p.pops.map(c=>[c,fpCity(c)]),o.at):'')+fpSel(tr('fedplay.port'),'pni.mbps',R0.pni.ports.map(x=>[x.mbps,fpSpeed(x.mbps)]),o.mbps));}
+  if(R0.pni)h+=fpPniFields(key,p,R0.pni,sel,ask);
   if(R0.ix){const cs=R0.ix.at.filter(c=>S.pops[c]),o={at:sel['port.at']||cs[0],mbps:+sel['port.mbps']||R0.ix.ports[0].mbps};
     h+=ask('port',o,(cs.length?fpSel(tr('fedplay.where'),'port.at',cs.map(c=>[c,fpCity(c)]),o.at):'')+fpSel(tr('fedplay.port'),'port.mbps',R0.ix.ports.map(x=>[x.mbps,fpSpeed(x.mbps)]),o.mbps));}
   if(R0.wave){const W=R0.wave,rk=x=>x.a+'|'+x.b,o={at:sel['wave.at']||rk(W.routes.find(x=>S.pops[x.a]&&S.pops[x.b])||W.routes[0]),mbps:+sel['wave.mbps']||W.sizes[0].gbps*1000},x=fedOffer(key,'wave',o);
@@ -225,6 +225,7 @@ const FP_FIRST=5,fpOpenK=k=>!!(UI.fpo&&UI.fpo[k]);
 function fpRqRow(q,mine){const n=fedNetOf(q.rec.key),b=q.rec.body,k='t:'+q.id,o=fpOpenK(k),t=fedTermsText(b.deal,b.terms);
   const who=mine?fedDealName(b.deal):n?`<button class="fp-who" data-act="fpNet" data-args="${esc(JSON.stringify({key:q.rec.key,rv:true}))}">${fedBot(n)}${esc(n.name)}</button> <span class="meta">AS${n.asn} ${fuFp(q.rec.key)} · ${fedDealName(b.deal)}</span>`:`AS? <span class="meta">· ${fedDealName(b.deal)}</span>`;
   return `<div class="fp-rq" data-review="${esc(q.id)}"><div class="fp-rqh"><div class="grow nm">${who}</div>${btn(tr('common.accept'),'fpAccept',{id:q.id},'sm')}${btn(tr('common.decline'),'fpDecline',{id:q.id},'ghost sm')}</div>`+
+    (b.deal==='pni'&&!b.renews&&S.fedp?.rates?.pni?btn(tr('partners.counter'),'fpCounter',{id:q.id},'ghost sm'):'')+
     fedReviewEstimate(n,b.deal)+(!t?'':mine?`<p class="meta fp-t">${esc(t)}</p>`:`<button class="fu-note fp-terms${o?' open':''}" data-act="fpFold" data-args="${esc(JSON.stringify({k}))}" aria-expanded="${o}"><span class="fu-i" aria-hidden="true">ⓘ</span><span class="fu-nt">${esc(t)}</span></button>`)+'</div>';}
 /* A player's sheet: what it asks that waits for your answer. On the way through the requests (bk.rv), then the next
    network that waits: after this one in the list as it was tapped (bk.order), then round to any skipped, then any new

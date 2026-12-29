@@ -1,0 +1,36 @@
+/* Player-to-player handoffs, including the compact panel in a city's Peering tab. */
+.partner-hub,.partner-code,.partner-next,.partner-cities,.partner-quote{min-width:0;margin:12px 0;overflow-wrap:anywhere}
+.partner-grid,.partner-code>div,.partner-tabs,.partner-offers{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.partner-grid>*,.partner-tabs>*,.partner-code input,.partner-next select,.partner-offers>*{min-width:0;max-width:100%}
+.partner-grid button,.partner-tabs button,.partner-code button,.partner-offers button{margin:0;white-space:normal;min-height:40px;overflow-wrap:anywhere}
+.partner-code>div{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:5px 0}
+.partner-code input{font:600 14px/1.4 monospace;padding:8px;width:100%;box-sizing:border-box}
+.partner-code label{font-weight:800;font-size:14px}
+.partner-next,.partner-quote{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 26%,transparent);background:color-mix(in srgb,#40b8bf 10%,transparent);border-radius:14px;padding:12px}
+.partner-next p,.partner-quote p{margin:4px 0 8px;line-height:1.4}
+.partner-next p:last-child,.partner-quote p:last-child{margin-bottom:0}
+.partner-next .trsel{display:flex;gap:10px;flex-wrap:wrap}
+.partner-next .trsel label{min-width:0}
+.partner-next .trsel select{display:block}
+.partner-hub .btns,.partner-next .btns{gap:8px}
+.partner-hub .fu-lb{margin:0}
+@media (max-width:640px){
+  .partner-grid button,.partner-code button,.partner-next button,.partner-tabs button,.partner-offers button{min-height:44px}
+  .partner-code input{font-size:16px}
+}
+.partner-cities{border:1px solid #15978288;border-radius:15px;padding:10px}
+.partner-cities .partner-site{padding:8px 0;border-top:1px solid #8994ac55}
+.partner-cities .btns{display:flex;flex-wrap:wrap;gap:6px}
+.partner-cities .btns button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:36px}
+@media(pointer:coarse){.partner-cities .btns button{min-height:44px}}
+.partner-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}
+.partner-contract{margin:8px 0;padding:12px;border-radius:12px;border:1px solid #8994ac55}
+.partner-contract .row,.partner-compare .row{display:flex;align-items:center;flex-wrap:wrap}
+.partner-contract .grow,.partner-compare .grow{flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
+.partner-quote select{display:block;width:100%;margin:8px 0;max-width:100%;min-height:44px}
+.partner-offers{margin:8px 0 0}
+.partner-offers>div{display:flex;flex-direction:column;justify-content:space-between;background-color:color-mix(in srgb,currentColor 5%,transparent);padding:10px;border-radius:12px}
+.partner-offers>div p{flex:1}
+.partner-compare{padding:6px 0}
+.partner-compare summary{cursor:pointer;font-size:14px;font-weight:800;padding:8px 0}
+@media(max-width:420px){.partner-offers{grid-template-columns:1fr}}

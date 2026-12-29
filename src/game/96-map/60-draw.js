@@ -162,6 +162,7 @@ function drawFrame(now){
   if(S.hs)hsMapRings(ks,now);
   // Scrub Shift: the POPs a flood enters at pulse under their cities (86-war-room-glow.js)
   if(S.wr)wrMapGlow(ks,now);
+  if(lens?.mode==='players')fpMapSites(vis,farL,csc,rects,dots,plan.labels);
   if(pzOn()){for(let i=vis.length-1;i>=0;i--)pzDrawCity(vis[i],csc,now);pzDrawMarks(ks,now);}else for(let i=vis.length-1;i>=0;i--){const v=vis[i];drawCity(v.C,v.sx,v.sy,csc,now,v.ly,v.dem);}
   if(selPills.length){ctx.font='800 11px "Baloo 2", sans-serif';for(const [t,x,y] of selPills){let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);pill(t,ctx.font,tw,17,8,'#fff','#1E2640','#FF4F9A',2,x,y,1.5);}}
   for(const [x,y] of flags)stamp('cut-alert',20,20,10,10,1,x,y,g=>{

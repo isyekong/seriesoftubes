@@ -33,7 +33,7 @@ function clearNavigation(){
 function navigationClick(b){
   const k=b.dataset.act,modal=$('modal');
   if(!S||!UI.started)return;
-  if(b.closest('#modal.game-menu')&&['settings','help','cloudCurrentOpen','cloudOpen','whatsNewShow','share','rename','fuOpen','utilities'].includes(k)){
+  if(b.closest('#modal.game-menu')&&['settings','help','cloudCurrentOpen','cloudOpen','whatsNewShow','share','rename','fuOpen','utilities','procOpen'].includes(k)){
     menuTrail={game:S,k,scroll:$('modalCard').scrollTop};
   }
   if(modal.hidden||k==='menu'){menuTrail=null;cloudTrail=[];}
@@ -58,12 +58,20 @@ function returnMap(){
   if(o&&o.game===S){cam.x=o.x;cam.y=o.y;cam.z=o.z;}
 }
 function viewBack(){
+  if(worldVisible()){if(WORLD.view?.ask)ACT.worldCancel();else worldBack();return true;}
   if(!$('modal').hidden){
     if($('modal').classList.contains('cloud-dialog')){
       const prev=cloudTrail.pop();
       if(prev&&prev.user===CLOUD.user?.id){
         CLOUD.detailId=prev.id;CLOUD.view=prev.view;cloudRenderView();$('modalCard').scrollTop=prev.top;return true;
       }
+      if(CLOUD.afterAuth||CLOUD.entryBack){ACT.cloudClose();return true;}
+    }
+    if(UI.onlineSetup){
+      if(UI.fu?.v==='bindings'&&fuShown())ACT.fuClose();
+      else if(UI.tstep==='server')titleStep(UI.onlineSetup.fromLevel?'lvl':'co');
+      else titleJoinBack();
+      return true;
     }
     const a=menuTrail;
     if(a?.game===S&&UI.started&&!S.lost&&!$('modal').classList.contains('game-menu')){

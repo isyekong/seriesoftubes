@@ -63,19 +63,21 @@ async function fedPutMany(store,kv){const r=await fedReq(store,'readwrite',o=>{f
 /* Keeps an announce ({rec, id}, checked) if it is the newest of its key; heard: its board slot (or when we got it). Each
    key also keeps when this browser first heard it (fs) and the founded day it first said (fd): a network's founded never
    changes (§5.1), so an announce saying another one is not kept (it would fake the newcomer price or an old network). */
-async function fedAnnPut(c,heard,srv){const k=c.rec.key,o=await fedGet('ann',k),b=c.rec.body;
+// A ranked identity cannot join any other room. Remember its origin with the announcement:
+// a later save can be opened offline, before either server has answered the catalog request.
+async function fedAnnPut(c,heard,srv,ranked){const k=c.rec.key,o=await fedGet('ann',k),b=c.rec.body;
   if(o&&o.left&&c.rec.t<=o.left)return false;
   const fd=o&&Number.isSafeInteger(o.fd)?o.fd:o&&o.rec?o.rec.body.founded:b.founded;if(b.founded!==fd)return false;
-  const n={rec:c.rec,id:c.id,heard:Math.max(heard,o?o.heard:0),srv:[...new Set([...(o&&o.srv||[]),srv].filter(Boolean))].slice(0,16),fs:o?fedAnnFs(o):heard,fd};
-  if(o&&o.rec&&!fedNewer({rec:c.rec,id:c.id},{rec:o.rec,id:o.id})){if(n.heard===o.heard&&n.srv.length===o.srv.length&&o.fd===fd)return false;n.rec=o.rec;n.id=o.id;}
+  const n={rec:c.rec,id:c.id,ranked:ranked??o?.ranked,heard:Math.max(heard,o?o.heard:0),srv:[...new Set([...(o&&o.srv||[]),srv].filter(Boolean))].slice(0,16),fs:o?fedAnnFs(o):heard,fd};
+  if(o&&o.rec&&!fedNewer({rec:c.rec,id:c.id},{rec:o.rec,id:o.id})){if(n.heard===o.heard&&n.srv.length===o.srv.length&&o.fd===fd&&o.ranked===n.ranked)return false;n.rec=o.rec;n.id=o.id;}
   await fedPut('ann',k,n);if(!o)await fedAnnGrew();return true;}
 // When a key was first heard here; entries from before fs was kept count as heard long ago.
 const fedAnnFs=o=>Number.isSafeInteger(o.fs)?o.fs:0;
 // Any record of a key heard: its network is not quiet.
 async function fedHeard(key,heard){const o=await fedGet('ann',key);if(o&&heard>o.heard){o.heard=heard;await fedPut('ann',key,o);}}
 // A leave (§5.9): every record of that key at or before it is dropped, and it leaves the maps at once.
-async function fedLeft(key,t){const o=await fedGet('ann',key);if(o&&o.rec&&o.rec.t>t)return;
-  const x={rec:null,id:null,heard:o?o.heard:0,left:t,srv:[],fs:o?fedAnnFs(o):t};if(o&&Number.isSafeInteger(o.fd))x.fd=o.fd;await fedPut('ann',key,x);if(!o)await fedAnnGrew();}
+async function fedLeft(key,t,ranked){const o=await fedGet('ann',key);if(o&&o.rec&&o.rec.t>t)return;
+  const x={rec:null,id:null,ranked:ranked??o?.ranked??false,heard:o?o.heard:0,left:t,srv:[],fs:o?fedAnnFs(o):t};if(o&&Number.isSafeInteger(o.fd))x.fd=o.fd;await fedPut('ann',key,x);if(!o)await fedAnnGrew();}
 /* The store holds at most FED_ANN_MAX keys. A count is kept (read once), and the store is read whole only when it is a
    tenth over, so a first sync of thousands of networks does not read it each time. What goes first: keys heard only
    briefly (less than a day between first and last heard), the newest of them first, so a burst of throwaway networks
@@ -91,8 +93,13 @@ async function fedAnnCap(){const all=await fedAll('ann');FEDDB.annN=all.length;i
   const n=Math.min(go.length,all.length-FED_ANN_MAX);for(const [k] of go.slice(0,n))await fedDel('ann',k);FEDDB.annN=all.length-n;}
 /* Other players' networks as the game knows them: [{key, rec (the announce), heard, fs, quiet {state, factor}}], and
    as out.left the keys that left (§5.9), which are not in the list. Forgets those silent for 180 days (§10.6). */
-async function fedNetworks(now=fedNow()){const out=[],all=await fedAll('ann');FEDDB.annN=all.length;out.left=new Set();
+async function fedNetworks(now=fedNow(),ranked=!!S?.fed?.ranked){const out=[],all=await fedAll('ann');FEDDB.annN=all.length;out.left=new Set();
+  // Older entries carry only source server IDs. All non-ranked relays still share their federation.
+  let league=FED_SITE.info?.ranked?.serverId;
+  if(!league&&all.some(([,o])=>o?.ranked==null&&o?.srv?.length))
+    league=(await fedServers()).find(s=>s.site&&s.nodes.some(n=>fedIsRankedUrl(n.url)))?.id;
   for(const [k,o] of all){if(!o||now-o.heard>=FED_FORGET){await fedDel('ann',k);FEDDB.annN--;continue;}
+    if((o.ranked??!!(league&&o.srv?.includes(league)))!==ranked)continue;
     if(o.left&&!o.rec)out.left.add(k);
     if(o.rec)out.push({key:k,rec:o.rec,id:o.id,heard:o.heard,fs:fedAnnFs(o),quiet:fedQuiet(now,o.heard),srv:o.srv||[]});}
   return out;}

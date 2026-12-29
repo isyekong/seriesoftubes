@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>联机入口体验原型 · Series of Tubes</title>
+<style>
+:root{--ink:#202946;--muted:#526185;--line:#d5dff1;--blue:#eef5ff;--pink:#ff5797;--mint:#c9f7e1}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background-color:#e4f2fb;background-image:radial-gradient(#c5dceb 1px,transparent 1.5px);background-size:17px 17px;font:16px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:728px;margin:clamp(16px,6vh,60px) auto 28px;padding:0 18px}
+button,select{font:inherit;font-weight:750;color:inherit;cursor:pointer;min-height:44px;border:2px solid var(--ink);background:white;border-radius:12px;padding:9px 16px;line-height:1.4}
+button{box-shadow:0 3px var(--ink)}
+button:hover{background:#f1f7ff}button:active{transform:translateY(2px);box-shadow:0 1px var(--ink)}
+:focus-visible{outline:3px solid #0b64bc;outline-offset:3px}
+button.main{background:var(--pink);font-size:17px}button.main:hover{background:#ff83af}
+button.minor{background:transparent;color:var(--muted);border:0;box-shadow:none;padding:6px;text-decoration:underline;text-underline-offset:4px;font-size:14px}
+.tools,.row,header,.actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tools{flex-wrap:wrap;margin:0 0 14px;font-size:14px}
+.tools b{font-size:15px}.tools label{display:flex;align-items:center;gap:8px}
+.tools select{font-size:15px;max-width:100%;background:#fff}
+#view{background:white;border:3px solid var(--ink);border-radius:24px;box-shadow:5px 6px var(--ink);overflow:hidden}
+.body{padding:24px 26px 16px}header{margin-bottom:17px}h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,29px);line-height:1.28}h1:focus{outline:none}h2{font-size:19px}p,small{color:var(--muted);overflow-wrap:anywhere}p{font-size:15px}small{font-size:14px}
+header span{font-size:13px;display:block;color:var(--muted);font-weight:750;letter-spacing:1px;margin-bottom:6px}
+svg{width:104px;flex-shrink:0}
+.box,.hint{background:var(--blue);border-radius:16px;margin:14px 0 0;padding:16px}
+.box{border:2px solid var(--line)}.box p{margin-top:5px}.good{background:var(--mint);color:#16583d}.warn{background:#fff1c0;color:#704500}
+.tag{border-radius:8px;font-weight:800;font-size:13px;padding:4px 8px;white-space:nowrap}
+.big{font-weight:850;font-size:21px}.desc{margin-top:15px}
+.row{flex-wrap:wrap}.row+.row{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.row>div{flex:1;min-width:155px}
+.actions{padding:16px 26px 22px;flex-wrap:wrap;align-items:stretch;border-top:1px solid var(--line);margin-top:6px}
+.actions button{flex:1 0 auto}.actions button.main{flex-grow:3}
+.options{margin-top:12px;display:grid;gap:11px}.options button{text-align:left}
+.options small{display:block;font-weight:500;margin-top:5px}
+details{margin:8px 0}summary{font-weight:700;color:var(--muted);cursor:pointer;font-size:14px;padding:11px 0}
+.note{text-align:center;font-size:13px;margin:18px 0 0}
+@media(max-width:540px){
+  main{margin:12px auto 22px;padding:0 13px}
+  .tools{gap:4px;margin-bottom:10px}.tools label{width:100%}.tools select{flex:1;font-size:16px;min-width:0}
+  .body{padding:14px 14px 4px}header{margin-bottom:10px}header span{margin-bottom:2px}svg{width:70px}
+  .box,.hint{padding:10px;margin-top:10px}.box p{margin-top:2px}.desc{margin-top:10px}
+  .row{gap:8px}.row+.row{margin-top:7px;padding-top:7px}.row>div{min-width:140px}
+  .row button.minor{padding:2px}.big{font-size:19px}details{margin:2px 0}
+  .actions{padding:12px 14px 16px;gap:9px;margin-top:2px}
+  .actions button{padding-inline:8px}
+}
+@media(max-width:355px){
+  .tools b{display:none}.tools select{padding-inline:6px}
+  .body{padding:12px 10px 2px}.row{gap:4px}.row>div{min-width:120px}
+  .actions{padding-inline:10px}.actions button.main{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="tools"><b>Series of Tubes　/　交互原型</b><label>体验情境
+<select id="scene">
+<option value="game">游戏中 · 当前存档可联机</option>
+<option value="home">首页 · 有多个存档</option>
+<option value="guest">首次游玩 · 未登录</option>
+<option value="solo">旧存档 · 启用了真实经济</option>
+<option value="full">账号 · 官方服名额已满</option>
+<option value="back">回归 · 已有联机合约</option>
+<option value="offline">断线 · 正在重连</option>
+<option value="empty">已加入 · 暂无合作对象</option>
+</select></label></div>
+<section id="view" aria-label="游戏界面"></section>
+<p class="note">离线设计演示 · 所有网络和数字均为示例 · 不读取账号、存档或服务器</p>
+</main>
+<script>
+const scene=document.getElementById('scene'),view=document.getElementById('view');
+const icon='<svg aria-hidden="true" viewBox="0 0 110 65" fill="none" stroke="#202946" stroke-width="3"><path d="M17 43H40Q54 43 54 30T69 17H92" stroke-width="14"/><path d="M17 43H40Q54 43 54 30T69 17H92" stroke="#65dab1" stroke-width="8"/><path d="M36 44Q58 44 65 50H85" stroke-width="10"/><path d="M36 44Q58 44 65 50H85" stroke="#ffd65b" stroke-width="5"/><circle cx="17" cy="43" r="12" fill="#ff5797"/><circle cx="92" cy="17" r="12" fill="#ffd65b"/><circle cx="89" cy="50" r="8" fill="#ff96ba"/><path d="M14 41h6m69-26h6" stroke="#fff" stroke-linecap="round"/></svg>';
+const net={
+  bay:{name:'海风通信',info:'上海 · 第 9 年 · 42 个站点',cash:'$2.8M'},
+  hill:{name:'青山网络',info:'成都 · 第 3 年 · 12 个站点',cash:'$920k'},
+  local:{name:'星河通信',info:'上海 · 第 9 年 · 42 个站点',cash:'$2.8M',solo:true},
+  fresh:{name:'星港网络',info:'上海 · 新存档 · 第 1 天',fresh:true},
+  branch:{name:'星河通信 · 新公司',info:'上海 · 新存档 · 第 1 天',fresh:true}
+};
+const button=(action,label,kind='')=>'<button type="button" data-act="'+action+'" class="'+kind+'">'+label+'</button>';
+const box=body=>'<div class="box">'+body+'</div>';
+const hint=(text,cls='good')=>'<div class="hint '+cls+'">'+text+'</div>';
+const row=(body,action='')=>'<div class="row"><div>'+body+'</div>'+action+'</div>';
+const tag=(text,cls='good')=>'<span class="tag '+cls+'">'+text+'</span>';
+const note=text=>'<p class="desc">'+text+'</p>';
+let account,which,server,page,entryPoint,quota,active,offer,hasDeals,timer;
+function reset(){
+  clearTimeout(timer);
+  const s=scene.value;
+  account=s!=='guest';which=s==='guest'?'fresh':s==='solo'?'local':'bay';server='官方服';
+  quota=s==='full'?5:2;offer=false;hasDeals=s==='back'||s==='offline';active=hasDeals||s==='empty';
+  entryPoint=({home:'picker',guest:'create',solo:'blocked',back:'partners',offline:'disconnected',empty:'partners'})[s]||'review';
+  draw(entryPoint);
+}
+function card(change=true){
+  const n=net[which];
+  return box(row('<div class="big">'+n.name+'</div><p>'+n.info+(n.cash?' · '+n.cash:'')+'</p>',change?button('picker','切换存档','minor'):tag(n.solo?'仅单人':active?'联机网络':n.fresh?'新开局':'沿用进度',n.solo?'warn':'good')));
+}
+function draw(next){
+  clearTimeout(timer);page=next;
+  const n=net[which],official=server==='官方服',needLogin=official&&!account,full=official&&quota>=5;
+  let title='',context='多人联机',body='',actions='';
+  const go=(a,l,b='exit',back='返回地图')=>button(b,back)+button(a,l,'main');
+  if(next==='picker'){
+    title='用哪个网络联机？';
+    body='<p>已有网络可以继续经营。不同存档的联机状态互相独立。</p><div class="options">'+
+      button('bay','海风通信　·　'+(active?'继续联机':'可联机')+'<small>上海 · 第 9 年 · 42 个站点</small>')+
+      button('hill','青山网络　·　可联机<small>成都 · 第 3 年 · 12 个站点</small>')+
+      button('local','星河通信　·　仅单人<small>已启用真实经济 · 查看可选方案</small>')+'</div>';
+    actions=go('new','新建联机网络','exit','返回');
+  }else if(next==='blocked'){
+    title='这个存档仅限单人';
+    body=card(false)+note('开局时启用了「真实经济」，费用规则与联机不同。当前存档不能直接加入。')+
+      hint('可以沿用公司名称和总部另开一个网络。新公司从第一天起步，旧档和原有资产全部保留在原处。')+button('picker','选择其他存档','minor');
+    actions=go('copy','沿用设置新开局','exit','继续单人经营');
+  }else if(next==='create'){
+    title='新建联机网络';
+    body=card(false)+note('全球骨干网 · 标准经营 · 无额外挑战')+
+      hint(which==='branch'?'只沿用公司名称、经营方向和总部。资金、线路与排名从头开始。':'你可以先单人经营，以后再联机。现在不会向其他玩家公开网络。')+
+      note('这一步只选择开局方案。正式加入前还会确认公开内容。');
+    actions=go('review','下一步','cancelCreate',which==='branch'?'返回旧档':'返回');
+  }else if(next==='review'){
+    title=n.fresh?'确认新网络与服务器':'用当前网络加入';
+    body='<p>与玩家互联，仍可暂停和加速游戏。</p>'+card(!n.fresh)+
+      box(row('<h2>'+server+'</h2><p>'+(official?'18 人在线 · '+(account?'账号已登录':'需要登录'):'好友邀请 · 仅本服可见')+'</p>',button('servers','更换服务器','minor'))+
+      (official&&account?row('官方服网络名额',tag(quota+' / 5 已用',full?'warn':'good')):''))+
+      (full?hint('名额已满。可以改用已绑定网络，或单独管理名额。不会自动断开旧网络。','warn')+
+      button('bound','查看已绑定网络','minor'):hint(n.fresh?'将单独创建新存档，原有网络不变。':'保留全部进度，不会自动签约。'))+
+      note('公开网络名、ASN 和站点城市等。')+
+      '<details><summary>谁能看到我的网络？</summary><p>'+(official?'本例为独立官方服，信息只在本服展示。':'本例为独立社区服，由邀请方运营。')+' 实际以所选服务器的共享范围为准。云存档同步单独管理。</p></details>';
+    actions=go(needLogin?'login':full?'quota':'connect',needLogin?'登录后继续':full?'管理名额':n.fresh?'新建并加入'+server:'确认加入'+server,'cancelReview',n.fresh||entryPoint==='picker'?'返回':'暂不加入');
+  }else if(next==='servers'){
+    title='选择服务器';
+    body='<p>换服只会更新待确认的选项。</p><div class="options">'+button('official','官方服 · 推荐<small>需要登录 · 18 人在线 · 本服可见</small>')+
+      button('invite','海峡同盟 · 好友邀请<small>社区运营 · 独立服务器 · 本服可见</small>')+'</div>';
+    actions=button('review','返回确认页');
+  }else if(next==='login'){
+    title='登录后继续';
+    body=card(false)+note('已保留你选择的'+server+'。登录后可确认是否加入。')+hint('演示无需填写账号或密码。');
+    actions=go('loggedIn','模拟登录成功','review','取消登录');
+  }else if(next==='quota'||next==='release'||next==='bound'){
+    title=next==='release'?'释放远山网的名额？':'已绑定的网络';
+    body=next==='release'?hint('远山网将断开官方服。它目前没有玩家合约。存档保留，再次加入需要重新确认。','warn'):
+      '<p>5 个名额已使用。以下是本机可以管理的示例网络。</p>'+box(row('<b>海峡互联</b><p>已绑定 · 身份可用</p>',button('resume','继续联机'))+row('<b>远山网</b><p>无合约 · 上次在线 90 天前</p>',button('release','释放名额')));
+    actions=next==='release'?go('released','确认释放','quota','取消'):button('review','返回加入页');
+  }else if(next==='connect'){
+    title='等待服务器确认';
+    body=card(false)+note('正在连接'+server+'，请稍候。');
+    actions=button('review','取消本次连接');
+    timer=setTimeout(()=>{active=true;draw('partners')},1100);
+  }else if(next==='disconnected'){
+    title='网络中断，正在重连';
+    body=card(false)+hint('可继续经营，已有合约仍然生效。关闭提示不会离开服务器。','warn')+note('云存档同步状态单独显示。无需新建网络或重复绑定。');
+    actions=go('reconnected','模拟恢复连接','exit','先回地图');
+  }else if(next==='partners'){
+    title=hasDeals?'欢迎回来':'已加入'+server;context=n.name+' · '+server;
+    body='<p>网络已连接。你仍然掌控自己的地图和经营节奏。</p>';
+    if(hasDeals)body+=box(row('<h2>合作动态</h2>',tag('2 份生效合约'))+row('远山网 · IP 转接','5 个现实日后到期')+row('北辰互联 · 上海直连','当前承载 6.4 Gbps'));
+    else if(scene.value==='empty')body+=box('<h2>暂时没有同城伙伴</h2><p>先发展自己的网络，或邀请好友加入本服。新伙伴出现时可在这里查看。</p>');
+    else if(offer)body+=box(row('<h2>北辰互联</h2>',tag('等待对方回复'))+'<p>申请已发出，确认前不建立线路。可以先回地图继续经营。</p>');
+    else body+=box(row('<h2>北辰互联</h2>',tag('同城玩家'))+'<p>你们都在'+(which==='hill'?'成都':'上海')+'有站点。可以申请 10G 互惠直连，减少绕行。</p>');
+    body+=button('pause','暂停联机…','minor');
+    actions=(hasDeals||offer?button('exit','回到地图','main'):scene.value==='empty'?go('share','邀请好友'):go('terms','查看互联方案'));
+  }else if(next==='terms'){
+    title='申请互惠直连';
+    body=box(row(n.name+' ↔ 北辰互联',tag('10G'))+row('互联城市',which==='hill'?'成都':'上海')+row('结算方式','双方互惠'))+note('将发送申请，等对方接受后才建立直连。');
+    actions=go('send','发送申请','partners','返回');
+  }else if(next==='share'){
+    title='邀请好友';body=hint('邀请预览 · 加入'+server+'，到上海与'+n.name+'互联。')+note('这是演示，不会对外发送邀请。');
+    actions=button('partners','返回');
+  }else if(next==='pause'){
+    title='暂停这个网络的联机？';
+    body=card(false)+note('这是你加入的最后一台服务器。暂停后会保留联机身份和本地进度。'+(official?'官方服名额不会自动释放。' :''))+
+      hint(hasDeals?'2 份玩家合约的线路与收支将暂停。到期时间仍按现实时间计算，恢复时合约可能已过期。':'玩家间的线路和合约收支将暂停。已发送的申请不会自动撤回。','warn');
+    actions=go('paused','确认暂停','partners','保持联机');
+  }else if(next==='paused'){
+    title='已暂停联机';body=card(false)+note('联机身份已保留。重新连接后检查仍然有效的合约。');
+    actions=go('reconnected','恢复联机','exit','返回地图');
+  }else{
+    title=active?'继续经营':'返回游戏';body=hint(active?'关闭联机面板，连接状态保持不变。':'已离开加入流程。原有网络和进度没有变化。')+note('演示到此结束，可在上方切换其他情境。');
+    actions=button('reset','重新体验','main');
+  }
+  view.innerHTML='<div class="body"><header><div><span>'+context+'</span><h1 tabindex="-1">'+title+'</h1></div>'+icon+'</header>'+body+'</div><div class="actions">'+actions+'</div>';
+  view.querySelector('h1').focus({preventScroll:true});window.scrollTo(0,0);
+}
+scene.addEventListener('change',reset);
+view.addEventListener('click',e=>{
+  const a=e.target.closest('button')?.dataset.act;
+  if(!a)return;
+  switch(a){
+    case 'reset':return reset();
+    case 'bay':case 'hill':case 'local':which=a;return draw(net[a].solo?'blocked':'review');
+    case 'copy':case 'new':which=a==='copy'?'branch':'fresh';return draw('create');
+    case 'cancelCreate':if(which==='branch'){which='local';return draw('blocked')}return draw(entryPoint==='picker'?'picker':'exit');
+    case 'cancelReview':return draw(net[which].fresh?'create':entryPoint==='picker'?'picker':'exit');
+    case 'official':case 'invite':server=a==='official'?'官方服':'海峡同盟';return draw('review');
+    case 'loggedIn':account=true;return draw('review');
+    case 'released':quota--;return draw('review');
+    case 'resume':net.bound={name:'海峡互联',info:'上海 · 第 5 年 · 17 个站点'};which='bound';active=hasDeals=true;return draw('partners');
+    case 'send':offer=true;return draw('partners');
+    case 'paused':active=false;return draw('paused');
+    case 'reconnected':active=true;return draw('partners');
+    default:return draw(a);
+  }
+});
+reset();
+</script>
+</body>
+</html>

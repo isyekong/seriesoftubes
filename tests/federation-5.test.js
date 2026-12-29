@@ -234,7 +234,7 @@ test('on-net growth: peering directly ramps a player\'s demand up to twice over 
   // It is in the save: a reload routes the same.
   assert.equal(p.ev('fednClean(JSON.parse(JSON.stringify(S.fedn))).nets[0].b'), 1000);
   // Depeering: back to the plain share at the next look.
-  p.ev('ACT.fpEnd({id:S.fed.deals[0].id})');
+  await p.ev('ACT.fpEnd({id:S.fed.deals[0].id})');
   await p.ev('fedPlayRefresh()');
   await settle(10);
   p.ev('compute()');
@@ -350,7 +350,7 @@ test('peering on published terms: automatic acceptance binds at once, traffic le
   assert.deepEqual(Object.keys(sent.body).sort(), ['enc', 'to'], 'nothing of the deal in clear');
   assert.equal(openRec('carol', sent, me, myBox), null, 'a third network cannot open it');
   // Depeering only costs a detour: back over transit, and a signed decline tells them.
-  p.ev(`ACT.fpEnd({id:'${d.id}'})`);
+  await p.ev(`ACT.fpEnd({id:'${d.id}'})`);
   p.ev('compute()');
   assert.equal(p.ev(`!!R.nt['${id}']`), false);
   assert.ok(p.ev(`(R.netEg['${id}']||{}).t`) > 0);
@@ -941,7 +941,7 @@ const sw = (p) => p.ev(`(()=>{const b=document.querySelector('#fsTog');return b?
 const rows = (p) => val(p, `[...document.querySelectorAll('#modalCard .fs-srv')].map(b=>({name:b.querySelector('b').textContent,url:b.dataset.url,on:b.classList.contains('on')}))`);
 const toasts = (p) => p.ev("$('toasts').textContent");
 // The title's "How real?" step on Custom (no challenges): where the switch is.
-const real = (p) => p.ev("ACT.titleStep({s:'co'});ACT.titleStep({s:'lvl'});ACT.titleLv({l:'normal'});ACT.titleLv({l:'custom'});ACT.modeToggle({id:'economics'})");
+const real = (p) => p.ev("ACT.titleStep({s:'co'});ACT.titleStep({s:'lvl'});ACT.titleLv({l:'normal'});ACT.titleLv({l:'custom'})");
 
 test('the switch shows on the How real step only, and only where the browser signs and seals', async () => {
   const solo = load();

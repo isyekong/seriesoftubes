@@ -13,7 +13,7 @@ const FEDP_MAX=48,FEDP_CALM=3000,FEDP_HOLD=20000,FEDP_SH=0.012,FEDP_SH_ALL=0.12,
   FEDP_COL=['#8E7DBE','#2E86AB','#E07A5F','#3D9970','#B565A7','#F2A541','#5B8E7D','#C44536','#4F6D7A','#9C6644'],
   FEDP_ST=['active','fading','dark'];
 // Runtime only: what is applied to NETS (h, ids, base shares), the newest announces by key, the timer.
-const FEDN={h:'',ids:[],base:null,ann:new Map(),left:new Set(),cur:Promise.resolve(),pend:null,t:null,on:false,q:Promise.resolve(),rt:null,ht:null,pin:new Set(),ex:null};
+const FEDN={ranked:false,h:'',ids:[],base:null,ann:new Map(),left:new Set(),cur:Promise.resolve(),pend:null,t:null,on:false,q:Promise.resolve(),rt:null,ht:null,pin:new Set(),ex:null};
 // A player network's id in NET: stable for a key, letters and digits only.
 const fedNetId=k=>'fp'+String(k).slice(0,12).replace(/[-_]/g,'x');
 const fedNetOf=k=>{const n=NET[fedNetId(k)];return n&&n.fed===k?n:null;};
@@ -28,7 +28,13 @@ const fedNetType=m=>m[0]>=500?'cdn':m[1]>=500?'eye':'t2';
 const fedNetShare=n=>n.st==='dark'?0:Math.min(FEDP_SH,0.002+0.002*Math.log10(1+n.tr/1000))*(1+(n.b||0)/1000)*n.q/1000;
 
 /* ---------- applying the snapshot to NETS and the tables built from it ---------- */
-function fedNetsSync(){const s=S&&S.fedn&&Array.isArray(S.fedn.nets)?S.fedn:null,h=s?s.h:'';if(h!==FEDN.h)fedNetsApply(s?s.nets:[],h);}
+// Discard the other room's immediately usable hints before the next asynchronous rebuild.
+function fedPlayRoom(){
+  const ranked=!!S?.fed?.ranked;
+  if(FEDN.ranked===ranked)return;
+  Object.assign(FEDN,{ranked,ann:new Map(),left:new Set(),pin:new Set(),ex:null});
+}
+function fedNetsSync(){fedPlayRoom();const s=S&&S.fedn&&Array.isArray(S.fedn.nets)?S.fedn:null,h=s?s.h:'';if(h!==FEDN.h)fedNetsApply(s?s.nets:[],h);}
 function fedNetsApply(list,h){
   if(!FEDN.base)FEDN.base={nsh:{...NSH},krx:{...NSH_KRX}};
   const old=new Set(FEDN.ids);
@@ -85,6 +91,7 @@ function fedPlayRefresh(){if(FEDN.pend)return FEDN.pend;
   const p=FEDN.pend=FEDN.cur.then(()=>{FEDN.pend=null;return fedPlayRun();}).catch(e=>console.error('[tubes] federation gameplay',e));FEDN.cur=p;return p;}
 async function fedPlayRun(){const s=S;if(!s||!s.fed||!s.fed.on||!s.fed.key||!fedEligible(s))return;
   const f=s.fed,me=f.key.pub,now=fedNow(),all=await fedNetworks(now),X=await fedExcl(),stats=await fedPlayStats(),srvs=X.by.size?await fedServers():[];if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me)return;
+  fedPlayRoom();
   const muted=new Set(s.fed.muted);FEDN.ann=new Map(all.map(n=>[n.key,n]));FEDN.left=all.left||new Set();fedExclKeep(X,srvs);
   /* Listed by any joined server: dark (no demand, hidden) unless a deal with it still runs; that goes on, and ends
      only once the exclusion is confirmed (fedDealsTick). */
@@ -129,7 +136,7 @@ async function fedPlayTick(){FEDN.t=null;if(!FEDN.on)return;FEDN.t=FED.set(fedPl
   try{await fedNetsFetch(fedPlayKeys(s));}catch(e){}
   await fedPlayRefresh();if(S!==s)return;
   try{await fedAnnounceMaybe(false);await fedDepeerDrift(s);if(fedLeakCheck(s,fedNow())&&S===s)afterOff();}catch(e){console.error('[tubes] federation gameplay',e);}}
-fedOn('status',st=>{if(st.state==='off'){FEDN.on=false;FED.clear(FEDN.t);FEDN.t=null;return;}
+fedOn('status',st=>{fedPlayRoom();if(st.state==='off'){FEDN.on=false;FED.clear(FEDN.t);FEDN.t=null;return;}
   if(!FEDN.on){FEDN.on=true;FED.clear(FEDN.t);FEDN.t=FED.set(fedPlayTick,2000);}});
 fedOn('records',e=>fedPlaySoon(1000,!!(e&&e.more)));fedOn('excluded',()=>fedPlaySoon());
 fedOn('mute',()=>fedPlaySoon(0));

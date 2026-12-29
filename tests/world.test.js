@@ -731,18 +731,28 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./harness');
 
+test('a mainland carrier can join from a new standard network without losing its native licence', t => {
+  const { ev, dom, errors } = load();
+  t.after(() => dom.window.close());
+  ev("ACT.titleStep({s:'co'});ACT.titleCo({k:'global'});ACT.pickStart({city:'qdo'});ACT.titleStep({s:'lvl'});ACT.titleLv({l:'normal'});ACT.start({});if(UI.pendGame)ACT.pitchSkip()");
+  assert.ok(ev("S.home==='qdo'&&S.cnLic.native&&cnOk()&&fedEligible()&&!realEco()"));
+  ev("S=migrate(JSON.parse(JSON.stringify(S)));compute()");
+  assert.ok(ev("S.cnLic.native&&cnOk()&&fedEligible()&&!realEco()"));
+  assert.deepEqual(errors, []);
+});
+
 test('a mainland carrier starts licensed, keeps the licence on reload and sees a four-day streaming surge', () => {
   const { ev, errors } = load();
   ev("ACT.titleStep({s:'co'});ACT.titleCo({k:'hyper'})");
   assert.equal(ev("homeOk('qdo')"), false);
   ev("ACT.titleCo({k:'global'})");
   assert.ok(ev('CITIES.filter(c=>c.cn&&!c.off).every(c=>homeOk(c.id)===!cnPark(c))'));
-  ev("ACT.pickStart({city:'qdo'});ACT.titleStep({s:'lvl'});ACT.start({});if(UI.pendGame)ACT.pitchSkip()");
+  ev("ACT.pickStart({city:'qdo'});ACT.titleStep({s:'lvl'});ACT.titleLv({l:'normal'});ACT.titleLv({l:'custom'});ACT.modeToggle({id:'economics'});ACT.start({});if(UI.pendGame)ACT.pitchSkip()");
   assert.ok(ev("S.home==='qdo'&&S.cnLic.native&&cnOk()&&realEco()"));
   assert.equal(ev("Math.round(transitPerG(NET.cn2,'pek',true))"), Math.round(ev("txMul('pek')*NET.cn2.price*NET.cn2.premium")));
   assert.equal(ev("Math.round(transitPerG(NET.cnt,'pek',false))"), Math.round(ev("txMul('pek')*NET.cnt.price")));
   ev("S=migrate(JSON.parse(JSON.stringify(S)));compute()");
-  assert.ok(ev('cnOk()&&S.cnLic.native&&S.cnLic.ready===0'));
+  assert.ok(ev('cnOk()&&S.cnLic.native&&S.cnLic.ready===0&&realEco()&&!fedEligible()'));
   const native = ev('R.cost.extras');
   ev("delete S.cnLic.native;compute()");
   assert.equal(ev('R.cost.extras') - native, ev('CN_JV_MO'));

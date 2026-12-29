@@ -40,15 +40,42 @@ function fedDealsOn(s,now){let ch=false;if(!s.fed)return false;
   if(ch)CM_V++;return fedWaveLinks(s)||ch;}
 const FEDP_DN={peering:N_('fedplay.d_peering'),transit:N_('fedplay.d_transit'),pni:N_('fedplay.d_pni'),swap:N_('fedplay.d_swap'),consortium:N_('fedplay.d_consortium'),port:N_('fedplay.d_port'),wave:N_('fedplay.d_wave'),cofound:N_('fedplay.d_cofound'),edge:N_('hyper_fed.d_edge'),onramp:N_('hyper_fed.d_onramp')};
 const fedDealName=k=>tr(FEDP_DN[k]||FEDP_DN.peering);
-// Ends a running or waiting deal here and tells the other side (a signed decline; queued, sent when online).
-function fedEnd(s,d,why,reason){d.st='over';d.closedAt=fedNow();d.on=false;d.why=why;const f=s.fed;CM_V++;fedWaveLinks(s);
-  (async()=>{try{const r=await fedSignMine('decline',{offer:d.id,to:d.key,reason},f);if(S===s)fedQueue(r,f);}catch(e){}})();}
+function fedEndLocal(s,d,why){
+  d.st='over';d.closedAt=fedNow();d.on=false;d.why=why;
+  CM_V++;fedWaveLinks(s);
+}
+// Automatic removals (e.g. a muted peer) take effect even if the peer can no longer be contacted.
+function fedEnd(s,d,why,reason){
+  fedEndLocal(s,d,why);
+  const f=s.fed,me=f.key?.pub;
+  (async()=>{try{const r=await fedSignMine('decline',{offer:d.id,to:d.key,reason},f);
+    if(S===s&&s.fed===f&&f.key?.pub===me)fedQueue(r,f);}catch(e){}})();
+}
+// For a player-initiated withdrawal, queue the notice before changing billing or routes.
+// The other party might have accepted the pending offer while we were preparing the notice.
+async function fedEndRequested(d,st){
+  const s=S,f=s?.fed,me=f?.key?.pub;
+  if(!f?.on||!fedHasPriv(f))return 'off';
+  if(!d||st==='over'||!f.deals.includes(d)||d.st!==st)return 'stale';
+  let r;
+  try{r=await fedSignMine('decline',{offer:d.id,to:d.key,reason:'depeer'},f);}catch(e){return 'quiet';}
+  if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me)return 'mode';
+  if(!f.deals.includes(d)||d.st!==st)return 'stale';
+  if(!fedQueue(r,f))return 'full';
+  fedEndLocal(s,d,'mine');
+  toast(tr('fedplay.you_ended',{net:esc(d.name),deal:fedDealName(d.deal)}),'');
+  after();return null;
+}
 // The other side's answer to an offer of theirs, signed and queued.
 async function fedAnswer(s,rec,id,reason){try{const r=await fedSignMine('decline',{offer:id,to:rec.key,reason},s.fed);if(S===s)fedQueue(r,s.fed);}catch(e){}}
 
 /* ---------- what can be asked of a player network, and what is missing ---------- */
 // City pairs of this network's own links where the other player also has POPs at both ends (what a swap can back up).
 function fedSwapPairs(n){const P=n.fpops||[];return [...new Set(S.links.filter(l=>!l.fsw&&P.includes(l.a)&&P.includes(l.b)).map(l=>l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a))];}
+// The save limit includes pending offers. Completed deals can be evicted, but
+// a new agreement must never be sent or charged if the save cannot retain it.
+const fedBookFull=f=>!!f&&f.deals.length>=FED_DEALS_MAX&&!f.deals.some(d=>d.st==='over');
+const fedBookMiss=()=>({l:'limit',n:FED_DEALS_MAX});
 /* An offer to player network `key` on its published terms. o: {via, at, mbps, term} picks among them. Gives {miss: [{l,
    n}], terms} where something is missing, or {miss: [], terms, body, a} ready to sign. */
 function fedOffer(key,deal,o={}){const n=fedNetOf(key),a=FEDN.ann.get(key);if(!n||!a||!a.rec)return {miss:[{l:'quiet'}]};
@@ -89,13 +116,16 @@ function fedOffer(key,deal,o={}){const n=fedNetOf(key),a=FEDN.ann.get(key);if(!n
   if(B.policy!=='selective'&&B.cond&&!B.cond.ai&&S.fed.ai)miss.push({l:'ai'});
   // A newcomer buying from an established network pays the newcomer price (§10.10, 89-fedplay-mentor.js).
   terms=fedNewTerms(deal,terms,B,fedNow());
+  if(fedBookFull(S.fed))miss.push(fedBookMiss());
   if(miss.length)return {miss,terms};
   return {miss:[],terms,a,body:{to:key,deal,basis:a.id,terms}};}
 /* Sends a request (§10.10): null when sent, or {miss} with what is missing, or a code ('off', 'quiet', 'dup', 'full',
    'mode' or the rule's error). With automatic acceptance it runs at once here. renews: the running deal it renews. */
-async function fedRequest(key,deal,o={},renews=null){const s=S,f=s&&s.fed;if(!f||!f.on||!fedHasPriv(f)||!fedEligible(s))return 'off';
+async function fedRequest(key,deal,o={},renews=null,quote=null){const s=S,f=s&&s.fed;if(!f||!f.on||!fedHasPriv(f)||!fedEligible(s))return 'off';
   const me=f.key.pub,current=()=>S===s&&s.fed===f&&f.on&&f.key?.pub===me;
   if(!FEDN.ann.has(key))await fedPlayRefresh();if(!current())return 'mode';
+  const quoteCurrent=()=>!quote||quote.until>fedNow()&&fedQuoteMatch(key,deal,o)===quote.signature;
+  if(!quoteCurrent())return 'stale';
   const x=fedOffer(key,deal,o);if(x.miss.length)return {miss:x.miss};
   if(!renews&&fedDuplicateRequest(f,key,deal,x.terms))return 'dup';
   if(renews&&fedRenewal(f,renews.id,key))return 'dup';
@@ -103,9 +133,13 @@ async function fedRequest(key,deal,o={},renews=null){const s=S,f=s&&s.fed;if(!f|
   let r;try{r=await fedSignMine('offer',body,f);}catch(e){return {miss:[{l:'quiet'}]};}const id=await fedId(r);if(!current())return 'mode';
   const res=fedDeal([{id:x.a.id,kind:'announce',key,t:x.a.rec.t,body:x.a.rec.body}],{id,key:f.key.pub,t:r.t,body},null,renews?{id:renews.id,start:renews.start,end:renews.end??r.t}:null);
   if(!res.ok)return res.error;
+  if(!quoteCurrent())return 'stale';
   // A second tap or a matching request may have arrived while the offer was being prepared.
   if(!renews&&fedDuplicateRequest(f,key,deal,x.terms))return 'dup';
   if(renews&&fedRenewal(f,renews.id,key))return 'dup';
+  if(fedBookFull(f))return {miss:[fedBookMiss()]};
+  if(deal==='pni'&&x.terms.setup>s.cash)return 'cash';
+  if(renews&&(!f.deals.includes(renews)||renews.st!=='run'))return 'stale';
   if(!fedQueue(r,f))return 'full';
   // The record went out sealed; the deal is kept from the offer in clear.
   const d=fedDealAdd(f,fedDealMk({...r,body},id,res,true,x.a.rec.body.box));if(d.st==='run')fedDealGo(d);fedDealsOn(s,fedNow());
@@ -155,7 +189,10 @@ async function fedPlayDeal(e){const s=S,f=s&&s.fed;if(!f||!f.key||!fedEligible(s
     const mine=P.mine.map(x=>({id:x.id,kind:'announce',key:me,t:x.t,body:x.body})),ren=b.renews?fedRenOf(f,b.renews,r.key):null;
     const res=fedDeal(mine,{id:e.id,key:r.key,t:r.t,body:b},null,ren?{id:ren.id,start:ren.start,end:ren.end??r.t}:null);
     if(!res.ok){if(res.error!=='not_found')await fedAnswer(s,r,e.id,res.error==='declined'?'declined':'conditions');return;}
-    const miss=fedTheirMiss(s,b,r.key),bx=await fedBoxOf(r.key);if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me||s.fedp!==P)return;
+    const bx=await fedBoxOf(r.key);if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me||s.fedp!==P)return;
+    if(f.deals.some(d=>d.id===e.id)||P.rq.some(q=>q.id===e.id)||f.muted.includes(r.key))return;
+    const miss=fedTheirMiss(s,b,r.key);
+    if(res.auto&&fedBookFull(f)){await fedAnswer(s,r,e.id,'conditions');return;}
     if(res.auto&&miss&&!miss.length){const d=fedDealAdd(f,fedDealMk(r,e.id,res,false,bx));fedDealGo(d);fedDealsOn(s,fedNow());
       toast(tr('fedplay.they_started',{net:esc(d.name),deal:fedDealName(d.deal)}),'good');after();return;}
     if(res.auto&&miss&&miss.length){await fedAnswer(s,r,e.id,'conditions');return;}
@@ -168,7 +205,7 @@ async function fedPlayDeal(e){const s=S,f=s&&s.fed;if(!f||!f.key||!fedEligible(s
     const d=f.deals.find(x=>x.id===b.offer&&x.key===r.key&&x.st==='wait');if(!d||b.to!==me)return;
     const term=d.terms.term,st=fedRenStart(f,d.renews,d.key,r.t);d.start=st;d.end=term?st+term*FED_DAY:null;d.st='run';fedDealGo(d);fedDealsOn(s,fedNow());
     toast(tr('fedplay.accepted',{net:esc(d.name),deal:fedDealName(d.deal)}),'good');after();return;}
-  if(r.kind==='decline'){const i=P.rq.findIndex(q=>q.id===b.offer&&q.rec.key===r.key);if(i>=0){P.rq.splice(i,1);after();return;}
+  if(r.kind==='decline'){if(b.counter){fedCounterIn(f,r);return;}const i=P.rq.findIndex(q=>q.id===b.offer&&q.rec.key===r.key);if(i>=0){P.rq.splice(i,1);after();return;}
     const d=f.deals.find(x=>x.id===b.offer&&x.key===r.key&&x.st!=='over');if(!d)return;const was=d.st;d.st='over';d.closedAt=r.t;d.on=false;d.why=b.reason;CM_V++;fedWaveLinks(s);
     toast(was==='wait'?tr('fedplay.declined',{net:esc(d.name),deal:fedDealName(d.deal)}):b.reason==='depeer'?tr('fedplay.depeered',{net:esc(d.name)}):tr('fedplay.ended_by',{net:esc(d.name),deal:fedDealName(d.deal)}),'bad');after();}}
 /* Room in the review queue for one more offer from key; gives the offer let go (declined by the caller), or null. A
@@ -182,19 +219,24 @@ function fedRqRoom(P,key){const by=new Map();for(const q of P.rq)by.set(q.rec.ke
 // while the answer is being prepared. Do not start a deal until it is queued.
 const FED_ANSWERING=new WeakSet();
 const fedAcceptRq=id=>fedReviewDecision(id,true),fedDeclineRq=id=>fedReviewDecision(id,false);
-async function fedReviewDecision(id,accept){
+async function fedReviewDecision(id,accept,counter=null){
   const s=S,f=s?.fed,P=s?.fedp;if(!f?.on||!P||!fedHasPriv(f))return 'off';
   const me=f.key.pub,q=P.rq.find(x=>x.id===id);
   if(!q)return 'gone';
   if(FED_ANSWERING.has(q))return 'dup';
   const b=q.rec.body,key=q.rec.key;
+  const initial=counter&&fedCounterTerms(q,counter);
+  if(counter&&(accept||!initial))return 'stale';
   const check=()=>{
     if(S!==s||s.fed!==f||s.fedp!==P||!f.on||f.key?.pub!==me)return 'mode';
     if(!P.rq.includes(q)||f.deals.some(d=>d.id===id))return 'gone';
+    if(counter&&JSON.stringify(fedCounterTerms(q,counter))!==JSON.stringify(initial))return 'stale';
     if(!accept)return null;
+    if(fedBookFull(f))return {miss:[fedBookMiss()]};
     if(f.muted.includes(key)||FEDN.left.has(key)||fedExcl1(key))return {miss:[{l:'excluded'}]};
     if(b.renews&&fedRenewal(f,b.renews,key))return 'dup';
     if(fedTheirAbsurd(s,b))return {miss:[{l:'terms'}]};
+    if(b.deal==='pni'&&!s.pops[b.terms.at])return {miss:[{l:'pop'}]};
     if(b.deal==='wave'&&!fedWaveRen(s,b,key)&&!fedWaveRoom(b.terms.a,b.terms.b,b.terms.gbps))return {miss:[{l:'room'}]};
     if(['cofound','edge','onramp'].includes(b.deal)){
       const m=fedTheirMiss(s,b,key);if(m&&m.length)return {miss:m};
@@ -207,11 +249,17 @@ async function fedReviewDecision(id,accept){
     let err=check();if(err)return err;
     const bx=accept?await fedBoxOf(key):null;
     err=check();if(err)return err;
-    let r;
-    try{r=await fedSignMine(accept?'accept':'decline',{offer:id,to:key,...(accept?{}:{reason:'declined'})},f);}
+    let r,plain;
+    try{
+      const answer={offer:id,to:key,...(accept?{}:{reason:counter?'conditions':'declined'})};
+      r=await fedSignMine(accept?'accept':'decline',counter?{...answer,counter}:answer,f);
+      if(counter)plain=await fedSignMine('decline',answer,f);
+    }
     catch(e){return 'quiet';}
     err=check();if(err)return err;
     if(!fedQueue(r,f))return 'full';
+    // Both inserts are synchronous. Keep the request open when the queue cannot fit both records.
+    if(plain&&!fedQueue(plain,f)){f.out.pop();return 'full';}
     P.rq=P.rq.filter(x=>x!==q);
     if(accept){
       const term=b.terms.term,st=fedRenStart(f,b.renews,key,r.t);

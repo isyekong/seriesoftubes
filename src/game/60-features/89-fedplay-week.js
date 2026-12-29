@@ -43,6 +43,6 @@ function fpContractTime(d){
 const fpBillLine=f=>tr('fedplay.dash_line',{n:f.deals.filter(d=>d.on).length,cost:fmt$(R.cost?.fed||0),earn:fmt$(R.rev?.fed||0)});
 function fpSession(f,st){
   const last=fuSeen(f.key.pub)?.t;
-  return `<p class="meta">${esc(fuFp(f.key.pub))} · ${tr('fedui.last_seen')} ${last?esc(fuWhen(last)):'—'}<br>${fpBillLine(f)}</p>
+  return `<p class="meta">${fuFp(f.key.pub)} · ${tr('fedui.last_seen')} ${last?esc(fuWhen(last)):'—'}<br>${fpBillLine(f)}</p>
     ${st.state!=='connected'?`<p class="why">${tr('coop.independent')}</p>`:''}${fpWeek()}`;
 }

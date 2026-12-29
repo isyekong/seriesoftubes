@@ -6,6 +6,15 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-29
+
+- Expand a private network interconnect (PNI) in a city to see requirements, traffic, prices and delivery time. Compare ports, recurring charges and usage fees in one cart across cities. Purchases require confirmation, including a fresh review when a port, contract or price changes.
+- Choose an existing network or create a new one when entering multiplayer from a solo game. Casual and ranked rooms show their own entry requirements. Pause multiplayer to keep playing solo.
+- Browse online and offline players worldwide. Find partners through invitations, the player map and shared cities, compare offers, negotiate PNI port sizes and terms, and manage renewals and cancellations.
+- Cloud operators can enable origin pulls for eligible CDNs under Networks. Each CDN takes 2% of eligible regional outbound traffic, reducing direct delivery by the same amount. Existing saves start with this off. Local ISP hints explain service launches, data residency and network access requirements.
+- Fixed rejections at exact peering thresholds, missed alternatives when the first city refused a connection, visible HTML in the lobby and stale player counts. Updated regional wording.
+- Fixed cancelled save switches and inconsistent local progress after a failed write. Restoring a snapshot as a separate network no longer carries over the original multiplayer identity.
+
 ## [1.3.0] — 2026-12-29
 
 - In-game update history now focuses on what changed for players. The game reads curated notes in each language, keeping development and release records on GitHub.
@@ -1673,7 +1682,7 @@ And in On-call and BGP at 3 a.m., a **chaos monkey** sometimes moves into your n
   swapping the only router takes three days. Bigger chassis are slow more
   often. A second router hides all of it.
 
-## [1.4.0] — 2026-10-23
+## [Upstream 1.4.0] — 2026-10-23
 
 - Big peers have moods now. In some cities, large selective networks refuse
   new peering for a few months, or only take PNIs there, each with a reason

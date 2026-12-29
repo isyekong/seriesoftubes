@@ -118,6 +118,45 @@ function hsZones(cc){if(HS_ZC.s!==S){HS_ZC.s=S;HS_ZC.m.clear();}let z=HS_ZC.m.ge
   const sum=[...w.values()].reduce((a,x)=>a+x,0);z=top.map(c=>[c.id,w.get(c.id)/sum]);HS_ZC.m.set(cc,z);return z;}
 // The front door nearest a city (by distance, then id), among doors.
 function hsDoorNear(c,doors){let b=null,bk=Infinity;for(const d of doors){const k=kmBetween(c,d);if(k<bk||k===bk&&d<b){bk=k;b=d;}}return b;}
+// A cloud may hand part of its origin egress to a global content network.
+// These are destinations for the existing bytes, never additional users or revenue.
+const HS_ORIGIN_PCT=2,HS_ORIGIN_MAX=10;
+const hsOriginEligible=n=>!!n&&!n.fed&&!n.tail&&!n.cn&&!n.cc&&n.type==='cdn'&&n.pol==='selective';
+function hsOriginIds(ids){
+  if(!Array.isArray(ids))return [];
+  return [...new Set(ids.filter(id=>typeof id==='string'&&hsOriginEligible(NET[id])))].slice(0,HS_ORIGIN_MAX);
+}
+CX_SAN.push((h,o)=>{const ids=hsOriginIds(h.origins);if(ids.length)o.origins=ids;});
+// Use the actual ISP roster. A presence at an exchange alone does not create local customers.
+function hsPeerMarket(n){
+  if(!n.cc)return null;
+  let best=null,score=-1,served=false;
+  for(const cc of Array.isArray(n.cc)?n.cc:[n.cc]){
+    const info=ccInfo(cc),link=info?.nets.find(([j])=>NETS[j].id===n.id);
+    if(!link)continue;
+    const users=S.hs.cc[cc],potential=(users?users.d:info.P)*link[1];
+    if(!best||(!!users!==served?!!users:potential>score)){
+      best=info;score=potential;served=!!users;
+    }
+  }
+  return best;
+}
+function hsPeerHint(n){
+  if(hsOriginEligible(n))return S.hs.origins?.includes(n.id)?'':tr('hs_peer.origin_hint');
+  const m=hsPeerMarket(n);
+  return m?tr(S.hs.cc[m.cc]?N_('hs_peer.market_live'):N_('hs_peer.market_hint'),{market:ccName(m.cc)}):'';
+}
+// Make one split per market. The door's own edge hits, hosted caches, private
+// tenants and other players' contracted ISP shares stay on their original path.
+function hsOriginSplit(nets,origins){
+  let base=0;
+  for(const [j,w] of nets)if(!NETS[j].fed)base+=w;
+  if(!base||!origins.length)return {base,nets};
+  const fraction=HS_ORIGIN_PCT/100;
+  const split=nets.map(([j,w])=>[j,NETS[j].fed?w:w*(1-fraction*origins.length)]);
+  for(const j of origins)split.push([j,base*fraction]);
+  return {base,nets:split};
+}
 /* compute(): the evening, as flows (CX_FLOW). Tenants first (they have contracts), then every country's users, each
    placed in the live regions nearest by backbone latency to its front door, as far as each region has room. A part
    served from another region than the door is a haul job the backbone carries before routing; the edge stack's static
@@ -164,9 +203,14 @@ function hsFlows(R2,flow,DEMTO,X){const H=S.hs;if(!H||!hyper())return null;
     if(r2&&sh.bt>0){const nt=hsNightBt(b.p)*bw*f;T.bt=bw*sh.bt*f;out.rg[r].bt+=T.bt-nt;out.rg[r].nt+=nt;}}
   const pairs=[],left={};
   const NT={},FH={},ZN={};
+  const origins=hsOriginIds(H.origins).map(id=>NETS.indexOf(NET[id])).filter(j=>j>=0);
+  out.originBase=0;
   for(const cc of Object.keys(H.cc).sort()){const I=ccInfo(cc);if(!I)continue;const D=hsVidD(H.cc[cc].d),ES=hsEdgeSh(),o={D,v:null,st:0,parts:[],home:null,want:0,got:0,short:0,nd:0};out.cc[cc]=o;
     // Edge nodes in partner networks serve the static share of the users behind them; their connections end there.
-    const nets=NT[cc]=hsfNets(I,PN),E=rgs.length?hsfEdgeCut(cc,D,nets,out):null,xs=E?E.st:0,xu=E?E.u:0;FH[cc]=D>0?xu/D:0;if(E){o.nd=xs;o.parts.push(...E.parts);}
+    const nets=hsfNets(I,PN),E=rgs.length?hsfEdgeCut(cc,D,nets,out):null,xs=E?E.st:0,xu=E?E.u:0;FH[cc]=D>0?xu/D:0;if(E){o.nd=xs;o.parts.push(...E.parts);}
+    // Local-only markets keep their original domestic mix. Placement below
+    // still requires an eligible, live region and a reachable front door.
+    NT[cc]=I.cn||hsResOf(cc)==='cc'?{base:0,nets}:hsOriginSplit(nets,origins);
     if(!doors.length){left[cc]=D-xs;continue;}
     // Each user zone enters at the front door nearest it (o.vs: [door, share], o.v the biggest zone's door); the edge
     // stack serves its static share at that door; a zone's latency is from its own city.
@@ -182,7 +226,9 @@ function hsFlows(R2,flow,DEMTO,X){const H=S.hs;if(!H||!hyper())return null;
     if(!ok)o.blk=1;}
   pairs.sort((a,b)=>a[0]-b[0]||(a[3]<b[3]?-1:a[3]>b[3]?1:0)||(a[2]<b[2]?-1:1));
   for(const [m,cc,r,k] of pairs){const hm=H.cc[cc].home,fx=!!hm&&fo[hm]===r,take=Math.min(left[k],avail(r,fx));if(take<=1e-9)continue;left[k]-=take;takeRoom(r,take,fx);out.rg[r].load+=take;out.rg[r].u+=take;
-    const o=out.cc[cc],x=ZN[k],v=x.v;if(!o.home)o.home=r;const lo=X.nf();for(const [j,w] of NT[cc])add(v,j,take*w,false);
+    const o=out.cc[cc],x=ZN[k],v=x.v;if(!o.home)o.home=r;const lo=X.nf();
+    out.originBase+=take*NT[cc].base;
+    for(const [j,w] of NT[cc].nets)add(v,j,take*w,false);
     const bb=H.edge[v]?m*0.5:m*(1-0.5*FH[cc]);for(const [z,f] of x.zs)o.parts.push([v,take*f/x.f,hsAcc(v,z)+bb,r,0,z]);if(r!==v){job(r,v,take,lo,'u',cc);o.want+=take;}}
   // Users with nowhere they may be homed are not short of room: they wait for a region they may use (blk).
   for(const k in left){const s=left[k]||0;if(s<=1e-9)continue;const cc=k.split('#')[0],o=out.cc[cc];if(!o)continue;o.short+=s;if(o.blk)out.blk+=s;else out.short+=s;R2.demand+=s;}

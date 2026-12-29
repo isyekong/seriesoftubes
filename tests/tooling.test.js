@@ -804,12 +804,21 @@ test('every action in the game is in exactly one class, so a new one forces a de
 test('every declared argument is one the action really reads', () => {
   const { s } = sandbox({ pops: [] });
   // Confirmations act passes itself; args the game's own buttons pass (the intern's auto, the sheets' modal flag).
-  const injected = { cancelTransit: ['ok'], togglePrem: ['ok'], cancelPni: ['ok'], cancelIx: ['ok', 'sure'], peerPol: ['ok'], txPol: ['ok'], txDepeer: ['ok'], accept: ['auto'], utilityKit: ['modal'], utilityCaches: ['modal'] };
+  const injected = {
+    cancelTransit: ['ok'], togglePrem: ['ok'], cancelPni: ['ok'], cancelIx: ['ok', 'sure'], peerPol: ['ok'],
+    txPol: ['ok'], txDepeer: ['ok'], accept: ['auto'], utilityKit: ['modal'], utilityCaches: ['modal'],
+    // Buttons carry the displayed quote, selected filter snapshot and return path. A tool
+    // uses the command's live quote/filter and must not provide a UI confirmation token.
+    fpReq: ['review'], fpRenew: ['review'], pniAll: ['review'], batchCityIx: ['quote'], batchCityCache: ['quote'],
+    connBatchPref: ['filter'], connBatchCarry: ['filter'], connBatchHot: ['filter','review'],
+    procOpen: ['a','scope','problem','resume','filter'], procView: ['a','op'],
+  };
   // What each action destructures, from its source (in the page the actions are wrapped for puzzle mode).
   const reads = actArgs(), sch = TOOLS.find((t) => t.name === 'schema').run(s, {}), bad = [];
   for (const [n, c] of Object.entries({ ...sch.commands, ...sch.view, ...sch.session })) {
     const declared = c.args.map((a) => a.name), r = reads[n];
     if (!r) { if (declared.length && !c.opens && !['buildLink', 'orderDf', 'orderCable', 'decomGo', 'metricSet', 'traceRun', 'pzLinkTo', 'openVxc'].includes(n)) bad.push(`${n}: declares ${declared} but takes no {…}`); continue; }
+    for (const x of injected[n] || []) if (!r.includes(x) || declared.includes(x)) bad.push(`${n}.${x} must be an internal button argument`);
     for (const x of r) if (!declared.includes(x) && !(injected[n] || []).includes(x)) bad.push(`${n} reads {${x}} but declares no such argument`);
     for (const d of declared) if (!r.includes(d) && !(injected[n] || []).includes(d) && !['buildLink', 'orderDf', 'orderCable', 'decomGo', 'metricSet', 'pzLinkTo', 'ixRenameGo'].includes(n)) bad.push(`${n} declares ${d} but does not read it`);
   }

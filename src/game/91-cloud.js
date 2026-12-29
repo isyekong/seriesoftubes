@@ -39,6 +39,7 @@ function cloudSetUser(user,quota,boot=false,notify=true){
   if(!boot){CLOUD.boot=null;CLOUD.loading=false;CLOUD.ready=true;}
   if(CLOUD.user?.id!==user?.id){
     CLOUD.epoch++;
+    if(typeof worldResetAccount==='function')worldResetAccount();
     if(CLOUD.abort)CLOUD.abort.abort();
     CLOUD.abort=typeof AbortController==='function'?new AbortController():null;
     CLOUD.slots=[];CLOUD.listRev++;CLOUD.syncing=false;CLOUD.syncSlot=null;CLOUD.batch=false;
@@ -194,6 +195,11 @@ function cloudRefreshUi(accountChanged=false){
   cloudRenderHud(true);
   slotRefresh();
   if($('titleServerNext'))fsPaint();
+  if(accountChanged&&fuShown()){
+    UI.fu.release=null;
+    if(UI.fu.v==='confirm')fuAskJoin(UI.fu.url);
+    else{fuRender();fuLoad();}
+  }
   const bar=$('cloudTitleBar');
   if(bar&&typeof cloudTitleBarInner==='function')bar.innerHTML=cloudTitleBarInner();
   const editing=CLOUD.view==='pw'||(CLOUD.view==='main'&&!CLOUD.user&&CLOUD.ready);
@@ -407,19 +413,42 @@ function cloudOnPageHide(){
 }
 // A restore must not displace a different tab's game or a newer local save that landed during a download.
 const cloudSeq=id=>Math.max(SLOT.top[id]||0,SLOT.sq[id]||0,slotIdx().find(e=>e.id===id)?.seq||0);
-async function cloudWriteLocal(ctx,id,s,tier,prior){
+async function cloudWriteLocal(ctx,id,s,tier,prior,binding,valid){
   const cleanTxt=JSON.stringify(packSave(s)),seq=prior+1,stamped=slotStamp(cleanTxt,seq);
   const data=gzOk()&&stamped.length>=GZ_BG?await gzip(stamped):stamped;
-  if(!cloudCurrent(ctx))return cloudCancelled();
+  if(!cloudCurrent(ctx)||valid&&!valid())return cloudCancelled();
   if(slotBusy(id))return cloudFailure('busy',true);
   if(prior!==cloudSeq(id))return cloudFailure('local_changed',true);
-  try{localStorage.setItem(SLOT_K+id,data);}catch(e){saveErr(e,s);return {ok:false,error:'quota'};}
-  SLOT.top[id]=seq;SLOT.sq[id]=seq;SLOT.txt[id]=cleanTxt;SLOT.day[id]=s.day;SLOT.no.delete(id);
+  // The save, picker entry and owner belong to one revision. If a later write hits
+  // the storage limit, put back the old values before publishing a new sequence.
+  const key=SLOT_K+id,previous=lsGet(key),index=lsGet(SLOT_IX);
   const list=slotIdx(),ent=list.find(x=>x.id===id);
   const e=ent||{id};if(!ent)list.push(e);
   Object.assign(e,slotClean({...e,...slotMeta(s,tier||e.tier||null),seq,at:Date.now(),size:data.length,gz:data.startsWith(GZ),broken:false}));
-  if(!slotIdxPut(list))return cloudFailure('local_changed',true);
+  try{localStorage.setItem(key,data);}catch(e){saveErr(e,s);return {ok:false,error:'quota'};}
+  const indexed=slotIdxPut(list);
+  if(!indexed||!cloudSlotMetaSet(id,{...binding,seq,userId:ctx.uid})){
+    SLOT.ixRaw=null;
+    try{
+      // Restore the shrinking key first so the old pair fits again.
+      const undo=(k,v)=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v);
+      const shrinks=(previous?.length||0)<=data.length;
+      if(shrinks)undo(key,previous);
+      if(indexed)undo(SLOT_IX,index);
+      if(!shrinks)undo(key,previous);
+    }catch(e){saveErr(e,s);}
+    return cloudFailure('local_changed',true);
+  }
+  SLOT.top[id]=seq;SLOT.sq[id]=seq;SLOT.txt[id]=cleanTxt;SLOT.day[id]=s.day;SLOT.no.delete(id);
   return {ok:true,seq};
+}
+// An independent copy can enter casual play under a new identity. Keeping a
+// ranked flag or paused room without its identity would lock it out of both rooms.
+function cloudDetachCopy(s){
+  fedDetach(s);
+  if(!s.fed||typeof s.fed!=='object')return;
+  s.fed.servers=[];
+  delete s.fed.ranked;delete s.fed.pausedAt;delete s.fed.pausedUrl;
 }
 async function cloudDownload(slotId,opts={}){
   if(!CLOUD.user||!CLOUD.configured||!slotOkId(slotId))return {ok:false,error:'unauthorized'};
@@ -447,6 +476,11 @@ async function cloudDownload(slotId,opts={}){
       toast(tr('game_and_settings.import_failed_that_save_is_damaged'),'bad');return {ok:false,error:'corrupt'};
     }
     for(const c of Object.keys(s.pops))if(!isCity(c)){toast(tr('save.that_save_has_a_pop_in',{city:esc(String(c).slice(0,12))}),'bad');return {ok:false,error:'bad_city'};}
+    // Old cloud entries lack eligibility metadata. Checking one never creates an unwanted local slot.
+    if(opts.multiplayer&&!fedEligible(s))return {ok:false,error:'solo',meta:slotMeta(s,null)};
+    if(opts.valid&&!opts.valid())return cloudCancelled();
+    // Restoring in place moves an identity. A separate copy is a new network.
+    if(opts.asNew)cloudDetachCopy(s);
     const servers=typeof fedArrive==='function'?fedArrive(s):[];
     const respRev=Number(r.headers.get('x-sot-rev')||0);
     const respSha=r.headers.get('x-sot-sha256')||'';
@@ -463,17 +497,16 @@ async function cloudDownload(slotId,opts={}){
       const copy=await cloudStageCopy(ctx,localId);
       if(!cloudCurrent(ctx)||!copy.ok)return copy;
     }
-    const write=await cloudWriteLocal(ctx,localId,s,rem?.tier,prior);
+    // Only a deliberate rollback to a historical snapshot should be pending for the next upload.
+    const latest=opts.rev&&(rem?.rev||respRev)>respRev?rem.rev:respRev;
+    const restore=latest>respRev;
+    const binding=opts.asNew?{rev:0}:{rev:latest,sha256:restore?'':respSha,syncedAt:restore?0:Date.now()};
+    const write=await cloudWriteLocal(ctx,localId,s,rem?.tier,prior,binding,opts.valid);
     if(!cloudCurrent(ctx))return cloudCancelled();
     if(!write.ok)return write;
     if(typeof fuRememberRestore==='function')fuRememberRestore(localId,servers);
-    if(opts.asNew)cloudSlotCreated(localId);
-    else{
+    if(!opts.asNew){
       CLOUD.uploadErrors.delete(localId);
-      // Only a deliberate rollback to a historical snapshot should be pending for the next upload.
-      const latest=opts.rev&&(rem?.rev||respRev)>respRev?rem.rev:respRev;
-      const restore=latest>respRev;
-      cloudSlotMetaSet(localId,{rev:latest,sha256:restore?'':respSha,syncedAt:restore?0:Date.now(),seq:write.seq,userId:ctx.uid});
       if(!restore&&rem&&respRev>rem.rev)cloudUpsertSlot({...rem,...slotMeta(s,rem.tier),rev:respRev,sha256:respSha});
       if(CLOUD.conflict?.slotId===slotId)CLOUD.conflict=null;
     }
@@ -511,10 +544,9 @@ async function cloudStageCopy(ctx,id){
   });
   if(!copy){
     copy=slotRid();
-    if(typeof fedDetach==='function')fedDetach(s);
-    const write=await cloudWriteLocal(ctx,copy,s,loc.meta.tier,0);
+    cloudDetachCopy(s);
+    const write=await cloudWriteLocal(ctx,copy,s,loc.meta.tier,0,{rev:0,paused:true,copyOf:id,source});
     if(!cloudCurrent(ctx)||!write.ok)return write;
-    if(!cloudSlotMetaSet(copy,{userId:ctx.uid,rev:0,paused:true,copyOf:id,source,seq:write.seq}))return cloudFailure('local_changed',true);
   }
   return {ok:true,localId:copy,name:loc.meta.name};
 }

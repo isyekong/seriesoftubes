@@ -12,7 +12,7 @@
    The chosen node URL rides with the new game (beginGame o.fed -> UI.fedGo); once the charter is signed (fuInviteGo)
    the game joins it without opening the join sheet, and starts solo with a toast when that is refused. */
 const FS={srvs:null,busy:false,fetched:false,failed:false,want:false};
-FU_NOS.push('fsSet','fsPick','titleLobby','titleOnlineNew','titleNetwork');// they work on the title screen, before any game
+FU_NOS.push('fsSet','fsPick','titleLobby','titleOnlineNew','titleNetwork','titleCopy','titleRanked','titleSoloStart','titleRetryServers','fuEntry','fuUseSlot','fuBlockedBack');// they work on the title screen, before any game
 // The remembered choice for the next new game on this device: {on, url}.
 function fsMem(v){if(v){try{localStorage.setItem('sot-fed-start',JSON.stringify(v));}catch(e){}return v;}
   let o=null;try{o=JSON.parse(localStorage.getItem('sot-fed-start')||'null');}catch(e){}
@@ -20,7 +20,7 @@ function fsMem(v){if(v){try{localStorage.setItem('sot-fed-start',JSON.stringify(
 const fsCan=()=>{fuCan();return FU.can===true;};
 const fsOnline=()=>typeof navigator==='undefined'||navigator.onLine!==false;
 // This title screen's switch: made once, from an invite or the remembered choice. note: why it fell back off.
-function fsUI(){if(!UI.fs){const inv=fuInv()||null,m=fsMem();UI.fs={on:inv?true:m.on,url:inv||m.url,typed:'',inv,note:null};}return UI.fs;}
+function fsUI(){if(!UI.fs){const inv=fuInv()||null,m=fsMem();if(fedIsRankedUrl(m.url)){m.url=null;m.on=false;}UI.fs={on:inv?true:m.on,url:inv||m.url,typed:'',inv,note:null};}return UI.fs;}
 const fsNode=s=>s&&s.nodes&&s.nodes[0]&&s.nodes[0].url||null;
 const fsOf=url=>(FS.srvs||[]).find(s=>(s.nodes||[]).some(n=>n.url===url))||null;
 const fsSel=()=>UI.fs?UI.fs.typed.trim()||UI.fs.url:null;
@@ -31,7 +31,7 @@ async function fsName(url){try{await (FED.live&&FED.live.cat);FS.srvs=await fedS
    by name), else any registry server the same way, else (only servers heard of) the game's own first server (FED_FIRST). Never one only heard
    of through gossip: whoever runs a server could otherwise make theirs the default for players with no registry yet. */
 const FED_FIRST='wss://s1.seriesoftub.es/fed';
-function fsDefault(L){const site=L.find(s=>fuIsSiteSrv(s)&&fsNode(s));if(site)return fsNode(site);
+function fsDefault(L){L=L.filter(s=>!fedIsRankedUrl(fsNode(s)));const site=L.find(s=>fuIsSiteSrv(s)&&fsNode(s));if(site)return fsNode(site);
   const by=(a,b)=>(b.answered||0)-(a.answered||0)||a.name.localeCompare(b.name),reg=L.filter(s=>s.source==='registry'&&fsNode(s));
   return fsNode(reg.filter(s=>s.sync==='open').sort(by)[0]||reg.sort(by)[0])||(L.some(fsNode)?FED_FIRST:null);}
 // The rows: an address the catalog does not know (the invite first), the invited server, built-in site server, then registry servers by name.
@@ -40,34 +40,58 @@ function fsRows(){const f=UI.fs,L=(FS.srvs||[]).filter(fsNode).sort((a,b)=>(fuIs
   const at=s=>[f.url,f.inv].find(u=>u&&(s.nodes||[]).some(n=>n.url===u))||fsNode(s);
   return [f.inv,f.url].filter((u,i,a)=>u&&a.indexOf(u)===i&&!fsOf(u)).map(url=>({url,s:null})).concat(L.map(s=>({url:at(s),s})));}
 /* Something to join: a valid typed address or the invite always; otherwise a row, but not after the list the player
-   asked for could not be fetched (an older cached list does not count then). */
-const fsUsable=()=>!!UI.fs&&(!!fsTyped()||!!UI.fs.inv||!(FS.fetched&&FS.failed)&&fsRows().length>0);
+   asked for could not be fetched (a cached server must then be picked explicitly). */
+const fsUsable=()=>!!UI.fs&&(!!fsTyped()||!!UI.fs.inv||!!UI.fs.picked||!(FS.fetched&&FS.failed)&&fsRows().length>0);
 // On with nothing to join falls back off: with a note when the player asked for the list (said), silently otherwise.
 function fsCheck(said){const f=UI.fs;if(!f||FS.busy)return;
-  if(UI.tstep==='server'){f.on=true;f.note=fsUsable()?null:said?(FS.failed?'fail':'empty'):null;return;}
+  if(UI.tstep==='server'){f.on=true;f.note=FS.failed?'fail':fsUsable()?null:said?'empty':null;return;}
   if(f.on&&!fsUsable()){f.on=false;f.note=said?(FS.failed?'fail':'empty'):null;}
   else if(!f.on&&f.note&&fsOnline()&&fsTyped()){f.on=true;f.note=null;}}
-const fsRow=(r,on)=>{const isSite=!!(r.s&&fuIsSiteSrv(r.s)),needLogin=isSite&&typeof CLOUD==='object'&&CLOUD&&!CLOUD.user;
-  return `<button class="fs-srv${on?' on':''}" role="radio" aria-checked="${on}" data-url="${esc(r.url)}" data-act="fsPick" data-args="${esc(JSON.stringify({url:r.url}))}"><b>${r.s?esc(r.s.name):`<span class="mono">${esc(r.url)}</span>`}${isSite?` <span class="fu-tag site">🏛️ ${tr('fedui.site_official_badge')}</span>`:''}${needLogin?` <span class="fu-tag">${tr('fedui.site_login_badge')}</span>`:''}${r.s?fuSrvLook(r.s,FS.srvs||[]):''}${r.url===UI.fs.inv?` <span class="fu-tag on">${tr('fedui.you_were_invited')}</span>`:''}</b><span class="meta">${r.s?fuPolicy(r.s):tr('fedui.policy_unknown')}</span></button>`;};
-function fsList(){const rows=fsRows(),sel=UI.fs.typed.trim()?null:UI.fs.url;
+const fsRow=(r,on)=>{const info=fedSiteInfoFor(r.url),isSite=!!(info||r.s&&fuIsSiteSrv(r.s)), needLogin=isSite&&typeof CLOUD==='object'&&CLOUD&&!CLOUD.user;
+  return `<button class="fs-srv${on?' on':''}" role="radio" aria-checked="${on}" data-url="${esc(r.url)}" data-act="fsPick" data-args="${esc(JSON.stringify({url:r.url}))}"><b>${info||r.s?esc(info?.name||r.s?.name||r.url):`<span class="mono">${esc(r.url)}</span>`}${isSite?` <span class="fu-tag site">🏛️ ${fuRoomName(r.url)}</span>`:''}${needLogin?` <span class="fu-tag">${tr('fedui.site_login_badge')}</span>`:''}${r.s?fuSrvLook(r.s,FS.srvs||[]):''}${r.url===UI.fs.inv?` <span class="fu-tag on">${tr('fedui.you_were_invited')}</span>`:''}</b><span class="meta">${isSite&&info?tr('fedui.site_online_n',{n:info.online}):r.s?fuPolicy(r.s):tr('fedui.policy_unknown')}</span></button>`;};
+function fsList(rows=fsRows()){const sel=UI.fs.typed.trim()?null:UI.fs.url;
   return rows.length?`<div class="fs-list" role="radiogroup" aria-labelledby="fsLbl">${rows.map(r=>fsRow(r,r.url===sel)).join('')}</div>`:`<p class="meta">${FS.busy?tr('fedui.looking_for_servers'):tr('fedui.no_servers_known_yet')}</p>`;}
+// The review step shows only the selected room. Changes remain possible before creating the save.
+function fsPicked(){
+  const u=fsSel(),info=fedSiteInfoFor(u),s=info?.sum||fsOf(u);
+  if(!u)return tr('title.pick_server_first');
+  const label=info?.name||s?.name||u;
+  const policy=fedIsSiteUrl(u)?fuRoomName(u)+(info?' · '+tr('fedui.site_online_n',{n:info.online}):''):
+    s?fuPolicy(s):tr('fedui.policy_unknown');
+  return `<b>${esc(label)}</b><small>${policy}</small>`;
+}
+function fsOptions(f,on,net){
+  const address=`<label class="f" for="fsUrl">${tr('fedui.or_type_a_server_address')}</label><input class="t" id="fsUrl" type="url" inputmode="url" placeholder="wss://…" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.typed)}">`;
+  if(!on)return net&&f.note?address:'';
+  if(UI.tstep!=='server')return `<p class="meta">${tr('fedui.your_network_joins_once_its_charter')} ${tr('fedui.names_are_public')} ${tr('fedui.visible_here')} ${tr('mpentry.recent')}</p><div id="fsList">${fsList()}</div>${address}`;
+  const rows=fsRows(),official=rows.filter(r=>fedIsSiteUrl(r.url)),other=rows.filter(r=>!fedIsSiteUrl(r.url));
+  if(!fsSel())return `<div id="fsList">${fsList(rows)}</div>${address}`;
+  const more=`${other.length?fsList(other):''}${address}`;
+  return `<details class="fs-review" id="fsReview"${!fsUsable()?' open':''}>
+    <summary><span id="fsPicked">${fsPicked()}</span><span>${tr('mpentry.servers')}</span></summary>
+    ${official.length?`${fsList(official)}<details class="fs-other" id="fsOther"><summary>${tr('fedui.other_servers')}</summary>${more}</details>`:more}
+  </details>`;
+}
 const fsNote=f=>!fsOnline()?tr('fedui.multiplayer_needs_a_connection'):f.note==='fail'?tr('fedui.couldn_t_reach_the_server_list'):f.note==='empty'?tr('fedui.no_servers_listed_yet'):'';
 const fsTog=on=>{const b=$('fsTog');if(b){b.setAttribute('aria-checked',on);b.dataset.args=JSON.stringify({on:!on});}const x=b&&b.closest('.fstart');if(x)x.classList.toggle('on',on);};
 function fsHtml(){if(!fsCan())return '';if(GAME_MODS.some(id=>UI.mods.includes(id)))return `<p class="meta fs-off">${fuIcon()} ${tr('title.solo_note')}</p>`;const f=fsUI(),net=fsOnline(),on=f.on&&net,note=fsNote(f);
   return `<div class="fstart${on?' on':''}"><div class="fs-head"${UI.tstep==='server'?' hidden':''}><label class="f" id="fsLbl" for="fsTog">${fuIcon()} ${tr('fedui.play_with_others')}</label><button class="fs-tog" id="fsTog" role="switch" aria-checked="${on}"${net?'':' disabled'} data-act="fsSet" data-args='{"on":${!on}}'><span aria-hidden="true"></span></button></div>
-  ${note?`<p class="meta fs-note" id="fsNote" role="status">${note}</p>`:''}${on?`<p class="meta">${UI.tstep==='server'?'':tr('fedui.your_network_joins_once_its_charter')} ${tr('fedui.names_are_public')}</p><div id="fsList">${fsList()}</div>`:''}
-  ${on||net&&f.note?`<label class="f" for="fsUrl">${tr('fedui.or_type_a_server_address')}</label><input class="t" id="fsUrl" type="url" inputmode="url" placeholder="wss://…" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.typed)}">`:''}</div>`;}
+  ${note?`<p class="meta fs-note" id="fsNote" role="status">${note} ${net&&UI.tstep==='server'?btn(tr('common.try_again'),'titleRetryServers',{},'ghost sm'):''}</p>`:''}${fsOptions(f,on,net)}</div>`;}
 // Redraws the switch in place (the name being typed stays); only the list while the address field has focus.
-function fsPaint(){const b=$('fsBox');if(!b)return;const l=$('fsList'),t=$('fsTog'),typing=document.activeElement&&document.activeElement.id==='fsUrl';
+function fsPaint(preserve=true){const b=$('fsBox');if(!b)return;const l=$('fsList'),t=$('fsTog'),typing=preserve&&document.activeElement?.id==='fsUrl';
   if(l&&typing&&t&&!GAME_MODS.some(id=>UI.mods.includes(id))&&t.getAttribute('aria-checked')===String(!!(UI.fs&&UI.fs.on&&fsOnline()))){l.innerHTML=fsList();titleServerAction();return;}
-  b.innerHTML=fsHtml();fsBind();const i=typing&&$('fsUrl');if(i)i.focus();}
+  const review=preserve&&$('fsReview')?.open,other=preserve&&$('fsOther')?.open;
+  b.innerHTML=fsHtml();fsBind();
+  if((review||typing)&&$('fsReview'))$('fsReview').open=true;
+  if((other||typing)&&$('fsOther'))$('fsOther').open=true;
+  const i=typing&&$('fsUrl');if(i)i.focus();}
 // The address field: typing deselects the rows; a valid address turns a fallen-back switch on, clearing it off again.
 function fsBind(){titleServerAction();const i=$('fsUrl');if(i)i.addEventListener('input',e=>{const f=UI.fs,was=f.on;f.typed=e.target.value;titleServerAction();const sel=f.typed.trim()?null:f.url;
     document.querySelectorAll('.fs-srv').forEach(x=>{const on=x.dataset.url===sel;x.classList.toggle('on',on);x.setAttribute('aria-checked',on);});
-    if(!was&&f.note||was&&!fsUsable()){fsCheck(true);if(f.on!==was){fsTog(f.on);const n=$('fsNote'),t=fsNote(f);if(n)n.textContent=t;else if(t)i.insertAdjacentHTML('beforebegin',`<p class="meta fs-note" id="fsNote" role="status">${t}</p>`);if(n&&!t)n.remove();}}});
+    if(!was&&f.note||was&&!fsUsable()){fsCheck(true);if(f.on!==was){fsTog(f.on);titleServerAction();const n=$('fsNote'),t=fsNote(f);if(n)n.textContent=t;else if(t)i.insertAdjacentHTML('beforebegin',`<p class="meta fs-note" id="fsNote" role="status">${t}</p>`);if(n&&!t)n.remove();}}});
   if(UI.fs&&UI.fs.on&&fsOnline()&&FS.srvs===null&&!FS.busy)fsLoad(false);}
 // Online and offline while the title is up: the switch follows (the remembered choice is never written by this).
-function fsNet(){const b=$('fsBox');if(!b||!UI.fs)return;b.innerHTML=fsHtml();fsBind();
+function fsNet(){if($('lobbySite'))titleLobbySite(true);const b=$('fsBox');if(!b||!UI.fs)return;b.innerHTML=fsHtml();fsBind();
   if(fsOnline()&&UI.tstep==='server'&&(!FS.fetched||FS.failed||FS.busy))fsLoad(true);}
 try{addEventListener('online',fsNet);addEventListener('offline',fsNet);}catch(e){}
 /* The cached catalog at once, then (when the player asked: net) the registry fetched afresh, once per page unless that

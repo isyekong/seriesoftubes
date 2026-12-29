@@ -264,3 +264,49 @@ test('overwriting this device requires confirmation of the displayed version and
   assert.equal(JSON.parse(restore.txt).name, 'Branch');
   assert.equal(calls.filter(c => c.method === 'PUT').length, 0);
 });
+
+test('a failed restore index or ownership write preserves the previous save and revision', async t => {
+  const { ev, slots, response, id } = game(t);
+  await ev('cloudUpload(UI.slot)');
+  slots.set(id, { slotId: id, rev: 2, name: 'Remote', day: 55, sha256: 'other' });
+  response.save = ev("JSON.stringify({...packSave(S),day:55,name:'Remote'})");
+  const state=()=>ev("JSON.stringify([S.name,slotRaw(UI.slot),slotIdx(),cloudSeq(UI.slot),cloudSlotMeta(UI.slot)])");
+  const before=state();
+  for(const key of ['SLOT_IX','CLOUD_META_K']){
+    const out=await ev(`(async()=>{
+      const orig=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k===${key})throw new DOMException('full','QuotaExceededError');
+        orig.call(this,k,v);
+      };
+      try{return await cloudDownload(UI.slot);}finally{Storage.prototype.setItem=orig;}
+    })()`);
+    assert.equal(out.ok,false,key);
+    assert.ok(state()===before,key+' failure must leave the last working copy usable');
+  }
+  assert.ok((await ev('cloudDownload(UI.slot)')).ok);
+  assert.equal(ev('S.name'),'Remote');
+});
+
+test('a late snapshot copy or logout cannot reopen the account sheet over multiplayer', async t => {
+  const { ev, w, id }=game(t);
+  const remote=ev("({...packSave(S),name:'Historic'})");
+  const fetch=w.fetch;
+  let release;
+  w.fetch=(url,...args)=>url==='/api/saves/'+id+'?rev=3'||url==='/api/auth/logout'
+    ?new Promise(resolve=>{release=resolve;}):fetch(url,...args);
+  ev("CLOUD.snapsFor=UI.slot;CLOUD.snaps=[{rev:3,day:1}];cloudSnapsModal()");
+  const copy=ev('ACT.cloudSnapRestore({id:UI.slot,asNew:true,rev:3})');
+  ev("ACT.cloudClose();ACT.fuOpen({v:'saves'})");
+  release(Response.json(remote,{headers:{'x-sot-rev':'3'}}));
+  await copy;
+  assert.equal(ev('slotIdx().length'),2);
+  assert.ok(ev("fuShown()&&UI.fu.v==='saves'"));
+  ev("ACT.fuClose();cloudModal()");
+  const logout=ev('ACT.cloudLogout()');
+  ev("ACT.cloudClose();ACT.fuOpen({v:'saves'})");
+  release(Response.json({ok:true}));
+  await logout;
+  assert.equal(ev('CLOUD.user'),null);
+  assert.ok(ev("fuShown()&&UI.fu.v==='saves'"));
+});

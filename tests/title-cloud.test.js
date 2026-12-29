@@ -162,7 +162,7 @@ test('an offline lobby retries the registry and updates the selected server when
   ev("FED_SITE.info={url:fsSel()};fsPaint()");
   const button = d.getElementById('titleServerNext');
   assert.equal(button.disabled, false);
-  assert.equal(button.textContent, ev("tr('fedui.site_login_and_join')"));
+  assert.equal(button.textContent, ev("tr('mpentry.login')"));
   ev("cloudSetUser({id:'x',displayName:'Tester'});cloudRefreshUi(true)");
   assert.equal(button.textContent, ev("tr('title.ready_join')"));
   assert.equal(ev('S'), null);
@@ -173,11 +173,17 @@ test('the lobby checks old saves without starting solo and can open a compatible
   const { ev, dom, errors } = load();
   const d = dom.window.document;
   ev("FU.can=true;ACT.modeSet({m:'sandbox'});ACT.start({});ACT.toTitle();titleLobby()");
-  assert.ok(d.querySelector('.lobby-network').disabled);
+  assert.ok(d.querySelector('.lobby-network').textContent.includes(ev("tr('title.solo_only')")));
+  d.querySelector('.lobby-network').click();
+  assert.equal(ev('S'), null);
+  assert.ok(d.querySelector('[data-fu=blocked] [data-act=titleCopy]'));
+  d.querySelector('[data-fu=blocked] .fu-back').click();
   ev("const list=slotIdx();delete list[0].multi;list[0].mode='normal';slotIdxPut(list);titleLobbyRefresh()");
   assert.equal(d.querySelector('.lobby-network').disabled, false);
   d.querySelector('.lobby-network').click();
   assert.equal(ev('S'), null);
+  assert.ok(d.querySelector('[data-fu=blocked] [data-act=titleCopy]'));
+  d.querySelector('[data-fu=blocked] .fu-back').click();
   assert.equal(d.getElementById('lobbyNetworks').hasAttribute('aria-busy'), false);
   ev("showTitle();ACT.modeSet({m:'normal'});UI.mods=[];ACT.start({});ACT.toTitle();titleLobby()");
   d.querySelector('.lobby-network:not(:disabled)').click();

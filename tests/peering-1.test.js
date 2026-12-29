@@ -198,15 +198,22 @@ test('an exchange port steps down one size at a time, and stops at the smallest'
 test('a PNI steps down one size at a time, but not while an augment is on order', () => {
   const { ev, errors } = load();
   ev(start);
-  ev("S.pops.fra.rgen=3;S.pni.push({id:'pt1',net:'cog',city:'fra',tier:2});UI.tab='peer';compute()");
+  ev(`S.pops.fra.rgen=3;S.pni.push({id:'pt1',net:'cog',city:'fra',tier:2});compute();
+    closeModal();selectCity('fra');ACT.tab({t:'peer'});
+    window.change=Array.from(document.querySelectorAll('[data-act=panelFold]')).find(b=>JSON.parse(b.dataset.args).k==='p:pt1')`);
+  assert.equal(ev("change.getAttribute('aria-expanded')"),'false');
+  ev("change.click()");
+  assert.ok(ev("pnOpen('p:pt1')&&$('pni-spec-fra-cog')"));
   assert.match(ev("cityPanel('fra')"), /Downgrade 100G/, 'one button, naming the next size down');
   ev("ACT.downP({id:'pt1'})");
   assert.equal(ev("S.pni.find(p=>p.id==='pt1').tier"), 1, 'down one size');
-  ev("S.pni.find(p=>p.id==='pt1').up={tier:1,n:2,ready:S.day+30};ACT.downP({id:'pt1'})");
+  ev("S.pni.find(p=>p.id==='pt1').up={tier:1,n:2,ready:S.day+30};ACT.downP({id:'pt1'});renderPanel()");
   assert.equal(ev("S.pni.find(p=>p.id==='pt1').tier"), 1, 'an augment on order blocks it');
-  ev("S.pni.find(p=>p.id==='pt1').up=null;ACT.downP({id:'pt1'})");
+  assert.ok(ev("pnOpen('p:pt1')&&!$('pni-spec-fra-cog')"), 'no more changes offered during provisioning');
+  ev("S.pni.find(p=>p.id==='pt1').up=null;ACT.downP({id:'pt1'});renderPanel()");
   assert.equal(ev("pniMin('cog')"), 1, 'Cogentle, a Tier 1, sells no 10G PNIs');
   assert.equal(ev("S.pni.find(p=>p.id==='pt1').tier"), 1, 'so its PNI stops at 100G');
+  assert.ok(ev("$('pni-spec-fra-cog')"), 'check the open port again');
   assert.doesNotMatch(ev("cityPanel('fra')"), /Downgrade 10G/, 'and offers no 10G step');
   ev("S.pni.push({id:'pt2',net:'cmc',city:'fra',tier:0});ACT.downP({id:'pt2'})");
   assert.equal(ev("S.pni.find(p=>p.id==='pt2').tier"), 0, 'the smallest port stays');

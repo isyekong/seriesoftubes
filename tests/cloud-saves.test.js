@@ -43,6 +43,33 @@ function createMockD1() {
   };
 }
 
+test('cloud save listings return only supported lobby hints, including before and after migration 0003', async () => {
+  const env = createEnv(), dev = createDeviceFetch(env);
+  assert.equal((await registerUser(dev, { username: 'lobby', email: 'lobby@example.com' })).status, 201);
+  const put = (id, rev, fields) => dev.fetch('/api/saves/' + id, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'City', day: rev + 1, expectedRev: rev, ...fields }) },
+    body: gzipJson({ day: rev + 1 }),
+  });
+  const read = async id => (await (await dev.fetch('/api/saves')).json()).slots.find(e => e.slotId === id);
+  const hints = { multi: true, ranked: true, home: 'fra', charter: 'global', play: 'paused', popCount: 4, networkId: 'a'.repeat(43) };
+  assert.equal((await put('old', 0, hints)).status, 200);
+  assert.equal((await read('old')).multi, undefined);
+  env.DB._db.exec(fs.readFileSync(path.join(__dirname, '..', 'migrations', '0003_cloud_entry.sql'), 'utf8'));
+  assert.equal((await put('old', 1, hints)).status, 200);
+  const old = await read('old');
+  for (const [k, v] of Object.entries(hints)) assert.equal(old[k], v);
+  assert.equal((await put('new', 0, {
+    multi: false, challenges: ['economics', 7], home: 'unknown city', address: 'ignored', networkId: 'invalid',
+  })).status, 200);
+  const restricted = await read('new');
+  assert.equal(restricted.multi, false);
+  assert.deepEqual(restricted.challenges, ['economics']);
+  for (const k of ['home', 'address', 'networkId']) assert.equal(restricted[k], undefined);
+  assert.equal((await put('old', 2, {})).status, 200);
+  assert.equal((await read('old')).multi, undefined, 'an older client clears stale hints with the next revision');
+});
+
 function createMockR2() {
   const store = new Map();
   return {

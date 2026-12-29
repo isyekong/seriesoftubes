@@ -138,7 +138,7 @@ test('the Multimode sheet says where you stand and lists what waits for an answe
   assert.equal(q(p, '#modalCard [data-act="privacy"]'), 1, 'the privacy text stays one tap away');
   p.ev("ACT.fuFold({k:'set'})");
   assert.equal(q(p, '#modalCard [data-act="fuShare"]'), 2);
-  assert.match(txt(p), /Share my country.*Muted networks.*Operating a server.*Leave for good/s);
+  assert.match(txt(p), /Share my region.*Muted networks.*Operating a server.*Leave for good/s);
   // Requests to review, from a toast or the players card, open this sheet.
   p.ev('ACT.fuClose();ACT.fpQueue()');
   assert.equal(p.ev("$('modalCard').querySelector('.fedui').dataset.fu"), 'home');
@@ -804,6 +804,9 @@ test('joining: the catalog with each policy first, names are public, the dot tur
   assert.ok(cards.every((c) => c.first === 'fu-pol' && c.reg), 'the policy comes first, registry entries are marked');
   assert.match(txt(p), /Open: syncs with every open server/);
   click(p, `#modalCard [data-act="fuJoin"][data-args*="relay.example.net"]`);
+  assert.equal(p.ev('UI.fu.v'), 'confirm');
+  assert.equal(p.ev('S.fed'), null, 'selecting a community server does not join it');
+  click(p, '#modalCard [data-act="fuJoin"][data-args*="confirm"]');
   await run(p);
   assert.equal(p.ev('S.fed.on'), true);
   assert.deepEqual(val(p, 'S.fed.servers'), [URL1]);
@@ -824,6 +827,8 @@ test('joining: the catalog with each policy first, names are public, the dot tur
   p.ev("ACT.fuOpen({v:'home'})");
   await run(p, 500);
   click(p, `#modalCard [data-act="fuLeave"]`);
+  assert.equal(p.ev('S.fed.on'), true, 'asking to pause does not stop the network');
+  click(p, '#modalCard [data-act="fuPauseGo"]');
   await settle(20);
   assert.equal(p.ev('S.fed.on'), false);
   assert.equal(p.ev("$('hFed').hidden"), true);
@@ -847,6 +852,8 @@ test('ineligible modes are explained, a typed address is checked, queued actions
   p.net.node(URL1).up = false;
   p.ev(`$('fuUrl').value=${JSON.stringify(URL1)}`);
   click(p, '#modalCard [data-act="fuJoinTyped"]');
+  assert.equal(p.ev('UI.fu.v'), 'confirm');
+  click(p, '#modalCard [data-act="fuJoin"][data-args*="confirm"]');
   await run(p, 2000);
   assert.equal(p.ev('S.fed.on'), true);
   p.ev(`S.fed.out.push({kind:'offer'});fuDot();ACT.fuOpen({v:'home'})`);
@@ -875,14 +882,14 @@ test('an invite link is taken from the address bar, mentioned on the title scree
   assert.deepEqual(q.errors, []);
 });
 
-test('settings: share my country, mutes, the move file behind its warning, the operator key, quitting', async () => {
+test('settings: share my region, mutes, the move file behind its warning, the operator key, quitting', async () => {
   const { p } = await joined();
   p.ev("window.__files=[];saveDl=(txt,nm,fn)=>__files.push({name:fn,text:txt});ACT.fuOpen({v:'home'})");
   await run(p, 500);
   // Joined, the settings fold behind one button (and stay unfolded while the sheet is open).
-  assert.doesNotMatch(txt(p), /Share my country/);
+  assert.doesNotMatch(txt(p), /Share my region/);
   click(p, '#modalCard [data-act="fuFold"][data-args*="set"]');
-  assert.match(txt(p), /Share my country/);
+  assert.match(txt(p), /Share my region/);
   assert.match(txt(p), /never anything finer/);
   click(p, '#modalCard [data-act="fuShare"][data-args*="false"]');
   assert.equal(p.ev('S.fed.share'), false);

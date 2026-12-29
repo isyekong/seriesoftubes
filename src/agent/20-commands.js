@@ -579,6 +579,8 @@ const API_CMD={
    doc:'Decline the consortium cable offer.'},
  charter:{args:[['k','charterKey']],watch:['charter'],
    doc:'Sign the charter a new normal game asks for before anything else (the player sees a popup until it is signed): global backbone (the classic game), low-latency boutique (trading firms pay 40% more, and it has its own win) or broker (dark fiber, line systems, optics and own subsea cables from day one at the usual prices, its own goals and its own win, Glass Baron). or hyper (a Hyperscaler: users by country, regions, front doors and cloud tenants carried over your own backbone; never sells transit, its own goals). One choice per network, normal games only.'},
+ hsOrigin:{args:[['net','netId'],['on','boolean']],decides:true,watch:['hs.origins'],
+   doc:'Enable or stop CDN origin delivery for an eligible global content network. Each CDN takes 2% of eligible cloud user egress, subject to normal routing and fees.'},
  hsLaunch:{args:[['cc','string']],decides:true,watch:['hs'],
    quote:a=>({setup:hsLic(a.cc),blocked:[S&&S.hs?hsWhy(a.cc):tr('hyper.nobody_online_here')].filter(Boolean)}),
    doc:'Hyperscaler only: launch in a country (ISO code, e.g. "DE"). A one-off cost; users there arrive at once (2% of what the country could ever have) and grow while served at 90% or better. They enter at your nearest front door (a POP with transit, an exchange port or a PNI that your backbone joins to a live region) and are served from their home region over your backbone.'},
@@ -833,6 +835,8 @@ const API_CMD={
 };
 
 const API_VIEW={
+ procOpen:{args:[['city','cityId',false],['tab','string',false],['kind','string',false]],doc:'Inspect the purchase center catalog, plans, delivery reports and orders.'},
+ procView:{args:[['tab','string']],doc:'Open the catalog, orders, plan, review, policy or cart tab of the purchase center.'},
  qlWorks:{args:[['city','cityId']],doc:'Review traffic lost in this city during the current metro drill.'},
  qlLocate:{args:[['city','cityId'],['up','boolean',false]],doc:'Locate an affected city or its upstream path.'},
  qlBypass:{args:[['city','cityId']],doc:'Inspect a bypass to the given city without ordering.'},
@@ -877,7 +881,7 @@ const API_VIEW={
  selLp:{args:[['id','string']],doc:'Select an express wave (an id from lps) and open its panel: its path span by span, rate, load and latency.'},
  jnPairs:{args:[['id','entityId'],['to','entityId'],['n','integer']],doc:'Pick how many spare pairs the fiber panel offers to join (joinPairs does it).'},
  pairSysOpen:{args:[['id','entityId'],['p','integer']],doc:'Open (or fold) the menu of line systems under fiber pair p of a fiber (p = the pairs lit: the next pair).'},
- fpNet:{args:[['key','string'],['at','string',false],['deal','string',false],['rv','boolean',false],['via','string',false]],doc:'Open a player network\'s sheet: its published terms, its requests waiting for your answer, your deals with it and what you can ask for, with what is missing. With at (a city) and deal (port or cofound) that request comes first, picked at that city. Opened from the Multimode sheet it has a Back to it; with rv as well (a requester in its list, then Next) it also offers the next network whose requests wait.'},
+ fpNet:{args:[['key','string'],['at','string',false],['deal','string',false],['rv','boolean',false],['via','string',false],['mbps','integer',false],['term','integer',false]],doc:'Open a player network\'s sheet: its published terms, its requests waiting for your answer, your deals with it and what you can ask for, with what is missing. Use at and deal to focus a request in one city. For paid PNI, mbps and term preselect a port and contract length for review. Opened from the Multimode sheet it has a Back to it; with rv as well (a requester in its list, then Next) it also offers the next network whose requests wait.'},
  fpBack:{args:[],doc:'Back from a player network\'s sheet opened from the Multimode sheet to that sheet, scrolled where it was.'},
  fpTerms:{args:[],doc:'Open Your terms: peering policy, conditions, rate card and request handling.'},
  fpLost:{args:[],doc:'Open the players card in the Networks tab, to peer with players you cannot reach.'},
@@ -1184,6 +1188,14 @@ const API_WHY={
   cloud:'cloud accounts and cloud saves are the player\'s choice',
 };
 const API_DENY={
+  titleRanked:'start',worldRealm:'fed',titleCopy:'start',titleSoloStart:'start',titleRetryServers:'fed',
+  fuEntry:'fed',fuUseSlot:'fed',fuBlockedBack:'fed',fuPauseGo:'fed',fuResume:'fed',fuRetry:'fed',
+  fpInvite:'fed',fpInviteUse:'fed',fpInviteDismiss:'fed',fpInviteCopy:'fed',fpCityAll:'fed',fpPartnerMap:'fed',fpCities:'fed',
+  fpProposalBack:'fed',fpEndReview:'fed',fpCounter:'fed',fpCounterReview:'fed',fpContractTab:'fed',fpFocus:'fed',
+  fpCounterDismiss:'fed',fpProposalConfirm:'fed',
+  procSelect:'prefs',procFilter:'prefs',procBuy:'prefs',procSnooze:'prefs',procPolicy:'prefs',
+  worldRoster:'fed',worldLeague:'fed',worldBack:'fed',worldRefresh:'fed',worldLogin:'fed',worldSeason:'fed',
+  worldFilter:'fed',worldDecision:'fed',worldCancel:'fed',worldAccept:'fed',
   speed:'time',phonePlay:'time',phoneSpeed:'time',wrPause:'wrclock',wrSpeed:'wrclock',
   careerExport:'files',entryRetry:'start',start:'start',newgame:'start',cont:'start',toTitle:'start',resetAsk:'start',
   exportSave:'files',importGo:'files',importPick:'files',slotExport:'files',xfer:'files',xferFile:'files',xferPaste:'files',xferRecv:'files',

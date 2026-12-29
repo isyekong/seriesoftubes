@@ -1,13 +1,19 @@
-const LENS_NAMES={build:N_('lens.build'),flow:N_('common.traffic'),fault:N_('common.incidents'),trade:N_('lens.trade')};
-const LENS_MARK={build:'newgame',flow:'nocWindow',fault:'alert',trade:'fuOpen'};
+const LENS_NAMES={build:N_('lens.build'),flow:N_('common.traffic'),fault:N_('common.incidents'),trade:N_('lens.trade'),players:N_('partners.map')};
+const LENS_MARK={build:'newgame',flow:'nocWindow',fault:'alert',trade:'fuOpen',players:'fuOpen'};
 const MAP_LENSES=new WeakMap();
-function mapLens(){return S&&!SPM&&!pzOn()?MAP_LENSES.get(S)||null:null;}
+function mapLens(){
+  if(!S||SPM||pzOn())return null;
+  const lens=MAP_LENSES.get(S);
+  if(lens?.mode==='players'&&!S.fed?.on){MAP_LENSES.delete(S);return null;}
+  return lens||null;
+}
 function lensRelated(l,lens){
   if(!lens)return false;
   switch(lens.mode){
     case 'flow':return l.u>=.75;
     case 'fault':return l.cut||l.u>=.95;
     case 'build':return l.bld||l.dark;
+    case 'players':return !!l.l.fsw;
     case 'trade':return l.vx||l.l.fwv||hasIxAt(l.l.a)&&hasIxAt(l.l.b);
   }
   return false;
@@ -42,21 +48,22 @@ function lensOpen(){
   const tab=(k,l,act,args,hot)=>btn(`${menuIcon(k)} ${l}`,act,args,hot?'pink':'ghost',false,'',` aria-pressed="${!!hot}"`);
   const f=(k,l,v)=>btn(`${v?'✓':'○'} ${l}`,'lensToggle',{k},'ghost sm',false,'',` aria-pressed="${!!v}"`);
   openModal(`<div class="plan-heading"><h2>${tr('lens.title')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>
-    <div class="lens-grid">${Object.keys(LENS_NAMES).map(k=>tab(LENS_MARK[k],tr(LENS_NAMES[k]),'lensSet',{k},k===on)).join('')}</div>
-    <p class="meta">${tr('lens.legend')}</p>
+    <div class="lens-grid">${Object.keys(LENS_NAMES).filter(k=>k!=='players'||S?.fed?.on).map(k=>tab(LENS_MARK[k],tr(LENS_NAMES[k]),'lensSet',{k},k===on)).join('')}</div>
+    <p class="meta">${on==='players'?tr('partners.legend'):tr('lens.legend')}</p>
+    ${on==='players'?btn(tr('partners.city_list'),'fpCities',{},'ghost'):''}
     <div class="btns">${f('caps',tr('common.capacity'),!opt?.caps)}${f('cables',tr('common.subsea_cables'),!opt?.cables)}${f('hide',tr('lens.others'),!opt?.hide)}</div>
     <div class="lens-grid">${btn(menuIcon('search')+tr('find.cities'),'lensFind',{},'ghost')}${btn(menuIcon('nocWindow')+tr('common.links'),'lensLinks',{},'ghost')}</div>
     <div class="btns">${opt?btn(tr('lens.reset'),'lensReset',{},'ghost'):''}${btn(tr('common.back_to_the_map'),'closeModal',{},'pink')}</div>`);
 }
 function lensSet(k,change){
-  if(!S||pzOn()||!own(LENS_NAMES,k))return;
+  if(!S||pzOn()||!own(LENS_NAMES,k)||k==='players'&&!S.fed?.on)return;
   const prev=mapLens(),home=prev?.home||{x:cam.x,y:cam.y,z:cam.z};
   MAP_LENSES.set(S,{home,mode:k,caps:k==='trade'||k==='fault',cables:k!=='build',hide:k==='fault',...change});
   FRAME.length=0;lensBar();
 }
 Object.assign(ACT,{
  lensOpen:()=>{if(S&&!pzOn())lensOpen();},
- lensSet:({k})=>{lensSet(k);closeModal();},
+ lensSet:({k})=>{if(k==='players')return ACT.fpPartnerMap();lensSet(k);closeModal();},
  lensToggle:({k})=>{
    if(!['caps','cables','hide'].includes(k))return;
    const prev=mapLens()||{mode:'build'};lensSet(prev.mode,{...prev,[k]:!prev[k]});lensOpen();

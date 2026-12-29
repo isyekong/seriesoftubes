@@ -636,7 +636,7 @@ test('pages: privacy.html is a plain static page, and the game page only links t
   assert.doesNotMatch(html, /<script/i, 'the privacy page runs no script, no counter');
   for (const m of html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="(https?:[^"]+)"/g)) assert.fail(`privacy.html loads ${m[1]}`);
   assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/, 'its fonts are ours too');
-  for (const w of ['IP addresses', '72 hours', '30 days', '180 days', 'stats.seriesoftub.es', 'Share my country', 'Leave for good']) assert.ok(html.includes(w), `privacy.html says ${w}`);
+  for (const w of ['IP addresses', '72 hours', '30 days', '180 days', 'stats.seriesoftub.es', 'Share my region', 'Leave for good']) assert.ok(html.includes(w), `privacy.html says ${w}`);
   // The game page refers to it only as a link: nothing fetches or caches it on load.
   const page = read('index.html');
   assert.match(page, /<a href="\/privacy\.html"/);

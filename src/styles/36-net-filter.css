@@ -17,3 +17,10 @@ button.neth:hover{background:var(--soft)}
 .nchev{flex:none;width:18px;text-align:center;color:var(--ink2);font-size:12px}
 .netd{padding:0 0 8px 43px}
 .netd .meta{margin-top:2px}
+.netd .btns .b,.netd .hs-peer .b{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.netd .b[data-act=meetGo] small{white-space:normal}
+.netd .hs-peer{padding:10px 12px;margin:8px 0;background:var(--soft);border:1px solid var(--line);border-radius:12px;line-height:1.5;overflow-wrap:anywhere}
+.netd .hs-peer p{margin:8px 0 6px}
+.netd .hs-peer-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center}
+.netd .hs-peer button{min-height:36px}
+.netd .hs-peer summary{cursor:pointer;padding:6px 0 2px;font-weight:700}

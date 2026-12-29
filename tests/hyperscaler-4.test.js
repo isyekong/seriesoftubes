@@ -38,7 +38,7 @@ test('the share card: regions, continents, users, the peak between regions and C
   const m = Object.fromEntries(rows);
   assert.equal(m['☁️ Cloud Nine'], '2/5 continents');
   assert.equal(m.Regions, '3 on 2 continents');
-  assert.match(m.Users, /in 2 countries$/);
+  assert.match(m.Users, /in 2 markets$/);
   assert.equal(m['Peak between regions'], '1.23 Tbps');
   assert.equal(m['Drills passed'], '1');
   assert.ok(rows.length <= 9, 'fits the card');

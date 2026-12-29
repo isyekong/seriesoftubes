@@ -324,7 +324,7 @@ test('a data localisation law: announced with months of notice, then the country
   const d0 = ev('S.hs.cc.US.d');
   ev('for(let i=0;i<5;i++){S.day++;compute();hsDay(S.day)}');
   assert.equal(ev('S.hs.cc.US.d'), d0, 'held');
-  assert.match(ev("hsLawAlerts().map(x=>x.h).join('')+hsLawStat()"), /users wait for a region in the country/);
+  assert.match(ev("hsLawAlerts().map(x=>x.h).join('')+hsLawStat()"), /users wait for a local region/);
   // A region in New York: they come home to it, and only to it.
   ev("S.hs.rg.nyc={t:1,ready:S.day,mw:20};compute();hsDay(S.day)");
   assert.deepEqual([...new Set(J(ev, 'R.hs.cc.US.parts.filter(p=>p[3]).map(p=>p[3])'))], ['nyc']);

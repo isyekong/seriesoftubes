@@ -101,7 +101,9 @@ const FED_OFFER=FdObj([['to',(v,c)=>FdK(v)||(v===c.rec.key?FdBF:null),1],['deal'
   ['basis',(v,c)=>c.o.deal==='consortium'?FdBF:FdId(v),1],['renews',FdId,1],['terms',(v,c)=>FED_TERMS[c.o.deal](v)]],
   b=>!fedOwn(b,'to')&&b.deal!=='consortium'||!fedOwn(b,'basis')&&['peering','transit','pni','port','wave','cofound','edge','onramp'].includes(b.deal)?FdMF:null);
 // What a sealed decline holds once opened.
-const FED_REASON=FdObj([['reason',FdOne('declined','conditions','depeer','excluded','quiet')]]);
+const FdCounter=FdObj([['mbps',FdMbps],['term',FdDays]]);
+const FED_REASON=FdObj([['reason',FdOne('declined','conditions','depeer','excluded','quiet')],['counter',FdCounter,1]],
+  b=>b.counter&&b.reason!=='conditions'?FdBF:null);
 // Bodies by kind (§5). c: {rec (the envelope), asn (the key's ASN, for announce)}.
 const FED_BODY={
   announce:FdObj([['name',FdName],['asn',(v,c)=>v===c.asn?null:FdBF],['box',FdBox],['home',FdCC],['day',FdInt(0,1e7)],

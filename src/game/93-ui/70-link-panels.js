@@ -31,7 +31,7 @@ function ixBlock(c,multi){const city=ixCity(c),C=CITY[city],ix=ixName(c),X=XIXM[
         h+=`${txOn()?myIxPanel(c):''}${ixRiv(c)&&!txOn()?`<p class="note">${tr('rival_ix.growth_note',{n:RIVIX_BIG_AT,ix:esc(ixName(city))})}</p>`:''}${fedIxMineHtml(c)}<div class="btns">${btn(tr('links.rename_your_ix'),'ixRename',{city:c},'ghost sm')}</div>${N?`<div class="btns">${btn(N.lvl>lvl()?tr('link_panels.name_fabric_level_lv',{name:N.n,lv:N.lvl}):tr('link_panels.upgrade_fabric_to_name_cost_mo',{name:N.n,cost:fmt$(nCost),mo:fmt$(nMo)}),'myIxUp',{city:c},'pink sm',N.lvl>lvl()||S.cash<nCost)}</div><p class="note">${tr('link_panels.a_bigger_fabric_carries_more_traffic')}</p>`:'<p class="note">'+tr('link_panels.biggest_fabric_money_can_buy')+'</p>'}`;}
       else h+=`<div class="btns">${modeOn('outcast')?'':PORT.map((P2,i)=>i>S.ixp[c]&&portShown(i)?btn(tr('common.upgrade_port_price',{port:P2.n,price:portMo(ixPortMo(c,i)*((S.ixn||{})[c]||1))}),'buyIx',{city:c,tier:i},'sm',(!!S.pops[city]&&!portOk(city,i))||(!S.pops[city]&&i>1)):'').join('')}${!modeOn('outcast')&&S.pops[city]&&((S.ixn||{})[c]||1)<LAG_MAX?btn(tr('common.lag_member_price',{price:portMo(ixPortMo(c,S.ixp[c]))}),'lagIx',{city:c,d:1},'sm',S.cash<ixPortMo(c,S.ixp[c])):''}${((S.ixn||{})[c]||1)>1?btn(tr('common.member'),'lagIx',{city:c,d:-1},'ghost sm'):''}${S.ixp[c]>0?btn(tr('link_panels.downgrade_port_price',{port:PORT[S.ixp[c]-1].n,price:portMo(ixPortMo(c,S.ixp[c]-1)*((S.ixn||{})[c]||1))}),'downIx',{city:c},'ghost sm'):''}${segB(S.rs[c]?tr('link_panels.leave_route_server'):tr('link_panels.join_route_server'),'rs',{city:c},!(S.rs[c]))}${S.rs[c]&&!rsPol()?`<span class="meta">${tr('link_panels.off_while_your_peering_policy_is',{pol:tr(PPOL_N[ppol()])})}</span>`:''}${btn(UI.confirm==='ix'+c?tr('common.really_leave'):tr('common.leave_ix'),'cancelIx',{city:c},'ghost sm')}</div>`;
       h+=`<div style="margin-top:8px">`;
-      {const elig=mine?[]:ixMembers(c).filter(id=>!set.has(id)&&peerOk(id,'ix',c).ok);if(elig.length>1)h+=`<div class="btns">${btn(tr('link_panels.request_all_n_willing_peers',{n:elig.length}),'peerAll',{city:c},'pink sm')}</div>`;}
+      {const elig=mine?[]:ixMembers(c).filter(id=>netKeep(NET[id],false,city)&&!set.has(id)&&peerOk(id,'ix',c).ok);if(elig.length>0)h+=`<div class="btns">${btn(tr('link_panels.request_all_n_willing_peers',{n:elig.length}),'peerAll',{city:c},'pink sm')}</div>`;}
       {const ms=ixMembers(c),shown=ms.filter(id=>netKeep(NET[id],set.has(id)));if(ms.length&&!shown.length)h+=netNone();}
       // A short page at a time (an exchange can have hundreds): first the members you could ask now, biggest first,
       // then the ones that say no (and why), then the ones you already reach.
@@ -440,7 +440,7 @@ function linkPanel(id){pnState();
   ${sib.map(x=>`<div class="row"><div class="grow"><div class="nm">${tr('link_panels.name_parallel_link',{name:esc(sibLabel(x))})}${x.l2Only?' <span class="tag st">'+tr('link_panels.l2_only_tag')+'</span>':x.premium?' <span class="tag paid">'+tr('common.premium')+'</span>':''}${x.noL2?' <span class="tag st">'+tr('link_panels.ip_only_tag')+'</span>':''} ${x.cut>S.day?'<span class="tag restrictive">'+tr('common.cut')+'</span>':''}</div><div class="meta">${sameTrench(x,l)?tr('common.same_trench'):tr('common.diverse_route')}</div>${sibUse(x)}</div>${btn(tr('common.open'),'selLink',{id:x.id},'ghost sm')}</div>`).join('')}
   <div class="btns">${btn(tr('link_panels.add_parallel_link'),'addParallel',{id:l.id},'pink sm')}${linkCheckBtn(l)}</div></section>
   ${trafficSection(l,true)}${metricSection(l)}
-  <section>${fw?btn(tr('fedplay.end'),'fpEnd',{id:fw.id},'ghost sm quiet'):btn(UI.confirm===l.id?etfSure(etfL(l),tr('common.really_decommission')):tr('common.decommission_link'),'rmLink',{id:l.id},UI.confirm===l.id?'ghost sm':'ghost sm quiet')+etfLine(etfL(l),l)}</section></div>`;
+  <section>${fw?btn(tr('fedplay.end'),'fpEndReview',{id:fw.id},'ghost sm quiet'):btn(UI.confirm===l.id?etfSure(etfL(l),tr('common.really_decommission')):tr('common.decommission_link'),'rmLink',{id:l.id},UI.confirm===l.id?'ghost sm':'ghost sm quiet')+etfLine(etfL(l),l)}</section></div>`;
   return h;
 }
 const EGC={c:[tr('common.caches'),'#16A866'],p:[tr('common.pnis'),'#7B61FF'],ix:[tr('common.ix_peering_0631'),'#FFD23F'],t:[tr('common.transit'),'#FF8A3D'],l2:[tr('common.l2_circuits'),'#2F8CFF']};
@@ -461,17 +461,25 @@ let IXMR=null,IXMC={};const ixHas=(x,id)=>{if(IXMR!==R){IXMR=R;IXMC={};}return (
 // Who brings a network along (#85): the nearest of its upstreams, then theirs; null if it sits in nobody's cone.
 function coneVia(id){const a=ANC[id];if(!a||!a.length)return null;const t1=a.find(u=>NET[u].type==='t1');return NET[t1||a[0]];}
 // Outcast (#555): only exchanges you founded count, and they have no route server, so open peers get the PNI and session hints.
-function offTransitHint(id,city){const n=NET[id],out=modeOn('outcast'),has=x=>ixHas(x,id)&&(!out||!!S.myIx[x]),P=netPolAt(n,city);if(n.type==='t1'&&P.pol==='restrictive')return tr('link_panels.tier_1_only_a_pni_and');
+function offTransitHint(id,city,explain=true){const n=NET[id],out=modeOn('outcast'),has=x=>ixHas(x,id)&&(!out||!!S.myIx[x]),P=netPolAt(n,city);if(n.type==='t1'&&P.pol==='restrictive')return tr('link_panels.tier_1_only_a_pni_and');
   // Wholesale: a customer buys rather than peers; a network your policy refuses gets no session, so no route server either.
   const rf=txRefuses(id);if(rf&&txCust(id))return tr('sold_out.they_buy_transit_from_you');
   const ixc=Object.keys(S.pops).flatMap(ixIdsIn).filter(has),here=city&&ixIdsIn(city).find(has)||null,pick1=here||ixc.find(x=>S.ixp[x]!==undefined)||ixc[0];
   if(P.pol==='open'&&!out&&!rf){if(pick1)return here||ixNamesCity(pick1)?tr('link_panels.open_peer_join_the_route_server',{ix:ixName(pick1)}):tr('link_panels.open_peer_join_the_route_server_01a1',{ix:ixName(pick1),city:cityName(ixCity(pick1))});const x=nearestSpot(id);return x?tr('link_panels.open_peer_but_not_on_any',{city:cityName(x.c)}):tr('link_panels.open_peer_but_not_on_any_bfbb');}
   if(P.pol==='paid')return paidFree(n,city)?tr('link_panels.peers_with_you_for_free_over'):P.freeLv?tr('link_panels.paid_peering_only_a_pni_costs',{price:fmt$(P.paidFee),n:P.freeLv}):tr('link_panels.paid_peering_only_a_pni_costs_921d',{price:fmt$(P.paidFee)});
-  const pniC=Object.keys(S.pops).filter(c=>n.pops.includes(c));const ixOk=pick1?peerOk(id,'ix',pick1):null,pOk=pniC.length?peerOk(id,'pni',pniC.includes(city)?city:pniC[0]):null;
+  const pniC=Object.keys(S.pops).filter(c=>n.pops.includes(c));const ixOk=pick1?peerOk(id,'ix',pick1,explain):null,pOk=pniC.length?peerOk(id,'pni',pniC.includes(city)?city:pniC[0],explain):null;
   if(pOk&&pOk.ok)return tr('link_panels.ready_for_a_pni_in_city',{city:cityName(pniC.includes(city)?city:pniC[0])});
   if(ixOk&&ixOk.ok)return tr('link_panels.will_peer_at_ix_request_a',{ix:ixName(pick1)});
+  // The Networks tab has no selected city. A refusal at the first POP (e.g.
+  // US East) is local: check the player's other sites before reporting a block.
+  if(!city){
+    const altPni=pniC.find(c=>c!==pniC[0]&&peerOk(id,'pni',c,false).ok);
+    if(altPni)return tr('link_panels.ready_for_a_pni_in_city',{city:cityName(altPni)});
+    const altIx=ixc.find(x=>x!==pick1&&peerOk(id,'ix',x,false).ok);
+    if(altIx)return tr('link_panels.will_peer_at_ix_request_a',{ix:ixName(altIx)});
+  }
   if(ixOk)return `${ixName(pick1)}: ${ixOk.why}`;
-  if(pniC.length)return tr('link_panels.pni_in_city_why',{city:cityName(pniC[0]),why:pOk.why});{const x=out?meetSpots(id).find(s=>s.pni&&!S.pops[s.c]):nearestSpot(id);return x?tr('link_panels.not_in_your_cities_yet_nearest',{city:cityName(x.c)}):tr('link_panels.not_present_in_any_of_your');}}
+  if(pniC.length)return tr('link_panels.pni_in_city_why',{city:cityName(pniC.includes(city)?city:pniC[0]),why:pOk.why});{const x=out?meetSpots(id).find(s=>s.pni&&!S.pops[s.c]):nearestSpot(id);return x?tr('link_panels.not_in_your_cities_yet_nearest',{city:cityName(x.c)}):tr('link_panels.not_present_in_any_of_your');}}
 function transitTop(ids,k=5){const m={};for(const id of ids)for(const [n,v] of Object.entries(R.tNet[id]||{}))m[n]=(m[n]||0)+v;return Object.entries(m).filter(([,v])=>v>0.01).sort((a,b)=>b[1]-a[1]).slice(0,k);}
 // The broker: what is listed and how the route's market looks, or the buttons to list some (#203).
 function brListHtml(l,fc){if(osEnd(l))return `<p class="note">${osNoSale(l)}</p>`;const L=l.list,free=cmRoomSpec(l),pf=l.own&&pairFree(l)&&!(L&&L.p),cut=Math.round((1-cmCut())*100),go=`<div class="btns">${btn(tr('market.open'),'marketOpen',{k:edgeKey(l)},'ghost sm')}</div>`;

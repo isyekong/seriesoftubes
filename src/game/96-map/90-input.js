@@ -95,7 +95,7 @@ function endPtr(e){
   else if(!d.moved&&S&&shipHit(e.clientX,e.clientY)&&!cityCore(e.clientX,e.clientY))tapRun(()=>shipTap(shipHit(e.clientX,e.clientY)));
   else if(!d.moved&&S&&mkOn()&&mkHit(e.clientX,e.clientY)){sfx('click');tapRun(()=>toast(modeOn('perseverance')?tr('chaos_monkey.tap_ride_out'):tr('chaos_monkey.tap_visit'),'',mkBananaActs()));}
   else if(!d.moved&&S){const h=pickCity(e.clientX,e.clientY);
-    if(h){rememberMap();selectCity(h.id);renderLeft();sfx('click');}
+    if(h){rememberMap();if(mapLens()?.mode==='players'&&S.pops[h.id])UI.tab='peer';selectCity(h.id);renderLeft();sfx('click');}
     else{const stack=mapTapStack(e.clientX,e.clientY);
       if(stack.length){rememberMap();
         const cur=UI.sel?stack.findIndex(x=>x.type===UI.sel.type&&x.id===UI.sel.id):-1;

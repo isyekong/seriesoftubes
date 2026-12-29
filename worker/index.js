@@ -4,6 +4,7 @@
 
 import { ADMIN_HTML, ADMIN_JS } from './admin-page.js';
 import { FedRelayDO, FED_SUBPROTOCOL, MAX_NETS_PER_USER } from './fed-relay-do.js';
+import { worldDirectory } from './world.js';
 export { FedRelayDO };
 
 const SESSION_COOKIE = 'sot_session';
@@ -213,8 +214,25 @@ function normalizeUser(row, env) {
   };
 }
 
+// Display hints only. The game checks eligibility against the full save before joining.
+function cloudEntry(m) {
+  if (typeof m?.multi !== 'boolean') return null;
+  const hints = { multi: m.multi };
+  if (m.ranked === true) hints.ranked = true;
+  if (typeof m.home === 'string' && /^[a-z0-9_-]{1,24}$/.test(m.home)) hints.home = m.home;
+  if (['global', 'boutique', 'hyper', 'broker'].includes(m.charter)) hints.charter = m.charter;
+  if (Number.isInteger(m.popCount) && m.popCount >= 0 && m.popCount <= 100000) hints.popCount = m.popCount;
+  if (Array.isArray(m.challenges)) hints.challenges = m.challenges.filter(x => typeof x === 'string' && /^[a-z_]{1,24}$/.test(x)).slice(0, 20);
+  if (['joined', 'paused'].includes(m.play)) hints.play = m.play;
+  if (typeof m.networkId === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(m.networkId)) hints.networkId = m.networkId;
+  return hints;
+}
+
 function normalizeSlot(row) {
+  let hints;
+  try { if (row.entry_json) hints = cloudEntry(JSON.parse(row.entry_json)); } catch { /* old save */ }
   return {
+    ...hints,
     slotId: row.slot_id,
     name: row.name || '',
     asn: Number(row.asn) || 0,
@@ -350,22 +368,26 @@ async function deleteSlotForUser(db, bucket, uid, slotId) {
   return keys.size;
 }
 
-function getFedStub(env) {
+function getFedStub(env, ranked = false) {
   if (!env || !env.FED_RELAY || typeof env.FED_RELAY.idFromName !== 'function') return null;
-  return env.FED_RELAY.get(env.FED_RELAY.idFromName('main'));
+  return env.FED_RELAY.get(env.FED_RELAY.idFromName(ranked ? 'ranked' : 'main'));
 }
 
-async function callFedInternal(env, path, { method = 'GET', body = null, origin = 'https://seriesoftubes.yuanli.moe' } = {}) {
-  const stub = getFedStub(env);
+async function callFedInternal(env, path, { method = 'GET', body = null, origin = 'https://seriesoftubes.yuanli.moe', ranked = false } = {}) {
+  const stub = getFedStub(env,ranked);
   if (!stub) return null;
   const req = new Request(`${origin}${path}`, {
     method,
-    headers: body !== null ? { 'Content-Type': 'application/json' } : {},
+    headers: { 'x-sot-realm':ranked?'ranked':'main', ...(body !== null ? { 'Content-Type': 'application/json' } : {}) },
     body: body !== null ? JSON.stringify(body) : undefined,
   });
   const res = await stub.fetch(req);
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
+}
+
+function bothRelays(env,path,opts) {
+  return Promise.all([false,true].map(ranked=>callFedInternal(env,path,{...opts,ranked})));
 }
 
 function offersFedProtocol(req) {
@@ -565,7 +587,7 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
       .bind(nextDisp, nextEmail, nextRole, nextDisabled, now, targetId).run();
     if (nextDisabled) {
       await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
-      await callFedInternal(env, '/internal/admin/kick', {
+      await bothRelays(env, '/internal/admin/kick', {
         method: 'POST',
         body: { userId: targetId, exclude: true, reason: 'abuse', byAdmin: sess.user.username },
         origin: url.origin,
@@ -589,7 +611,7 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     const pwHash = await hashPassword(nw);
     await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(pwHash, now, targetId).run();
     await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
-    await callFedInternal(env, '/internal/admin/kick', {
+    await bothRelays(env, '/internal/admin/kick', {
       method: 'POST',
       body: { userId: targetId, exclude: false },
       origin: url.origin,
@@ -619,7 +641,7 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     for (const k of keys) {
       try { await bucket.delete(k); } catch {}
     }
-    await callFedInternal(env, '/internal/admin/kick', {
+    await bothRelays(env, '/internal/admin/kick', {
       method: 'POST',
       body: { userId: targetId, exclude: true, reason: 'abuse', byAdmin: sess.user.username },
       origin: url.origin,
@@ -628,8 +650,9 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
   }
 
   // ---------- Admin Multiplayer Governance (/api/admin/mp/*) ----------
+  const ranked = url.searchParams.get('ranked') === '1';
   if (path === '/api/admin/mp/overview' && method === 'GET') {
-    const r = await callFedInternal(env, '/internal/admin/overview', { origin: url.origin });
+    const r = await callFedInternal(env, '/internal/admin/overview', { ranked, origin: url.origin });
     if (!r) return jsonResp({ configured: false });
     return jsonResp({ configured: true, ...r.data }, r.status);
   }
@@ -640,7 +663,7 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     const r = await callFedInternal(env, '/internal/admin/exclude', {
       method: 'POST',
       body: { pubKey: body.data.pubKey, reason: body.data.reason, byAdmin: sess.user.username },
-      origin: url.origin,
+      ranked, origin: url.origin,
     });
     if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
     return jsonResp(r.data, r.status);
@@ -652,7 +675,7 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     const r = await callFedInternal(env, '/internal/admin/unexclude', {
       method: 'POST',
       body: { pubKey: body.data.pubKey },
-      origin: url.origin,
+      ranked, origin: url.origin,
     });
     if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
     return jsonResp(r.data, r.status);
@@ -670,7 +693,7 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
         reason: body.data.reason,
         byAdmin: sess.user.username,
       },
-      origin: url.origin,
+      ranked, origin: url.origin,
     });
     if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
     return jsonResp(r.data, r.status);
@@ -682,14 +705,14 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     const r = await callFedInternal(env, '/internal/admin/unbind', {
       method: 'POST',
       body: { pubKey: body.data.pubKey },
-      origin: url.origin,
+      ranked, origin: url.origin,
     });
     if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
     return jsonResp(r.data, r.status);
   }
 
   if (path === '/api/admin/mp/cleanup' && method === 'POST') {
-    const r = await callFedInternal(env, '/internal/admin/cleanup', { method: 'POST', origin: url.origin });
+    const r = await callFedInternal(env, '/internal/admin/cleanup', { method: 'POST', ranked, origin: url.origin });
     if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
     return jsonResp(r.data, r.status);
   }
@@ -709,11 +732,14 @@ async function handleApi(req, env, url) {
   }
 
   if (path === '/api/mp/info' && method === 'GET') {
-    const r = await callFedInternal(env, '/internal/info', { origin: url.origin });
+    const [r, league] = await Promise.all([
+      callFedInternal(env, '/internal/info', {origin:url.origin}),
+      callFedInternal(env, '/internal/info', {origin:url.origin, ranked:true}).catch(()=>null)
+    ]);
     if (!configured || !r || !r.ok) {
       return jsonResp({ configured: false });
     }
-    return jsonResp({ configured: true, ...r.data });
+    return jsonResp({ configured: true, ...r.data, ranked:league?.ok?{configured:true,...league.data}:null });
   }
 
   if (method !== 'GET' && method !== 'HEAD' && !checkSameOrigin(req, url)) {
@@ -729,6 +755,15 @@ async function handleApi(req, env, url) {
 
   const db = env.DB;
   const bucket = env.SAVES_BUCKET;
+
+  if (path === '/api/mp/world' && method === 'GET') {
+    const params = new URLSearchParams();
+    for (const k of ['q','page','filter','summary']) params.set(k, (url.searchParams.get(k) || '').slice(0, 48));
+    const session = params.get('summary') === '1' ? null : await readSession(req, db, env, now);
+    const data = await bothRelays(env, '/internal/world' + (session?'':'?summary=1'), {origin:url.origin});
+    if (data.some(r=>!r?.ok || !Array.isArray(r.data.players))) return jsonResp({error:'mp_not_configured'},503);
+    return jsonResp(worldDirectory(data.map(r=>r.data),session?.user.id,params));
+  }
 
   // ---------- Auth ----------
   if (path === '/api/auth/me' && method === 'GET') {
@@ -883,9 +918,33 @@ async function handleApi(req, env, url) {
     return jsonResp({ user: { ...sess.user, displayName } });
   }
 
+  const ranked = url.searchParams.get('ranked') === '1';
+  if (path === '/api/mp/ranked-start' && method === 'POST') {
+    const rl = await checkRateLimit(db, 'ranked:' + uid, 12, now);
+    if (!rl.ok) return jsonResp({error:'rate_limited',retryAfter:rl.retryAfter},429);
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({error:body.err},400);
+    const r = await callFedInternal(env, '/internal/ranked-start?userId='+encodeURIComponent(uid),
+      {method,body:body.data,ranked:true,origin:url.origin});
+    return r ? jsonResp(r.data, r.status) : jsonResp({error:'mp_not_configured'},503);
+  }
+  if (path === '/api/mp/league' && (method === 'GET' || method === 'POST')) {
+    let data = null;
+    if (method === 'POST') {
+      const rl = await checkRateLimit(db, 'league:' + uid, 12, now);
+      if (!rl.ok) return jsonResp({error:'rate_limited',retryAfter:rl.retryAfter}, 429);
+      const body = await readJsonBody(req);
+      if (body.err) return jsonResp({error:body.err}, 400);
+      data = body.data;
+    }
+    const params = new URLSearchParams({userId:uid,prev:url.searchParams.get('prev') === '1' ? '1' : '0'});
+    const r = await callFedInternal(env, '/internal/league?' + params, {method,body:data,origin:url.origin,ranked});
+    return r ? jsonResp(r.data, r.status) : jsonResp({error:'mp_not_configured'}, 503);
+  }
+
   // User's own bound multiplayer networks (quota view & self-unbind)
   if (path === '/api/mp/my-networks' && method === 'GET') {
-    const r = await callFedInternal(env, '/internal/user-networks?userId=' + encodeURIComponent(uid), { origin: url.origin });
+    const r = await callFedInternal(env, '/internal/user-networks?userId=' + encodeURIComponent(uid), { origin: url.origin, ranked });
     if (!r) return jsonResp({ configured: false, networks: [], activeCount: 0, maxNetsPerUser: MAX_NETS_PER_USER });
     return jsonResp({ configured: true, ...r.data }, r.status);
   }
@@ -897,7 +956,7 @@ async function handleApi(req, env, url) {
     if (body.err) return jsonResp({ error: body.err }, 400);
     const r = await callFedInternal(env, '/internal/user-unbind', {
       method: 'POST',
-      body: { userId: uid, pubKey: body.data.pubKey },
+      ranked,body: { userId: uid, pubKey: body.data.pubKey },
       origin: url.origin,
     });
     if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
@@ -1022,6 +1081,12 @@ async function handleApi(req, env, url) {
         }, 413);
       }
 
+      // Until migration 0003 reaches a database, retain the old write path. Keep the hints and
+      // revision in the same conditional write so a racing client cannot label someone else's save.
+      const hints = cloudEntry(rawMeta);
+      const entryColumn = existing ? Object.hasOwn(existing, 'entry_json') :
+        hints && (await db.prepare('PRAGMA table_info(cloud_slots)').all()).results.some(x => x.name === 'entry_json');
+      const entryArgs = entryColumn ? [hints ? JSON.stringify(hints) : null] : [];
       const nextRev = existing ? Number(existing.rev) + 1 : 1;
       // Concurrent writes may propose the same revision. Each candidate needs its own
       // object so a losing conditional update never replaces or deletes the winner's bytes.
@@ -1035,11 +1100,12 @@ async function handleApi(req, env, url) {
       if (!existing) {
         try {
           await db.prepare(
-            'INSERT INTO cloud_slots (user_id, slot_id, name, asn, mode, preset, scn, tier, day, cash, game_version, branch_version, rev, sha256, size_bytes, r2_key, updated_at) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO cloud_slots (user_id, slot_id, name, asn, mode, preset, scn, tier, day, cash, game_version, branch_version, rev, sha256, size_bytes, r2_key, updated_at' +
+            (entryColumn ? ', entry_json' : '') + ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?' +
+            (entryColumn ? ', ?' : '') + ')'
           ).bind(
             uid, slotId, meta.name, meta.asn, meta.mode, meta.preset, meta.scn, meta.tier,
-            meta.day, meta.cash, meta.gameVersion, meta.branchVersion, nextRev, sha, payload.byteLength, r2Key, now
+            meta.day, meta.cash, meta.gameVersion, meta.branchVersion, nextRev, sha, payload.byteLength, r2Key, now, ...entryArgs
           ).run();
         } catch {
           await bucket.delete(r2Key);
@@ -1049,11 +1115,12 @@ async function handleApi(req, env, url) {
       } else {
         const res = await db.prepare(
           'UPDATE cloud_slots SET name = ?, asn = ?, mode = ?, preset = ?, scn = ?, tier = ?, day = ?, cash = ?, ' +
-          'game_version = ?, branch_version = ?, rev = ?, sha256 = ?, size_bytes = ?, r2_key = ?, updated_at = ? ' +
-          'WHERE user_id = ? AND slot_id = ? AND rev = ?'
+          'game_version = ?, branch_version = ?, rev = ?, sha256 = ?, size_bytes = ?, r2_key = ?, updated_at = ?' +
+          (entryColumn ? ', entry_json = ?' : '') +
+          ' WHERE user_id = ? AND slot_id = ? AND rev = ?'
         ).bind(
           meta.name, meta.asn, meta.mode, meta.preset, meta.scn, meta.tier, meta.day, meta.cash,
-          meta.gameVersion, meta.branchVersion, nextRev, sha, payload.byteLength, r2Key, now,
+          meta.gameVersion, meta.branchVersion, nextRev, sha, payload.byteLength, r2Key, now, ...entryArgs,
           uid, slotId, Number(existing.rev)
         ).run();
         const changes = res && res.meta ? Number(res.meta.changes || 0) : 1;
@@ -1118,7 +1185,8 @@ async function handleFedUpgrade(request, env, url) {
   if (!checkSameOrigin(request, url)) {
     return jsonResp({ error: 'forbidden_origin' }, 403);
   }
-  const stub = getFedStub(env);
+  const ranked = url.pathname === '/fed/ranked';
+  const stub = getFedStub(env,ranked);
   if (!stub || !env || !env.DB) {
     return jsonResp({ error: 'mp_not_configured' }, 503);
   }
@@ -1132,6 +1200,7 @@ async function handleFedUpgrade(request, env, url) {
     const v = request.headers.get(h);
     if (v) headers.set(h, v);
   }
+  headers.set('x-sot-realm',ranked?'ranked':'main');
   headers.set('x-sot-user-id', sess.user.id);
   headers.set('x-sot-username', sess.user.username);
   headers.set('x-sot-display-name', encodeURIComponent(sess.user.displayName || sess.user.username));
@@ -1145,7 +1214,7 @@ export async function handleRequest(request, env) {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
 
-  if (url.pathname === '/fed') {
+  if (url.pathname === '/fed' || url.pathname === '/fed/ranked') {
     try {
       return await handleFedUpgrade(request, env, url);
     } catch (err) {
@@ -1204,7 +1273,7 @@ export default {
       try { await cleanupExpired(env.DB, Date.now()); } catch (err) { console.error('[sot-worker] scheduled cleanup error', err); }
     }
     if (env && env.FED_RELAY) {
-      try { await callFedInternal(env, '/internal/admin/cleanup', { method: 'POST' }); } catch (err) { console.error('[sot-worker] scheduled mp cleanup error', err); }
+      try { await bothRelays(env, '/internal/admin/cleanup', { method: 'POST' }); } catch (err) { console.error('[sot-worker] scheduled mp cleanup error', err); }
     }
   },
 };

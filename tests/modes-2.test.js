@@ -484,7 +484,7 @@ test('the title in three steps: Build a network, a company, a level; Sandbox, Pu
   q('.tgo .b').click();
   assert.deepEqual(JSON.parse(ev('JSON.stringify([S.rules.preset,S.rules.mods.includes("lifeline"),S.rules.level])')), ['bgp', false, 'custom']);
   assert.match(ev("$('hAsn').textContent"), /BGP at 3 a\.m\./);
-  // Normal uses real economics, named in the HUD.
+  // Standard starts with classic fees. Older networks keep the exact rules they chose.
   ev('gameClear();showTitle()');
   q('.tbuild').click();
   q('.tgo .b').click();
@@ -492,7 +492,9 @@ test('the title in three steps: Build a network, a company, a level; Sandbox, Pu
   q('.tlv[data-lv=normal]').click();
   assert.equal(q('#tCust').hidden, true);
   q('.tgo .b').click();
-  assert.deepEqual(JSON.parse(ev('JSON.stringify([S.rules.preset,S.rules.mods,S.rules.level])')), ['oncall', ['economics'], 'normal']);
+  assert.deepEqual(JSON.parse(ev('JSON.stringify([S.rules.preset,S.rules.mods,S.rules.level])')), ['oncall', [], 'normal']);
+  assert.equal(ev('fedEligible()'),true);
+  assert.deepEqual(JSON.parse(ev("JSON.stringify(makeRules('oncall',{mods:['economics'],level:'normal'}).mods)")),['economics']);
   assert.match(ev("$('hAsn').textContent"), new RegExp(ev("DIFF.normal.n")));
   // Sandbox is a small row on Home with its chaos; Scenarios opens its list.
   ev('gameClear();showTitle()');

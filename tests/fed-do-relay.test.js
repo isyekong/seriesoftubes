@@ -228,9 +228,9 @@ async function registerAndLogin(handleRequest, env, origin, { username, email, d
   return { cookie, user: data.user };
 }
 
-async function connectClientWs(handleRequest, env, origin, cookie) {
+async function connectClientWs(handleRequest, env, origin, cookie, route = '/fed') {
   const res = await handleRequest(
-    new Request(`${origin}/fed`, {
+    new Request(origin + route, {
       method: 'GET',
       headers: {
         upgrade: 'websocket',
@@ -285,6 +285,14 @@ async function run() {
   const game = loadGameFedCtx();
 
   const ORIGIN = 'https://seriesoftubes.yuanli.moe';
+  async function world(path,who,body) {
+    const headers = {origin:ORIGIN, 'Content-Type':'application/json'};
+    if(who)headers.cookie=who.cookie;
+    const response = await handleRequest(new Request(ORIGIN+'/api/mp/'+path, {
+      method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined
+    }),env);
+    return response.json();
+  }
   const WS_URL = 'wss://seriesoftubes.yuanli.moe/fed';
   let mockNowSec = 1770000000; // Well after FED_EPOCH (1735689600)
 
@@ -314,6 +322,48 @@ async function run() {
   let aliceKey, bobKey, eveKey;
   let aliceCli, bobCli, eveCli;
   let aliceAnnId, bobAnnId;
+
+  async function handshake(userCookie, keyPair, room = mpInfo, relay = doInst) {
+    const up = await connectClientWs(handleRequest, env, ORIGIN, userCookie, new URL(room.url).pathname);
+    assert.equal(up.status, 101);
+    assert.equal(up.headers.get('sec-websocket-protocol'), 'tubes-fed.1');
+    const cli = new TestClient(up.webSocket, relay);
+    await cli.send({ m: 'hello', vers: [1], role: 'client', feats: ['ix2', 'cloud'] });
+    const wel = cli.inbox.find((x) => x.m === 'welcome');
+    assert.ok(wel, 'expected welcome frame');
+    assert.equal(wel.server, room.serverId);
+    assert.ok(wel.feats.includes('bind') && wel.feats.includes('state'));
+
+    // Challenge / proof verified by real game fedProofErr
+    const nonceBytes = new Uint8Array(32);
+    crypto.getRandomValues(nonceBytes);
+    const nonce = game.fedB64(nonceBytes);
+    const prf = await cli.ask({ m: 'challenge', nonce });
+    assert.equal(prf.m, 'proof');
+    const pe = await game.fedProofErr(prf.proof, nonce, wel.server, wel.node, mockNowSec);
+    assert.equal(pe, null, `fedProofErr failed: ${pe}`);
+
+    // Bound auth signed by real game fedAuthMake
+    const authMsg = await game.fedAuthMake(keyPair.priv, wel.node, wel.server, mockNowSec, wel.nonce, room.url);
+    const ack = await cli.ask(authMsg);
+    assert.equal(ack.m, 'ack', `auth failed: ${JSON.stringify(ack)}`);
+    return { cli, wel };
+  }
+
+  async function makeAnn(keyPair, name, home, extra = {}) {
+    const foundedDay = Math.floor(mockNowSec / 86400) - 45;
+    const asn = await game.fedAsn(keyPair.pub);
+    const box = await game.fedBoxPub(keyPair.priv);
+    return game.fedSignRec(keyPair.priv, 'announce', {
+      name, asn, box, home, day: 120, founded: foundedDay,
+      pops: ['pek', 'sha', 'hkg'], ix: ['hkg'], cust: 42,
+      mix: { content: 300, eyeball: 500, enterprise: 200 },
+      traffic: { in: 12000, out: 15000 }, policy: 'open',
+      rates: { transit: { perGbps: 500, commit: [], term: 30 } },
+      auto: { peering: 'auto', transit: 'auto', pni: 'review', swap: 'review', consortium: 'review', port: 'review', wave: 'review', cofound: 'review', edge: 'review', onramp: 'review' },
+      ...extra,
+    }, mockNowSec);
+  }
 
   await test('1. Public /api/mp/info exposes valid signed registry entry & /fed blocks unauthenticated/cross-origin upgrades', async () => {
     const infoRes = await handleRequest(new Request(`${ORIGIN}/api/mp/info`), env);
@@ -372,33 +422,6 @@ async function run() {
     bobKey = await game.fedNewKey();
     eveKey = await game.fedNewKey();
 
-    async function handshake(userCookie, keyPair) {
-      const up = await connectClientWs(handleRequest, env, ORIGIN, userCookie);
-      assert.equal(up.status, 101);
-      assert.equal(up.headers.get('sec-websocket-protocol'), 'tubes-fed.1');
-      const cli = new TestClient(up.webSocket, doInst);
-      await cli.send({ m: 'hello', vers: [1], role: 'client', feats: ['ix2', 'cloud'] });
-      const wel = cli.inbox.find((x) => x.m === 'welcome');
-      assert.ok(wel, 'expected welcome frame');
-      assert.equal(wel.server, mpInfo.serverId);
-      assert.ok(wel.feats.includes('bind') && wel.feats.includes('state'));
-
-      // Challenge / proof verified by real game fedProofErr
-      const nonceBytes = new Uint8Array(32);
-      crypto.getRandomValues(nonceBytes);
-      const nonce = game.fedB64(nonceBytes);
-      const prf = await cli.ask({ m: 'challenge', nonce });
-      assert.equal(prf.m, 'proof');
-      const pe = await game.fedProofErr(prf.proof, nonce, wel.server, wel.node, mockNowSec);
-      assert.equal(pe, null, `fedProofErr failed: ${pe}`);
-
-      // Bound auth signed by real game fedAuthMake
-      const authMsg = await game.fedAuthMake(keyPair.priv, wel.node, wel.server, mockNowSec, wel.nonce, WS_URL);
-      const ack = await cli.ask(authMsg);
-      assert.equal(ack.m, 'ack', `auth failed: ${JSON.stringify(ack)}`);
-      return { cli, wel };
-    }
-
     aliceCli = (await handshake(alice.cookie, aliceKey)).cli;
     bobCli = (await handshake(bob.cookie, bobKey)).cli;
     eveCli = (await handshake(eve.cookie, eveKey)).cli;
@@ -416,20 +439,6 @@ async function run() {
   });
 
   await test('3. Announce, stats, memory-only state (0 SQLite writes), and private sealed offer/accept privacy', async () => {
-    const foundedDay = Math.floor(mockNowSec / 86400) - 45;
-    async function makeAnn(keyPair, name, home) {
-      const asn = await game.fedAsn(keyPair.pub);
-      const box = await game.fedBoxPub(keyPair.priv);
-      return game.fedSignRec(keyPair.priv, 'announce', {
-        name, asn, box, home, day: 120, founded: foundedDay,
-        pops: ['pek', 'sha', 'hkg'], ix: ['hkg'], cust: 42,
-        mix: { content: 300, eyeball: 500, enterprise: 200 },
-        traffic: { in: 12000, out: 15000 }, policy: 'open',
-        rates: { transit: { perGbps: 500, commit: [], term: 30 } },
-        auto: { peering: 'auto', transit: 'auto', pni: 'review', swap: 'review', consortium: 'review', port: 'review', wave: 'review', cofound: 'review', edge: 'review', onramp: 'review' },
-      }, mockNowSec);
-    }
-
     const annA = await makeAnn(aliceKey, 'AliceNet', 'CN');
     const annB = await makeAnn(bobKey, 'BobNet', 'HK');
     const annE = await makeAnn(eveKey, 'EveNet', 'US');
@@ -469,6 +478,27 @@ async function run() {
     assert.ok(bobCli.inbox.some((f) => f.m === 'recs' && f.items.some((it) => it.rec.kind === 'offer' && it.rec.body.to === bobKey.pub)));
     assert.ok(!eveCli.inbox.some((f) => f.m === 'recs' && f.items.some((it) => it.rec.kind === 'offer')));
 
+    // Guest totals cannot leak account handles or network keys. Only verified,
+    // published operators count. A signed-in player can filter by name and ASN.
+    const guest = await world('world?userId=untrusted');
+    assert.deepEqual(guest,{online:3,offline:0,total:3,guest:true,rows:[]});
+    const roster = await world('world?q=Alice',bob);
+    assert.equal(roster.rows.length,1);
+    assert.equal(roster.rows[0].name,'AliceNet');
+    assert.deepEqual(Object.keys(roster.rows[0]).sort(),['key','name','asn','online','lastSeen','mine','ranked'].sort());
+    assert.equal(roster.rows[0].ranked,false);
+    assert.equal((await world('world?filter=offline',bob)).rows.length,0);
+    assert.equal((await world('world?q=AS'+roster.rows[0].asn,alice)).rows[0].mine,true);
+    const {season} = await world('league',alice);
+    const enter = {action:'enter',season,key:aliceKey.pub};
+    assert.equal((await world('league',eve,enter)).error,'connect');
+    assert.equal((await world('league',alice,{...enter,season:season-28})).error,'stale');
+    assert.equal((await world('league',alice,enter)).me.score,0);
+    assert.equal((await world('league',bob,{...enter,key:bobKey.pub})).total,2);
+    const team = {...enter,action:'team',team:aliceKey.pub};
+    assert.equal((await world('league',alice,team)).team.members.length,1);
+    assert.equal((await world('league',bob,{...team,key:bobKey.pub})).team.members.length,2);
+    assert.equal((await world('league',alice,{...enter,action:'leave'})).error,'members');
     // Publish stats (stored in SQLite) and live state (memory-only, 0 SQLite writes)
     const statsA = await game.fedSignRec(aliceKey.priv, 'stats', {
       mode: 'normal', pops: { pek: 3, sha: 2, hkg: 1 }, traffic: [{ key: bobKey.pub, in: 5000, out: 4000 }], total: 25000, tier1: false, shareCountry: false,
@@ -480,7 +510,13 @@ async function run() {
       mode: 'normal', pops: { lax: 2 }, traffic: [], total: 8000, tier1: false, shareCountry: false,
     }, mockNowSec);
     assert.equal((await aliceCli.ask({ m: 'put', rec: statsA })).m, 'ack');
+    assert.equal((await world('league',alice)).me.score,5,'unilateral traffic earns no partnership points');
     assert.equal((await bobCli.ask({ m: 'put', rec: statsB })).m, 'ack');
+    const board = await world('league',alice);
+    assert.equal(board.me.score,25);
+    assert.equal(board.team.score,50);
+    assert.equal(board.leaders[1].rank,1,'ties share first');
+    assert.equal((await world('league?prev=1',alice)).total,0);
     assert.equal((await eveCli.ask({ m: 'put', rec: statsE })).m, 'ack');
 
     // Live states (memory-only)
@@ -686,6 +722,7 @@ async function run() {
     const rkAfter = await aliceCli.ask({ m: 'rank', board: 'pops', measure: 'total', division: 'all', filters: {}, n: 50 });
     assert.ok(!rkAfter.rows.some((r) => r.key === eveKey.pub), 'excluded network must not appear in rankings');
 
+    assert.equal((await world('world',alice)).total,2,'excluded operators are hidden');
     // Admin unexcludes Eve
     const unexRes = await handleRequest(
       new Request(`${ORIGIN}/api/admin/mp/unexclude`, {
@@ -697,6 +734,11 @@ async function run() {
     );
     assert.equal(unexRes.status, 200);
 
+    const offline = await world('world?filter=offline',alice);
+    assert.equal(offline.rows.length,1);
+    assert.equal(offline.rows[0].key,eveKey.pub);
+    assert.equal(offline.rows[0].lastSeen,Math.floor(mockNowSec/60)*60);
+    assert.equal(offline.online,2);
     // Admin disables Bob -> Bob live WS immediately closed AND reconnect returns 401
     const disRes = await handleRequest(
       new Request(`${ORIGIN}/api/admin/users/${bob.user.id}/update`, {
@@ -722,6 +764,180 @@ async function run() {
     assert.equal(cl.ok, true);
 
     aliceCli.ws.close();
+  });
+
+
+  const league = 'league?ranked=1';
+  const rankedSlots = 'my-networks?ranked=1';
+  const rankKey = await game.fedNewKey();
+  const allyKey = await game.fedNewKey();
+  const rankedDO = env.FED_RELAY.get(env.FED_RELAY.idFromName('ranked'))._inst;
+  let casualClient, rankClient, allyClient, before;
+  function startAnn(key, name, extra = {}) {
+    return makeAnn(key, name, 'CN', {
+      day: 1, founded: Math.floor(mockNowSec / 86400), pops: ['pek'], ix: [],
+      cust: 0, traffic: { in: 0, out: 0 }, ...extra,
+    });
+  }
+
+  await test('7. Ranked admission requires a new single-site network and has its own server and quota', async () => {
+    const room = mpInfo.ranked;
+    assert.equal(room.configured, true);
+    assert.equal(room.maxNetsPerUser, 1);
+    assert.equal(room.url, WS_URL + '/ranked');
+    assert.notEqual(room.serverId, mpInfo.serverId);
+    const entry = await game.fedRegEntry(room.entry, mockNowSec);
+    assert.equal(entry.ok, true);
+    assert.equal(entry.id, room.serverId);
+    assert.equal(entry.nodes[0].url, room.url);
+
+    // Alice already uses all five casual slots. Keep both clients open during the directory test.
+    assert.equal((await world('my-networks', alice)).activeCount, 5);
+    casualClient = (await handshake(alice.cookie, aliceKey)).cli;
+    before = await world('world', alice);
+    mockNowSec += 301;
+    for (const extra of [{day: 2}, {pops: ['pek', 'sha']}]) {
+      const announce = await startAnn(rankKey, 'Alice League', extra);
+      assert.equal((await world('ranked-start', alice, {announce})).error, 'ranked_ineligible');
+    }
+    assert.equal((await world(rankedSlots, alice)).activeCount, 0);
+    const superseded = await startAnn(await game.fedNewKey(), 'Superseded opening');
+    assert.equal((await world('ranked-start', alice, {announce:superseded})).ok, true);
+    assert.equal((await world(rankedSlots, alice)).pendingNetwork, superseded.key);
+    const announce = await startAnn(rankKey, 'Alice League');
+    assert.equal((await world('ranked-start', alice, {announce})).ok, true);
+    // The first WebSocket never opened. A newer approval replaces the previous opening,
+    // survives cleanup, and is visible only to its owner. The original POST still has to be fresh.
+    mockNowSec += 601;
+    rankedDO.cleanupRecords(mockNowSec);
+    assert.equal((await world('ranked-start', alice, {announce:superseded})).error, 'ranked_ineligible');
+    const waiting = await world(rankedSlots, alice);
+    assert.equal(waiting.activeCount, 0);
+    assert.equal(waiting.pendingNetwork, rankKey.pub);
+    assert.equal((await world(rankedSlots, admin)).pendingNetwork, undefined);
+    assert.equal((await world('my-networks', alice)).pendingNetwork, undefined);
+    assert.deepEqual(rankedDO.sqlAll('SELECT network FROM ranked_admission').map(r => r.network), [rankKey.pub]);
+    rankClient = (await handshake(alice.cookie, rankKey, room, rankedDO)).cli;
+    assert.equal(rankedDO.sqlFirst('SELECT network FROM ranked_admission'), null);
+    assert.equal((await rankClient.ask({m:'put', rec:await startAnn(rankKey, 'Alice League')})).m, 'ack');
+    const second = await startAnn(await game.fedNewKey(), 'Second League');
+    assert.equal((await world('ranked-start', alice, {announce:second})).error, 'max_nets');
+    const slots = await world(rankedSlots, alice);
+    assert.equal(slots.maxNetsPerUser, 1);
+    assert.equal(slots.activeCount, 1);
+    assert.deepEqual(slots.networks.map(n => n.pubKey), [rankKey.pub]);
+    assert.ok(!(await world('my-networks', alice)).networks.some(n => n.pubKey === rankKey.pub));
+    const casual = await casualClient.askMany({m:'sub', kinds:['announce'], since:''});
+    assert.ok(!casual.items.some(i => i.rec.key === rankKey.pub));
+    const ranked = await rankClient.askMany({m:'sub', kinds:['announce'], since:''});
+    assert.deepEqual(ranked.items.map(i => i.rec.key), [rankKey.pub]);
+  });
+
+  await test('8. World directory combines both rooms, counting each player once before filters and summaries', async () => {
+    // A second operator publishes only in ranked. Alice has a newer ranked and an older casual network.
+    const announce = await startAnn(allyKey, 'League Partner', {day:0});
+    assert.equal((await world('ranked-start', admin, {announce})).ok, true);
+    allyClient = (await handshake(admin.cookie, allyKey, mpInfo.ranked, rankedDO)).cli;
+    assert.equal((await allyClient.ask({m:'put', rec:announce})).m, 'ack');
+    const view = await world('world', alice);
+    assert.equal(view.total, before.total + 1);
+    assert.equal(view.online, before.online + 1);
+    assert.equal(view.offline, before.offline);
+    assert.deepEqual(view.rows.filter(p => p.mine).map(p => p.key), [rankKey.pub]);
+    assert.deepEqual(view.rows.filter(p => p.ranked).map(p => p.key).sort(), [rankKey.pub, allyKey.pub].sort());
+    assert.equal((await world('world?q=AliceNet', alice)).found, 0);
+    assert.equal((await world('world?q=League&filter=online', alice)).found, 2);
+    const summary = {guest:true, rows:[], total:view.total, online:view.online, offline:view.offline};
+    assert.deepEqual(await world('world'), summary);
+    assert.deepEqual(await world('world?summary=1', alice), summary);
+
+    // The older online network wins over an offline network. Returning players do not need to restart.
+    rankClient.ws.close();
+    assert.equal((await world('world', alice)).rows.find(p => p.mine).key, aliceKey.pub);
+    assert.deepEqual(await world('world'), summary);
+    mockNowSec += 601;
+    rankClient = (await handshake(alice.cookie, rankKey, mpInfo.ranked, rankedDO)).cli;
+    assert.equal((await world('world', alice)).rows.find(p => p.mine).key, rankKey.pub);
+  });
+
+  await test('9. Ranked scores are separate and leaving an alliance retains individual progress', async () => {
+    const casual = await world('league', alice);
+    const fresh = await world(league, alice);
+    assert.equal(casual.me.key, aliceKey.pub);
+    assert.equal(fresh.total, 0);
+    const enter = {action:'enter', season:fresh.season, key:rankKey.pub};
+    assert.equal((await world(league, alice, enter)).me.score, 0);
+    assert.equal((await world(league, admin, {...enter, key:allyKey.pub})).total, 2);
+    const team = {...enter, action:'team', team:rankKey.pub};
+    assert.equal((await world(league, alice, team)).team.members.length, 1);
+    const join = {...team, key:allyKey.pub};
+    const together = await world(league, admin, join);
+    assert.deepEqual(together.team.members.map(m => m.key).sort(), [rankKey.pub, allyKey.pub].sort());
+    for (const m of together.team.members) {
+      const {name, key, asn} = together.leaders.find(p => p.key === m.key);
+      assert.deepEqual(m, {name, key, asn});
+    }
+    for (const [cli, key, peer] of [[rankClient, rankKey, allyKey], [allyClient, allyKey, rankKey]]) {
+      const rec = await game.fedSignRec(key.priv, 'stats', {
+        mode:'normal', pops:{pek:1}, traffic:[{key:peer.pub, in:200, out:200}], total:400,
+        tier1:false, shareCountry:false,
+      }, mockNowSec);
+      assert.equal((await cli.ask({m:'put', rec})).m, 'ack');
+    }
+    assert.equal((await world(league, alice)).team.score, 50);
+    assert.equal((await world(league, alice, {...enter, action:'leave'})).error, 'members');
+    const left = await world(league, admin, {...join, action:'leave'});
+    assert.equal(left.me.score, 25);
+    assert.equal(left.me.team, null);
+    assert.equal(left.teams[0].score, 25);
+    assert.deepEqual(left.teams[0].members.map(m => m.key), [rankKey.pub]);
+    assert.equal((await world(league, admin, join)).team.score, 50);
+    assert.deepEqual(await world('league', alice), casual);
+  });
+
+  await test('10. Season rollover resets standings while a later unbind preserves anonymous results and casual slots', async () => {
+    const old = await world(league, alice);
+    mockNowSec = old.end;
+    const next = await world(league, alice);
+    assert.equal(next.season, old.season + 28);
+    assert.equal(next.total, 0);
+    assert.deepEqual(next.teams, []);
+    const archive = league + '&prev=1';
+    const past = await world(archive, admin);
+    assert.equal(past.previous, true);
+    assert.equal(past.season, old.season);
+    assert.equal(past.end, old.end);
+    assert.equal(past.team.score, 50);
+    assert.ok(past.leaders.every(p => !p.online));
+
+    assert.equal((await world('unbind?ranked=1', alice, {pubKey:rankKey.pub})).ok, true);
+    assert.equal(rankClient.ws.closed, true);
+    assert.equal(casualClient.ws.closed, false);
+    assert.equal((await world(rankedSlots, alice)).activeCount, 0);
+    assert.equal((await world(rankedSlots, alice)).pendingNetwork, undefined);
+    assert.equal((await world('my-networks', alice)).activeCount, 5);
+    assert.equal((await world('world', alice)).rows.find(p => p.mine).key, aliceKey.pub);
+    const released = await world(archive, admin);
+    assert.equal(released.total, 2);
+    assert.equal(released.me.score, 25);
+    assert.equal(released.team.score, past.team.score);
+    assert.equal(released.team.members.length, 2);
+    assert.ok(!JSON.stringify(released).includes(rankKey.pub));
+    assert.ok(!JSON.stringify(released).includes('Alice League'));
+    casualClient.ws.close();
+    allyClient.ws.close();
+  });
+
+  await test('11. Migrating older ranked openings preserves only the last unbound approval per account', async () => {
+    const legacy = env.FED_RELAY.get(env.FED_RELAY.idFromName('legacy-opening'))._inst;
+    legacy.sqlRun('CREATE TABLE ranked_admission (network TEXT PRIMARY KEY, owner TEXT, expires INTEGER)');
+    legacy.sqlRun("INSERT INTO ranked_admission VALUES ('old','a',100),('new','a',100),('used','b',200),('other','c',300)");
+    legacy.sqlRun('CREATE TABLE identities (pub_key TEXT PRIMARY KEY, user_id TEXT, active INTEGER)');
+    legacy.sqlRun("INSERT INTO identities VALUES ('used','b',0),('current','c',1)");
+    legacy.ensureSchema();
+    assert.deepEqual(legacy.sqlAll('SELECT network FROM ranked_admission').map(r => r.network), ['new']);
+    legacy.sqlRun("INSERT OR REPLACE INTO ranked_admission(network,owner) VALUES ('next','a')");
+    assert.deepEqual(legacy.sqlAll('SELECT network FROM ranked_admission').map(r => r.network), ['next']);
   });
 
   console.log(`\nFedRelayDO tests: ${passed.length}/${passed.length} passed.`);

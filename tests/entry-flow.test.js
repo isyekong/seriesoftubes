@@ -6,10 +6,12 @@ test('the multiplayer rule follows company, difficulty and custom challenges bef
   const { dom, ev, errors } = load({ lang: 'zh' });
   const d = dom.window.document;
   ev("window.innerWidth=390;showTitle();ACT.titleStep({s:'co'})");
-  assert.equal(d.getElementById('entryMode').textContent, ev("tr('entry.solo')"));
+  assert.equal(d.getElementById('entryMode').textContent, ev("tr('entry.multi')"));
   ev("UI.nm='My network';ACT.pickStart({city:'ams'});ACT.titleStep({s:'lvl'})");
   assert.equal(d.querySelector('[data-lv=relaxed] .entry-mode').textContent, ev("tr('entry.multi')"));
   ev("ACT.titleLv({l:'custom'});ACT.modeToggle({id:'economics'})");
+  assert.equal(d.querySelector('[data-lv=custom] .entry-mode').textContent, ev("tr('entry.solo')"));
+  ev("ACT.modeToggle({id:'economics'})");
   assert.equal(d.querySelector('[data-lv=custom] .entry-mode').textContent, ev("tr('entry.multi')"));
   ev("ACT.titleStep({s:'co'})");
   assert.equal(d.getElementById('entryMode').textContent, ev("tr('entry.multi')"));
