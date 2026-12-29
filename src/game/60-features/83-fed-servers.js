@@ -128,6 +128,8 @@ function fedSyncOk(a,b,same){if(same)return true;const ok=(x,y)=>x.sync==='open'
 // Frames between client and node (§9.3): the fields each message must carry, by type ('id' is a request id).
 const FED_FID=v=>Number.isSafeInteger(v)&&v>=1&&v<=2147483647;
 const FED_MSG={
+  fxview:{id:FED_FID,parts:v=>Array.isArray(v)&&v.length===1&&typeof v[0]==='string'&&v[0].length<=8000},
+  fx:{id:FED_FID,key:v=>!FdK(v),cmd:v=>!!v&&typeof v==='object'},
   hello:{vers:Array.isArray,role:v=>typeof v==='string'},welcome:{ver:Number.isSafeInteger,server:v=>!FdId(v),node:v=>!FdK(v),now:Number.isSafeInteger},
   challenge:{id:FED_FID,nonce:v=>!FdId(v)},state:{id:v=>v===undefined||FED_FID(v),rec:v=>v!==undefined},proof:{id:FED_FID,proof:v=>!!v&&typeof v==='object'},put:{id:FED_FID,rec:v=>v!==undefined},
   ack:{id:FED_FID,rid:v=>v===undefined||typeof v==='string'},cosign:{id:FED_FID,rid:v=>typeof v==='string',key:v=>typeof v==='string',sig:v=>typeof v==='string'},
@@ -138,8 +140,8 @@ const FED_MSG={
   servers:{id:FED_FID},recs:{items:v=>Array.isArray(v)&&v.length<=256},catalog:{entries:Array.isArray},
   err:{code:v=>typeof v==='string'},ping:{id:FED_FID},pong:{id:FED_FID},
   auth:{id:FED_FID,key:v=>typeof v==='string',t:Number.isSafeInteger,sig:v=>typeof v==='string'},excluded:{keys:Array.isArray},update:{version:v=>typeof v==='string'}};
-const FED_FROM={client:['hello','auth','challenge','put','state','cosign','sub','unsub','fetch','rank','rankwhy','facets','nets','servers','err','ping','pong'],
-  node:['welcome','proof','ack','recs','catalog','excluded','update','ranks','facets','netstats','err','ping','pong']};
+const FED_FROM={client:['hello','fx','auth','challenge','put','state','cosign','sub','unsub','fetch','rank','rankwhy','facets','nets','servers','err','ping','pong'],
+  node:['welcome','fxview','proof','ack','recs','catalog','excluded','update','ranks','facets','netstats','err','ping','pong']};
 /* Reads one text frame: who: the side that sent it ('client' or 'node'). Gives {f} (the frame) or {error}.
    For a node reading a client's frame, state ('new' or 'ready') and speaks (its versions) apply the handshake rules. */
 function fedFrame(text,who,state,speaks){if(typeof text!=='string')return {error:'bad_frame'};if(fedSize(text)>FED_FRAME)return {error:'too_big'};

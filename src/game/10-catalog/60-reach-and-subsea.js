@@ -115,15 +115,15 @@ const dfLit=l=>{if(l.ready>S.day||l.eqDown>S.day)return 0;if(l.sysP&&sysMix(l))r
 // The same over a fiber's pairs where they differ (sysPack()): each piece at its own system's reach.
 function dfLitP(l){const {G}=sysPack(l),f=l.chFail&&l.chFail.until>S.day?l.chFail:null;let g=0,fo=f&&!f.al?(f.o&&(l.ch||[]).includes(f.o)?f.o:G.map(x=>x[0]).sort((a,b)=>optG(a,l)-optG(b,l))[0]):null;
   for(const [o,y,k] of G){if(f&&f.al&&alien(o,l,y))continue;const x=optG(o,l,y);g+=k*x;if(o===fo){g-=x;fo=null;}}return Math.max(0,g);}
-const dfCap0=l=>Math.max(0,dfLit(l)-mwG(l));
+const dfCap0=l=>Math.max(0,dfLit(l)-mwG(l)-(S.fed?.fx?fxLineHold(l):0));
 // Whether a fiber carries anything for you (linkDown() asks of every fiber, often): dfCap(l)>0 without adding up every
 // channel. An optic out of service, or managed waves sold on it, take the sum.
-const dfOn=l=>{if(l.ready>S.day||l.eqDown>S.day)return false;if(l.chFail&&l.chFail.until>S.day||mwG(l)>0||l.sysP&&sysMix(l))return dfCap(l)>0;let o=null;for(const c of l.ch||[])if(c!==o){o=c;if(optG(c,l)>0)return true;}return false;};
-const installedGbps=l=>l.kind==='vxc'?VXC[l.vt].g:l.kind==='df'?dfCap(l):l.kind==='lp'?lpRate(l):l.kind==='spec'?rsLit(l):LT[l.tier].g;
+const dfOn=l=>{if(l.ready>S.day||l.eqDown>S.day)return false;if(l.chFail&&l.chFail.until>S.day||mwG(l)>0||S.fed?.fx&&fxLineHold(l)>0||l.sysP&&sysMix(l))return dfCap(l)>0;let o=null;for(const c of l.ch||[])if(c!==o){o=c;if(optG(c,l)>0)return true;}return false;};
+const installedGbps=l=>l.fx?l.fx.g:l.kind==='vxc'?VXC[l.vt].g:l.kind==='df'?dfCap(l):l.kind==='lp'?lpRate(l):l.kind==='spec'?rsLit(l):LT[l.tier].g;
 const spanFactor=l=>(l.deg>S.day?0.5:1)*(l.loss&&l.loss.until>S.day?l.loss.f:1);
-const capOf=l=>(installedGbps(l)+careerLease(l)+(S.hub&&opsOn()?opsMarketSupply(l):0))*spanFactor(l);
+const capOf=l=>l.fx?l.fx.g:(installedGbps(l)+careerLease(l)+(S.hub&&opsOn()?opsMarketSupply(l):0))*spanFactor(l);
 // A sick LAG (LACP trouble) keeps only part of its capacity until the incident clears.
 const lagF=o=>o&&o.lacp&&o.lacp.until>S.day?o.lacp.f:1,ixLagF=x=>lagF(S.ev&&S.ev.ixlacp&&{lacp:S.ev.ixlacp[x]});
 const tierW=l=>{if(l.kind==='wave')return l.tier;if(l.kind==='vxc')return 0;const g=l.kind==='spec'?rsLit(l):dfCap(l);return g>=6400?4:g>=1600?3:g>=400?2:g>=100?1:0;};
-const capName=l=>l.kind==='lp'?fmtCap(lpRate(l))+' λ':l.kind==='vxc'?VXC[l.vt].n:l.kind==='spec'?(l.ready>S.day?tr('common.building'):(l.ch||[]).length?tr('spectrum.cap_rented',{cap:fmtCap(rsLit(l))}):tr('common.dark')):l.kind==='df'?(l.ready>S.day?tr('common.building'):(l.ch||[]).length?fmtCap(dfCap(l)||(l.ch||[]).reduce((a,c)=>a+optG(c,l),0))+' DF':tr('common.dark')):LT[l.tier].n;
+const capName=l=>l.fx?fmtCap(l.fx.g):l.kind==='lp'?fmtCap(lpRate(l))+' λ':l.kind==='vxc'?VXC[l.vt].n:l.kind==='spec'?(l.ready>S.day?tr('common.building'):(l.ch||[]).length?tr('spectrum.cap_rented',{cap:fmtCap(rsLit(l))}):tr('common.dark')):l.kind==='df'?(l.ready>S.day?tr('common.building'):(l.ch||[]).length?fmtCap(dfCap(l)||(l.ch||[]).reduce((a,c)=>a+optG(c,l),0))+' DF':tr('common.dark')):LT[l.tier].n;
 

@@ -32,7 +32,7 @@ function lpIx(){const s=S,L=s.lps||[];if(LPX&&LPX.s===s&&LPX.L===L&&LPX.n===L.le
   return LPX=X;}
 const lpOn=()=>!!(S&&S.lps&&S.lps.length),lpGhzOn=l=>lpOn()?lpIx().ghz.get(l.id)||0:0,lpsOn=l=>lpOn()&&lpIx().f.get(l.id)||[];
 // What routing sees: your links and the express waves you did not sell.
-const lpAll=()=>lpOn()?S.links.concat(lpIx().rt):S.links;
+const lpAll=()=>fxLinks(lpOn()?S.links.concat(lpIx().rt):S.links);
 // The same, as a hop: an optical site has no router, so a fiber ending there is no hop (compute() has no node there).
 function lpHops(){const L=lpAll(),r=S.roadm;if(!r)return L;for(const c in r)if(osOnly(c))return L.filter(l=>!osOnly(l.a)&&!osOnly(l.b));return L;}
 /* An express wave's segments, end to end and between regens: land and sea km (sea reaches SUB_REACH as far), each

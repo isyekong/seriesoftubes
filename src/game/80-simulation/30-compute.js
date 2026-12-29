@@ -27,6 +27,7 @@ function mkEx(k,id,city,cap,rank,pref,lab,ok,nets,net){return {k,net,id,city,lab
 const EXK=['t','ix','p','c'];
 function compute(){RW.gen++;fedNetsSync();
   const day=S.day, R2=emptyR(), pops=Object.keys(S.pops).filter(popUp), NC=CITIES.length;
+  const fx=fxFor();if(fx)R2.fx=fxFabric(fx);
   // The graph works on city indices: adj[i] lists [neighbour, edge] in S.links order.
   const remote=remoteCities(),adj=new Array(NC); pops.concat(remote).forEach(p=>adj[CIDX[p]]=[]);
   const edges={},EA=[],TRX=teRules(),live=[];let NE=0,OWN=null,SBY=false;R2.bizDem={};R2.bizSrv={};
@@ -73,6 +74,7 @@ function compute(){RW.gen++;fedNetsSync();
   for(const p of S.pni){if(!pniOn(p)||txd&&!txPniUse(p)||!popUp(p.city)||!liveN(p.city,p.site,p.n))continue;R2.sessions++;
     const x=mkEx('p',p.id,p.city,liveCap(pniG(p),p.city,p.site,p.n)*lagF(p)*(p.sacrif?0.5:1),2,p.pref||'normal',labOf(N_('common.pni_with_net'),'net',netName(p.net)),n=>CONE_S[p.net].has(n),CONE[p.net],p.net);x.sac=!!p.sacrif;x.pnc=!!(NET[p.net].cn||NET[p.net].cnGw);E.push(x);}
   for(const c of S.caches){if(!popUp(c.city)||siteDown(c.city,c.site||'a')||!cacheOkAt(NET[c.net],c.city))continue;E.push(mkEx('c',c.id,c.city,cacheG(c),0,'normal',labOf(N_('common.name_cache'),'name',cacheName(c.net)),n=>n===c.net,[c.net]));}
+  if(fx)fxExits(E);
   if(S.fed)fedExits(E);// deals with other players (89-fedplay-deals.js)
   if(txOn())txExits(E);// transit customers' ports (44-transit-exits.js)
   // After an update adds networks, a free courtesy route reaches the new ones you have no other way to (#46).
@@ -348,7 +350,7 @@ function compute(){RW.gen++;fedNetsSync();
   // R.fl: from this call's own columns, made into objects only when something asks.
   flDefine(R2,{NF,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
   computeQoe(R2);
-  R=R2;UI.hotMap=hotByCity();
+  R=R2;FX_BUILD=null;UI.hotMap=hotByCity();
 }
 // The kinds of revenue R.rev can hold, in the order they are added up.
 const REV_KEYS=['eyeballs','business','ix','pf','grant','gov','orbit','fed','hub'];

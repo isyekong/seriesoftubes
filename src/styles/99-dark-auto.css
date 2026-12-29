@@ -577,6 +577,10 @@
 :where(:root.dark) .fu-site-panel,:where(:root.dark) .fu-srv.site{background:#351C28;color:var(--ink)}
 :where(:root.dark) .fu-site-panel .fu-quota{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .fu-net-slot.asking{background:#371D1F;color:var(--ink)}
+:where(:root.dark) .fx-tabs{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .fx-row>span,:where(:root.dark) .fx-status>span{color:var(--ink2)}
+:where(:root.dark) .fx-card{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .fx-panel input,:where(:root.dark) .fx-panel select{color:var(--ink);background:var(--soft)}
 :where(:root.dark) .wrfight{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .wrfight.on{background:var(--sun);color:var(--on)}
 :where(:root.dark) .wrgpe{color:var(--bad)}

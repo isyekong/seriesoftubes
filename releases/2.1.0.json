@@ -1,0 +1,39 @@
+{
+  "announce": false,
+  "zh": [
+    "在联机大厅挂售闲置波长、分批买入或续租。每五分钟按现实时间结算，暂停游戏或正常离线仍能履约。",
+    "和盟友共用交换中心、分段承接跨洲专线，或合建海缆和机房。演练时可以看到谁接住了故障流量。"
+  ],
+  "en": [
+    "List spare wavelengths in the lobby, buy a partial order or renew a lease. Settlement follows a five-minute real-time clock. Service continues when you pause or go offline.",
+    "Share an exchange, deliver an intercontinental circuit in stages, or build cables and data centers together. Drills show who picked up the traffic when a segment failed."
+  ],
+  "de": [
+    "Biete freie Wellenlängen in der Lobby an, kaufe Teilmengen oder verlängere eine Miete. Alle fünf echten Minuten wird abgerechnet. Dein Netz arbeitet in Pausen und offline weiter.",
+    "Teile einen Austauschpunkt, betreibe gemeinsam eine Verbindung über Kontinente oder baue Kabel und Rechenzentren mit Partnern. Übungen zeigen, wer bei Ausfällen einspringt."
+  ],
+  "es": [
+    "Ofrece ondas disponibles en la sala, compra una parte o renueva un alquiler. La liquidación se realiza cada cinco minutos reales. El servicio sigue al pausar o desconectarte.",
+    "Comparte un punto de intercambio, cubre un tramo intercontinental o construye cables y centros de datos con tus aliados. Los simulacros muestran quién asumió el tráfico tras un fallo."
+  ],
+  "fr": [
+    "Propose tes longueurs d’onde libres dans le salon, achète une partie d’un lot ou renouvelle un bail. Le règlement a lieu toutes les cinq minutes réelles, même en pause ou hors ligne.",
+    "Partage un point d’échange, exploite un tronçon intercontinental ou construis des câbles et des centres de données avec tes alliés. Les exercices montrent qui prend le relais en cas de panne."
+  ],
+  "it": [
+    "Offri lunghezze d’onda libere nella sala, acquistane una parte o rinnova un contratto. I pagamenti avvengono ogni cinque minuti reali. Il servizio continua in pausa e offline.",
+    "Condividi un punto di interscambio, gestisci un tratto intercontinentale o costruisci cavi e centri dati con i tuoi alleati. Le esercitazioni mostrano chi assorbe il traffico in caso di guasto."
+  ],
+  "ja": [
+    "ロビーで空き波長を出品し、一部だけ購入したり契約を更新したりできます。実時間の5分ごとに精算され、一時停止中やオフラインでもサービスは続きます。",
+    "仲間とIXを共有し、大陸間専用線を区間ごとに分担。海底ケーブルやデータセンターの共同建設もできます。訓練で障害時に誰が通信を引き受けたか確認しましょう。"
+  ],
+  "ko": [
+    "로비에 남는 파장을 올리거나 일부만 구매하고 임대를 갱신하세요. 실제 시간으로 5분마다 정산되며 일시 정지나 오프라인 상태에서도 서비스가 유지됩니다.",
+    "동맹과 교환 센터를 공유하고 대륙 간 전용선을 구간별로 나눠 맡거나 케이블과 데이터 센터를 함께 지으세요. 훈련에서 누가 장애 트래픽을 인수했는지 확인할 수 있습니다."
+  ],
+  "pt": [
+    "Ofereça ondas livres no átrio, compre parte de uma oferta ou renove um aluguer. A liquidação ocorre a cada cinco minutos reais. O serviço continua em pausa e sem ligação.",
+    "Partilhe um ponto de troca, opere um troço intercontinental ou construa cabos e centros de dados com os seus aliados. Os exercícios mostram quem recebeu o tráfego durante a falha."
+  ]
+}

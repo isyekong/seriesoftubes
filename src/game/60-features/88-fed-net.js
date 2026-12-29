@@ -238,7 +238,7 @@ function fedIn(c,text){c.lastIn=fedNow();const r=fedFrame(text,'node');if(r.skip
   const q=f.id!==undefined&&c.rq.get(f.id);
   if(!q)return;
   // A long answer (§9.3): recs items or catalog entries gathered over the frames until more is not true.
-  const L=q.many&&{recs:'items',catalog:'entries'}[f.m];
+  const L=q.many&&{recs:'items',catalog:'entries',fxview:'parts'}[f.m];
   if(L){q.items.push(...f[L]);if(f.more===true&&++q.n<512&&q.items.length<200000){FED.clear(q.t);q.t=FED.set(()=>{c.rq.delete(f.id);q.res(null);},FED.T.req);return;}}
   FED.clear(q.t);c.rq.delete(f.id);q.res(L?{...f,[L]:q.items}:f);}
 /* Pages of the subscriptions are handled one after another (each needs signature checks and storage). At most FED_HELD
@@ -277,6 +277,7 @@ async function fedReady(c){await c.M.cat;if(!fedLive(c)||c.phase!=='check')retur
       fedSitePause(c,why);return;}
     fedDrop(c,'auth');return;}
   c.phase='ready';c.readyAt=fedNow();fedSt(c,'connected');fedFlush(c);
+  if(fedFeat(c,'economy1')&&c===fxSession())fxUpdate();
   await fedSub(c);if(!fedLive(c)||c.phase!=='ready')return;if(c.op)await fedVoteSub(c);if(!fedLive(c)||c.phase!=='ready')return;
   if(c.op)await fedRepSub(c);if(!fedLive(c)||c.phase!=='ready')return;
   const cat=await fedAskRetry(c,{m:'servers'},true);if(cat&&cat.m==='catalog')await fedGossip(cat.entries,fedSrvOk(c));}
@@ -377,9 +378,14 @@ async function fedStateTick(M){if(!fedMine(M))return;FED.clear(M.stateT);M.state
     try{
       if(c.stBusy!==token||!fedMine(M)||!FED.visible())return;
       const msg={m:'state',rec:r};
+      if(fedFeat(c,'economy1')&&c===fxSession()){
+        const topology=fxSnapshot();
+        if(topology&&fedSize(JSON.stringify(topology))+fedSize(JSON.stringify(msg))<FED_FRAME-64)msg.topology=topology;
+      }
       const a=await fedAsk(c,msg);
       if(c.stBusy!==token||!fedMine(M)||a?.m!=='ack')return;
       c.stTxt=txt;c.stAt=now;
+      if(msg.topology&&c===fxSession()&&c.fxSlot!==fedSlot(now))fxUpdate();
     }finally{if(c.stBusy===token)c.stBusy=null;}
   }));
 }

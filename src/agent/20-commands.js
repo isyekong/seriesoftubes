@@ -1198,6 +1198,7 @@ const API_WHY={
 };
 const API_DENY={
   oceanDraft:'desk',
+  fxHall:'fed',fxSync:'fed',fxNav:'fed',fxEdit:'fed',fxSend:'fed',fxConfirm:'fed',
   hubDo:'desk',hubMode:'desk',hubJump:'desk',hubInline:'desk',hubBack:'desk',hubPanel:'desk',hubSignal:'desk',hubAtlasView:'desk',tideDisplay:'desk',tideReplay:'browser',
   titleRanked:'start',worldRealm:'fed',titleCopy:'start',titleSoloStart:'start',titleRetryServers:'fed',
   fuEntry:'fed',fuUseSlot:'fed',fuBlockedBack:'fed',fuPauseGo:'fed',fuResume:'fed',fuRetry:'fed',

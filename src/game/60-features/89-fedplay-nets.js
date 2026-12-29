@@ -100,6 +100,7 @@ async function fedPlayRun(){const s=S;if(!s||!s.fed||!s.fed.on||!s.fed.key||!fed
      picked in the looking glass (FEDN.pin), then those sharing an exchange with it, then the busiest. Without that, on a server with more networks than that,
      two new players could never find each other. */
   const keep=new Set([...s.fed.deals.filter(d=>d.st!=='over').map(d=>d.key),...(s.fedp?s.fedp.rq.map(q=>q.rec.key):[]),...FEDN.pin]);
+  for(const a of fxFor(s)?.ix||[])for(const p of a.peers)keep.add(p.key);
   // Then those on an exchange this network is on, so the exchange's panel can offer peering with them.
   const myIx=new Set(fedMyIx()),near=n=>n.st!=='dark'&&n.ix.some(c=>myIx.has(c));
   const list=all.filter(n=>n.key!==me&&!muted.has(n.key)).map(n=>fedNetSnap(n,shun.has(n.key),stats.get(n.key)))

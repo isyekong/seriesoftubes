@@ -739,7 +739,7 @@ async function handleApi(req, env, url) {
     if (!configured || !r || !r.ok) {
       return jsonResp({ configured: false });
     }
-    return jsonResp({ configured: true, ...r.data, ranked:league?.ok?{configured:true,...league.data}:null });
+    return jsonResp({ configured: true, ...r.data, economy:{version:1,slotSeconds:300}, ranked:league?.ok?{configured:true,...league.data}:null });
   }
 
   if (method !== 'GET' && method !== 'HEAD' && !checkSameOrigin(req, url)) {

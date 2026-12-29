@@ -6,6 +6,11 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-29
+
+- List spare wavelengths in the lobby, buy a partial order or renew a lease. Settlement follows a five-minute real-time clock. Service continues when you pause or go offline.
+- Share an exchange, deliver an intercontinental circuit in stages, or build cables and data centers together. Drills show who picked up the traffic when a segment failed.
+
 ## [2.0.0] — 2026-12-29
 
 - Name a submarine cable and choose landings, branches and a backup route on the map. Bring in partners or pre-sell capacity to fund construction. Watch prices move when the cable lights up.

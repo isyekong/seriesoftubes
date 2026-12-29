@@ -1,3 +1,4 @@
+import {fxHandle,fxHeartbeat} from './fed-economy.js';
 // Series of Tubes — Cloudflare Durable Object Multiplayer Relay (Phase 2 + Phase 3)
 // Implements the standalone single-server subset of `tubes-fed.1` using a single SQLite-backed
 // Durable Object (`idFromName('main')`) with WebSocket Hibernation:
@@ -802,6 +803,7 @@ function fedNowOne(q, key, L, ann, cc) {
 
 const FED_FID = (v) => Number.isSafeInteger(v) && v >= 1 && v <= 2147483647;
 const CLIENT_MSG = {
+  fx: { id: FED_FID, key: v=>!FdK(v), cmd: v=>v&&typeof v==='object'&&!Array.isArray(v) },
   hello: { vers: Array.isArray, role: (v) => typeof v === 'string' },
   auth: { id: FED_FID, key: (v) => typeof v === 'string', t: Number.isSafeInteger, sig: (v) => typeof v === 'string' },
   challenge: { id: FED_FID, nonce: (v) => !FdId(v) },
@@ -1563,7 +1565,7 @@ export class FedRelayDO {
     const dt = Math.max(0, (nowMs - (sess.tokenAt || nowMs)) / 1000);
     sess.tokens = Math.min(burst, (sess.tokens ?? burst) + dt * rate);
     sess.tokenAt = nowMs;
-    const cost = ({ auth: 2, rank: 8, rankwhy: 5, facets: 4, nets: 4, servers: 4, sub: 5, fetch: 2 }[f.m]) || 1;
+    const cost = ({ fx: 6, auth: 2, rank: 8, rankwhy: 5, facets: 4, nets: 4, servers: 4, sub: 5, fetch: 2 }[f.m]) || 1;
     if (f.m !== 'hello' && f.m !== 'ping' && f.m !== 'pong') {
       if (sess.tokens < cost) {
         this.setSess(ws, sess);
@@ -1589,7 +1591,7 @@ export class FedRelayDO {
         node: this.cfg.nodeKey.pub,
         now,
         impl: FED_IMPL,
-        feats: FED_FEATS,
+        feats: this.cfg.ranked?FED_FEATS:[...FED_FEATS,'economy1'],
         nonce: sess.authNonce,
       });
       return;
@@ -1697,6 +1699,19 @@ export class FedRelayDO {
       return;
     }
 
+    if (f.m === 'fx') {
+      this.setSess(ws,sess);
+      let result;
+      try { result = fxHandle(this,sess,f,now); }
+      catch { this.sendErr(ws,f.id,'unavailable');return; }
+      if(result.error){this.sendErr(ws,f.id,result.error);return;}
+      // Split before encoding. 8000 UTF-16 units fit even when escaped.
+      const raw=JSON.stringify(result.view);
+      for(let i=0;i<raw.length;i+=8000){
+        this.sendFrame(ws,{m:'fxview',id:f.id,parts:[raw.slice(i,i+8000)],more:i+8000<raw.length});
+      }
+      return;
+    }
     if (f.m === 'put') {
       const chk = await fedCheckRecord(f.rec, now, FED_CLIENT_PUT_KINDS);
       if (!chk.ok) {
@@ -1855,6 +1870,7 @@ export class FedRelayDO {
       // Memory-only update: ZERO SQLite writes!
       const prev = this.liveStates.get(rec.key);
       if (!prev || rec.t > prev.t || (rec.t === prev.t && byStr(chk.id, prev.id) < 0)) {
+        if(f.topology&&!this.cfg.ranked)fxHeartbeat(this,rec.key,f.topology,now);
         this.liveStates.set(rec.key, { id: chk.id, key: rec.key, t: rec.t, body: rec.body, raw: chk.raw });
       }
       this.setSess(ws, sess);

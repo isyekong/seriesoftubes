@@ -37,6 +37,7 @@ function fedSanitize(s){const f=s.fed;if(!f||typeof f!=='object'||Array.isArray(
     if(int(f.pausedAt,1e11))o.pausedAt=f.pausedAt;
     if(o.pausedAt&&typeof f.pausedUrl==='string'&&!FdUrl(f.pausedUrl)&&fedIsRankedUrl(f.pausedUrl)===!!o.ranked)o.pausedUrl=f.pausedUrl;
   }
+  if(f.fx&&o.key){const v=fxSaveClean(f.fx,o);if(v)o.fx=v;}
   s.fed=o;
   // A joined save starts its session once loaded; any other save loaded in this tab ends the one running.
   if(o.on||FED.live)fedSoon();}
@@ -78,7 +79,7 @@ function fedDealClean(d){if(!d||typeof d!=='object'||Array.isArray(d)||FdId(d.id
 /* ---------- shared saves and bug reports never carry a way to act as the network ---------- */
 // The save with its private key, its queued records and any operator key taken out (a copy; s is untouched).
 function fedPublic(s){if(!s||!s.fed||typeof s.fed!=='object')return s;const f={...s.fed,out:[]};
-  if(f.key&&typeof f.key==='object')f.key={pub:f.key.pub};delete f.op;return {...s,fed:f};}
+  if(f.key&&typeof f.key==='object')f.key={pub:f.key.pub};delete f.op;delete f.fx;return {...s,fed:f};}
 // Save text stripped the same way; only parsed when it has a fed object at all, so other saves cost nothing.
 function fedPublicText(t){if(typeof t!=='string'||t.indexOf('"fed":{')<0)return t;try{return JSON.stringify(fedPublic(JSON.parse(t)));}catch(e){return t;}}
 // An imported save that is not a move file: detached from its network (joining makes a new identity).
@@ -177,7 +178,7 @@ async function fedJoin(url,valid){const s=S,why=await fedJoinWhy(url);if(why||s!
 function fedLeave(url){const f=S&&S.fed;if(!f)return;const pub=f.key?f.key.pub:'';
   // The excluded lists of servers left go (a rejoin starts from what the server says then).
   for(const u of f.servers)if(pub&&(!url||u===url))fedDel('kv',fedExclKey(u,pub)).catch(()=>{});
-  f.servers=url?f.servers.filter(u=>u!==url):[];if(!f.servers.length)f.on=false;fedOff();fedSaved();fedWake();}
+  f.servers=url?f.servers.filter(u=>u!==url):[];if(!f.servers.length)f.on=false;fedOff();if(f.on&&f.fx?.url===url)afterOff();fedSaved();fedWake();}
 // Leaves the federation for good (§5.9): a signed leave goes out, then multiplayer turns off and the identity is dropped.
 async function fedQuit(){const s=S,f=s?.fed;if(!fedHasPriv(f))return false;
   const me=f.key.pub,r=await fedSignMine('leave',{},f);
@@ -201,7 +202,7 @@ function fedOff(){
     CM_V++;fedWaveLinks(S);
     if(S.links.some(l=>l.fsw)){S.links=S.links.filter(l=>!l.fsw);soloMet(S);}
   }
-  if(!S.fedn&&!S.fedLw&&!billed.length)return;
+  if(!S.fedn&&!S.fedLw&&!billed.length&&!S.fed.fx)return;
   S.fedn=null;S.fedLw=false;afterOff();
 }
 function fedMute(key,on){const f=S&&S.fed;if(!f||FdK(key))return;f.muted=f.muted.filter(k=>k!==key);if(on&&f.muted.length<FED_MUTED_MAX)f.muted.push(key);fedSaved();fedEmit('mute',{key,on:!!on});}

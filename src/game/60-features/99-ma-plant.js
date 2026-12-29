@@ -104,7 +104,7 @@ function maPlantDay(p){
 function maPlantLocked(x){
   if(!x.link)return false;
   const l=S.links.find(l=>l.id===x.link);
-  if(!l||l.cs||l.fwv||l.spans||lpsOn(l).length)return true;
+  if(!l||fxLocked(l)||l.cs||l.fwv||l.spans||lpsOn(l).length)return true;
   if(S.biz.some(b=>b.link===l.id))return true;
   const market=S.hub.market.book;
   return market.some(b=>omLive(b)&&(b.guard?.main===l.id||b.guard?.hops?.includes(l.id)))||

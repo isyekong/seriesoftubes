@@ -55,7 +55,7 @@ function landEffTort(a,b,km,straight){
   const det=gc>0&&km>gc*1.15?Math.min(km/gc,1.5):1;
   return det>1?Math.max(1.08,tort/Math.pow(det,0.65)):tort;
 }
-function linkLat(l){if(l.kind==='lp')return lpLat(l);if(l.spans)return l.spans.reduce((a,p)=>a+linkLat(p),0);
+function linkLat(l){if(l.fx?.ms)return l.fx.ms;if(l.kind==='lp')return lpLat(l);if(l.spans)return l.spans.reduce((a,p)=>a+linkLat(p),0);
   const f=l.kind==='spec'?1.25:l.kind==='df'?(l.own?(l.sub?seaLatencyFactor(l):l.straight?STRAIGHT.lat:1.1):1.25):l.kind==='vxc'?1.4:l.cable?(CAB[l.cable].lat||1):1.3;
   const sub=l.sub!==undefined?!!l.sub:!!(l.cable||(l.a&&l.b&&isSub(l.a,l.b)));
   if(sub){const exp=l.cable==='hibx'||(l.kind==='df'&&l.own&&l.seaDesign==='express');

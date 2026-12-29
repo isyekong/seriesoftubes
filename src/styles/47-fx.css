@@ -1,0 +1,32 @@
+/* The same compact ledger works in a wide lobby and on a narrow phone. */
+.fx-panel,.fx-entry{min-width:0;overflow-wrap:anywhere}
+.fx-panel .b,.fx-entry .b{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.fx-status,.fx-row,.fx-entry,.fx-actions,.fx-pages,.fx-tabs{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.fx-status,.fx-entry,.fx-row{justify-content:space-between}
+.fx-status,.fx-actions,.fx-pages,.fx-tabs{margin:9px 0}
+.fx-tabs{gap:7px;padding:8px;background:var(--soft);border-radius:13px}
+.fx-tabs .b{flex:1 1 98px}
+.fx-row{font-size:14px;line-height:1.4;margin:5px 0}
+.fx-row>span,.fx-status>span{color:var(--ink2)}
+.fx-row>b{text-align:end;margin-inline-start:auto}
+.fx-row>*{min-width:0;max-width:100%}
+.fx-actions .b{min-width:36px}
+.fx-pages{justify-content:center}
+.fx-card{min-width:0;border:2px solid var(--line);border-radius:14px;margin:10px 0;padding:10px 12px;background:var(--paper)}
+.fx-card h3{margin:0 0 6px;font-size:17px}
+.fx-part{padding-block:7px;border-block-start:1px solid var(--line)}
+.fx-panel .meta{margin:6px 0}
+.fx-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));align-items:end;gap:8px;margin:10px 0}
+.fx-panel label{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:4px;font-size:14px;font-weight:700}
+.fx-panel input,.fx-panel select{box-sizing:border-box;min-width:0;width:100%;min-height:40px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:2px solid var(--line);border-radius:10px;padding:5px 8px}
+.fx-panel input:invalid{border-color:var(--bad)}
+.fx-panel :is(input,select,button):focus-visible{outline:3px solid var(--me);outline-offset:1px}
+.fx-card>.b{margin:4px 6px 4px 0}
+@media(max-width:540px){
+  .fx-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fx-tabs .b:last-child:nth-child(odd){grid-column:1/-1}
+  .fx-fields{grid-template-columns:minmax(0,1fr)}
+  .fx-panel :is(.b,input,select),.fx-entry .b{min-height:44px}
+  .fx-panel .fx-actions>.b,.fx-entry .b{flex:1}
+  .fx-card{padding:8px}
+}

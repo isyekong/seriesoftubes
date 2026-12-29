@@ -184,6 +184,7 @@ function loadGameFedCtx() {
     'src/game/60-features/83-fed-servers.js',
     'src/game/60-features/84-fed-rules.js',
     'src/game/60-features/85-fed-slices.js',
+    'src/game/60-features/88-fed-economy.js',
   ]) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
   }
@@ -818,6 +819,7 @@ async function run() {
     assert.equal((await world('my-networks', alice)).pendingNetwork, undefined);
     assert.deepEqual(rankedDO.sqlAll('SELECT network FROM ranked_admission').map(r => r.network), [rankKey.pub]);
     rankClient = (await handshake(alice.cookie, rankKey, room, rankedDO)).cli;
+    assert.equal((await rankClient.ask({m:'fx',key:rankKey.pub,v:1,cmd:{op:'list'}})).code,'ranked');
     assert.equal(rankedDO.sqlFirst('SELECT network FROM ranked_admission'), null);
     assert.equal((await rankClient.ask({m:'put', rec:await startAnn(rankKey, 'Alice League')})).m, 'ack');
     const second = await startAnn(await game.fedNewKey(), 'Second League');
@@ -940,10 +942,123 @@ async function run() {
     assert.deepEqual(legacy.sqlAll('SELECT network FROM ranked_admission').map(r => r.network), ['next']);
   });
 
+  await test('12. Real DO exchange, concurrent fills, same-account refusal, write-free state, hibernation, UTC quarter and three-party service',async()=>{
+    const slots=()=>Math.floor(mockNowSec/300)*300, clock=n=>{mockNowSec+=n*300;};
+    const clients=[],pairs=['sin|tok','mrs|sin','fra|mrs'],names=['Akita','Sundown','River'];
+    const rate=k=>game.fxRef(k);
+    for(let i=0;i<4;i++){
+      const account=i===3?clients[0].account:await registerAndLogin(handleRequest,env,ORIGIN,{
+        username:'market'+i,email:'market'+i+'@example.com',displayName:names[i],password:'Password123!'});
+      const pair=await game.fedNewKey(),{cli,wel}=await handshake(account.cookie,pair);
+      assert.ok(wel.feats.includes('economy1'));
+      const topology={cash:50000000,ack:0,sites:['sin','tok','mrs','fra'].map(c=>({c,g:5000})),
+        lines:pairs.map((k,j)=>({k,g:1000,free:1000,ms:12+j,domains:['pier-'+i+'-'+j]}))};
+      clients.push({account,pair,cli,key:pair.pub,topology});
+    }
+    const [a,b,c,second]=clients;
+    let seq=0;
+    async function ask(actor,cmd={op:'list'},extra={}){
+      const m={m:'fx',key:actor.key,slot:slots(),v:1,cmd,topology:actor.topology,nonce:'command_'+(++seq),...extra};
+      const {frames,last}=await actor.cli.askMany(m);
+      assert.ok(last,'missing economy frame');
+      if(last.m==='err')return {error:last.code};
+      assert.equal(last.more,false);
+      const result=JSON.parse(frames.flatMap(x=>x.parts).join(''));
+      assert.equal(result.slot,slots());
+      assert.equal(result.key,actor.key);
+      assert.equal(result.server,mpInfo.serverId);
+      assert.ok(!JSON.stringify(result).includes('@example.com'));
+      actor.topology.ack=result.wallet;
+      return result;
+    }
+    async function doTrade(actor,cmd,extra){
+      const v=await ask(actor,cmd,extra);assert.ok(!v.error,cmd?.op+' '+v.error);return v;
+    }
+    for(const x of clients)await doTrade(x);
+    const total=()=>doInst._sqlDb.prepare('SELECT total_changes() AS n').get().n;
+    const heartbeat=async x=>{
+      const rec=await game.fedSignRec(x.pair.priv,'state',{
+        mode:'normal',pops:{tok:1,sin:2},traffic:[],total:500,tier1:false,shareCountry:false,
+      },mockNowSec);
+      const writes=total();
+      assert.equal((await x.cli.ask({m:'state',rec,topology:x.topology})).m,'ack');
+      assert.equal(total(),writes,'no SQLite writes on heartbeats');
+    };
+    await heartbeat(a);
+    const k=pairs[0],post={op:'post',k,rate:rate(k),g:400,term:8640};
+    assert.equal((await ask(a,post,{v:0})).error,'version');
+    assert.equal((await ask(a,post,{slot:slots()-600})).error,'stale');
+    assert.equal((await ask(a,{...post,rate:rate(k)*2+1})).error,'price');
+    assert.equal((await ask(a,{...post,rate:Math.floor(rate(k)*.49)})).error,'price');
+    const once={nonce:'same_post'},offer=(await doTrade(a,post,once)).orders[0];
+    assert.equal((await doTrade(a,post,once)).orders.length,1);
+    assert.equal((await ask(a,{...post,g:300},once)).error,'conflict');
+    const buy={op:'buy',id:offer.id,g:300,rate:offer.rate};
+    assert.equal((await ask(second,buy)).error,'same_account');
+    b.topology.sites[0].g=250;
+    assert.equal((await ask(b,buy)).error,'stock');
+    b.topology.sites[0].g=5000;
+    const race=await Promise.all([ask(b,buy),ask(c,buy)]);
+    assert.equal(race.filter(x=>x.error==='stock').length,1);
+    const winner=race[0].error?c:b;
+    assert.equal((await doTrade(a)).orders[0].g,100);
+    const before=(await doTrade(winner)).leases[0];
+    assert.equal(before.delivered,300);
+    assert.equal((await doTrade(a,{op:'cancel',id:offer.id})).orders.length,0);
+    assert.equal((await doTrade(winner,{op:'renew',id:before.id,rate:before.rate})).leases[0].until,before.until+8640*300);
+    const found=await doTrade(a,{op:'found',name:'Indigo',dues:0}),id=found.alliances[0].id;
+    for(const player of [b,c]){
+      await doTrade(a,{op:'invite',id,who:player.key});await doTrade(player,{op:'join',id});
+    }
+    const legs=pairs.map((k,i)=>({seller:clients[i].key,k,rate:rate(k)}));
+    const tender={op:'tender',id,g:400,term:25920,ms:90,legs};
+    const job=(await doTrade(a,tender)).jobs[0];
+    await doTrade(a,{op:'confirm',id:job.id,revision:1});
+    const changed=await doTrade(b,{op:'reprice',id:job.id,leg:1,revision:1,rate:legs[1].rate+1});
+    assert.equal(changed.jobs[0].signed.length,0);
+    assert.equal((await ask(c,{op:'confirm',id:job.id,revision:1})).error,'stale');
+    for(const player of [a,b,c])await doTrade(player,{op:'confirm',id:job.id,revision:2});
+    // No active transport from this client for a full day. Restore the DO
+    // through the real SQLite checkpoint and charge once for those UTC slots.
+    b.cli.ws.close();doInst.exchange=null;clock(288);
+    const day=await doTrade(a);
+    assert.equal(day.jobs[0].delivered,400);
+    assert.equal(day.jobs[0].lat,39);
+    assert.ok(day.wallet>0&&day.leases[0].paid===Math.round(300*offer.rate/30));
+    const rev=day.rev;
+    doInst.exchange=null;
+    const recovered=await doTrade(a);
+    assert.equal(recovered.wallet,day.wallet);assert.equal(recovered.rev,rev);
+    b.cli=(await handshake(b.account.cookie,b.pair)).cli;
+    b.topology.lines[1].free=200;
+    await heartbeat(b);clock(1);
+    assert.equal((await doTrade(a)).jobs[0].delivered,200);
+    b.topology.lines[1].free=0;
+    await heartbeat(b);clock(5);
+    const fault=await doTrade(c);
+    assert.ok(fault.jobs[0].legs[1].npc);
+    assert.ok(fault.jobs[0].legs[1].fine>0);
+    b.topology.lines[1].free=1000;
+    await heartbeat(b);clock(1);
+    assert.equal((await doTrade(b)).jobs[0].delivered,400);
+    const replay=await doTrade(b);
+    assert.equal(replay.jobs[0].legs[1].npc,false);
+    assert.equal((await doTrade(b)).wallet,replay.wallet);
+    clock(25920);
+    const end=await doTrade(a);
+    assert.equal(end.leases.length,0);
+    assert.ok(end.jobs.every(j=>j.until<=end.slot));
+    // The same server receipt is the reconciliation source for a forked tab.
+    const fork=await doTrade(a,{op:'list'},{topology:{...a.topology,ack:0}});
+    assert.equal(fork.wallet,end.wallet);
+    for(const x of clients)x.cli.ws.close();
+  });
+
   console.log(`\nFedRelayDO tests: ${passed.length}/${passed.length} passed.`);
 }
 
-run().catch((err) => {
+module.exports={loadGameFedCtx,registerAndLogin,connectClientWs};
+if(require.main===module)run().catch((err) => {
   console.error(err);
   process.exit(1);
 });

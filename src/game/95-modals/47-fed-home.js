@@ -88,10 +88,11 @@ function fuOnStatus(st){
   fuCheckJoin();fuDot();const f=S&&S.fed;if(f&&f.key&&st.state==='connected')fuSeen(f.key.pub,{t:fuNow(),told:0});
   if(fuLongGone()&&!fuSeen(f.key.pub).told){fuSeen(f.key.pub,{told:1});
     toast(tr('fedui.your_server_has_not_answered_for'),'',[{l:tr('fedui.see_other_servers'),act:'fuOpen',args:{v:'join'}}]);}
+  if(fuShown()&&UI.fu?.v==='economy')fxLobbyStatus();
   if(fuShown()&&['home','join','boards','server'].includes(UI.fu&&UI.fu.v))fuRender();}
 // After boot: listen (memory only: no socket, no timer), and an invite link opens the join sheet.
 function fuBoot(){fuCan();// the capability check is async: start it now, so the menu has its tile from the first look
-  fedOn('status',fuOnStatus);fedOn('catalog',()=>{if(fuShown())fuLoad();});fedOn('excluded',()=>{if(fuShown())fuLoad();});fedOn('mute',()=>{if(fuShown())fuRender();});
+  fedOn('fxready',fxLobbyReady);fedOn('status',fuOnStatus);fedOn('catalog',()=>{if(fuShown())fuLoad();});fedOn('excluded',()=>{if(fuShown())fuLoad();});fedOn('mute',()=>{if(fuShown())fuRender();});
   fedOn('board',()=>{if(fuShown()&&UI.fu.v==='boards')fuLoad();});fedOn('update',()=>{if(fuShown()&&UI.fu.v==='server')fuRender();});fuRankBoot();fuDot();
   if(FU_INVITE){UI.fedInvite=FU_INVITE;if(S&&UI.started&&fedEligible())ACT.fuOpen({v:'join'});}}
 /* The title screen mentions a waiting invite in one line (it is drawn before fuBoot, so the link itself counts until
@@ -146,6 +147,7 @@ function fuRender(){if(!UI.fu)return;
   if(prev!==UI.fu.v){card.scrollTop=0;nameModal();}
   if(UI.fu.v==='net')fnmDraw();}
 function fuHtml(){const v=UI.fu.v;
+  if(v==='economy')return fxLobbyHtml();
   if(['pause','paused','blocked','saves'].includes(v))return fuEntryHtml(v);
   if(v==='invite')return fpInviteSheet();
   if(v==='contracts')return fpContractsSheet();
@@ -235,6 +237,7 @@ function fuHomeHtml(){const f=S&&S.fed,ok=S&&UI.started&&fedEligible(),on=!!(f&&
     h+=fuSaveBadge();
     if(f?.pausedAt)h+=fuPausedHtml()+`<p class="meta">${tr('coop.cutoff',{time:new Date(f.pausedAt*1000).toISOString().slice(0,16).replace('T',' ')+' UTC'})}</p>`+fpWeek();
   }
+  if(play)h+=fxLobbyEntry();
   if(!on)h+=fuAllQuotas('home');
   // Joined: the leaderboards come first, as a card with this network's rank.
   if(ok&&on){const m=fuMyRank();h+=`<button class="plug fu-lb" data-act="fuOpen" data-args='{"v":"boards"}'><span class="pi" aria-hidden="true">🏆</span><span class="grow"><b>${tr('fedui.leaderboards')}</b><span class="meta">${m?'#'+m.rank+' · ':''}${fuBoardName(fuDefQ().board)}</span></span><span class="go" aria-hidden="true">›</span></button>`;}
