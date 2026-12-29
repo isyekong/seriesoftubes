@@ -528,9 +528,11 @@
 :where(:root.dark) .fu-box.bad{background:#371D1F;color:var(--ink)}
 :where(:root.dark) .fu-tag{background:var(--soft);color:var(--ink2)}
 :where(:root.dark) .fu-tag.reg{background:#28342D;color:#9DF0CA}
+:where(:root.dark) .fu-tag.site{background:#3C202D;color:#ED83B1}
 :where(:root.dark) .fu-tag.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .fu-tag.look{background:#3D2921;border-color:#E2683C;color:#F0AC95}
 :where(:root.dark) .fu-srv.reg{border-color:#BFE8D1}
+:where(:root.dark) .fu-srv.site{background:#351C28;color:var(--ink)}
 :where(:root.dark) .fu-pol{color:var(--ink)}
 :where(:root.dark) .fu-chip{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .fu-chip.on{background:var(--on);color:#fff}

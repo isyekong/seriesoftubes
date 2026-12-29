@@ -52,7 +52,7 @@ const fedAuthBansSrv=(a,id)=>a&&a.servers.get(id)||'',fedAuthBansNet=(a,key)=>a&
 /* Whether a node may be joined, after its welcome: '' or the code to close with (banned, outdated). A node dialled at a
    local address (a LAN or development relay) is never out of date. */
 function fedAuthRefuse(a,c){if(fedAuthBansSrv(a,c.srv))return 'banned';
-  if(!fedPublicUrl(c.url))return '';return fedOutdated(a,c.impl,fedNow())?'outdated':'';}
+  if(!fedPublicUrl(c.url)||typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(c.url))return '';return fedOutdated(a,c.impl,fedNow())?'outdated':'';}
 // A newer file came in: connections it refuses now close (and wait an hour before trying again).
 function fedAuthEnforce(){const a=FED.auth,M=FED.live;if(!a||!M)return;
   for(const c of M.conns.values()){if(!c.srv||!fedLive(c))continue;const why=fedAuthRefuse(a,c);if(why){fedDrop(c,why,3600);const st=FED.st[c.url];if(st)st.cut=why;}}}

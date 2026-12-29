@@ -31,10 +31,11 @@ async function fsName(url){try{await (FED.live&&FED.live.cat);FS.srvs=await fedS
    by name), else any registry server the same way, else (only servers heard of) the game's own first server (FED_FIRST). Never one only heard
    of through gossip: whoever runs a server could otherwise make theirs the default for players with no registry yet. */
 const FED_FIRST='wss://s1.seriesoftub.es/fed';
-function fsDefault(L){const by=(a,b)=>(b.answered||0)-(a.answered||0)||a.name.localeCompare(b.name),reg=L.filter(s=>s.source==='registry'&&fsNode(s));
+function fsDefault(L){const site=L.find(s=>fuIsSiteSrv(s)&&fsNode(s));if(site)return fsNode(site);
+  const by=(a,b)=>(b.answered||0)-(a.answered||0)||a.name.localeCompare(b.name),reg=L.filter(s=>s.source==='registry'&&fsNode(s));
   return fsNode(reg.filter(s=>s.sync==='open').sort(by)[0]||reg.sort(by)[0])||(L.some(fsNode)?FED_FIRST:null);}
-// The rows: an address the catalog does not know (the invite first), the invited server, then registry servers by name.
-function fsRows(){const f=UI.fs,L=(FS.srvs||[]).filter(fsNode).sort((a,b)=>(a.source==='registry'?0:1)-(b.source==='registry'?0:1)||a.name.localeCompare(b.name)),inv=f.inv&&fsOf(f.inv);
+// The rows: an address the catalog does not know (the invite first), the invited server, built-in site server, then registry servers by name.
+function fsRows(){const f=UI.fs,L=(FS.srvs||[]).filter(fsNode).sort((a,b)=>(fuIsSiteSrv(a)?0:1)-(fuIsSiteSrv(b)?0:1)||(a.source==='registry'?0:1)-(b.source==='registry'?0:1)||a.name.localeCompare(b.name)),inv=f.inv&&fsOf(f.inv);
   if(inv){L.splice(L.indexOf(inv),1);L.unshift(inv);}
   const at=s=>[f.url,f.inv].find(u=>u&&(s.nodes||[]).some(n=>n.url===u))||fsNode(s);
   return [f.inv,f.url].filter((u,i,a)=>u&&a.indexOf(u)===i&&!fsOf(u)).map(url=>({url,s:null})).concat(L.map(s=>({url:at(s),s})));}
@@ -45,7 +46,8 @@ const fsUsable=()=>!!UI.fs&&(!!fsTyped()||!!UI.fs.inv||!(FS.fetched&&FS.failed)&
 function fsCheck(said){const f=UI.fs;if(!f||FS.busy)return;
   if(f.on&&!fsUsable()){f.on=false;f.note=said?(FS.failed?'fail':'empty'):null;}
   else if(!f.on&&f.note&&fsOnline()&&fsTyped()){f.on=true;f.note=null;}}
-const fsRow=(r,on)=>`<button class="fs-srv${on?' on':''}" role="radio" aria-checked="${on}" data-url="${esc(r.url)}" data-act="fsPick" data-args="${esc(JSON.stringify({url:r.url}))}"><b>${r.s?esc(r.s.name):`<span class="mono">${esc(r.url)}</span>`}${r.s?fuSrvLook(r.s,FS.srvs||[]):''}${r.url===UI.fs.inv?` <span class="fu-tag on">${tr('fedui.you_were_invited')}</span>`:''}</b><span class="meta">${r.s?fuPolicy(r.s):tr('fedui.policy_unknown')}</span></button>`;
+const fsRow=(r,on)=>{const isSite=!!(r.s&&fuIsSiteSrv(r.s)),needLogin=isSite&&typeof CLOUD==='object'&&CLOUD&&!CLOUD.user;
+  return `<button class="fs-srv${on?' on':''}" role="radio" aria-checked="${on}" data-url="${esc(r.url)}" data-act="fsPick" data-args="${esc(JSON.stringify({url:r.url}))}"><b>${r.s?esc(r.s.name):`<span class="mono">${esc(r.url)}</span>`}${isSite?` <span class="fu-tag site">🏛️ ${tr('fedui.site_official_badge')}</span>`:''}${needLogin?` <span class="fu-tag">${tr('fedui.site_login_badge')}</span>`:''}${r.s?fuSrvLook(r.s,FS.srvs||[]):''}${r.url===UI.fs.inv?` <span class="fu-tag on">${tr('fedui.you_were_invited')}</span>`:''}</b><span class="meta">${r.s?fuPolicy(r.s):tr('fedui.policy_unknown')}</span></button>`;};
 function fsList(){const rows=fsRows(),sel=UI.fs.typed.trim()?null:UI.fs.url;
   return rows.length?`<div class="fs-list" role="radiogroup" aria-labelledby="fsLbl">${rows.map(r=>fsRow(r,r.url===sel)).join('')}</div>`:`<p class="meta">${FS.busy?tr('fedui.looking_for_servers'):tr('fedui.no_servers_known_yet')}</p>`;}
 const fsNote=f=>!fsOnline()?tr('fedui.multiplayer_needs_a_connection'):f.note==='fail'?tr('fedui.couldn_t_reach_the_server_list'):f.note==='empty'?tr('fedui.no_servers_listed_yet'):'';
@@ -85,11 +87,15 @@ function fsChoice(){if(UI.mode==='sandbox'||GAME_MODS.some(id=>UI.mods.includes(
    offline dot and a toast. A hidden tab ('waiting') stays joined and connects when it is seen. */
 async function fsJoin(url){const s=S,code=await fedJoin(url).catch(()=>'internal');if(S!==s)return;
   if(code){fsFail(code,url);return;}if(UI.fedInvite===url)UI.fedInvite=null;track('fed_join');fuDot();
+  if(typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(url)&&typeof CLOUD==='object'&&CLOUD&&CLOUD.ready&&!CLOUD.user){
+    toast(tr('fedui.site_login_required_toast'),'',[{l:tr('cloud.login_submit'),act:'fuSiteLogin'}]);return;}
   let done=false,off=null,t=null;
   const end=ok=>{if(done)return;done=true;if(off)off();FED.clear(t);if(S!==s||!(s.fed&&s.fed.servers.includes(url)))return;
     // Not answering (yet): the game stays joined with the offline dot and connects when the server does; what the
     // player does meanwhile waits in the queue. Only a refused join (bad address, crypto, full) starts solo.
-    if(ok)fsName(url).then(n=>{if(S===s)toast(tr('fedui.joined_server',{server:n}),'good');});else fsName(url).then(n=>{if(S===s)toast(tr('fedui.server_not_answering_yet',{server:n}),'',[{l:tr('fedui.see_other_servers'),act:'fuOpen',args:{v:'join'}}]);});fuDot();};
+    if(ok)fsName(url).then(n=>{if(S===s)toast(tr('fedui.joined_server',{server:n}),'good');});
+    else{const st=FED.st[url];if(st&&st.cut==='login_required')toast(tr('fedui.site_login_required_toast'),'',[{l:tr('cloud.login_submit'),act:'fuSiteLogin'}]);
+      else fsName(url).then(n=>{if(S===s)toast(tr('fedui.server_not_answering_yet',{server:n}),'',[{l:tr('fedui.see_other_servers'),act:'fuOpen',args:{v:'join'}}]);});}fuDot();};
   const look=()=>{const x=FED.st[url];if(x&&x.state==='connected')end(true);else if(x&&x.state==='offline')end(false);};
   off=fedOn('status',look);t=FED.set(()=>{const x=FED.st[url];if(x&&x.state==='waiting'){done=true;off();}else end(false);},FED.T.open*2);look();}
 async function fsFail(code,url){const s=S,m=tr('fedui.your_network_starts_solo_why',{why:fuErrText(code)});

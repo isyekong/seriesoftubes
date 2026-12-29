@@ -18,7 +18,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-app
 a{color:var(--blue);text-decoration:none}
 a:hover{text-decoration:underline}
 .wrap{max-width:1200px;margin:0 auto;padding:20px 18px 48px}
-.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);font-weight:700;cursor:pointer}
+.tab.active{background:var(--panel2);border-color:var(--blue);color:var(--ink)}
 .brand{display:flex;align-items:center;gap:10px}
 .brand h1{margin:0;font-size:20px;font-weight:800}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--ink2)}
@@ -41,9 +44,10 @@ button.sm{padding:4px 8px;font-size:12px}
 .kpi .val{font-size:26px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
 .kpi .sub{font-size:12px;color:var(--ink2);margin-top:2px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
-.search{display:flex;gap:8px;flex:1;min-width:220px;max-width:440px}
-input[type="text"],input[type="email"],input[type="password"],input[type="search"]{width:100%;background:#0b1222;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px inherit}
-input:focus{outline:2px solid var(--blue);border-color:var(--blue)}
+.search{display:flex;gap:8px;flex:1;min-width:220px;max-width:460px}
+input[type="text"],input[type="email"],input[type="password"],input[type="search"],select{width:100%;background:#0b1222;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px inherit}
+select.sm-sel{width:auto;padding:5px 10px;font-size:13px}
+input:focus,select:focus{outline:2px solid var(--blue);border-color:var(--blue)}
 .tbl-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -116,7 +120,22 @@ async function api(path, opts = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-const STATE = { user: null, overview: null, users: [], total: 0, q: '', offset: 0, limit: 50, loginErr: '' };
+const STATE = {
+  tab: 'users',
+  user: null,
+  overview: null,
+  users: [],
+  total: 0,
+  q: '',
+  offset: 0,
+  limit: 50,
+  mp: null,
+  mpQ: '',
+  mpFilter: 'all',
+  loginErr: '',
+};
+const REASON_LBL = { cheating: '作弊', offensive_name: '违规名称', spam: '刷屏骚扰', abuse: '滥用攻击', legal: '合规下架' };
+const shortKey = (k) => (typeof k === 'string' && k.length > 14 ? k.slice(0, 8) + '…' + k.slice(-4) : String(k || ''));
 
 function closeModal() { $('modalBg').hidden = true; $('modalBox').innerHTML = ''; }
 function openModal(html) { $('modalBox').innerHTML = html; $('modalBg').hidden = false; }
@@ -127,7 +146,7 @@ function renderLogin() {
   $('app').innerHTML =
     '<div class="card center-box">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
-    '<h1 style="margin:0;font-size:20px">🛡️ 云存档管理后台</h1>' +
+    '<h1 style="margin:0;font-size:20px">🛡️ 云存档与联机管理后台</h1>' +
     '<a class="btn sm" href="/">← 返回游戏</a></div>' +
     '<p class="muted">请使用管理员账号登录。</p>' +
     (STATE.loginErr ? '<div class="err">' + esc(STATE.loginErr) + '</div>' : '') +
@@ -168,7 +187,95 @@ function renderForbidden() {
   });
 }
 
-function renderDashboard() {
+function renderMpSection() {
+  const mp = STATE.mp;
+  if (!mp || !mp.configured) {
+    return '<div class="card"><h2 style="margin:0 0 6px;font-size:16px">🌐 联机中继未启用</h2>' +
+      '<p class="muted">尚未绑定 Durable Object <code>FED_RELAY</code>。请在 wrangler.jsonc 中配置 durable_objects 绑定后重新部署。</p></div>';
+  }
+  const q = STATE.mpQ.toLowerCase();
+  const list = (mp.networks || []).filter((n) => {
+    if (STATE.mpFilter === 'online' && !n.online) return false;
+    if (STATE.mpFilter === 'excluded' && !n.excluded) return false;
+    if (STATE.mpFilter === 'active' && !n.active) return false;
+    if (!q) return true;
+    return (n.netName || '').toLowerCase().includes(q) ||
+      String(n.asn || '').includes(q) ||
+      (n.username || '').toLowerCase().includes(q) ||
+      (n.displayName || '').toLowerCase().includes(q) ||
+      (n.pubKey || '').toLowerCase().includes(q);
+  });
+
+  const netRows = list.map((n) =>
+    '<tr>' +
+      '<td><b>' + esc(n.netName || '（未发布公告）') + '</b>' +
+        '<div class="muted mono">AS' + Number(n.asn || 0) + ' · ' + esc(shortKey(n.pubKey)) + '</div></td>' +
+      '<td><b>@' + esc(n.username) + '</b><div class="muted">' + esc(n.displayName) + '</div></td>' +
+      '<td>' +
+        (n.online ? '<span class="pill ok">在线</span> ' : '<span class="pill">离线</span> ') +
+        (n.active ? '<span class="pill">占名额</span> ' : '<span class="pill warn">已释放</span> ') +
+        (n.excluded ? '<span class="pill bad">已封禁 · ' + esc(REASON_LBL[n.excludeReason] || n.excludeReason) + '</span>' : '') +
+      '</td>' +
+      '<td class="muted"><div>绑: ' + fmtTime(n.boundAt * 1000) + '</div><div>活: ' + fmtTime(n.lastSeen * 1000) + '</div></td>' +
+      '<td><div class="acts">' +
+        (n.excluded
+          ? '<button class="sm" data-mp="unexclude" data-key="' + esc(n.pubKey) + '">解封</button>'
+          : '<button class="sm danger" data-mp="exclude" data-key="' + esc(n.pubKey) + '">封禁</button>') +
+        (n.online ? '<button class="sm" data-mp="kick" data-key="' + esc(n.pubKey) + '">踢下线</button>' : '') +
+        (n.active ? '<button class="sm" data-mp="unbind" data-key="' + esc(n.pubKey) + '">释放名额</button>' : '') +
+      '</div></td>' +
+    '</tr>'
+  ).join('') || '<tr><td colspan="5" class="muted">暂无匹配的联机网络</td></tr>';
+
+  const repRows = (mp.reports || []).map((r) =>
+    '<tr>' +
+      '<td><b>' + esc(r.targetName) + '</b>' + (r.targetUser ? ' <span class="muted">@' + esc(r.targetUser) + '</span>' : '') +
+        '<div class="muted mono">' + esc(shortKey(r.targetKey)) + '</div></td>' +
+      '<td><span class="pill warn">' + esc(REASON_LBL[r.reason] || r.reason) + '</span></td>' +
+      '<td>' + esc(r.reporterName) + (r.reporterUser ? ' <span class="muted">@' + esc(r.reporterUser) + '</span>' : '') + '</td>' +
+      '<td class="muted">' + fmtTime(r.t * 1000) + '</td>' +
+      '<td>' + (r.targetExcluded
+        ? '<span class="pill bad">已封禁</span>'
+        : '<button class="sm danger" data-mp="exclude" data-key="' + esc(r.targetKey) + '" data-reason="' + esc(r.reason) + '">立即封禁</button>') +
+      '</td>' +
+    '</tr>'
+  ).join('') || '<tr><td colspan="5" class="muted">暂无玩家举报记录</td></tr>';
+
+  return '<div class="kpis">' +
+      '<div class="card kpi"><div class="lbl">在线连接</div><div class="val">' + Number(mp.onlineSockets || 0) + '</div><div class="sub">在线账号 ' + Number(mp.onlineUsers || 0) + ' · 实时态 ' + Number(mp.liveStatesCount || 0) + '</div></div>' +
+      '<div class="card kpi"><div class="lbl">已绑定网络</div><div class="val">' + Number(mp.activeNetworks || 0) + '</div><div class="sub">历史总计 ' + Number(mp.totalNetworks || 0) + ' · 每号上限 ' + Number(mp.maxNetsPerUser || 5) + '</div></div>' +
+      '<div class="card kpi"><div class="lbl">已封禁网络</div><div class="val">' + Number(mp.excludedCount || 0) + '</div><div class="sub">待处理举报 ' + Number(mp.reportsCount || 0) + ' 条</div></div>' +
+      '<div class="card kpi"><div class="lbl">DO SQLite 记录</div><div class="val">' + Number(mp.totalRecords || 0) + '</div><div class="sub">公告 ' + Number((mp.recordsByKind && mp.recordsByKind.announce) || 0) + ' · 统计 ' + Number((mp.recordsByKind && mp.recordsByKind.stats) || 0) + '</div></div>' +
+      '<div class="card kpi"><div class="lbl">中继地址</div><div class="val mono" style="font-size:12.5px;line-height:1.4;overflow-wrap:anywhere;font-weight:700">' + esc(mp.url || '—') + '</div><div class="sub mono">ID: ' + esc(shortKey(mp.serverId)) + '</div></div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<div class="toolbar">' +
+        '<h2 style="margin:0;font-size:16px">🌐 联机网络列表（' + list.length + ' / ' + Number(mp.totalNetworks || 0) + '）</h2>' +
+        '<div class="acts">' +
+          '<select id="mpFilterSel" class="sm-sel">' +
+            '<option value="all"' + (STATE.mpFilter === 'all' ? ' selected' : '') + '>全部网络</option>' +
+            '<option value="online"' + (STATE.mpFilter === 'online' ? ' selected' : '') + '>仅在线</option>' +
+            '<option value="active"' + (STATE.mpFilter === 'active' ? ' selected' : '') + '>仅占用名额</option>' +
+            '<option value="excluded"' + (STATE.mpFilter === 'excluded' ? ' selected' : '') + '>仅已封禁</option>' +
+          '</select>' +
+          '<form class="search" id="mpSearchForm">' +
+            '<input id="mpQIn" type="search" style="min-width:235px" placeholder="搜索网络名、ASN、用户名或公钥…" value="' + esc(STATE.mpQ) + '">' +
+            '<button type="submit">搜索</button>' +
+          '</form>' +
+          '<button id="btnMpCleanup">🧹 清理过期联机记录</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tbl-wrap"><table><thead><tr>' +
+        '<th>网络 / ASN / 公钥</th><th>所属账号</th><th>状态</th><th>时间</th><th>操作</th>' +
+      '</tr></thead><tbody>' + netRows + '</tbody></table></div>' +
+    '</div>' +
+    '<div class="card" style="margin-top:16px">' +
+      '<h3 style="margin:0 0 10px;font-size:15px">🚩 玩家举报记录（最近 50 条）</h3>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>被举报网络</th><th>原因</th><th>举报人</th><th>时间</th><th>处理</th></tr></thead><tbody>' + repRows + '</tbody></table></div>' +
+    '</div>';
+}
+
+function renderUsersSection() {
   const ov = STATE.overview || {};
   const lim = ov.limits || {};
   const maxUser = Number(lim.maxUserBytes || 67108864);
@@ -207,17 +314,7 @@ function renderDashboard() {
     '<tr><td class="mono">' + esc(r.k) + '</td><td class="mono">' + Number(r.count) + '</td><td class="muted">' + fmtTime(r.resetAt) + '</td></tr>'
   ).join('') || '<tr><td colspan="3" class="muted">当前无活跃频控记录</td></tr>';
 
-  $('app').innerHTML =
-    '<div class="top">' +
-      '<div class="brand"><h1>🛡️ Series of Tubes · 管理后台</h1><span class="pill pink mono">@' + esc(STATE.user.username) + '</span></div>' +
-      '<div class="acts">' +
-        '<a class="btn" href="/">← 返回游戏</a>' +
-        '<button id="btnRefresh">刷新</button>' +
-        '<button id="btnCleanup">🧹 清理过期数据</button>' +
-        '<button id="btnLogout" class="danger">退出登录</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="kpis">' +
+  return '<div class="kpis">' +
       '<div class="card kpi"><div class="lbl">注册用户</div><div class="val">' + Number(ov.usersCount || 0) + '</div><div class="sub">管理员 ' + Number(ov.adminCount || 0) + ' · 已禁用 ' + Number(ov.disabledCount || 0) + '</div></div>' +
       '<div class="card kpi"><div class="lbl">活跃会话</div><div class="val">' + Number(ov.activeSessionsCount || 0) + '</div><div class="sub">近 24h 新注册 ' + Number(ov.newUsers24h || 0) + '</div></div>' +
       '<div class="card kpi"><div class="lbl">云端存档槽位</div><div class="val">' + Number(ov.slotsCount || 0) + '</div><div class="sub">近 24h 活跃更新 ' + Number(ov.activeSaves24h || 0) + '</div></div>' +
@@ -246,6 +343,25 @@ function renderDashboard() {
       '<div class="card"><h3 style="margin:0 0 10px;font-size:15px">存储占用 Top 10</h3><div class="tbl-wrap"><table><thead><tr><th>用户</th><th>槽位</th><th>占用</th></tr></thead><tbody>' + topHtml + '</tbody></table></div></div>' +
       '<div class="card"><h3 style="margin:0 0 10px;font-size:15px">活跃频控记录（最近 25 条）</h3><div class="tbl-wrap"><table><thead><tr><th>频控键</th><th>计数</th><th>重置时间</th></tr></thead><tbody>' + rlHtml + '</tbody></table></div></div>' +
     '</div>';
+}
+
+function renderDashboard() {
+  const mpBadge = STATE.mp && STATE.mp.configured ? ' <span class="pill ok">' + Number(STATE.mp.onlineSockets || 0) + ' 在线</span>' : '';
+  $('app').innerHTML =
+    '<div class="top">' +
+      '<div class="brand"><h1>🛡️ Series of Tubes · 管理后台</h1><span class="pill pink mono">@' + esc(STATE.user.username) + '</span></div>' +
+      '<div class="acts">' +
+        '<a class="btn" href="/">← 返回游戏</a>' +
+        '<button id="btnRefresh">刷新</button>' +
+        '<button id="btnCleanup">🧹 清理过期数据</button>' +
+        '<button id="btnLogout" class="danger">退出登录</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="tabs">' +
+      '<button class="tab' + (STATE.tab === 'users' ? ' active' : '') + '" data-tab="users">👥 用户与云存档</button>' +
+      '<button class="tab' + (STATE.tab === 'mp' ? ' active' : '') + '" data-tab="mp">🌐 联机服管理' + mpBadge + '</button>' +
+    '</div>' +
+    (STATE.tab === 'mp' ? renderMpSection() : renderUsersSection());
 
   $('btnRefresh').addEventListener('click', () => loadAll());
   $('btnCleanup').addEventListener('click', async () => {
@@ -259,18 +375,104 @@ function renderDashboard() {
     STATE.user = null;
     renderLogin();
   });
-  $('searchForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    STATE.q = $('qIn').value.trim();
-    STATE.offset = 0;
-    loadUsers();
+  $('app').querySelectorAll('button[data-tab]').forEach((b) => {
+    b.addEventListener('click', () => {
+      STATE.tab = b.dataset.tab;
+      renderDashboard();
+    });
   });
-  if ($('btnPrev')) $('btnPrev').addEventListener('click', () => { STATE.offset = Math.max(0, STATE.offset - STATE.limit); loadUsers(); });
-  if ($('btnNext')) $('btnNext').addEventListener('click', () => { STATE.offset += STATE.limit; loadUsers(); });
 
-  $('app').querySelectorAll('button[data-op]').forEach((b) => {
-    b.addEventListener('click', () => handleOp(b.dataset.op, b.dataset.id));
-  });
+  if (STATE.tab === 'users') {
+    $('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      STATE.q = $('qIn').value.trim();
+      STATE.offset = 0;
+      loadUsers();
+    });
+    if ($('btnPrev')) $('btnPrev').addEventListener('click', () => { STATE.offset = Math.max(0, STATE.offset - STATE.limit); loadUsers(); });
+    if ($('btnNext')) $('btnNext').addEventListener('click', () => { STATE.offset += STATE.limit; loadUsers(); });
+    $('app').querySelectorAll('button[data-op]').forEach((b) => {
+      b.addEventListener('click', () => handleOp(b.dataset.op, b.dataset.id));
+    });
+  } else if (STATE.mp && STATE.mp.configured) {
+    if ($('mpFilterSel')) $('mpFilterSel').addEventListener('change', (e) => { STATE.mpFilter = e.target.value; renderDashboard(); });
+    if ($('mpSearchForm')) $('mpSearchForm').addEventListener('submit', (e) => { e.preventDefault(); STATE.mpQ = $('mpQIn').value.trim(); renderDashboard(); });
+    if ($('btnMpCleanup')) $('btnMpCleanup').addEventListener('click', async () => {
+      const r = await api('/api/admin/mp/cleanup', { method: 'POST' });
+      if (!r.ok) { showToast('清理失败：' + (r.data.error || r.status), 'bad'); return; }
+      showToast('已清理联机过期记录：统计 ' + Number(r.data.prunedStats || 0) + '、交易 ' + Number(r.data.prunedDeals || 0) + '、旧公告 ' + Number(r.data.prunedAnnounces || 0));
+      loadAll();
+    });
+    $('app').querySelectorAll('button[data-mp]').forEach((b) => {
+      b.addEventListener('click', () => handleMpOp(b.dataset.mp, b.dataset.key, b.dataset.reason || ''));
+    });
+  }
+}
+
+async function handleMpOp(op, pubKey, defaultReason) {
+  if (op === 'exclude') {
+    const net = (STATE.mp && STATE.mp.networks || []).find((x) => x.pubKey === pubKey);
+    const label = net ? ((net.netName || 'AS' + net.asn) + ' (@' + net.username + ')') : shortKey(pubKey);
+    const sel = defaultReason || 'cheating';
+    openModal(
+      '<div class="modal-hd"><h2>⛔ 封禁联机网络</h2><button id="mClose" class="sm">关闭</button></div>' +
+      '<p class="muted">目标网络：<b>' + esc(label) + '</b><br><span class="mono">' + esc(pubKey) + '</span></p>' +
+      '<p class="muted">封禁后将立即断开其联机连接、从排行榜和广播中剔除，并向在线玩家同步封禁名单。</p>' +
+      '<form id="exForm"><div class="field"><label for="exReason">封禁原因</label><select id="exReason">' +
+        '<option value="cheating"' + (sel === 'cheating' ? ' selected' : '') + '>作弊（cheating）</option>' +
+        '<option value="offensive_name"' + (sel === 'offensive_name' ? ' selected' : '') + '>违规名称（offensive_name）</option>' +
+        '<option value="spam"' + (sel === 'spam' ? ' selected' : '') + '>刷屏骚扰（spam）</option>' +
+        '<option value="abuse"' + (sel === 'abuse' ? ' selected' : '') + '>滥用攻击（abuse）</option>' +
+      '</select></div>' +
+      '<div class="acts" style="margin-top:14px;justify-content:flex-end"><button type="button" id="mCancel">取消</button><button type="submit" class="danger">确认封禁</button></div></form>'
+    );
+    $('mClose').addEventListener('click', closeModal);
+    $('mCancel').addEventListener('click', closeModal);
+    $('exForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api('/api/admin/mp/exclude', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pubKey, reason: $('exReason').value }),
+      });
+      if (!r.ok) { showToast('封禁失败：' + (r.data.error || r.status), 'bad'); return; }
+      closeModal();
+      showToast('已封禁该网络（踢下线 ' + Number(r.data.kicked || 0) + ' 个连接）');
+      loadAll();
+    });
+    return;
+  }
+  if (op === 'unexclude') {
+    if (!confirm('确认解封网络 ' + shortKey(pubKey) + '？')) return;
+    const r = await api('/api/admin/mp/unexclude', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pubKey }),
+    });
+    if (!r.ok) { showToast('解封失败：' + (r.data.error || r.status), 'bad'); return; }
+    showToast('已解封该网络');
+    loadAll();
+    return;
+  }
+  if (op === 'kick') {
+    if (!confirm('确认踢下线该网络连接？')) return;
+    const r = await api('/api/admin/mp/kick', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pubKey }),
+    });
+    if (!r.ok) { showToast('操作失败', 'bad'); return; }
+    showToast('已断开 ' + Number(r.data.kicked || 0) + ' 个连接');
+    loadAll();
+    return;
+  }
+  if (op === 'unbind') {
+    if (!confirm('确认释放网络 ' + shortKey(pubKey) + ' 占用的账号名额（并踢下线）？')) return;
+    const r = await api('/api/admin/mp/unbind', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pubKey }),
+    });
+    if (!r.ok) { showToast('释放失败：' + (r.data.error || r.status), 'bad'); return; }
+    showToast('已释放该网络名额');
+    loadAll();
+  }
 }
 
 async function handleOp(op, id) {
@@ -309,7 +511,7 @@ async function handleOp(op, id) {
   if (op === 'pw') {
     openModal(
       '<div class="modal-hd"><h2>🔑 重置密码 · @' + esc(u.username) + '</h2><button id="mClose" class="sm">关闭</button></div>' +
-      '<p class="muted">重置后会立即吊销该用户的所有活跃登录会话。</p>' +
+      '<p class="muted">重置后会立即吊销该用户的所有活跃登录会话并断开其联机连接。</p>' +
       '<form id="pwForm"><div class="field"><label for="newPw">新密码（8–128 位）</label><input id="newPw" type="password" minlength="8" maxlength="128" required></div>' +
       '<div class="acts" style="margin-top:14px;justify-content:flex-end"><button type="button" id="mCancel">取消</button><button type="submit" class="primary">确认重置</button></div></form>'
     );
@@ -355,7 +557,7 @@ async function handleOp(op, id) {
 
   if (op === 'toggleDisable') {
     const next = !u.disabled;
-    if (!confirm((next ? '禁用' : '启用') + '账号 @' + u.username + '？')) return;
+    if (!confirm((next ? '禁用账号 @' + u.username + '（将同步踢下线并封禁其联机网络）' : '启用账号 @' + u.username) + '？')) return;
     const r = await api('/api/admin/users/' + encodeURIComponent(id) + '/update', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ disabled: next }),
@@ -380,7 +582,7 @@ async function handleOp(op, id) {
   }
 
   if (op === 'delUser') {
-    if (!confirm('危险操作：永久删除账号 @' + u.username + ' 及其所有云存档和 R2 快照？此操作不可恢复！')) return;
+    if (!confirm('危险操作：永久删除账号 @' + u.username + ' 及其所有云存档、R2 快照与联机身份？此操作不可恢复！')) return;
     const r = await api('/api/admin/users/' + encodeURIComponent(id), { method: 'DELETE' });
     if (!r.ok) { showToast('删除失败：' + (r.data.error || r.status), 'bad'); return; }
     showToast('已删除 @' + u.username);
@@ -398,15 +600,17 @@ async function loadUsers() {
 }
 
 async function loadAll() {
-  const [ov, us] = await Promise.all([
+  const [ov, us, mp] = await Promise.all([
     api('/api/admin/overview'),
     api('/api/admin/users?q=' + encodeURIComponent(STATE.q) + '&limit=' + STATE.limit + '&offset=' + STATE.offset),
+    api('/api/admin/mp/overview'),
   ]);
   if (ov.status === 401 || us.status === 401) { STATE.user = null; renderLogin(); return; }
   if (ov.status === 403 || us.status === 403) { renderForbidden(); return; }
   STATE.overview = ov.data;
   STATE.users = us.data.users || [];
   STATE.total = Number(us.data.total || 0);
+  STATE.mp = mp.ok ? mp.data : { configured: false };
   renderDashboard();
 }
 

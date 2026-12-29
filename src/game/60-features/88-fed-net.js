@@ -73,12 +73,44 @@ const fedLive=c=>{if(fedMine(c.M)&&c.M.conns.get(c.url)===c)return true;if(FED.l
 function fedHang(c){FED.clear(c.t);FED.clear(c.tick);c.t=c.tick=null;const ws=c.ws;c.ws=null;c.phase='';
   if(ws){ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;try{ws.close();}catch(e){}}
   for(const r of c.rq.values()){FED.clear(r.t);r.res(null);}c.rq.clear();c.sub=c.vsub=c.rsub=0;c.op=c.me=c.exBuf=c.impl=c.feats=c.stTxt=null;c.stAt=0;FED.clear(c.subT);c.subT=null;c.subQ=null;c.subN=0;c.gosN=0;}
+/* Built-in site Cloudflare Durable Object relay (same-origin /fed, authenticated via site session cookie). */
+const FED_SITE={info:null,at:0,p:null};
+function fedSiteOriginUrl(){try{if(typeof location==='undefined'||!/^https?:$/.test(location.protocol))return '';
+  const host=location.hostname.toLowerCase()==='localhost'?'127.0.0.1':location.hostname.toLowerCase();
+  const u=`wss://${host}${location.port?':'+location.port:''}/fed`;return FdUrl(u)?'':u;}catch(e){return '';}}
+const fedSiteUrl=()=>(FED_SITE.info&&FED_SITE.info.url)||fedSiteOriginUrl();
+const fedIsSiteUrl=u=>{if(typeof u!=='string'||!u)return false;const o=fedSiteOriginUrl();return (!!FED_SITE.info&&u===FED_SITE.info.url)||(!!o&&u===o);};
+function fedSiteReconnect(){const M=FED.live;if(!M)return;
+  for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){c.tries=0;c.calm=0;if(FED.st[c.url])delete FED.st[c.url].cut;fedDial(c);}}
+function fedSiteDisconnect(){const M=FED.live;if(!M)return;
+  for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){fedHang(c);fedSt(c,'offline');if(FED.st[c.url])FED.st[c.url].cut='login_required';}}
+async function fedSiteInfoLoad(force=false){if(fedWorker())return null;
+  if(typeof window!=='undefined'&&window.__TUBES_TEST__&&!window.__TUBES_CLOUD_TEST__&&!FED.siteFetch)return null;
+  try{if(typeof location==='undefined'||!/^https?:$/.test(location.protocol))return null;}catch(e){return null;}
+  const fn=FED.siteFetch||(typeof fetch==='function'?fetch:null);if(!fn)return null;
+  const now=fedNow();if(!force&&FED_SITE.info&&now-FED_SITE.at<60)return FED_SITE.info;
+  if(FED_SITE.p)return FED_SITE.p;
+  return FED_SITE.p=(async()=>{try{
+    const ac=typeof AbortController==='function'?new AbortController():null,t=FED.set(()=>ac&&ac.abort(),FED.T.fetch);
+    const r=await fn('/api/mp/info',ac?{signal:ac.signal,credentials:'same-origin',cache:'no-cache'}:{credentials:'same-origin',cache:'no-cache'});FED.clear(t);
+    if(!r||!r.ok)return null;const j=await r.json();if(!j||!j.configured||!j.entry||FdUrl(j.url))return null;
+    const rs=await fwDo('reg',{entries:[j.entry],now:fedNow()}),v=rs&&rs[0];if(!v||v.id!==j.serverId)return null;
+    FED_SITE.at=fedNow();
+    return FED_SITE.info={url:j.url,serverId:j.serverId,name:v.sum.name,online:Number(j.online||0),netsCount:Number(j.netsCount||0),
+      maxNetsPerUser:Number(j.maxNetsPerUser||5),requiresAuth:j.requiresAuth!==false,
+      sum:{...v.sum,listed:Number.isSafeInteger(j.entry.listed)?j.entry.listed:null,answered:Number.isSafeInteger(j.entry.answered)?j.entry.answered:fedNow(),site:true}};
+  }catch(e){return null;}finally{FED_SITE.p=null;}})();}
 /* Development only (§9.1): a page loaded from a loopback host dials a *.localhost node over plain ws://, so a relay on
-   the same machine needs no certificate. The page players load is never on a loopback host. */
+   the same machine needs no certificate. Same-origin local dev /fed also uses ws://<location.host>/fed so cookies ride along. */
 const FED_LOOP=/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.localhost)$/;
-const fedSock=(u,h=typeof location!=='undefined'?location.hostname:'')=>FED_LOOP.test(h)&&/^wss:\/\/[a-z0-9.-]+\.localhost(?=[:/]|$)/.test(u)?'ws'+u.slice(3):u;
+const fedSock=(u,h=typeof location!=='undefined'?location.hostname:'')=>{
+  if(typeof location!=='undefined'&&location.protocol==='http:'&&FED_LOOP.test(h)&&fedIsSiteUrl(u))return 'ws://'+location.host+'/fed';
+  return FED_LOOP.test(h)&&/^wss:\/\/[a-z0-9.-]+\.localhost(?=[:/]|$)/.test(u)?'ws'+u.slice(3):u;};
 function fedDial(c){if(!fedLive(c))return;fedHang(c);
   if(!FED.visible()){fedSt(c,'waiting');return;}
+  if(fedIsSiteUrl(c.url)&&typeof CLOUD==='object'&&CLOUD&&CLOUD.configured!==false){
+    if(!CLOUD.ready&&typeof cloudBoot==='function'){fedSt(c,'connecting');cloudBoot().then(()=>{if(fedLive(c))fedDial(c);});return;}
+    if(CLOUD.ready&&!CLOUD.user){fedSt(c,'offline');if(FED.st[c.url])FED.st[c.url].cut='login_required';return;}}
   const url=c.nodes[c.ni%c.nodes.length];let ws;c.node=url;
   try{ws=FED.WS(fedSock(url));}catch(e){fedDrop(c,'open');return;}
   c.ws=ws;c.phase='open';fedSt(c,c.state==='offline'||c.state==='waiting'?'offline':'connecting');
@@ -205,7 +237,9 @@ async function fedReady(c){await c.M.cat;if(!fedLive(c)||c.phase!=='check')retur
   if(!fedLive(c)||c.phase!=='check')return;await fedAuth(c);
   if(!fedLive(c)||c.phase!=='check')return;
   // What a sub gives depends on the key proved (deals only to their parties): without it, no sub and no cursor.
-  if(!c.me){fedDrop(c,'auth');return;}
+  if(!c.me){if(fedIsSiteUrl(c.url)&&(c.authErr==='too_many'||c.authErr==='refused')){const why=c.authErr==='too_many'?'max_nets':'key_taken';
+      fedDrop(c,'auth',3600);if(FED.st[c.url])FED.st[c.url].cut=why;return;}
+    fedDrop(c,'auth');return;}
   c.phase='ready';c.readyAt=fedNow();fedSt(c,'connected');fedFlush(c);
   await fedSub(c);if(!fedLive(c)||c.phase!=='ready')return;if(c.op)await fedVoteSub(c);if(!fedLive(c)||c.phase!=='ready')return;
   if(c.op)await fedRepSub(c);if(!fedLive(c)||c.phase!=='ready')return;
@@ -218,9 +252,9 @@ async function fedSub(c){const since=(await fedGet('kv',fedCursorKey(c)))||'';if
 const fedCursorOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 /* Proves this network's key to the node (§9.3 auth), so it is told the reasons if the federation excluded it, then the
    operator key when this device has one of this server's: only then does the node send the shun votes. */
-async function fedAuth(c){const f=c.M.fed;c.me=null;if(!c.srv||!c.nodeKey)return;
+async function fedAuth(c){const f=c.M.fed;c.me=null;c.authErr=null;if(!c.srv||!c.nodeKey)return;
   const a=await fedAsk(c,{...await fedAuthMake(f.key.priv,c.nodeKey,c.srv,fedNow(),c.anonce,c.node)});if(!fedLive(c))return;
-  c.me=a&&a.m==='ack'?f.key.pub:null;await fedAuthOp(c);}
+  c.authErr=a&&a.m==='err'?a.code:null;c.me=a&&a.m==='ack'?f.key.pub:null;await fedAuthOp(c);}
 async function fedAuthOp(c){const k=await fedOpKey();if(!k||!fedLive(c)||c.op===k.pub||!fedOpOf(await fedServers(),c.srv,k.pub))return;
   const a=await fedAsk(c,{...await fedAuthMake(k.seed,c.nodeKey,c.srv,fedNow(),c.anonce,c.node)});if(!fedLive(c))return;
   if(a&&a.m==='ack'&&a.op===true){c.op=k.pub;if(c.phase==='ready'){await fedVoteSub(c);await fedRepSub(c);}}}
@@ -434,15 +468,23 @@ async function fedNetsStats(){const f=S&&S.fed,m=new Map();if(!f||!f.key)return 
   return m;}
 
 /* ---------- the catalog: the registry on the site, gossip from nodes, cached ---------- */
-// Fetches the registry (same origin, a static file on the site) and keeps what checks; the cache stays when it fails.
-async function fedCatalogLoad(){let txt=null;
-  try{const ac=typeof AbortController==='function'?new AbortController():null,t=FED.set(()=>ac&&ac.abort(),FED.T.fetch);
-    const r=await FED.fetch(FED.registry,ac?{signal:ac.signal,cache:'no-cache'}:{});FED.clear(t);if(r&&r.ok)txt=await r.text();}catch(e){}
-  if(txt==null||fedSize(txt)>8e6)return false;/* the cache stays */let j;try{j=JSON.parse(txt);}catch(e){return false;}
-  if(!j||j.v!==1||!Array.isArray(j.servers)||!Number.isSafeInteger(j.asOf))return false;const now=fedNow(),out=[],L=j.servers.slice(0,2000),rs=await fwDo('reg',{entries:L,now});
-  for(let i=0;i<L.length;i++){const e=L[i],r=rs[i];if(!r||r.id!==e.id)continue;
-    out.push({...r.sum,listed:Number.isSafeInteger(e.listed)?e.listed:null,answered:Number.isSafeInteger(e.answered)?e.answered:null});}
-  await fedPut('kv','registry',{asOf:j.asOf,at:now,servers:out});fedEmit('catalog',{source:'registry'});return true;}
+// Fetches the registry (same origin, a static file on the site) plus the built-in /api/mp/info entry and keeps what checks.
+async function fedCatalogLoad(){
+  const [txt,siteInfo]=await Promise.all([(async()=>{try{const ac=typeof AbortController==='function'?new AbortController():null,t=FED.set(()=>ac&&ac.abort(),FED.T.fetch);
+    const r=await FED.fetch(FED.registry,ac?{signal:ac.signal,cache:'no-cache'}:{});FED.clear(t);return r&&r.ok?await r.text():null;}catch(e){return null;}})(),
+    fedSiteInfoLoad(true).catch(()=>null)]);
+  const now=fedNow();let out=[],asOf=0,okReg=false;
+  if(txt!=null&&fedSize(txt)<=8e6){let j=null;try{j=JSON.parse(txt);}catch(e){}
+    if(j&&j.v===1&&Array.isArray(j.servers)&&Number.isSafeInteger(j.asOf)){okReg=true;asOf=j.asOf;
+      const L=j.servers.slice(0,2000),rs=await fwDo('reg',{entries:L,now});
+      for(let i=0;i<L.length;i++){const e=L[i],r=rs[i];if(!r||r.id!==e.id)continue;
+        out.push({...r.sum,listed:Number.isSafeInteger(e.listed)?e.listed:null,answered:Number.isSafeInteger(e.answered)?e.answered:null});}}}
+  if(!okReg&&!siteInfo)return false;/* the cache stays */
+  if(!okReg){const prev=(await fedGet('kv','registry'))||{asOf:0,servers:[]};asOf=prev.asOf||0;
+    out=(prev.servers||[]).filter(s=>s&&s.id!==siteInfo.serverId);}
+  if(siteInfo&&siteInfo.sum){out=out.filter(s=>s.id!==siteInfo.serverId);out.unshift(siteInfo.sum);
+    asOf=Math.max(asOf,fedDiv(now,FED_DAY)*FED_DAY);}
+  await fedPut('kv','registry',{asOf,at:now,servers:out});fedEmit('catalog',{source:'registry'});return true;}
 // Names and descriptions as the game shows them: no markup, no invisible characters (fedSafeName).
 const fedSum=r=>({id:r.id,rid:r.srvId,t:r.srv.t,name:fedSafeName(r.name),nodes:r.nodes,operators:r.ops,sync:r.sync,noLogs:r.noLogs,langs:r.srv.body.langs,desc:typeof r.srv.body.desc==='string'?fedSafeDesc(r.srv.body.desc):'',chain:r.chain.applied});
 // Gossip entries from a node ({genesis, chain, server, path, seen}): checked, then kept (a few per server).
@@ -481,8 +523,9 @@ async function fedServersRead(now){const reg=(await fedGet('kv','registry'))||{s
   const rel=new Map();for(const g of gos)if(g.impl&&typeof g.impl==='object'&&Object.keys(g.impl).length&&now<g.seen+FED_CARRY&&(!rel.has(g.id)||g.seen>rel.get(g.id).seen))rel.set(g.id,g);
   // The descriptive fields from the server record the merge chose (the newest at the final head of the chain held).
   return fedCatalogMerge(reg.servers.map(s=>({id:s.id,server:s})),gos,now).map(row=>{const i=info.get(row.id)||byRid.get(row.id+' '+row.rid)||{};
+    const site=Boolean(i.site||(row.nodes||[]).some(n=>n&&fedIsSiteUrl(n.url)));
     // Cleaned again on reading: entries cached before fedSum cleaned them.
-    return {...row,name:fedSafeName(row.name),sync:i.sync,noLogs:i.noLogs,langs:i.langs||[],desc:i.desc?fedSafeDesc(i.desc):'',listed:i.listed??null,answered:i.answered??null,relays:rel.has(row.id)?rel.get(row.id).impl:{}};});}
+    return {...row,name:fedSafeName(row.name),sync:i.sync,noLogs:i.noLogs,langs:i.langs||[],desc:i.desc?fedSafeDesc(i.desc):'',listed:i.listed??null,answered:i.answered??null,site,online:site&&FED_SITE.info?FED_SITE.info.online:null,relays:rel.has(row.id)?rel.get(row.id).impl:{}};});}
 /* Who may vote and hide, at the head of each server's chain as the catalog has it. fedVoters: the voting registry
    servers (§10.7) as Map id -> operator keys; fedOpOf: whether key operates server id. */
 async function fedVoters(){const reg=await fedGet('kv','registry'),m=new Map();if(!reg||!Array.isArray(reg.servers))return m;

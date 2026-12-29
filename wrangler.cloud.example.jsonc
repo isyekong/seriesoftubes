@@ -1,13 +1,17 @@
-// Copy the d1_databases, r2_buckets, and triggers blocks into wrangler.jsonc
+// Copy the d1_databases, r2_buckets, durable_objects, migrations, and triggers blocks into wrangler.jsonc
 // after creating your D1 database and R2 bucket (see docs/CLOUD-SAVES.md).
 {
   "name": "seriesoftubes",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "vars": {
+    "FED_PUBLIC_URL": "wss://YOUR-DOMAIN/fed",
+    "FED_SERVER_NAME": "Series of Tubes Official"
+  },
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/fed"]
   },
   "d1_databases": [
     {
@@ -21,6 +25,20 @@
     {
       "binding": "SAVES_BUCKET",
       "bucket_name": "seriesoftubes-saves"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FED_RELAY",
+        "class_name": "FedRelayDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["FedRelayDO"]
     }
   ],
   "triggers": {

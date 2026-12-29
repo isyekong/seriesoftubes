@@ -1,8 +1,10 @@
-// Series of Tubes — Cloudflare Worker backend for Phase 1 + 1.1 (Auth, PoW, Quotas, Cloud Saves & Admin Console)
+// Series of Tubes — Cloudflare Worker backend (Auth, PoW, Quotas, Cloud Saves, Admin Console & DO Multiplayer Relay)
 // Uses WebCrypto (PBKDF2-SHA256 100k iterations, SHA-256 PoW & session hashes), Cloudflare D1 (DB),
-// Cloudflare R2 (SAVES_BUCKET), and Static Assets (ASSETS) for the game site.
+// Cloudflare R2 (SAVES_BUCKET), SQLite-backed Durable Object (FED_RELAY), and Static Assets (ASSETS).
 
 import { ADMIN_HTML, ADMIN_JS } from './admin-page.js';
+import { FedRelayDO, FED_SUBPROTOCOL, MAX_NETS_PER_USER } from './fed-relay-do.js';
+export { FedRelayDO };
 
 const SESSION_COOKIE = 'sot_session';
 const SESSION_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
@@ -348,6 +350,29 @@ async function deleteSlotForUser(db, bucket, uid, slotId) {
   return keys.size;
 }
 
+function getFedStub(env) {
+  if (!env || !env.FED_RELAY || typeof env.FED_RELAY.idFromName !== 'function') return null;
+  return env.FED_RELAY.get(env.FED_RELAY.idFromName('main'));
+}
+
+async function callFedInternal(env, path, { method = 'GET', body = null, origin = 'https://seriesoftubes.yuanli.moe' } = {}) {
+  const stub = getFedStub(env);
+  if (!stub) return null;
+  const req = new Request(`${origin}${path}`, {
+    method,
+    headers: body !== null ? { 'Content-Type': 'application/json' } : {},
+    body: body !== null ? JSON.stringify(body) : undefined,
+  });
+  const res = await stub.fetch(req);
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+function offersFedProtocol(req) {
+  const raw = req.headers.get('sec-websocket-protocol') || '';
+  return raw.split(',').map((s) => s.trim()).includes(FED_SUBPROTOCOL);
+}
+
 async function handleAdminApi(req, db, bucket, env, url, sess, now) {
   if (!sess.user.isAdmin) return jsonResp({ error: 'forbidden' }, 403);
   const path = url.pathname;
@@ -540,6 +565,11 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
       .bind(nextDisp, nextEmail, nextRole, nextDisabled, now, targetId).run();
     if (nextDisabled) {
       await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
+      await callFedInternal(env, '/internal/admin/kick', {
+        method: 'POST',
+        body: { userId: targetId, exclude: true, reason: 'abuse', byAdmin: sess.user.username },
+        origin: url.origin,
+      }).catch(() => {});
     }
     const updated = await db.prepare('SELECT * FROM users WHERE id = ?').bind(targetId).first();
     return jsonResp({ ok: true, user: normalizeUser(updated, env) });
@@ -559,10 +589,15 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     const pwHash = await hashPassword(nw);
     await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(pwHash, now, targetId).run();
     await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
+    await callFedInternal(env, '/internal/admin/kick', {
+      method: 'POST',
+      body: { userId: targetId, exclude: false },
+      origin: url.origin,
+    }).catch(() => {});
     return jsonResp({ ok: true });
   }
 
-  // Delete user completely (D1 + R2): DELETE /api/admin/users/:id
+  // Delete user completely (D1 + R2 + MP kick): DELETE /api/admin/users/:id
   const delUserMatch = /^\/api\/admin\/users\/([A-Za-z0-9_-]{8,44})$/.exec(path);
   if (delUserMatch && method === 'DELETE') {
     const targetId = delUserMatch[1];
@@ -584,7 +619,79 @@ async function handleAdminApi(req, db, bucket, env, url, sess, now) {
     for (const k of keys) {
       try { await bucket.delete(k); } catch {}
     }
+    await callFedInternal(env, '/internal/admin/kick', {
+      method: 'POST',
+      body: { userId: targetId, exclude: true, reason: 'abuse', byAdmin: sess.user.username },
+      origin: url.origin,
+    }).catch(() => {});
     return jsonResp({ ok: true, removedObjects: keys.size });
+  }
+
+  // ---------- Admin Multiplayer Governance (/api/admin/mp/*) ----------
+  if (path === '/api/admin/mp/overview' && method === 'GET') {
+    const r = await callFedInternal(env, '/internal/admin/overview', { origin: url.origin });
+    if (!r) return jsonResp({ configured: false });
+    return jsonResp({ configured: true, ...r.data }, r.status);
+  }
+
+  if (path === '/api/admin/mp/exclude' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const r = await callFedInternal(env, '/internal/admin/exclude', {
+      method: 'POST',
+      body: { pubKey: body.data.pubKey, reason: body.data.reason, byAdmin: sess.user.username },
+      origin: url.origin,
+    });
+    if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
+    return jsonResp(r.data, r.status);
+  }
+
+  if (path === '/api/admin/mp/unexclude' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const r = await callFedInternal(env, '/internal/admin/unexclude', {
+      method: 'POST',
+      body: { pubKey: body.data.pubKey },
+      origin: url.origin,
+    });
+    if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
+    return jsonResp(r.data, r.status);
+  }
+
+  if (path === '/api/admin/mp/kick' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const r = await callFedInternal(env, '/internal/admin/kick', {
+      method: 'POST',
+      body: {
+        userId: body.data.userId || '',
+        pubKey: body.data.pubKey || '',
+        exclude: Boolean(body.data.exclude),
+        reason: body.data.reason,
+        byAdmin: sess.user.username,
+      },
+      origin: url.origin,
+    });
+    if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
+    return jsonResp(r.data, r.status);
+  }
+
+  if (path === '/api/admin/mp/unbind' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const r = await callFedInternal(env, '/internal/admin/unbind', {
+      method: 'POST',
+      body: { pubKey: body.data.pubKey },
+      origin: url.origin,
+    });
+    if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
+    return jsonResp(r.data, r.status);
+  }
+
+  if (path === '/api/admin/mp/cleanup' && method === 'POST') {
+    const r = await callFedInternal(env, '/internal/admin/cleanup', { method: 'POST', origin: url.origin });
+    if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
+    return jsonResp(r.data, r.status);
   }
 
   return jsonResp({ error: 'not_found' }, 404);
@@ -598,7 +705,15 @@ async function handleApi(req, env, url) {
   const now = Date.now();
 
   if (path === '/api/health' && method === 'GET') {
-    return jsonResp({ ok: true, configured });
+    return jsonResp({ ok: true, configured, multiplayer: Boolean(configured && getFedStub(env)) });
+  }
+
+  if (path === '/api/mp/info' && method === 'GET') {
+    const r = await callFedInternal(env, '/internal/info', { origin: url.origin });
+    if (!configured || !r || !r.ok) {
+      return jsonResp({ configured: false });
+    }
+    return jsonResp({ configured: true, ...r.data });
   }
 
   if (method !== 'GET' && method !== 'HEAD' && !checkSameOrigin(req, url)) {
@@ -752,6 +867,27 @@ async function handleApi(req, env, url) {
 
   if (path.startsWith('/api/admin/')) {
     return handleAdminApi(req, db, bucket, env, url, sess, now);
+  }
+
+  // User's own bound multiplayer networks (quota view & self-unbind)
+  if (path === '/api/mp/my-networks' && method === 'GET') {
+    const r = await callFedInternal(env, '/internal/user-networks?userId=' + encodeURIComponent(uid), { origin: url.origin });
+    if (!r) return jsonResp({ configured: false, networks: [], activeCount: 0, maxNetsPerUser: MAX_NETS_PER_USER });
+    return jsonResp({ configured: true, ...r.data }, r.status);
+  }
+
+  if (path === '/api/mp/unbind' && method === 'POST') {
+    const rl = await checkRateLimit(db, 'mpub:' + uid, 20, now);
+    if (!rl.ok) return jsonResp({ error: 'rate_limited', retryAfter: rl.retryAfter }, 429);
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const r = await callFedInternal(env, '/internal/user-unbind', {
+      method: 'POST',
+      body: { userId: uid, pubKey: body.data.pubKey },
+      origin: url.origin,
+    });
+    if (!r) return jsonResp({ error: 'mp_not_configured' }, 503);
+    return jsonResp(r.data, r.status);
   }
 
   // List all cloud slots for this user
@@ -953,9 +1089,52 @@ async function handleApi(req, env, url) {
 
 const ADMIN_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 
+async function handleFedUpgrade(request, env, url) {
+  if (request.method.toUpperCase() !== 'GET') return new Response('Method Not Allowed', { status: 405 });
+  if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') {
+    return jsonResp({ error: 'upgrade_required' }, 426);
+  }
+  if (!offersFedProtocol(request)) {
+    return jsonResp({ error: 'subprotocol_required', expected: FED_SUBPROTOCOL }, 400);
+  }
+  if (!checkSameOrigin(request, url)) {
+    return jsonResp({ error: 'forbidden_origin' }, 403);
+  }
+  const stub = getFedStub(env);
+  if (!stub || !env || !env.DB) {
+    return jsonResp({ error: 'mp_not_configured' }, 503);
+  }
+  const sess = await readSession(request, env.DB, env, Date.now());
+  if (!sess) {
+    return jsonResp({ error: 'unauthorized' }, 401);
+  }
+  // Rebuild headers cleanly so clients can never spoof internal X-Sot-* identity headers
+  const headers = new Headers();
+  for (const h of ['upgrade', 'connection', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol', 'sec-websocket-extensions']) {
+    const v = request.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  headers.set('x-sot-user-id', sess.user.id);
+  headers.set('x-sot-username', sess.user.username);
+  headers.set('x-sot-display-name', encodeURIComponent(sess.user.displayName || sess.user.username));
+  headers.set('x-sot-is-admin', sess.user.isAdmin ? '1' : '0');
+  const cc = request.cf && typeof request.cf.country === 'string' ? request.cf.country : '';
+  if (cc) headers.set('x-sot-cc', cc);
+  return stub.fetch(new Request(request.url, { method: 'GET', headers }));
+}
+
 export async function handleRequest(request, env) {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
+
+  if (url.pathname === '/fed') {
+    try {
+      return await handleFedUpgrade(request, env, url);
+    } catch (err) {
+      console.error('[sot-worker] fed upgrade error', err);
+      return jsonResp({ error: 'internal_error' }, 500);
+    }
+  }
 
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
     if (method !== 'GET' && method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 });
@@ -1005,6 +1184,9 @@ export default {
   async scheduled(_controller, env) {
     if (env && env.DB) {
       try { await cleanupExpired(env.DB, Date.now()); } catch (err) { console.error('[sot-worker] scheduled cleanup error', err); }
+    }
+    if (env && env.FED_RELAY) {
+      try { await callFedInternal(env, '/internal/admin/cleanup', { method: 'POST' }); } catch (err) { console.error('[sot-worker] scheduled mp cleanup error', err); }
     }
   },
 };

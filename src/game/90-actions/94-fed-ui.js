@@ -9,9 +9,20 @@ Object.assign(ACT,{
    UI.fu.v=v;if(id!==undefined)UI.fu.id=id;if(key!==undefined)UI.fu.key=key;UI.fu.back=back||null;if(v==='server'&&id!==undefined)FU.chain=null;
    fuRender();fuLoad();if(v==='join')fedCatalogLoad().catch(()=>false);},
  fuClose:()=>{UI.fu=null;FU.msg=null;if(UI.setOpen){if(!S||!UI.started)showTitle();else ACT.settings();return;}if(!S||!UI.started)showTitle();else closeModal();},
- fuJoin:async({url}={})=>{if(FU.busy)return;const r=await fuDo(fedJoin(url).then(code=>code?{error:code}:{ok:true}));
+ fuJoin:async({url}={})=>{if(FU.busy)return;
+   if(typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(url)&&typeof CLOUD==='object'&&CLOUD&&CLOUD.configured!==false){
+     if(!CLOUD.ready&&typeof cloudBoot==='function')await cloudBoot();
+     if(!CLOUD.user){CLOUD.afterAuth={act:'fuJoin',url};toast(tr('fedui.site_login_required_toast'),'');if(typeof ACT.cloudOpen==='function')ACT.cloudOpen();return;}}
+   const r=await fuDo(fedJoin(url).then(code=>code?{error:code}:{ok:true}));
    if(r&&r.ok){if(UI.fedInvite===url)UI.fedInvite=null;const s=fuSrvOf(url);FU.msg={html:tr('fedui.joined_server',{server:s?esc(s.name):esc(url)})};UI.fu.v='home';track('fed_join');fuDot();fuLoad();return;}
    fuRender();},
+ fuSiteLogin:()=>{if(typeof CLOUD==='object'&&CLOUD){CLOUD.afterAuth={act:'fuOpen',v:'home'};}if(typeof ACT.cloudOpen==='function')ACT.cloudOpen();},
+ fuUnbind:async({pubKey}={})=>{if(FU.busy||typeof pubKey!=='string'||typeof cloudApi!=='function')return;
+   if(UI.confirm!=='mpunbind:'+pubKey){UI.confirm='mpunbind:'+pubKey;toast(tr('fedui.site_unbind_confirm'),'');return;}
+   UI.confirm=null;
+   const r=await fuDo(cloudApi('/api/mp/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pubKey})}).then(x=>x&&x.ok?{ok:true}:{error:(x&&x.data&&x.data.error)||'internal'}),tr('fedui.site_unbind_done'));
+   if(r&&r.ok&&typeof fedSiteReconnect==='function')fedSiteReconnect();
+   fuLoad();},
  fuJoinTyped:()=>{const el=$('fuUrl');if(!el)return;const u=el.value.trim();UI.fu.url=u;ACT.fuJoin({url:u});},
  fuLeave:({url}={})=>{if(typeof url!=='string')return;fedLeave(url);FU.msg=null;fuDot();fuRender();},
  fuQuit:async()=>{if(FU.busy)return;await fuDo(fedQuit().then(ok=>ok?{ok:true}:{error:'no_key'}));UI.fu.v='home';fuDot();fuLoad();},

@@ -32,12 +32,21 @@ Object.assign(ACT,{
      CLOUD.user=r.data.user;CLOUD.quota=r.data.quota||null;CLOUD.authErr='';CLOUD.authBusy=false;
      await cloudFetchSlots();
      toast(tr('cloud.welcome_user',{name:esc(CLOUD.user.displayName)}),'good');sfx('coin');
+     if(typeof fedSiteReconnect==='function')fedSiteReconnect();
+     const pend=CLOUD.afterAuth;CLOUD.afterAuth=null;
+     if(pend&&pend.act==='fuJoin'&&S&&UI.started&&typeof ACT.fuJoin==='function'){
+       CLOUD.view=null;if(!UI.fu)UI.fu={v:'join'};await ACT.fuJoin({url:pend.url});return;
+     }
+     if(pend&&pend.act==='fuOpen'&&typeof ACT.fuOpen==='function'){
+       CLOUD.view=null;ACT.fuOpen({v:pend.v||'home'});return;
+     }
      cloudModal();
    }finally{CLOUD.authBusy=false;}
  },
  cloudLogout:async()=>{
    await cloudApi('/api/auth/logout',{method:'POST'});
-   CLOUD.user=null;CLOUD.quota=null;CLOUD.slots=[];CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.authErr='';
+   CLOUD.user=null;CLOUD.quota=null;CLOUD.slots=[];CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.authErr='';CLOUD.afterAuth=null;
+   if(typeof fedSiteDisconnect==='function')fedSiteDisconnect();
    toast(tr('cloud.logged_out'),'');sfx('click');
    cloudRefreshUi();
    if(!UI.started)showTitle();else cloudModal();

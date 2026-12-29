@@ -171,7 +171,7 @@ test('worker gracefully degrades when D1/R2 bindings are absent and enforces sam
 
   const h = await handleRequest(new Request('https://seriesoftubes.yuanli.moe/api/health'), {});
   assert.equal(h.status, 200);
-  assert.deepEqual(await h.json(), { ok: true, configured: false });
+  assert.deepEqual(await h.json(), { ok: true, configured: false, multiplayer: false });
 
   const me = await handleRequest(new Request('https://seriesoftubes.yuanli.moe/api/auth/me'), {});
   assert.equal(me.status, 200);

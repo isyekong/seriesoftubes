@@ -8,7 +8,7 @@
 // Data the open sheet shows (memory only); UI.fu is which sheet and its choices.
 const FU={can:null,canP:null,srvs:[],gossip:[],nets:new Map(),votes:[],opKey:null,shun:null,asn:null,chain:null,slice:null,facets:null,hideNames:new Set(),busy:false,loading:null,loadNext:null,msg:null,netInfo:null};
 // Sheets that work with no game open (from the title screen's Settings).
-const FU_NOS=['fuOpen','fuClose','fuQ','fuFilt','fuOpKeyGo','fuOpKeyDel','fuOpSign','fuOpHide','fuOpShun','fuJoinTyped','fuJoin'];
+const FU_NOS=['fuOpen','fuClose','fuQ','fuFilt','fuOpKeyGo','fuOpKeyDel','fuOpSign','fuOpHide','fuOpShun','fuJoinTyped','fuJoin','fuSiteLogin','fuUnbind'];
 const FU_14D=14*86400;
 // The page's own invite link (#join=<node URL>): taken out of the address bar at once, like a transfer link.
 const FU_INVITE=(()=>{try{const h=location.hash||'';if(!h.startsWith('#join='))return null;history.replaceState(null,'',location.pathname+location.search);
@@ -112,7 +112,8 @@ async function fuLoadRun(){const v=UI.fu&&UI.fu.v;if(!v)return;
       FU.nets=new Map((await fedNetworks()).map(n=>[n.key,n]));FU.hideNames=new Set();FU.excl=new Set(await fedShunned());
       // Names are hidden only as the servers this save joined ask: any other server's list is not this player's.
       for(const id of fuSrvIds()){const h=await fedHides(id,FU.srvs);if(h)for(const k of h.rec.body.names)FU.hideNames.add(k);}}
-    if(v==='home'){const f=S&&S.fed;FU.shun=f&&f.key?await fedExclInfo(f.key.pub):null;FU.asn=f&&f.key?await fedAsn(f.key.pub):null;}
+    if(v==='home'){const f=S&&S.fed;FU.shun=f&&f.key?await fedExclInfo(f.key.pub):null;FU.asn=f&&f.key?await fedAsn(f.key.pub):null;
+      FU.myNets=null;if(typeof CLOUD==='object'&&CLOUD&&CLOUD.user&&typeof cloudApi==='function'){try{const r=await cloudApi('/api/mp/my-networks');if(r&&r.ok&&r.data&&r.data.configured)FU.myNets=r.data;}catch(e){}}}
     if(v==='glass'||v==='server'||v==='join')await fuGlassLoad();
     if(v==='server'&&UI.fu.id&&FU.opKey&&fuOpOf(UI.fu.id)){await fuOpReportsLoad(UI.fu.id);FU.chain=await fedOpChain(UI.fu.id);}
     if(v==='report'&&UI.fu.key)await fuRepLoad(UI.fu.key);
@@ -135,6 +136,12 @@ const fuMsg=()=>FU.msg?`<p class="${FU.msg.bad?'why':'note'} fu-msg" role="statu
    and devices fold behind one button; the long explanations are for players who have not joined yet. */
 const fuOpenK=k=>!!(UI.fu&&UI.fu.o&&UI.fu.o[k]);
 const fuFoldBtn=(k,label,n)=>{const o=fuOpenK(k);return `<button class="fu-fold${o?' on':''}" data-act="fuFold" data-args="${esc(JSON.stringify({k}))}" aria-expanded="${o}"><span class="psa" aria-hidden="true">${o?'▾':'▸'}</span><span class="grow">${label}</span>${n?`<span class="fu-cnt2 num">${n}</span>`:''}</button>`;};
+const fuCutText=cut=>cut==='banned'?tr('fedui.cut_banned'):cut==='login_required'?tr('fedui.cut_login_required'):cut==='max_nets'?tr('fedui.cut_max_nets',{max:5}):cut==='key_taken'?tr('fedui.cut_key_taken'):tr('fedui.cut_outdated');
+function fuMyNetsHtml(){const mn=FU.myNets;if(!mn||!mn.configured||!(typeof CLOUD==='object'&&CLOUD&&CLOUD.user))return '';
+  const me=S&&S.fed&&S.fed.key?S.fed.key.pub:'';const list=mn.networks||[];
+  const rows=list.map(n=>{const cur=me&&n.pubKey===me;
+    return `<div class="fu-item"><span class="fed-dot ${n.online?'connected':'offline'}" aria-hidden="true"></span><div class="grow fu-txt"><b>${esc(n.netName||('AS'+n.asn))}${cur?` <span class="fu-tag on">${tr('fedui.site_current_save')}</span>`:''}${n.excluded?` <span class="fu-tag look">${tr('fedui.site_excluded_tag')}</span>`:''}</b><span class="meta mono">AS${Number(n.asn||0)} · ${esc(fuShort(n.pubKey))}${n.active?'':' · '+tr('fedui.site_unbound_tag')}</span></div>${n.active&&!cur?btn(tr('fedui.site_unbind_btn'),'fuUnbind',{pubKey:n.pubKey},'ghost sm',FU.busy):''}</div>`;}).join('');
+  return `<h3 class="sub4">🌐 ${tr('fedui.site_my_nets_title',{cur:Number(mn.activeCount||0),max:Number(mn.maxNetsPerUser||5)})}</h3><p class="meta" style="margin:0 0 6px">${tr('fedui.site_my_nets_desc',{max:Number(mn.maxNetsPerUser||5)})}</p>${rows?`<div class="fu-list">${rows}</div>`:`<p class="meta">${tr('fedui.site_my_nets_empty')}</p>`}`;}
 function fuHomeHtml(){const f=S&&S.fed,ok=S&&UI.started&&fedEligible(),on=!!(f&&f.on),st=fedStatus(),play=ok&&on&&!!f.key;
   let h=fuHead(fuIcon()+' '+tr('fedui.multiplayer'),tr('fedui.playing_with_others'));
   if(!play)h+=`<p class="tagline">${tr('fedui.other_players_networks_become_places_to')}</p>`;h+=fuMsg();
@@ -160,13 +167,15 @@ function fuHomeHtml(){const f=S&&S.fed,ok=S&&UI.started&&fedEligible(),on=!!(f&&
   if(play)h+=fedIxListHtml(FU.nets)+fedFoundHtml();
   // Joined servers: one line each.
   if(f&&f.servers.length){h+=`<h3 class="sub4">${tr('fedui.your_servers')}</h3><div class="fu-list">${f.servers.map(u=>{const s=fuSrvOf(u),x=FED.st[u],xs=x?x.state:'offline';
-      return `<div class="fu-item"><span class="fed-dot ${xs}" aria-hidden="true"></span><div class="grow fu-txt"><b>${s?esc(s.name):esc(u)}</b><span class="meta">${x&&x.cut&&xs==='offline'?(x.cut==='banned'?tr('fedui.cut_banned'):tr('fedui.cut_outdated')):fuStatusText({state:xs==='waiting'||xs==='idle'?'offline':xs,since:x&&xs==='offline'?x.since:null})}${s?' · '+fuPolShort(s):''}</span></div>${btn(tr('fedui.leave'),'fuLeave',{url:u},'ghost sm')}</div>`;}).join('')}</div>`;}
+      const needLogin=x&&x.cut==='login_required'&&xs==='offline';
+      return `<div class="fu-item"><span class="fed-dot ${xs}" aria-hidden="true"></span><div class="grow fu-txt"><b>${s?esc(s.name):esc(u)}</b><span class="meta">${x&&x.cut&&xs==='offline'?fuCutText(x.cut):fuStatusText({state:xs==='waiting'||xs==='idle'?'offline':xs,since:x&&xs==='offline'?x.since:null})}${s?' · '+fuPolShort(s):''}</span></div>${needLogin?btn(tr('cloud.login_submit'),'fuSiteLogin',{},'pink sm'):''}${btn(tr('fedui.leave'),'fuLeave',{url:u},'ghost sm')}</div>`;}).join('')}</div>`;}
   if(ok){const full=f&&f.servers.length>=FED_MAX_SERVERS;h+=`<div class="btns">${btn(f&&f.servers.length?tr('fedui.join_another_server'):tr('fedui.join_a_server'),'fuOpen',{v:'join'},f&&f.servers.length?'ghost':'pink',full)}${btn(tr('fedui.looking_glass'),'fuOpen',{v:'glass'},'ghost')}</div>`;
     if(full)h+=`<p class="meta">${tr('fedui.you_are_on_four_servers_already')}</p>`;}
   else h+=`<div class="btns">${btn(tr('fedui.looking_glass'),'fuOpen',{v:'glass'},'ghost')}</div>`;
   h+=`<div class="btns fu-info">${btn(tr('mphelp.how_multiplayer_works'),'helpMp',{from:'fed'},'ghost sm')}${btn(tr('fedui.privacy'),'privacy',{from:'fed'},'ghost sm')}</div>`;
   // Settings, privacy and devices: folded once joined (they are set once), open before.
   const set=()=>{let x='';
+    x+=fuMyNetsHtml();
     if(f){x+=`<h3 class="sub4">${tr('fedui.privacy')}</h3><div class="setline"><span>${tr('fedui.share_my_country')}</span><div class="seg">${btn(tr('common.on'),'fuShare',{on:true},f.share?'pink sm':'ghost sm')}${btn(tr('common.off'),'fuShare',{on:false},f.share?'ghost sm':'pink sm')}</div></div><p class="meta" style="margin:0 0 6px">${tr('fedui.only_your_country_never_anything_finer')}</p>`;
       x+=`<h3 class="sub4">${tr('fedui.muted_networks')}</h3>`+(f.muted.length?`<div class="fu-list">${f.muted.map(k=>`<div class="fu-item"><div class="grow fu-txt"><b>${fuName(k)}</b></div>${btn(tr('fedui.unmute'),'fuMute',{key:k,on:false},'ghost sm')}</div>`).join('')}</div>`:`<p class="meta">${tr('fedui.none_muted_networks_vanish_from_your')}</p>`);
       if(fedHasPriv(f)){x+=`<h3 class="sub4">${tr('fedui.move_to_another_device')}</h3><p class="meta">${tr('fedui.carry_this_network_s_identity_over')}</p><div class="btns">${btn(tr('fedui.move_to_another_device'),'fuOpen',{v:'move'},'ghost sm')}${btn(tr('common.import_a_save'),'importPick',{},'ghost sm')}</div>`;}}
@@ -183,20 +192,23 @@ const fuReason=r=>({cheating:tr('fedui.reason_cheating'),offensive_name:tr('fedu
 /* ---------- joining: the catalog, policy first; a typed address; an invite ---------- */
 /* A server as a compact card: its policy first (where your network will be seen), then the name (a tap: its details)
    with Join beside it, and the facts that matter: languages, players seen there, operators, no address logs. */
+const fuIsSiteSrv=s=>!!(s&&(s.site||(s.nodes||[]).some(n=>n&&typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(n.url))));
 function fuSrvCard(s,f,at,rec){const joined=!!f&&f.servers.some(u=>(s.nodes||[]).some(n=>n.url===u)),url=at||fedJoinUrl(s),ok=S&&UI.started&&fedEligible(),np=FU.players&&FU.players.get(s.id);
-  return `<div class="fu-srv${s.source==='registry'?' reg':''}${rec?' rec':''}"><p class="fu-pol">${fuPolicy(s)}</p><div class="fu-srvh"><button class="lnk fu-sn" data-act="fuOpen" data-args="${esc(JSON.stringify({v:'server',id:s.id,back:'join'}))}" aria-label="${esc(s.name)}: ${tr('fedui.details')}"><b>${esc(s.name)}</b></button>${rec?`<span class="fu-tag on">⭐ ${tr('fedui.recommended')}</span>`:''}${s.source==='registry'?`<span class="fu-tag reg">${tr('fedui.in_the_registry')}</span>`:`<span class="fu-tag">${tr('fedui.only_heard_of')}</span>`}${fuSrvLook(s)}
-  <span class="grow"></span>${joined?`<span class="fu-tag on">✓ ${tr('fedui.joined')}</span>`:ok&&url?btn(tr('fedui.join'),'fuJoin',{url},'pink sm',FU.busy):''}</div>
-  ${s.desc?`<p class="meta fu-desc">${esc(s.desc)}</p>`:''}<p class="meta">${s.langs&&s.langs.length?'🗣 '+esc(s.langs.join(', ').toUpperCase())+' · ':''}${np?trn('fedui.n_players',np)+' · ':''}${trn('fedui.n_operators',(s.operators||[]).length)}${s.noLogs?' · '+tr('fedui.no_address_logs'):''}</p></div>`;}
+  const isSite=fuIsSiteSrv(s),loggedIn=!(typeof CLOUD==='object'&&CLOUD&&!CLOUD.user),onN=isSite&&typeof FED_SITE==='object'&&FED_SITE.info?FED_SITE.info.online:null;
+  const joinLbl=isSite&&!loggedIn?tr('fedui.site_login_and_join'):tr('fedui.join');
+  return `<div class="fu-srv${s.source==='registry'?' reg':''}${isSite?' site':''}${rec?' rec':''}"><p class="fu-pol">${fuPolicy(s)}</p><div class="fu-srvh"><button class="lnk fu-sn" data-act="fuOpen" data-args="${esc(JSON.stringify({v:'server',id:s.id,back:'join'}))}" aria-label="${esc(s.name)}: ${tr('fedui.details')}"><b>${esc(s.name)}</b></button>${isSite?`<span class="fu-tag site">🏛️ ${tr('fedui.site_official_badge')}</span>`:''}${isSite&&!loggedIn?`<span class="fu-tag">${tr('fedui.site_login_badge')}</span>`:''}${!isSite&&rec?`<span class="fu-tag on">⭐ ${tr('fedui.recommended')}</span>`:''}${!isSite&&s.source==='registry'?`<span class="fu-tag reg">${tr('fedui.in_the_registry')}</span>`:!isSite?`<span class="fu-tag">${tr('fedui.only_heard_of')}</span>`:''}${fuSrvLook(s)}
+  <span class="grow"></span>${joined?`<span class="fu-tag on">✓ ${tr('fedui.joined')}</span>`:ok&&url?btn(joinLbl,'fuJoin',{url},'pink sm',FU.busy):''}</div>
+  ${s.desc?`<p class="meta fu-desc">${esc(s.desc)}</p>`:''}<p class="meta">${onN!==null?'🟢 '+tr('fedui.site_online_n',{n:onN})+' · ':''}${s.langs&&s.langs.length?'🗣 '+esc(s.langs.join(', ').toUpperCase())+' · ':''}${np?trn('fedui.n_players',np)+' · ':''}${trn('fedui.n_operators',(s.operators||[]).length)}${s.noLogs?' · '+tr('fedui.no_address_logs'):''}</p></div>`;}
 function fuJoinHtml(){const f=S&&S.fed,ok=S&&UI.started&&fedEligible(),inv=UI.fedInvite;
   let h=fuHead(fuIcon()+' '+tr('fedui.multiplayer'),tr('fedui.join_a_server'),{v:'home'});
   h+=`<p class="tagline">${tr('fedui.names_are_public')}</p>${fuMsg()}`;
   if(!ok)h+=`<p class="note fu-why">${fuWhyMode()}</p>`;
   if(inv){const s=FU.srvs.find(x=>(x.nodes||[]).some(n=>n.url===inv));
     h+=`<div class="fu-box"><b>${tr('fedui.you_were_invited')}</b>${s?fuSrvCard(s,f,inv):`<p class="fu-pol">${tr('fedui.policy_unknown')}</p><p class="meta mono">${esc(inv)}</p>${ok?`<div class="btns">${btn(tr('fedui.join'),'fuJoin',{url:inv},'pink sm',FU.busy)}</div>`:''}`}</div>`;}
-  // The one the title screen would pick (fsDefault: an open registry server that answered lately) leads, marked; then
-  // the other registry servers, those already joined last; servers only heard of fold away (anyone can run one).
+  // Built-in site official server always pins first; then the recommended registry server, then other registry servers;
+  // third-party heard servers and manual address entry remain available below.
   const isJ=s=>!!f&&f.servers.some(u=>(s.nodes||[]).some(n=>n.url===u)),du=fsDefault(FU.srvs.filter(s=>!isJ(s))),rec=FU.srvs.find(s=>s.source==='registry'&&(s.nodes||[]).some(n=>n.url===du));
-  const by=(a,b)=>(a===rec?0:1)-(b===rec?0:1)||(isJ(a)?1:0)-(isJ(b)?1:0)||a.name.localeCompare(b.name),reg=FU.srvs.filter(s=>s.source==='registry').sort(by),heard=FU.srvs.filter(s=>s.source!=='registry').sort(by);
+  const by=(a,b)=>(fuIsSiteSrv(a)?0:1)-(fuIsSiteSrv(b)?0:1)||(a===rec?0:1)-(b===rec?0:1)||(isJ(a)?1:0)-(isJ(b)?1:0)||a.name.localeCompare(b.name),reg=FU.srvs.filter(s=>s.source==='registry').sort(by),heard=FU.srvs.filter(s=>s.source!=='registry').sort(by);
   h+=`<h3 class="sub4">${tr('fedui.servers_we_know')}</h3>`+(reg.length||heard.length?`<div class="fu-srvs">${reg.map(s=>fuSrvCard(s,f,null,s===rec)).join('')}</div>`:`<p class="meta">${tr('fedui.no_servers_known_yet')}</p>`);
   if(heard.length)h+=(reg.length?fuFoldBtn('heard',tr('fedui.only_heard_of'),heard.length):'')+(!reg.length||fuOpenK('heard')?`<div class="fu-srvs">${heard.map(s=>fuSrvCard(s,f)).join('')}</div>`:'');
   if(ok)h+=`<label class="f" for="fuUrl">${tr('fedui.or_type_a_server_address')}</label><div class="fu-typed"><input class="t" id="fuUrl" type="url" inputmode="url" placeholder="wss://…" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(UI.fu.url||'')}">${btn(tr('fedui.join'),'fuJoinTyped',{},'',FU.busy)}</div><p class="meta">${tr('fedui.a_server_you_type_shows_its')}</p>`;

@@ -1164,7 +1164,7 @@ const API_DENY={
   cloudSnaps:'cloud',cloudSnapRestore:'cloud',cloudDelAsk:'cloud',cloudDelGo:'cloud',
   animSet:'prefs',compactSet:'prefs',themeSet:'prefs',kbSet:'prefs',langSet:'prefs',mapSet:'prefs',menu:'prefs',mute:'prefs',installHide:'prefs',prefSet:'prefs',ncSet:'prefs',settings:'prefs',settingsClose:'prefs',soundSet:'prefs',vpSet:'prefs',
   fedJoin:'fed',fedLeave:'fed',fedQuit:'fed',fedMute:'fed',fedShare:'fed',fedMoveExport:'files',
-  fuOpen:'fed',fuClose:'fed',fuJoin:'fed',fuJoinTyped:'fed',fuLeave:'fed',fuQuit:'fed',fuShare:'fed',fuMute:'fed',fuMoveGo:'files',fuOpKeyGo:'fed',fuOpKeyDel:'fed',fuQ:'fed',fuFilt:'fed',fuBoards:'fed',fuNote:'fed',fuFold:'fed',fuOpSign:'fed',fuOpHide:'fed',fuOpShun:'fed',fnmZoom:'fed',fnmPeers:'fed',
+  fuOpen:'fed',fuClose:'fed',fuJoin:'fed',fuSiteLogin:'fed',fuUnbind:'fed',fuJoinTyped:'fed',fuLeave:'fed',fuQuit:'fed',fuShare:'fed',fuMute:'fed',fuMoveGo:'files',fuOpKeyGo:'fed',fuOpKeyDel:'fed',fuQ:'fed',fuFilt:'fed',fuBoards:'fed',fuNote:'fed',fuFold:'fed',fuOpSign:'fed',fuOpHide:'fed',fuOpShun:'fed',fnmZoom:'fed',fnmPeers:'fed',
   fuReport:'fed',fuRepBack:'fed',fuRepPick:'fed',fuRepGo:'fed',fuRepWho:'fed',
   fsSet:'fed',fsPick:'fed',
   install:'browser',share:'browser',shareDl:'browser',shareGo:'browser',traceCopy:'browser',appStoreOpen:'browser',updateCheck:'browser',updateLater:'browser',updateNow:'browser',wsShare:'browser',pzShare:'browser',xferLink:'browser',xferShare:'browser',
