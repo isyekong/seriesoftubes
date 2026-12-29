@@ -31,11 +31,15 @@ function fedSoon(){if(FED.soon||fedWorker())return;FED.soon=true;FED.set(()=>{FE
 const fedCur=()=>S&&S.fed&&S.fed.on&&fedHasPriv(S.fed)&&S.fed.servers.length&&fedEligible()?S.fed:null;
 const fedMine=M=>!!M&&FED.live===M&&fedCur()===M.fed;
 // Starts, adjusts or stops the session to match the save now open. Safe to call any time; cheap when nothing joined.
-function fedWake(){if(fedWorker())return;const f=fedCur();if(FED.live&&FED.live.fed!==f)fedStop();if(!f)return;
+function fedWake(joinUrl){if(fedWorker())return;const f=fedCur();if(FED.live&&FED.live.fed!==f)fedStop();if(!f)return;
   let M=FED.live;
   if(!M){M=FED.live={fed:f,conns:new Map(),statsT:null,body:'',bodyAt:0};fedListen();M.cat=fedCatalogLoad().catch(()=>false);fedAuthority().then(()=>fedAuthLoad()).catch(()=>false);M.cat.then(()=>fedLearnAll(M));
     M.statsT=FED.set(()=>fedStatsTick(M),FED.T.first);M.stateT=FED.set(()=>fedStateTick(M),FED.T.first);fedVotesTidy();fedDpendLoad(M);if(fwOn())fwStart();}
-  for(const u of f.servers)if(!M.conns.has(u))fedConnect(M,u);
+  for(const u of f.servers){
+    const c=M.conns.get(u);
+    if(!c)fedConnect(M,u,u===joinUrl);
+    else if(u===joinUrl&&c.state==='offline'&&fedIsSiteUrl(u))fedDial(c,true);
+  }
   for(const [u,c] of M.conns)if(!f.servers.includes(u)){M.conns.delete(u);fedHang(c);delete FED.st[u];}
   fedEmit('status',fedStatus());}
 function fedStop(){const M=FED.live;if(!M)return;FED.live=null;FED.dpend=[];FED.clear(M.statsT);FED.clear(M.stateT);for(const c of M.conns.values())fedHang(c);FED.st={};fedEmit('status',fedStatus());}
@@ -52,9 +56,10 @@ function fedStatus(){const l=Object.entries(FED.st).map(([url,x])=>({url,...x}))
   const on=l.filter(x=>x.state==='connected');if(on.length)return {state:'connected',since:Math.min(...on.map(x=>x.since)),servers:l};
   const st=l.some(x=>x.state==='offline'||x.state==='waiting')?'offline':'connecting';
   return {state:st,since:l.length?Math.min(...l.map(x=>x.since)):null,servers:l};}
-function fedSt(c,state){const o=FED.st[c.url],up=state==='connected',was=!!o&&o.state==='connected';c.state=state;
+function fedSt(c,state,cut){const o=FED.st[c.url],up=state==='connected',was=!!o&&o.state==='connected';c.state=state;
   FED.st[c.url]={state,since:o&&up===was?o.since:fedNow(),server:fedSrvOk(c),node:c.node,impl:c.impl||null};
-  if(!o||o.state!==state)fedEmit('status',fedStatus());}
+  if(cut)FED.st[c.url].cut=cut;
+  if(!o||o.state!==state||o.cut!==cut)fedEmit('status',fedStatus());}
 
 /* ---------- one connection per joined server, failing over between its nodes ---------- */
 /* c.srv is the server a welcome claimed; c.srvOk says whether that claim held: true once a node of it passed the node
@@ -66,11 +71,11 @@ const fedSrvOk=c=>c.srvOk?c.srv:null;
 function fedUnclaim(c,L){const s=c.srv,cur=c.nodes[c.ni%c.nodes.length];c.srv=null;c.srvOk=false;c.nodeKey=null;c.nodes=[c.url];c.ni=0;if(FED.st[c.url])FED.st[c.url].server=null;
   if(L){fedNodesSet(c,L);c.ni=Math.max(0,c.nodes.indexOf(cur));}
   if(c.upd&&FED.upd[c.upd.srv]===c.upd.u){delete FED.upd[c.upd.srv];fedEmit('update',{srv:s});}c.upd=null;}
-function fedConnect(M,url){const c={M,url,nodes:[url],ni:0,ws:null,state:'idle',tries:0,t:null,tick:null,rq:new Map(),nid:0,srv:null,node:null,nodeKey:null,lastIn:0,lastOut:0,sub:0,phase:''};
-  M.conns.set(url,c);fedDial(c);}
+function fedConnect(M,url,confirmed){const c={M,url,nodes:[url],ni:0,ws:null,state:'idle',tries:0,t:null,tick:null,rq:new Map(),nid:0,srv:null,node:null,nodeKey:null,lastIn:0,lastOut:0,sub:0,phase:''};
+  M.conns.set(url,c);fedDial(c,confirmed);}
 const fedLive=c=>{if(fedMine(c.M)&&c.M.conns.get(c.url)===c)return true;if(FED.live===c.M&&!fedMine(c.M))fedWake();return false;};
 // Closes a socket without its handlers firing back, and answers every pending request with null.
-function fedHang(c){FED.clear(c.t);FED.clear(c.tick);c.t=c.tick=null;const ws=c.ws;c.ws=null;c.phase='';
+function fedHang(c){c.bindingCheck=null;FED.clear(c.t);FED.clear(c.tick);c.t=c.tick=null;const ws=c.ws;c.ws=null;c.phase='';
   if(ws){ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;try{ws.close();}catch(e){}}
   for(const r of c.rq.values()){FED.clear(r.t);r.res(null);}c.rq.clear();c.sub=c.vsub=c.rsub=0;c.op=c.me=c.exBuf=c.impl=c.feats=c.stTxt=null;c.stAt=0;FED.clear(c.subT);c.subT=null;c.subQ=null;c.subN=0;c.gosN=0;}
 /* Built-in site Cloudflare Durable Object relay (same-origin /fed, authenticated via site session cookie). */
@@ -81,9 +86,9 @@ function fedSiteOriginUrl(){try{if(typeof location==='undefined'||!/^https?:$/.t
 const fedSiteUrl=()=>(FED_SITE.info&&FED_SITE.info.url)||fedSiteOriginUrl();
 const fedIsSiteUrl=u=>{if(typeof u!=='string'||!u)return false;const o=fedSiteOriginUrl();return (!!FED_SITE.info&&u===FED_SITE.info.url)||(!!o&&u===o);};
 function fedSiteReconnect(){const M=FED.live;if(!M)return;
-  for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){c.tries=0;c.calm=0;if(FED.st[c.url])delete FED.st[c.url].cut;fedDial(c);}}
+  for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){c.tries=0;c.calm=0;fedDial(c);}}
 function fedSiteDisconnect(){const M=FED.live;if(!M)return;
-  for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){fedHang(c);fedSt(c,'offline');if(FED.st[c.url])FED.st[c.url].cut='login_required';}}
+  for(const c of M.conns.values())if(fedIsSiteUrl(c.url)){fedHang(c);fedSt(c,'offline','login_required');}}
 async function fedSiteInfoLoad(force=false){if(fedWorker())return null;
   if(typeof window!=='undefined'&&window.__TUBES_TEST__&&!window.__TUBES_CLOUD_TEST__&&!FED.siteFetch)return null;
   try{if(typeof location==='undefined'||!/^https?:$/.test(location.protocol))return null;}catch(e){return null;}
@@ -106,28 +111,47 @@ const FED_LOOP=/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.localhost)$/;
 const fedSock=(u,h=typeof location!=='undefined'?location.hostname:'')=>{
   if(typeof location!=='undefined'&&location.protocol==='http:'&&FED_LOOP.test(h)&&fedIsSiteUrl(u))return 'ws://'+location.host+'/fed';
   return FED_LOOP.test(h)&&/^wss:\/\/[a-z0-9.-]+\.localhost(?=[:/]|$)/.test(u)?'ws'+u.slice(3):u;};
-function fedDial(c){if(!fedLive(c))return;fedHang(c);
+// The relay reactivates an inactive binding on contact. A resumed save needs an active slot
+// on the current account. Only an explicit Join may request a fresh or released slot.
+function fedSitePause(c,reason){
+  fedHang(c);c.tries=0;c.calm=0;fedSt(c,'offline',reason);
+}
+async function fedSiteResume(c){
+  const user=CLOUD.user,check=c.bindingCheck={};
+  fedSt(c,'connecting');
+  const r=await cloudApi('/api/mp/my-networks').catch(()=>null);
+  if(c.bindingCheck!==check||!fedLive(c)||CLOUD.user!==user)return;
+  if(!r?.ok||!Array.isArray(r.data?.networks)){fedDrop(c,'offline');return;}
+  if(!r.data.networks.some(n=>n.active&&n.pubKey===c.M.fed.key.pub)){
+    fedSitePause(c,'unbound');return;
+  }
+  fedDial(c,true);
+}
+function fedDial(c,confirmed=false){if(!fedLive(c))return;fedHang(c);
   if(!FED.visible()){fedSt(c,'waiting');return;}
   if(fedIsSiteUrl(c.url)&&typeof CLOUD==='object'&&CLOUD&&CLOUD.configured!==false){
     if(!CLOUD.ready&&typeof cloudBoot==='function'){fedSt(c,'connecting');cloudBoot().then(()=>{if(fedLive(c))fedDial(c);});return;}
-    if(CLOUD.ready&&!CLOUD.user){fedSt(c,'offline');if(FED.st[c.url])FED.st[c.url].cut='login_required';return;}}
+    if(CLOUD.ready&&!CLOUD.user){fedSt(c,'offline','login_required');return;}
+    if(CLOUD.user&&!confirmed){fedSiteResume(c);return;}}
   const url=c.nodes[c.ni%c.nodes.length];let ws;c.node=url;
   try{ws=FED.WS(fedSock(url));}catch(e){fedDrop(c,'open');return;}
-  c.ws=ws;c.phase='open';fedSt(c,c.state==='offline'||c.state==='waiting'?'offline':'connecting');
+  c.ws=ws;c.phase='open';fedSt(c,!confirmed&&(c.state==='offline'||c.state==='waiting')?'offline':'connecting');
   c.t=FED.set(()=>fedDrop(c,'timeout'),FED.T.open);
   // feats: this game takes ix2 and cloud records (§9.3); an older node ignores the member.
   ws.onopen=()=>{if(c.ws!==ws)return;c.phase='hello';fedSend(c,{m:'hello',vers:FED_VERS,role:'client',feats:['ix2','cloud']});};
   ws.onmessage=e=>{if(c.ws===ws)fedIn(c,e.data);};
   ws.onerror=()=>{};// a close follows
-  ws.onclose=()=>{if(c.ws===ws)fedDrop(c,'closed');};}
+  ws.onclose=e=>{if(c.ws!==ws)return;
+    if(e&&e.code===1008&&fedIsSiteUrl(c.url)){fedSitePause(c,'paused');return;}
+    fedDrop(c,'closed');};}
 /* The connection is gone: try the server's next node at once, and after a full round of them wait, longer each time
    (2 s doubling, at most 30 min, with jitter), and only while the tab is visible. The back-off starts again only after
    a connection stayed ready for FED_STEADY seconds: a node that hangs up right after the sub is not redialled every
    2 s. min: seconds to wait at least (a node's rate_limited retry). */
 const FED_STEADY=60;
-function fedDrop(c,why,min=0){fedErrLog(c.node,fedSrvOk(c),why);fedHang(c);if(c.readyAt&&fedNow()-c.readyAt>=FED_STEADY)c.tries=0;c.readyAt=0;if(!fedLive(c))return;c.ni++;
+function fedDrop(c,why,min=0,cut){fedErrLog(c.node,fedSrvOk(c),why);fedHang(c);if(c.readyAt&&fedNow()-c.readyAt>=FED_STEADY)c.tries=0;c.readyAt=0;if(!fedLive(c))return;c.ni++;
   if(c.ni%c.nodes.length===0)c.tries++;
-  fedSt(c,'offline');
+  fedSt(c,'offline',cut);
   c.calm=min?fedNow()+min:0;
   const wait=c.wait=Math.max(min*1000,c.ni%c.nodes.length?250:Math.min(FED.T.cap,FED.T.base*2**Math.min(20,Math.max(0,c.tries-1)))*(0.5+FED.rand()/2));
   c.t=FED.set(()=>fedDial(c),wait);}
@@ -158,7 +182,7 @@ function fedIn(c,text){c.lastIn=fedNow();const r=fedFrame(text,'node');if(r.skip
   if(f.m==='welcome'){if(c.phase!=='hello'||f.ver!==1||c.srv&&f.server!==c.srv){fedDrop(c,'welcome');return;}
     FED.clear(c.t);c.t=null;c.srv=f.server;c.nodeKey=f.node;c.impl=fedImpl(f.impl);c.phase='check';
     // The authority (§11.5): a banned server, or an out-of-date relay at a public address, is not joined (an hour apart).
-    {const why=fedAuthRefuse(FED.auth,c);if(why){fedDrop(c,why,3600);const st=FED.st[c.url];if(st)st.cut=why;return;}}
+    {const why=fedAuthRefuse(FED.auth,c);if(why){fedDrop(c,why,3600,why);return;}}
     // The optional messages the node takes (§9.3 feats): live states and the boards of now only where it lists them.
     c.feats=Array.isArray(f.feats)?f.feats.slice(0,16).filter(x=>typeof x==='string'):[];
     // Whether this server takes ix2 fields, kept past the connection: the announce carries them only while all do (fedIx2).
@@ -167,7 +191,7 @@ function fedIn(c,text){c.lastIn=fedNow();const r=fedFrame(text,'node');if(r.skip
     c.anonce=c.feats.includes('bind')&&typeof f.nonce==='string'&&!FdId(f.nonce)?f.nonce:null;
     c.tick=FED.set(function tk(){if(!fedLive(c)||!c.ws)return;const n=fedNow();fedAuthLoad().catch(()=>false);
       // relayMin falls due while connected (§11.5): the same check as after the welcome.
-      {const why=fedAuthRefuse(FED.auth,c);if(why){fedDrop(c,why,3600);const st=FED.st[c.url];if(st)st.cut=why;return;}}
+      {const why=fedAuthRefuse(FED.auth,c);if(why){fedDrop(c,why,3600,why);return;}}
       if(n-c.lastIn>=FED.T.dead/1000){fedDrop(c,'silent');return;}
       if(n-c.lastOut>=FED.T.idle/1000)fedSend(c,{m:'ping',id:c.nid=c.nid%2147483646+1});c.tick=FED.set(tk,FED.T.tick);},FED.T.tick);
     fedReady(c).catch(e=>{console.error('[tubes] federation sync',e);});return;}
@@ -238,7 +262,7 @@ async function fedReady(c){await c.M.cat;if(!fedLive(c)||c.phase!=='check')retur
   if(!fedLive(c)||c.phase!=='check')return;
   // What a sub gives depends on the key proved (deals only to their parties): without it, no sub and no cursor.
   if(!c.me){if(fedIsSiteUrl(c.url)&&(c.authErr==='too_many'||c.authErr==='refused')){const why=c.authErr==='too_many'?'max_nets':'key_taken';
-      fedDrop(c,'auth',3600);if(FED.st[c.url])FED.st[c.url].cut=why;return;}
+      fedSitePause(c,why);return;}
     fedDrop(c,'auth');return;}
   c.phase='ready';c.readyAt=fedNow();fedSt(c,'connected');fedFlush(c);
   await fedSub(c);if(!fedLive(c)||c.phase!=='ready')return;if(c.op)await fedVoteSub(c);if(!fedLive(c)||c.phase!=='ready')return;

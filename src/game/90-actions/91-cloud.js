@@ -1,68 +1,140 @@
-const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudAuthSubmit','cloudLogout','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo'];
+const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
 Object.assign(ACT,{
- cloudOpen:()=>{CLOUD.authErr='';CLOUD.lastErr='';if(!CLOUD.ready)cloudBoot().then(()=>cloudModal());else{cloudModal();if(CLOUD.user)cloudFetchSlots();}},
+ cloudOpen:({afterAuth}={})=>{CLOUD.afterAuth=afterAuth||null;CLOUD.authTab='login';CLOUD.authErr='';CLOUD.lastErr='';cloudModal();if(!CLOUD.ready||CLOUD.offline)cloudBoot(true);else if(CLOUD.user)cloudFetchSlots();},
  cloudAdmin:()=>{if(CLOUD.user&&CLOUD.user.isAdmin)window.open('/admin','_blank','noopener');},
- cloudClose:()=>{CLOUD.view=null;CLOUD.authErr='';if(S&&UI.started)closeModal();else showTitle();},
- cloudAuthTab:({t})=>{CLOUD.authTab=t==='register'?'register':'login';CLOUD.authErr='';cloudModal();},
+ cloudClose:()=>{const intent=CLOUD.afterAuth;CLOUD.afterAuth=null;CLOUD.view=null;CLOUD.authErr='';if(titleReturnToPicker(intent))return;if(S&&UI.started)closeModal();else showTitle();},
+ cloudAuthTab:({t})=>{
+   if(CLOUD.authBusy||CLOUD.authTab===t)return;
+   CLOUD.authTab=t==='register'?'register':'login';cloudModal();
+ },
  cloudAuthSubmit:async()=>{
-   if(CLOUD.authBusy)return;
-   const tab=CLOUD.authTab==='register'?'register':'login';
-   const u=($('clUser')?$('clUser').value:'').trim(),p=$('clPass')?$('clPass').value:'';
-   const e=($('clEmail')?$('clEmail').value:'').trim();
-   const d=($('clDisp')?$('clDisp').value:'').trim(),p2=$('clPass2')?$('clPass2').value:'';
-   if(tab==='register'&&(!e||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))){CLOUD.authErr=tr('cloud.err_invalid_email');cloudModal(true);sfx('err');return;}
-   if(tab==='register'&&p!==p2){CLOUD.authErr=tr('cloud.err_password_mismatch');cloudModal(true);sfx('err');return;}
-   CLOUD.authErr='';CLOUD.authBusy=true;
    const sb=$('clSubmit');
+   if(CLOUD.authBusy||CLOUD.view!=='main'||!sb||!$('clUser'))return;
+   const intent=CLOUD.afterAuth;
+   const register=CLOUD.authTab==='register';
+   const u=$('clUser').value.trim(),p=$('clPass').value;
+   const e=$('clEmail')?.value.trim(),d=$('clDisp')?.value.trim();
+   const fail=(msg,id)=>cloudFormError(sb,msg,id);
+   if(!/^[a-z0-9][a-z0-9_.-]{2,23}$/i.test(u))return fail(tr('cloud.err_invalid_username'),'clUser');
+   if(register&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))return fail(tr('cloud.err_invalid_email'),'clEmail');
+   if(!p)return fail(tr('cloud.pw_required'),'clPass');
+   if(register&&(p.length<8||p.length>128))return fail(tr('cloud.err_invalid_password'),'clPass');
+   if(register&&p!==$('clPass2').value)return fail(tr('cloud.err_password_mismatch'),'clPass2');
+   CLOUD.authBusy=true;cloudFormBusy(true,register);
    try{
-     let body;
-     if(tab==='register'){
-       if(sb){sb.disabled=true;sb.textContent=tr('cloud.pow_solving');}
+     let body={username:u,password:p};
+     if(register){
        const ch=await cloudApi('/api/auth/challenge');
-       if(!ch.ok||!ch.data||!ch.data.id){CLOUD.authErr=cloudErrText(ch.data&&ch.data.error);CLOUD.authBusy=false;cloudModal(true);sfx('err');return;}
+       if(sb!==$('clSubmit')||CLOUD.view!=='main')return;
+       if(!ch.ok||!ch.data?.id)return fail(cloudErrText(ch.data?.error));
        const nonce=await cloudSolvePow(ch.data.salt,Number(ch.data.bits||18));
-       if(!nonce){CLOUD.authErr=tr('cloud.err_invalid_pow');CLOUD.authBusy=false;cloudModal(true);sfx('err');return;}
-       body={username:u,email:e,password:p,displayName:d||u,pow:{id:ch.data.id,nonce}};
-     }else{
-       if(sb)sb.disabled=true;
-       body={username:u,password:p};
+       if(sb!==$('clSubmit')||CLOUD.view!=='main')return;
+       if(!nonce)return fail(tr('cloud.err_invalid_pow'));
+       body={...body,email:e,displayName:d||u,pow:{id:ch.data.id,nonce}};
      }
-     const r=await cloudApi(tab==='register'?'/api/auth/register':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-     if(!r.ok){CLOUD.authErr=cloudErrText(r.data&&r.data.error);CLOUD.authBusy=false;cloudModal(true);sfx('err');return;}
-     CLOUD.user=r.data.user;CLOUD.quota=r.data.quota||null;CLOUD.authErr='';CLOUD.authBusy=false;
-     await cloudFetchSlots();
+     const r=await cloudApi(register?'/api/auth/register':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+     if(!r.ok||!r.data?.user){
+       const code=r.data?.error;
+       const field={username_taken:'clUser',invalid_username:'clUser',email_taken:'clEmail',invalid_email:'clEmail',invalid_password:'clPass',invalid_credentials:'clPass'}[code];
+       return fail(cloudErrText(code),field);
+     }
+     cloudSetUser(r.data.user,r.data.quota);CLOUD.authErr='';CLOUD.authTab='login';
+     const account=cloudScope();await cloudFetchSlots();
+     if(!cloudCurrent(account)||!CLOUD.user)return;
      toast(tr('cloud.welcome_user',{name:esc(CLOUD.user.displayName)}),'good');sfx('coin');
      if(typeof fedSiteReconnect==='function')fedSiteReconnect();
-     const pend=CLOUD.afterAuth;CLOUD.afterAuth=null;
-     if(pend&&pend.act==='fuJoin'&&S&&UI.started&&typeof ACT.fuJoin==='function'){
-       CLOUD.view=null;if(!UI.fu)UI.fu={v:'join'};await ACT.fuJoin({url:pend.url});return;
+     if(intent&&intent===CLOUD.afterAuth){
+       CLOUD.afterAuth=null;
+       if(titleReturnToPicker(intent))return;
+       if(intent.game===S&&intent.slot===UI.slot&&S&&UI.started){
+         CLOUD.view=null;
+         if(intent.act==='fuJoin')fuAskJoin(intent.url);
+         else ACT.fuOpen({v:'home'});
+         return;
+       }
      }
-     if(pend&&pend.act==='fuOpen'&&typeof ACT.fuOpen==='function'){
-       CLOUD.view=null;ACT.fuOpen({v:pend.v||'home'});return;
-     }
-     cloudModal();
-   }finally{CLOUD.authBusy=false;}
+     if(CLOUD.view==='main')cloudModal();
+   }finally{CLOUD.authBusy=false;cloudFormBusy(false);}
  },
  cloudLogout:async()=>{
-   await cloudApi('/api/auth/logout',{method:'POST'});
-   CLOUD.user=null;CLOUD.quota=null;CLOUD.slots=[];CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.authErr='';CLOUD.afterAuth=null;
+   const ctx=cloudScope(),r=await cloudApi('/api/auth/logout',{method:'POST'});
+   if(!cloudCurrent(ctx))return;
+   if(!r.ok&&r.status!==401){cloudFailure(r.data?.error||'network',true);cloudRefreshUi();return;}
+   cloudSetUser(null);CLOUD.authErr='';CLOUD.afterAuth=null;
    if(typeof fedSiteDisconnect==='function')fedSiteDisconnect();
    toast(tr('cloud.logged_out'),'');sfx('click');
    cloudRefreshUi();
    if(!UI.started)showTitle();else cloudModal();
  },
+ cloudProfileOpen:()=>cloudProfileModal(),
+ cloudProfileSubmit:async()=>{
+   const sb=$('clSubmit');
+   if(CLOUD.authBusy||CLOUD.view!=='profile'||!sb||!CLOUD.user||CLOUD.editFor!==CLOUD.user.id)return;
+   const displayName=$('clProfile').value.replace(/\s+/g,' ').trim();
+   if(!displayName||displayName.length>24)return cloudFormError(sb,tr('cloud.err_invalid_display_name'),'clProfile');
+   const ctx=cloudScope();
+   CLOUD.authBusy=true;cloudFormBusy(true);
+   try{
+     const r=await cloudApi('/api/auth/profile',{method:'POST',signal:ctx.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({displayName})});
+     if(!cloudCurrent(ctx))return;
+     if(!r.ok||r.data?.user?.id!==ctx.uid){
+       const code=r.data?.error;
+       if(code==='unauthorized'){cloudFailure(code,false);cloudRefreshUi(true);return;}
+       if(code==='invalid_display_name')return cloudFormError(sb,tr('cloud.err_invalid_display_name'),'clProfile');
+       return cloudFormError(sb,cloudErrText(code));
+     }
+     cloudSetUser(r.data.user,CLOUD.quota);
+     toast(tr('cloud.name_changed'),'good');sfx('coin');
+     if(CLOUD.view==='profile'&&sb===$('clSubmit'))cloudModal();
+     else cloudRefreshUi();
+   }finally{CLOUD.authBusy=false;cloudFormBusy(false);}
+ },
  cloudPwOpen:()=>{CLOUD.authErr='';cloudPwModal();},
  cloudPwSubmit:async()=>{
-   const cur=$('clCurPw')?$('clCurPw').value:'',nw=$('clNewPw')?$('clNewPw').value:'',nw2=$('clNewPw2')?$('clNewPw2').value:'';
-   if(nw!==nw2){CLOUD.authErr=tr('cloud.err_password_mismatch');cloudPwModal();return;}
-   const r=await cloudApi('/api/auth/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({currentPassword:cur,newPassword:nw})});
-   if(!r.ok){CLOUD.authErr=cloudErrText(r.data&&r.data.error);cloudPwModal();sfx('err');return;}
-   CLOUD.authErr='';toast(tr('cloud.pw_changed'),'good');sfx('coin');cloudModal();
+   const sb=$('clSubmit');
+   if(CLOUD.authBusy||CLOUD.view!=='pw'||!sb||!CLOUD.user||CLOUD.editFor!==CLOUD.user.id)return;
+   const cur=$('clCurPw').value,nw=$('clNewPw').value;
+   if(!cur)return cloudFormError(sb,tr('cloud.pw_required'),'clCurPw');
+   if(nw.length<8||nw.length>128)return cloudFormError(sb,tr('cloud.err_invalid_password'),'clNewPw');
+   if(nw!==$('clNewPw2').value)return cloudFormError(sb,tr('cloud.err_password_mismatch'),'clNewPw2');
+   const ctx=cloudScope();
+   CLOUD.authBusy=true;cloudFormBusy(true);
+   try{
+     const r=await cloudApi('/api/auth/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({currentPassword:cur,newPassword:nw})});
+     if(!cloudCurrent(ctx))return;
+     if(!r.ok){
+       const code=r.data?.error;
+       return cloudFormError(sb,cloudErrText(code),code==='invalid_credentials'?'clCurPw':code==='invalid_password'?'clNewPw':null);
+     }
+     toast(tr('cloud.pw_changed'),'good');sfx('coin');
+     if(CLOUD.view==='pw'&&sb===$('clSubmit'))cloudModal();
+   }finally{CLOUD.authBusy=false;cloudFormBusy(false);}
  },
+ cloudRetry:async()=>{
+   const snapshots=CLOUD.view==='snaps'&&CLOUD.snapsFor;
+   await cloudBoot(true);
+   if(snapshots&&CLOUD.view==='snaps'&&CLOUD.snapsFor===snapshots&&!CLOUD.offline)await cloudLoadSnapshots(snapshots);
+ },
+ cloudListOpen:()=>{
+   UI.confirm=null;
+   slotIdx(true);cloudListModal();
+   if(CLOUD.user&&!CLOUD.offline&&!CLOUD.loading)cloudFetchSlots();
+ },
+ cloudDetailOpen:({id})=>{if(slotOkId(id)){UI.confirm=null;cloudDetailModal(id);}},
  cloudAuto:({v})=>{cloudSetAuto(!!v);sfx('click');cloudModal(true);},
- cloudSyncSlot:({id})=>{if(slotOkId(id))cloudUpload(id,{manual:true});},
- cloudSyncAll:()=>{cloudSyncAll(true);},
- cloudPullOpen:({id})=>{if(slotOkId(id))cloudDownload(id,{openAfter:!UI.started});},
+ cloudCancelConfirm:()=>{UI.confirm=null;cloudRenderView();},
+ cloudSyncSlot:({id})=>{
+   if(!slotOkId(id)||!CLOUD.user)return;
+   const owner=cloudSlotOwner(id),key='bind:'+CLOUD.user.id+':'+id;
+   if((owner==='other'||owner==='guest')&&UI.confirm!==key){
+     cloudConfirm(key);return;
+   }
+   UI.confirm=null;
+   if(owner==='other'||(owner==='guest'&&cloudSlotFind(id)))return cloudCopyLocal(id,false);
+   return cloudUpload(id,{manual:true});
+ },
+ cloudSyncAll:()=>cloudSyncAll(true),
+ cloudPullOpen:({id})=>{if(slotOkId(id)&&!CLOUD.syncing)return cloudDownload(id,{openAfter:!UI.started});},
  cloudConflictOpen:()=>{if(CLOUD.conflict)cloudConflictModal();else cloudModal();},
  cloudConflictSlot:({id})=>{
    const rem=cloudSlotFind(id),loc=slotIdx().find(x=>x.id===id);
@@ -70,17 +142,18 @@ Object.assign(ACT,{
    CLOUD.conflict={slotId:id,cloud:rem,local:loc};cloudConflictModal();
  },
  cloudResolve:async({choice})=>{
-   const c=CLOUD.conflict;if(!c)return;
-   if(choice==='local'){const r=await cloudUpload(c.slotId,{manual:true,force:true});if(r.ok)cloudModal();}
+   const c=CLOUD.conflict;if(!c||CLOUD.syncing)return;
+   if(choice==='local'){const r=await cloudUpload(c.slotId,{manual:true,expectedRev:c.cloud.rev});if(r.ok)cloudModal();}
    else if(choice==='cloud'){const r=await cloudDownload(c.slotId,{openAfter:!UI.started});if(r.ok&&UI.started)closeModal();}
-   else if(choice==='both'){const r=await cloudDownload(c.slotId,{asNew:true,openAfter:false});if(r.ok){if(r.localId)await cloudUpload(r.localId,{manual:false,force:true});await cloudUpload(c.slotId,{manual:false,force:true});CLOUD.conflict=null;cloudModal();}}
+   else if(choice==='both'){const r=await cloudCopyLocal(c.slotId,true);if(r.ok)cloudModal();}
  },
  cloudSnaps:({id})=>{if(slotOkId(id))cloudLoadSnapshots(id);},
  cloudSnapRestore:({id,rev,asNew})=>{
    if(!slotOkId(id)||!rev)return;
-   if(!asNew&&UI.confirm!==`snap:${id}:${rev}`){UI.confirm=`snap:${id}:${rev}`;toast(tr('cloud.restore_confirm',{rev}),'');return;}
+   const key=`snap:${CLOUD.user?.id}:${id}:${rev}`;
+   if(!asNew&&UI.confirm!==key){cloudConfirm(key);return;}
    UI.confirm=null;
-   cloudDownload(id,{rev:Number(rev),asNew:!!asNew,openAfter:!asNew&&!UI.started}).then(r=>{
+   return cloudDownload(id,{rev:Number(rev),asNew:!!asNew,openAfter:!asNew&&!UI.started}).then(r=>{
      if(!r.ok)return;
      if(asNew)cloudModal();
      else if(UI.started&&id===UI.slot)closeModal();
@@ -88,9 +161,15 @@ Object.assign(ACT,{
    });
  },
  cloudDelAsk:({id})=>{
-   const rem=cloudSlotFind(id);if(!rem)return;
-   CLOUD.view=null;
-   openModal(`<h2 style="font-size:26px">${tr('cloud.delete_cloud_title',{name:esc(rem.name||tr('common.unnamed_network'))})}</h2><p class="tagline">${tr('cloud.delete_cloud_desc')}</p><div class="btns">${btn(tr('cloud.delete_cloud_confirm'),'cloudDelGo',{id},'red big')}${btn(tr('common.cancel'),'cloudOpen',{},'ghost big')}</div>`);
+   if(!CLOUD.user||!cloudSlotFind(id)||slotBusy(id))return;
+   CLOUD.detailId=id;CLOUD.deleteFor=CLOUD.user.id;cloudDeleteModal(id);
  },
- cloudDelGo:async({id})=>{await cloudDeleteRemote(id);cloudModal();},
+ cloudDelGo:async({id})=>{
+   if(CLOUD.view!=='delete'||CLOUD.detailId!==id||CLOUD.deleteFor!==CLOUD.user?.id||CLOUD.syncing||slotBusy(id))return;
+   CLOUD.lastErr='';
+   const r=await cloudDeleteRemote(id);
+   if(CLOUD.view==='delete'&&CLOUD.detailId===id){
+     if(r.ok)cloudListModal();else cloudDeleteModal(id);
+   }
+ },
 });

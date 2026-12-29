@@ -3,28 +3,97 @@
 // Runs one async step with the sheet's buttons disabled, then shows its result in the sheet.
 async function fuDo(p,okHtml){FU.busy=true;FU.msg=null;fuRender();let r;try{r=await p;}catch(e){r={error:'internal'};}FU.busy=false;
   if(r&&r.error)FU.msg={bad:true,html:fuErrText(r.error)};else if(okHtml)FU.msg={html:okHtml};return r;}
+// Login returns to a confirmation screen. Only the original game and save slot may accept it.
+function fuLogin(url){
+  UI.fu=null;FU.msg=null;
+  ACT.cloudOpen({afterAuth:{act:url?'fuJoin':'fuOpen',url,game:S,slot:UI.slot}});
+}
+function fuAskJoin(url,cut){
+  if(!S||!UI.started||!fedEligible()||FdUrl(url))return;
+  UI.fu={v:'confirm',url,slot:UI.slot,cut};FU.msg=null;fuRender();fuLoad();
+}
+async function fuStartJoin(url){
+  const game=S,slot=UI.slot,sheet=UI.fu;
+  if(!CLOUD.ready)await cloudBoot();
+  if(game!==S||slot!==UI.slot||!UI.started||!fedEligible()||UI.fu!==sheet)return;
+  if(!CLOUD.user)fuLogin(url);else fuAskJoin(url);
+}
+// Remember only URLs for the picker. Reading a save or a recent server never initiates a connection.
+function fuUrls(key,list){
+  try{
+    const v=list===undefined?JSON.parse(lsGet(key)||'[]'):list;
+    const urls=Array.isArray(v)?[...new Set(v.filter(u=>typeof u==='string'&&!FdUrl(u)))].slice(0,FED_MAX_SERVERS):[];
+    if(list!==undefined){if(urls.length)localStorage.setItem(key,JSON.stringify(urls));else lsDel(key);}
+    return urls;
+  }catch(e){return [];}
+}
+const fuRestored=()=>slotOkId(UI.slot)?fuUrls('sot-fed-restore:'+UI.slot):[];
+function fuRememberRestore(slot,urls){if(slotOkId(slot))fuUrls('sot-fed-restore:'+slot,urls);}
+function fuOfferRestore(){
+  if(fedEligible()&&!S.fed?.on&&fuRestored().length)
+    toast(tr('fedui.restore_note'),'',[{l:tr('title.lobby'),act:'fuOpen',args:{v:'join'}}]);
+}
+function fuCheckJoin(){
+  const j=FU.attempt;if(!j)return;
+  if(j.game!==S||j.slot!==UI.slot){FU.attempt=null;return;}
+  const st=FED.st[j.url];if(!st)return;
+  const active=fuShown()&&UI.fu?.v==='home';
+  if(st.state==='connected'){
+    FU.attempt=null;
+    if(UI.fedInvite===j.url)UI.fedInvite=null;
+    fuRememberRestore(j.slot,fuRestored().filter(u=>u!==j.url));
+    track('fed_join');
+    if(active){
+      FU.msg={joinedUrl:j.url,html:tr('fedui.joined_server',{server:esc(fuSrvOf(j.url)?.name||j.url)})};
+      fuLoad();
+    }
+  }else if(st.cut==='max_nets'||st.cut==='key_taken'){
+    FU.attempt=null;
+    if(!j.existing)fedLeave(j.url);
+    if(active)fuAskJoin(j.url,st.cut);
+  }
+}
 Object.assign(ACT,{
- fuOpen:({v='home',id,key,back}={})=>{if(!['home','join','move','quit','opkey','boards','filters','glass','server','net','report'].includes(v))return;
+ fuOpen:({v='home',id,key,back}={})=>{
+   if(v==='confirm'&&UI.fu?.v==='bindings'&&UI.fu.slot===UI.slot)return fuAskJoin(UI.fu.url);
+   if(!['home','join','bindings','move','quit','opkey','boards','filters','glass','server','net','report'].includes(v))return;
    const was=UI.fu&&UI.fu.v;if(!UI.fu)UI.fu={};if(v!==was)FU.msg=null;if(v==='boards'&&was!=='filters')FU.facets=null;
-   UI.fu.v=v;if(id!==undefined)UI.fu.id=id;if(key!==undefined)UI.fu.key=key;UI.fu.back=back||null;if(v==='server'&&id!==undefined)FU.chain=null;
+   UI.fu.v=v;UI.fu.release=null;if(id!==undefined)UI.fu.id=id;if(key!==undefined)UI.fu.key=key;UI.fu.back=back||null;if(v==='server'&&id!==undefined)FU.chain=null;
    fuRender();fuLoad();if(v==='join')fedCatalogLoad().catch(()=>false);},
  fuClose:()=>{UI.fu=null;FU.msg=null;if(UI.setOpen){if(!S||!UI.started)showTitle();else ACT.settings();return;}if(!S||!UI.started)showTitle();else closeModal();},
- fuJoin:async({url}={})=>{if(FU.busy)return;
-   if(typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(url)&&typeof CLOUD==='object'&&CLOUD&&CLOUD.configured!==false){
-     if(!CLOUD.ready&&typeof cloudBoot==='function')await cloudBoot();
-     if(!CLOUD.user){CLOUD.afterAuth={act:'fuJoin',url};toast(tr('fedui.site_login_required_toast'),'');if(typeof ACT.cloudOpen==='function')ACT.cloudOpen();return;}}
+ fuJoin:async({url,confirm}={})=>{if(FU.busy)return;
+   const site=fedIsSiteUrl(url);
+   if(confirm||site||fuRestored().includes(url)){
+     if(!confirm||site&&!CLOUD.user)return site?fuStartJoin(url):fuAskJoin(url);
+     if(!fuShown()||UI.fu?.v!=='confirm'||UI.fu.url!==url||UI.fu.slot!==UI.slot||!UI.started)return;
+   }
+   const j={url,game:S,slot:UI.slot,existing:S?.fed?.servers.includes(url)},sheet=UI.fu;
    const r=await fuDo(fedJoin(url).then(code=>code?{error:code}:{ok:true}));
-   if(r&&r.ok){if(UI.fedInvite===url)UI.fedInvite=null;const s=fuSrvOf(url);FU.msg={html:tr('fedui.joined_server',{server:s?esc(s.name):esc(url)})};UI.fu.v='home';track('fed_join');fuDot();fuLoad();return;}
-   fuRender();},
- fuSiteLogin:()=>{if(typeof CLOUD==='object'&&CLOUD){CLOUD.afterAuth={act:'fuOpen',v:'home'};}if(typeof ACT.cloudOpen==='function')ACT.cloudOpen();},
- fuUnbind:async({pubKey}={})=>{if(FU.busy||typeof pubKey!=='string'||typeof cloudApi!=='function')return;
-   if(UI.confirm!=='mpunbind:'+pubKey){UI.confirm='mpunbind:'+pubKey;toast(tr('fedui.site_unbind_confirm'),'');return;}
-   UI.confirm=null;
+   if(j.game!==S||j.slot!==UI.slot)return;
+   if(r&&r.ok){
+     FU.attempt=j;
+     if(sheet&&sheet===UI.fu&&fuShown()){UI.fu.v='home';fuRender();fuLoad();}
+     fuCheckJoin();fuDot();
+   }
+   if(sheet===UI.fu&&fuShown())fuRender();},
+ fuSiteLogin:()=>fuLogin(),
+ fuUnbind:async({pubKey,cancel}={})=>{
+   if(!UI.fu||FU.busy)return;
+   if(cancel){UI.fu.release=null;fuRender();return;}
+   if(typeof pubKey!=='string'||!fuAccount()?.networks?.some(n=>n.active&&n.pubKey===pubKey))return;
+   if(UI.fu.release!==pubKey){UI.fu.release=pubKey;FU.msg=null;fuRender();return;}
+   UI.fu.release=null;
+   const user=CLOUD.user;
    const r=await fuDo(cloudApi('/api/mp/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pubKey})}).then(x=>x&&x.ok?{ok:true}:{error:(x&&x.data&&x.data.error)||'internal'}),tr('fedui.site_unbind_done'));
-   if(r&&r.ok&&typeof fedSiteReconnect==='function')fedSiteReconnect();
-   fuLoad();},
- fuJoinTyped:()=>{const el=$('fuUrl');if(!el)return;const u=el.value.trim();UI.fu.url=u;ACT.fuJoin({url:u});},
- fuLeave:({url}={})=>{if(typeof url!=='string')return;fedLeave(url);FU.msg=null;fuDot();fuRender();},
+   if(r&&r.ok&&user===CLOUD.user){
+     if(S?.fed?.key?.pub===pubKey)for(const u of S.fed.servers.filter(fedIsSiteUrl))fedLeave(u);
+     FU.myNets=null;
+   }
+   if(fuShown()){fuRender();fuLoad();}},
+ fuJoinTyped:()=>{const el=$('fuUrl');if(!el)return;const u=el.value.trim();UI.fu.typed=u;ACT.fuJoin({url:u});},
+ fuLeave:({url}={})=>{if(typeof url!=='string')return;
+   if(FU.attempt?.url===url){FU.attempt=null;if(UI.fu)UI.fu.v='join';}
+   fedLeave(url);FU.msg=null;fuDot();fuRender();},
  fuQuit:async()=>{if(FU.busy)return;await fuDo(fedQuit().then(ok=>ok?{ok:true}:{error:'no_key'}));UI.fu.v='home';fuDot();fuLoad();},
  fuShare:({on}={})=>{fedShare(on!==false);fuRender();},
  fuMute:({key,on}={})=>{fedMute(key,on!==false);fuRender();},

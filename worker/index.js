@@ -869,6 +869,20 @@ async function handleApi(req, env, url) {
     return handleAdminApi(req, db, bucket, env, url, sess, now);
   }
 
+  // Only the display name is editable here. It does not change login or saved network names.
+  if (path === '/api/auth/profile' && method === 'POST') {
+    const rl = await checkRateLimit(db, 'profile:' + uid, 10, now);
+    if (!rl.ok) return jsonResp({ error: 'rate_limited', retryAfter: rl.retryAfter }, 429);
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const value = body.data?.displayName;
+    const displayName = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+    if (!displayName || displayName.length > 24) return jsonResp({ error: 'invalid_display_name' }, 400);
+    await db.prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?')
+      .bind(displayName, now, uid).run();
+    return jsonResp({ user: { ...sess.user, displayName } });
+  }
+
   // User's own bound multiplayer networks (quota view & self-unbind)
   if (path === '/api/mp/my-networks' && method === 'GET') {
     const r = await callFedInternal(env, '/internal/user-networks?userId=' + encodeURIComponent(uid), { origin: url.origin });
@@ -972,6 +986,8 @@ async function handleApi(req, env, url) {
         .bind(uid, slotId).first();
 
       if (!existing) {
+        // A device that still has an earlier revision may not recreate a deleted cloud save.
+        if (meta.expectedRev > 0) return jsonResp({ error: 'slot_deleted' }, 409);
         const cntRow = await db.prepare('SELECT COUNT(*) AS c FROM cloud_slots WHERE user_id = ?').bind(uid).first();
         if (cntRow && Number(cntRow.c) >= MAX_SLOTS_PER_USER) {
           return jsonResp({ error: 'slot_limit_reached', max: MAX_SLOTS_PER_USER }, 400);

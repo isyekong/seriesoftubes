@@ -240,6 +240,20 @@ test('worker auth: PoW challenge single-use, required unique email, PBKDF2, pass
   assert.equal(regData.quota.maxBytes, 64 * 1024 * 1024);
   assert.equal(regData.quota.maxSaveBytes, 8 * 1024 * 1024);
 
+  const rename = displayName => dev1.fetch('/api/auth/profile', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ displayName }),
+  });
+  for (const invalid of ['    ', 'x'.repeat(25), 7]) {
+    const rejected = await rename(invalid);
+    assert.equal(rejected.status, 400);
+    assert.equal((await rejected.json()).error, 'invalid_display_name');
+  }
+  const renamed = (await (await rename('  星海    ISP ')).json()).user;
+  assert.equal(renamed.displayName, '星海 ISP');
+  assert.equal(renamed.username, regData.user.username);
+  assert.equal((await (await dev1.fetch('/api/auth/me')).json()).user.displayName, renamed.displayName);
+
   // Replaying same solved PoW challenge rejected
   r = await dev2.fetch('/api/auth/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -354,6 +368,19 @@ test('worker saves: 8MB file limit, 64MB per-user quota (with snapshot reclaim),
     body: gzipJson({ v: 1, name: 'ChinaNet', day: 99, cash: 99 }),
   });
   assert.equal(r.status, 409);
+
+  // A stale autosave from another device must not recreate a deleted slot.
+  assert.equal((await alice.fetch('/api/saves/slot1', { method: 'DELETE' })).status, 200);
+  const saveAgain = expectedRev => alice.fetch('/api/saves/slot1', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', expectedRev }) },
+    body: gzipJson({ v: 1, name: 'ChinaNet', day: 73 }),
+  });
+  const stale = await saveAgain(rev);
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).error, 'slot_deleted');
+  assert.equal(env.SAVES_BUCKET._store.size, 0);
+  assert.equal((await saveAgain(0)).status, 200, 'explicitly re-enable sync');
 
   // Isolation: Bob sees 0 slots & cannot fetch Alice's slot
   assert.deepEqual((await (await bob.fetch('/api/saves')).json()).slots, []);
@@ -491,7 +518,7 @@ test('frontend e2e: real browser PoW register with email, quota bar, admin butto
 
   // Start network & sync rev 1
   devA.ev('ACT.cloudClose({})');
-  devA.ev("$('nmIn').value='Dragon Backbone';ACT.start({});S.cash=1234567;for(let i=0;i<20;i++)dayTick();save(true)");
+  devA.ev("UI.nm='Dragon Backbone';ACT.start({});S.cash=1234567;for(let i=0;i<20;i++)dayTick();save(true)");
   const slotId = devA.ev('UI.slot');
   const up1 = await devA.dom.window.eval(`cloudUpload(${JSON.stringify(slotId)},{manual:true})`);
   assert.equal(up1.ok, true);

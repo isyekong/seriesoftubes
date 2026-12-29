@@ -18,13 +18,13 @@ const slotOkId=id=>typeof id==='string'&&/^[a-z0-9]{1,24}$/.test(id);
 const slotRaw=id=>slotOkId(id)?lsGet(SLOT_K+id)??(id===SLOT_MAIN?lsGet(SLOT_OLD):null):null;
 // ---------- the index: read like a save, never trusted ----------
 function slotClean(e){if(!e||typeof e!=='object'||!slotOkId(e.id))return null;
-  return {id:e.id,name:String(e.name==null?'':e.name).slice(0,24),asn:int(e.asn,0,4294967294,0),mode:['normal','sandbox','scenario'].includes(e.mode)?e.mode:'normal',
+  return {id:e.id,...(typeof e.multi==='boolean'?{multi:e.multi}:{}),name:String(e.name==null?'':e.name).slice(0,24),asn:int(e.asn,0,4294967294,0),mode:['normal','sandbox','scenario'].includes(e.mode)?e.mode:'normal',
     preset:typeof e.preset==='string'&&own(PRESETS,e.preset)?e.preset:'oncall',scn:typeof e.scn==='string'?e.scn.slice(0,60):null,day:int(e.day,0,1e7,0),
     tier:['Tier 1','Tier 2','Tier 3'].includes(e.tier)?e.tier:null,cash:num(e.cash,0),at:num(e.at,0),size:int(e.size,0,1e10,0),seq:int(e.seq,0,1e15,0),gz:!!e.gz,
     // A save marked damaged (bv: the game version that could not load it) is tried again by the next version: the fault is
     // usually in the game, and the save itself is fine once it is fixed.
     ...(e.broken&&e.bv===APP_VERSION?{broken:true,bv:e.bv}:{broken:false})};}
-const slotMeta=(s,tier)=>({name:s.name,asn:s.asn,mode:s.mode,preset:s.rules&&s.rules.preset,scn:s.scn&&s.scn.name||null,day:s.day,cash:s.cash,tier});
+const slotMeta=(s,tier)=>({multi:fedEligible(s),name:s.name,asn:s.asn,mode:s.mode,preset:s.rules&&s.rules.preset,scn:s.scn&&s.scn.name||null,day:s.day,cash:s.cash,tier});
 function slotKeys(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k===SLOT_OLD)out.old=true;else if(k&&k.startsWith(SLOT_K)&&slotOkId(k.slice(SLOT_K.length)))out.push(k.slice(SLOT_K.length));}}catch(e){}return out;}
 // An index entry rebuilt from the save itself. A compressed one can only be read in the background: slotFix() fills it in.
 function slotFromKey(id){const raw=slotRaw(id)||'';if(raw.startsWith(GZ))return slotClean({id,gz:true,size:raw.length});
@@ -97,14 +97,14 @@ function slotIn(id,sv){const e=slotIdx().find(x=>x.id===id);UI.slot=id;ssSet(SLO
   // The day the slot holds, and whether it is big (compressed, or long): the first save that moves on goes to the worker.
   {const raw=slotRaw(id);SLOT.day[id]=S?S.day:undefined;SLOT.big[id]=!!raw&&(raw.startsWith(GZ)||raw.length>=GZ_BG);}
   SLOT.sq[id]=Math.max(sv&&isFinite(sv.seq)?+sv.seq:0,e?e.seq:0);}
-function slotNew(){const id=slotRid();UI.slot=id;ssSet(SLOT_SS,id);SLOT.sq[id]=0;SLOT.no.delete(id);slotClaim(id,true,()=>{});return id;}
+function slotNew(){const id=slotRid();if(typeof cloudSlotCreated==='function')cloudSlotCreated(id);UI.slot=id;ssSet(SLOT_SS,id);SLOT.sq[id]=0;SLOT.no.delete(id);slotClaim(id,true,()=>{});return id;}
 // Leave this window's network (saved first); the slot is free for other windows once its last save has landed.
-function slotLeave(){const id=UI.slot;if(!id)return;save(true);if(typeof cloudFlush==='function')cloudFlush(id,false);UI.slot=null;UI.pzKeep=null;ssSet(SLOT_SS,null);whenIdle(()=>slotFree(id));}
+function slotLeave(){CLOUD.afterAuth=null;const id=UI.slot;if(!id)return;save(true);if(typeof cloudFlush==='function')cloudFlush(id,false);UI.slot=null;UI.pzKeep=null;ssSet(SLOT_SS,null);whenIdle(()=>slotFree(id));}
 // Read a slot and play it. A save that cannot be read or loaded is marked damaged and kept, so it can still be exported.
-function slotOpen(id,steal,done){if(!slotIdx(true).some(e=>e.id===id)){showTitle();toast(tr('slots.that_network_is_gone'),'bad');return;}
+function slotOpen(id,steal,done,allow){if(!slotIdx(true).some(e=>e.id===id)){showTitle();toast(tr('slots.that_network_is_gone'),'bad');return;}
   slotClaim(id,!!steal,ok=>{if(!ok){slotBusyModal(id);return;}
     const go=t=>{let s=null;try{s=JSON.parse(t);}catch(e){}
-      if(!s||s.v!==1||s.lost){slotBroke(id);return;}const sv=s.sv;delete s.sv;
+      if(!s||s.v!==1||s.lost){slotBroke(id);return;}if(allow&&!allow(s)){slotFree(id);return;}const sv=s.sv;delete s.sv;
       const prev=S;try{S=migrate(s);compute();}catch(e){console.error('[tubes] loading a network failed',e);S=prev;slotBroke(id);return;}
       if(UI.slot&&UI.slot!==id){const nw=S;S=prev;slotLeave();S=nw;}
       slotIn(id,sv);gameResume();if(done)done();};
@@ -113,10 +113,11 @@ function slotOpen(id,steal,done){if(!slotIdx(true).some(e=>e.id===id)){showTitle
 function slotBroke(id){const l=slotIdx(),e=l.find(x=>x.id===id);if(e){e.broken=true;e.bv=APP_VERSION;slotIdxPut(l);}
   if(UI.slot===id){UI.slot=null;ssSet(SLOT_SS,null);}slotFree(id);
   S=null;R=emptyR();UI.started=false;UI.sel=null;$('dash').hidden=true;$('bankBox').hidden=true;renderAll();showTitle();toast(tr('loop.your_saved_game_could_not_be'),'bad');}
-function slotDrop(id){if(!slotOkId(id))return;SLOT.no.add(id);lsDel(SLOT_K+id);if(id===SLOT_MAIN)lsDel(SLOT_OLD);slotUnbeat(id);
+function slotDrop(id){if(!slotOkId(id))return;SLOT.no.add(id);lsDel(SLOT_K+id);lsDel('sot-fed-restore:'+id);if(id===SLOT_MAIN)lsDel(SLOT_OLD);slotUnbeat(id);
+  if(CLOUD.conflict?.slotId===id)CLOUD.conflict=null;
   const l=slotIdx();slotIdxPut(l.filter(e=>e.id!==id));if(UI.slot===id){UI.slot=null;ssSet(SLOT_SS,null);}}
 /* Another window took this network over, or saved a newer version of it: this one stops writing and says so calmly. */
-function slotLost(id,why){if(UI.slot!==id)return;SLOT.no.add(id);UI.slot=null;ssSet(SLOT_SS,null);SLOT.gzQ.delete(id);if(why==='gone')slotUnbeat(id);
+function slotLost(id,why){if(UI.slot!==id)return;CLOUD.afterAuth=null;SLOT.no.add(id);UI.slot=null;ssSet(SLOT_SS,null);SLOT.gzQ.delete(id);if(why==='gone')slotUnbeat(id);
   const r=SLOT.locks.get(id);SLOT.locks.delete(id);if(r)r();
   const s=pzOn()?UI.pzKeep:S,name=s?s.name:'';
   if(pzOn()){UI.pzKeep=null;UI.pzFrom='title';toast(tr('slots.name_moved_to_another_window_toast',{name:esc(name)}),'bad');return;}
@@ -154,6 +155,7 @@ if(BC)BC.onmessage=({data:m})=>{if(!m||typeof m!=='object'||!slotOkId(m.id))retu
   if(m.t==='gave'&&SLOT.wait&&SLOT.wait.id===m.id)SLOT.wait.go();
   if(m.t==='gone')slotLost(m.id,'gone');};
 addEventListener('storage',e=>{const k=e.key;if(!k)return;const id=UI.slot;
+  if(CLOUD.conflict&&k===SLOT_K+CLOUD.conflict.slotId&&e.newValue==null)CLOUD.conflict=null;
   if(id&&k===SLOT_HB+id&&e.newValue){let h=null;try{h=JSON.parse(e.newValue);}catch(_){}if(h&&h.w!==WIN)slotLost(id,'take');}
   else if(id&&k===SLOT_K+id&&e.newValue==null)slotLost(id,'gone');// deleted in another window: never written back
   else if(id&&k===SLOT_IX){const x=slotIdx().find(y=>y.id===id);if(x&&x.seq>(SLOT.sq[id]||0))slotLost(id,'newer');}

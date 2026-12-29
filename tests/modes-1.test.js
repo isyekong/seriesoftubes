@@ -558,6 +558,7 @@ test('RouteScript BGP: local-pref and prepending move transit, protected custome
 test('#27 new networks get a random name, and "Another one" never repeats it', () => {
   const { ev, errors } = load();
   assert.ok(ev("NETWORK_NAMES.every(n=>n.length<=24)&&new Set(NETWORK_NAMES).size===NETWORK_NAMES.length"));
+  ev("ACT.titleStep({s:'co'})");
   const first = ev("document.getElementById('nmIn').value");
   assert.ok(ev(`NETWORK_NAMES.includes(${lit(first)})`));
   let prev = first;
@@ -608,11 +609,13 @@ test('phones in the browser get the install pitch before a new game, then can st
   set(w.navigator, 'userAgent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1');
   set(w, 'innerWidth', 390); set(w, 'innerHeight', 760);
   ev('showTitle()');
-  assert.match(ev("document.getElementById('modal').textContent"), /Get the free app/, 'title screen card: on iPhone, the App Store app');
+  const card = w.document.querySelector('#modalCard .icard');
+  assert.ok(card.querySelector('[data-act=install]'), 'the fork offers home-screen installation on iOS');
+  assert.match(card.textContent, /a game begun in Safari stays in Safari/);
   ev('ACT.start({})');
   const modal = () => ev("document.getElementById('modal').textContent");
   assert.equal(ev('!!S&&UI.started'), false, 'the game waits for the pitch');
-  assert.match(modal(), /Get the free app/);
+  assert.ok(w.document.querySelector('#modalCard .isteps'));
   assert.match(modal(), /does not carry over/, 'iPhone players learn to install first');
   assert.match(modal(), /Add to Home Screen/);
   ev('ACT.pitchSkip()');
@@ -620,7 +623,7 @@ test('phones in the browser get the install pitch before a new game, then can st
   // only once per session
   ev('ACT.newgame();ACT.start({})');
   assert.equal(ev('UI.started'), true);
-  // Other phones have no App Store app: they still get the home-screen install card.
+  // Other phones also get the home-screen install card.
   set(w.navigator, 'userAgent', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36');
   ev('closeModal();showTitle()');
   assert.match(ev("document.getElementById('modal').textContent"), /Best played as an app/, 'Android: the install card');

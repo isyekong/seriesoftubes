@@ -125,13 +125,13 @@ async function fedJoinWhy(url){if(!fedEligible())return 'mode';if(FdUrl(url))ret
   return await fedCan()?null:'crypto';}
 /* Joins this save to a server (a node URL). The first join makes the key pair; a save without its private key (an
    imported one) gets a new identity. Gives null or why not (fedJoinWhy). */
-async function fedJoin(url){const why=await fedJoinWhy(url);if(why)return why;const s=S;
+async function fedJoin(url){const s=S,why=await fedJoinWhy(url);if(why||s!==S)return why||'mode';
   if(!s.fed)s.fed=fedNewState();const f=s.fed;
   if(!fedHasPriv(f)){const k=await fedNewKey();if(S!==s)return 'mode';f.key=k;f.out=[];f.deals=[];f.joined=0;}
   if(!f.servers.includes(url))f.servers.push(url);f.on=true;
   // The day joined is the founded every announce says, and it never changes (§5.1): a save that announced without one keeps that.
   if(!f.joined&&!(s.fedp&&s.fedp.annAt))f.joined=fedDiv(fedNow(),FED_DAY);
-  fedSaved();fedWake();return null;}
+  fedSaved();fedWake(url);return null;}
 // Leaves one server (or all with no url). Multiplayer is off once no server is left; the identity stays in the save.
 function fedLeave(url){const f=S&&S.fed;if(!f)return;const pub=f.key?f.key.pub:'';
   // The excluded lists of servers left go (a rejoin starts from what the server says then).

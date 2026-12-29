@@ -6,16 +6,61 @@
 const CLOUD_META_K='sot-cloud-meta',CLOUD_AUTO_K='sot-cloud-auto';
 const CLOUD_AUTO_MS=90000,CLOUD_AUTO_DAYS=15;
 const CLOUD={
-  ready:false,configured:true,user:null,quota:null,slots:[],
+  ready:false,loading:false,offline:false,configured:true,user:null,quota:null,slots:[],
+  epoch:0,abort:null,boot:null,listRev:0,removing:new Set(),copying:new Set(),batch:false,
   syncing:false,syncSlot:null,lastErr:'',authErr:'',authTab:'login',authBusy:false,
   auto:(()=>{try{return localStorage.getItem(CLOUD_AUTO_K)!=='0';}catch(e){return true;}})(),
   conflict:null,snaps:null,snapsFor:null,snapsLoading:false,
   lastAutoAt:Date.now(),lastAutoDay:{},inFlight:new Map(),queued:new Map(),view:null,
 };
 const cloudMetaLoad=()=>{try{const j=JSON.parse(localStorage.getItem(CLOUD_META_K)||'{}');return j&&typeof j==='object'&&!Array.isArray(j)?j:{};}catch(e){return {};}};
-const cloudMetaSave=m=>{try{localStorage.setItem(CLOUD_META_K,JSON.stringify(m));}catch(e){}};
+const cloudMetaSave=m=>{try{localStorage.setItem(CLOUD_META_K,JSON.stringify(m));return true;}catch(e){return false;}};
 function cloudSlotMeta(id){const m=cloudMetaLoad()[id];return m&&CLOUD.user&&m.userId===CLOUD.user.id?m:null;}
-function cloudSlotMetaSet(id,v){const m=cloudMetaLoad();if(v)m[id]=v;else delete m[id];cloudMetaSave(m);}
+function cloudSlotMetaSet(id,v){const m=cloudMetaLoad();if(v)m[id]=v;else delete m[id];return cloudMetaSave(m);}
+// An old local save is never claimed on sign-in. Bind only new games created while signed in,
+// explicit imports and downloads. The owner remains attached across logouts and deletions.
+function cloudSlotCreated(id){
+  if(CLOUD.user&&CLOUD.configured)cloudSlotMetaSet(id,{userId:CLOUD.user.id,rev:0});
+}
+function cloudSlotOwner(id){
+  const m=cloudMetaLoad()[id];
+  if(!m||!m.userId)return 'guest';
+  if(m.userId!==CLOUD.user?.id)return 'other';
+  return m.paused?'paused':'mine';
+}
+function cloudCanAuto(id){
+  return !!CLOUD.user&&CLOUD.configured&&slotOkId(id)&&cloudSlotOwner(id)==='mine'&&!slotBusy(id)&&!CLOUD.removing.has(id)&&!CLOUD.copying.has(id);
+}
+// A switch invalidates queued saves as well as responses already on the wire. Account changes
+// in another tab also invalidate this tab before it starts another upload.
+const CLOUD_ACCOUNT_K='sot-cloud-account';
+function cloudSetUser(user,quota,boot=false,notify=true){
+  if(!boot){CLOUD.boot=null;CLOUD.loading=false;CLOUD.ready=true;}
+  if(CLOUD.user?.id!==user?.id){
+    CLOUD.epoch++;
+    if(CLOUD.abort)CLOUD.abort.abort();
+    CLOUD.abort=typeof AbortController==='function'?new AbortController():null;
+    CLOUD.slots=[];CLOUD.listRev++;CLOUD.syncing=false;CLOUD.syncSlot=null;CLOUD.batch=false;
+    CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.snapsFor=null;CLOUD.snapsLoading=false;
+    CLOUD.inFlight.clear();CLOUD.queued.clear();CLOUD.removing.clear();CLOUD.copying.clear();
+    CLOUD.lastAutoDay={};CLOUD.lastAutoAt=Date.now();CLOUD.lastErr='';
+  }
+  CLOUD.user=user||null;CLOUD.quota=quota||null;CLOUD.offline=false;
+  if(notify)try{localStorage.setItem(CLOUD_ACCOUNT_K,user?user.id:'');}catch(e){}
+}
+const cloudScope=()=>({epoch:CLOUD.epoch,uid:CLOUD.user?.id,signal:CLOUD.abort?.signal});
+function cloudCurrent(ctx){
+  const active=lsGet(CLOUD_ACCOUNT_K);
+  return ctx.epoch===CLOUD.epoch&&ctx.uid===CLOUD.user?.id&&(active===null||active===String(ctx.uid??''));
+}
+const cloudCancelled=()=>({ok:false,error:'cancelled'});
+function cloudFailure(code,manual){
+  if(code==='unauthorized'){cloudSetUser(null);if(typeof fedSiteDisconnect==='function')fedSiteDisconnect();}
+  if(code==='network')CLOUD.offline=true;
+  CLOUD.lastErr=cloudErrText(code);
+  if(manual)toast(CLOUD.lastErr,'bad');
+  return {ok:false,error:code};
+}
 function cloudSetAuto(on){CLOUD.auto=!!on;try{localStorage.setItem(CLOUD_AUTO_K,on?'1':'0');}catch(e){}}
 const cloudErrText=code=>({
   cloud_not_configured:tr('cloud.err_not_configured'),
@@ -33,9 +78,12 @@ const cloudErrText=code=>({
   save_too_large:tr('cloud.err_save_too_large'),
   quota_exceeded:tr('cloud.err_quota_exceeded'),
   slot_limit_reached:tr('cloud.err_slot_limit'),
+  slot_deleted:tr('cloud.deleted_remote_toast')+' '+tr('cloud.st_paused'),
   conflict:tr('cloud.err_conflict'),
   not_found:tr('cloud.err_not_found'),
   network:tr('cloud.err_network'),
+  local_changed:tr('cloud.retry_changed'),
+  busy:tr('slots.open_in_another_window'),
 }[code]||tr('cloud.err_generic'));
 
 const CLOUD_K256=new Uint32Array([
@@ -140,46 +188,84 @@ async function cloudApi(path,opts={}){
     return {ok:r.ok,status:r.status,data,headers:r.headers};
   }catch(e){return {ok:false,status:0,data:{error:'network'}};}
 }
-function cloudRefreshUi(){
+function cloudRefreshUi(accountChanged=false){
   slotRefresh();
+  if($('titleServerNext'))fsPaint();
   const bar=$('cloudTitleBar');
   if(bar&&typeof cloudTitleBarInner==='function')bar.innerHTML=cloudTitleBarInner();
-  if(!$('modal').hidden&&CLOUD.view&&CLOUD.view!=='pw'&&!(CLOUD.view==='main'&&!CLOUD.user&&CLOUD.ready)&&typeof cloudRenderView==='function')cloudRenderView();
+  const editing=CLOUD.view==='pw'||(CLOUD.view==='main'&&!CLOUD.user&&CLOUD.ready);
+  if(!$('modal').hidden&&CLOUD.view&&(accountChanged||!editing)&&typeof cloudRenderView==='function')cloudRenderView();
 }
-function cloudBoot(){
+function cloudBoot(retry=false){
   if(window.__TUBES_TEST__&&!window.__TUBES_CLOUD_TEST__)return Promise.resolve();
-  return cloudApi('/api/auth/me').then(r=>{
+  if(CLOUD.boot)return CLOUD.boot;
+  if(!retry&&CLOUD.ready&&!CLOUD.offline)return Promise.resolve();
+  CLOUD.loading=true;
+  const job=cloudApi('/api/auth/me').then(async r=>{
+    if(CLOUD.boot!==job)return;
     CLOUD.ready=true;
-    if(!r.ok){CLOUD.configured=r.status!==503&&r.status!==404;cloudRefreshUi();return;}
-    CLOUD.configured=r.data.configured!==false;
-    CLOUD.user=r.data.user||null;
-    CLOUD.quota=r.data.quota||null;
-    cloudRefreshUi();
-    if(CLOUD.user)return cloudFetchSlots();
+    if(!r.ok||typeof r.data!=='object'||!r.data||!('user' in r.data)){
+      CLOUD.configured=r.status!==404&&r.data?.error!=='cloud_not_configured';
+      CLOUD.offline=CLOUD.configured;
+      CLOUD.lastErr=cloudErrText(CLOUD.configured?'network':'cloud_not_configured');
+      return;
+    }
+    CLOUD.lastErr='';CLOUD.configured=r.data.configured!==false;
+    cloudSetUser(r.data.user,r.data.quota,true);
+    if(CLOUD.user)await cloudFetchSlots();
+  }).finally(()=>{
+    if(CLOUD.boot!==job)return;
+    CLOUD.boot=null;CLOUD.loading=false;cloudRefreshUi(true);
+    if(retry&&CLOUD.user&&!CLOUD.offline&&typeof fedSiteReconnect==='function')fedSiteReconnect();
   });
+  CLOUD.boot=job;cloudRefreshUi();
+  return job;
 }
+addEventListener('storage',e=>{
+  if(e.key!==CLOUD_ACCOUNT_K||e.newValue===String(CLOUD.user?.id??''))return;
+  // Suspend until the backend confirms the new account. Do not overwrite the other tab's marker.
+  cloudSetUser(null,null,false,false);
+  if(typeof fedSiteDisconnect==='function')fedSiteDisconnect();
+  cloudBoot(true);
+});
+addEventListener('offline',()=>{CLOUD.offline=true;cloudRefreshUi();});
+addEventListener('online',()=>{
+  if(!CLOUD.offline)return;
+  cloudBoot(true).then(()=>{if(!CLOUD.offline&&UI.slot&&['pending','local_only'].includes(cloudSlotState(UI.slot)))cloudFlush(UI.slot,false);});
+});
 async function cloudFetchSlots(){
   if(!CLOUD.user)return [];
-  const r=await cloudApi('/api/saves');
-  if(r.status===401){CLOUD.user=null;CLOUD.quota=null;CLOUD.slots=[];cloudRefreshUi();return [];}
-  if(!r.ok)return CLOUD.slots;
-  CLOUD.slots=Array.isArray(r.data.slots)?r.data.slots:[];
+  const ctx=cloudScope(),rev=++CLOUD.listRev;
+  const r=await cloudApi('/api/saves',{signal:ctx.signal});
+  if(!cloudCurrent(ctx)||CLOUD.listRev!==rev)return null;
+  if(!r.ok||!Array.isArray(r.data?.slots)){
+    cloudFailure(r.status===401?'unauthorized':r.data?.error||'network',false);
+    cloudRefreshUi(r.status===401);return null;
+  }
+  CLOUD.offline=false;CLOUD.slots=r.data.slots;
+  // The API returns the full account list. A previously synced save that disappeared
+  // was deleted on another device. New games have rev 0 and still need their first upload.
+  const meta=cloudMetaLoad(),remote=new Set(CLOUD.slots.map(s=>s.slotId));
+  for(const {id} of slotIdx()){
+    if(meta[id]?.userId===ctx.uid&&meta[id].rev>0&&!remote.has(id))cloudPauseSlot(id);
+  }
   if(r.data.quota)CLOUD.quota=r.data.quota;
   cloudRefreshUi();
   return CLOUD.slots;
 }
 function cloudSlotFind(id){return CLOUD.slots.find(x=>x.slotId===id)||null;}
-function cloudUpsertSlot(s){if(!s||!s.slotId)return;CLOUD.slots=[s,...CLOUD.slots.filter(x=>x.slotId!==s.slotId)].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));}
+function cloudUpsertSlot(s){if(!s||!s.slotId)return;CLOUD.listRev++;CLOUD.slots=[s,...CLOUD.slots.filter(x=>x.slotId!==s.slotId)].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));}
 function cloudSlotState(id){
   if(!CLOUD.user)return 'guest';
   const loc=slotIdx().find(x=>x.id===id),rem=cloudSlotFind(id),meta=cloudSlotMeta(id);
-  if(CLOUD.conflict&&CLOUD.conflict.slotId===id)return 'conflict';
+  if(loc&&rem&&CLOUD.conflict?.slotId===id)return 'conflict';
   if(CLOUD.syncSlot===id)return 'syncing';
   if(!loc&&rem)return 'cloud_only';
+  if(loc&&!meta)return 'unlinked';
+  if(loc&&meta.paused)return 'paused';
   if(loc&&!rem)return 'local_only';
   if(!loc&&!rem)return 'none';
-  if(!meta)return 'conflict';
-  const localDirty=loc.at&&meta.syncedAt&&loc.at>meta.syncedAt+1500;
+  const localDirty=!meta.syncedAt||(meta.seq!=null?loc.seq>meta.seq:loc.at>meta.syncedAt+1500);
   const remoteNewer=rem.rev>meta.rev;
   if(remoteNewer&&localDirty)return 'conflict';
   if(remoteNewer)return 'cloud_newer';
@@ -199,192 +285,298 @@ async function cloudReadLocalJson(id){
   const e=slotIdx().find(x=>x.id===id);
   return {txt:JSON.stringify(s),meta:{...slotMeta(s,e&&e.tier||null),gameVersion:APP_VERSION,branchVersion:APP_BRANCH&&!APP_BRANCH.startsWith('__')?APP_BRANCH:''}};
 }
+function cloudBusy(id){
+  CLOUD.syncSlot=id||CLOUD.inFlight.keys().next().value||null;
+  CLOUD.syncing=!!CLOUD.syncSlot||CLOUD.batch||!!CLOUD.copying.size||!!CLOUD.removing.size;
+  cloudRefreshUi();
+}
 async function cloudUpload(id,opts={}){
   if(!CLOUD.user||!CLOUD.configured||!slotOkId(id))return {ok:false,error:'unauthorized'};
+  const ctx=cloudScope(),owner=cloudSlotOwner(id);
+  if(!cloudCurrent(ctx)||CLOUD.removing.has(id)||owner==='other'||(!opts.manual&&!cloudCanAuto(id)))return cloudCancelled();
   if(CLOUD.inFlight.has(id)){
     const prev=CLOUD.queued.get(id);
     if(prev){
       prev.opts.manual=prev.opts.manual||!!opts.manual;
-      prev.opts.force=prev.opts.force||!!opts.force;
       prev.opts.keepalive=prev.opts.keepalive||!!opts.keepalive;
       return prev.promise;
     }
     const qOpts={...opts};
     const qPromise=CLOUD.inFlight.get(id).then(r=>{
+      if(!cloudCurrent(ctx))return cloudCancelled();
       CLOUD.queued.delete(id);
-      if(r&&r.conflict&&!qOpts.force)return r;
+      if(r.conflict||r.error==='slot_deleted')return r;
       return cloudUpload(id,qOpts);
     });
     CLOUD.queued.set(id,{opts:qOpts,promise:qPromise});
     return qPromise;
   }
   const run=(async()=>{
-    CLOUD.syncing=true;CLOUD.syncSlot=id;CLOUD.lastErr='';cloudRefreshUi();
+    CLOUD.lastErr='';cloudBusy(id);
     try{
+      const seq=slotIdx().find(e=>e.id===id)?.seq;
       const loc=await cloudReadLocalJson(id);
-      if(!loc)return {ok:false,error:'not_found'};
+      if(!cloudCurrent(ctx))return cloudCancelled();
+      if(!loc)return cloudFailure('not_found',opts.manual);
       const packed=await cloudGzipBytes(loc.txt);
-      if(!packed)return {ok:false,error:'network'};
-      const meta0=cloudSlotMeta(id);
-      const rem=cloudSlotFind(id);
-      // Skip identical uploads during automatic sync
-      if(!opts.force&&meta0&&meta0.sha256===packed.sha&&rem&&rem.rev===meta0.rev){
-        CLOUD.lastAutoAt=Date.now();CLOUD.lastAutoDay[id]=loc.meta.day;
-        if(opts.manual)toast(tr('cloud.already_up_to_date'),'good');
+      if(!cloudCurrent(ctx)||CLOUD.removing.has(id)||cloudSlotOwner(id)!==owner||(!opts.manual&&!cloudCanAuto(id)))return cloudCancelled();
+      if(!packed)return cloudFailure('error',opts.manual);
+      const meta=cloudSlotMeta(id),rem=cloudSlotFind(id);
+      const remember=sl=>{
+        CLOUD.lastAutoAt=Date.now();CLOUD.lastAutoDay[id]=loc.meta.day;CLOUD.offline=false;
+        cloudSlotMetaSet(id,{rev:sl.rev,sha256:sl.sha256,syncedAt:Date.now(),seq,userId:ctx.uid,
+          ...(meta?.copyOf?{copyOf:meta.copyOf,source:meta.source}:{})});
+        if(CLOUD.conflict?.slotId===id)CLOUD.conflict=null;
+      };
+      if(opts.expectedRev===undefined&&meta&&meta.sha256===packed.sha&&rem&&rem.rev===meta.rev){
+        remember(rem);
+        if(opts.manual&&!opts.quiet)toast(tr('cloud.already_up_to_date'),'good');
         return {ok:true,unchanged:true,slot:rem};
       }
-      const expectedRev=opts.force?null:(meta0?meta0.rev:(rem?0:0));
-      const hdrMeta={...loc.meta,expectedRev,force:!!opts.force,sha256:packed.sha};
-      const reqOpts={
-        method:'PUT',
-        headers:{'Content-Type':'application/gzip','X-Sot-Meta':cloudB64Url(JSON.stringify(hdrMeta))},
-        body:packed.gz,
-      };
+      // Even an explicit conflict resolution is conditional on the revision the player saw.
+      const expectedRev=opts.expectedRev??meta?.rev??0;
+      const hdrMeta={...loc.meta,expectedRev,sha256:packed.sha};
+      const reqOpts={method:'PUT',signal:ctx.signal,body:packed.gz,
+        headers:{'Content-Type':'application/gzip','X-Sot-Meta':cloudB64Url(JSON.stringify(hdrMeta))}};
       if(opts.keepalive&&packed.gz.byteLength<=60000)reqOpts.keepalive=true;
-      const r=await cloudApi(`/api/saves/${encodeURIComponent(id)}`,reqOpts);
-      if(r.status===401){CLOUD.user=null;CLOUD.slots=[];if(opts.manual)toast(tr('cloud.err_unauthorized'),'bad');return {ok:false,error:'unauthorized'};}
-      if(r.status===409&&r.data&&r.data.cloud){
-        cloudUpsertSlot(r.data.cloud);
-        CLOUD.conflict={slotId:id,cloud:r.data.cloud,local:{...loc.meta,at:(slotIdx().find(x=>x.id===id)||{}).at||Date.now()}};
+      const r=await cloudApi('/api/saves/'+encodeURIComponent(id),reqOpts);
+      if(!cloudCurrent(ctx))return cloudCancelled();
+      if(r.status===409&&r.data?.error==='slot_deleted'){
+        cloudPauseSlot(id);
+        return cloudFailure('slot_deleted',opts.manual);
+      }
+      if(r.status===409&&r.data?.cloud){
+        const remote=r.data.cloud;
+        cloudUpsertSlot(remote);
+        // A response may have been lost after the server committed the new copy.
+        if(remote.sha256===packed.sha){
+          remember(remote);return {ok:true,unchanged:true,slot:remote};
+        }
+        if(opts.copy)return cloudFailure('conflict',true);
+        CLOUD.conflict={slotId:id,cloud:remote,local:{...loc.meta,at:slotIdx().find(x=>x.id===id)?.at||Date.now()}};
         if(opts.manual)cloudConflictModal();
-        else toast(tr('cloud.conflict_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'bad',[{l:tr('cloud.resolve_conflict'),act:'cloudConflictOpen',args:{}}]);
-        return {ok:false,conflict:true,cloud:r.data.cloud};
+        else if(!CLOUD.batch)toast(tr('cloud.conflict_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'bad',[{l:tr('cloud.resolve_conflict'),act:'cloudConflictOpen',args:{}}]);
+        return {ok:false,conflict:true,cloud:remote};
       }
-      if(!r.ok){
-        CLOUD.lastErr=cloudErrText(r.data&&r.data.error);
-        if(opts.manual)toast(CLOUD.lastErr,'bad');
-        return {ok:false,error:r.data&&r.data.error||'error'};
-      }
+      if(!r.ok||r.data?.slot?.slotId!==id)return cloudFailure(r.status===401?'unauthorized':r.data?.error||'network',opts.manual);
       const sl=r.data.slot;
       if(r.data.quota)CLOUD.quota=r.data.quota;
-      if(sl){
-        cloudUpsertSlot(sl);
-        cloudSlotMetaSet(id,{rev:sl.rev,sha256:sl.sha256,syncedAt:Date.now(),userId:CLOUD.user.id});
-      }
-      if(CLOUD.conflict&&CLOUD.conflict.slotId===id)CLOUD.conflict=null;
-      CLOUD.lastAutoAt=Date.now();CLOUD.lastAutoDay[id]=loc.meta.day;
-      if(opts.manual)toast(tr('cloud.synced_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'good');
+      cloudUpsertSlot(sl);remember(sl);
+      if(opts.manual&&!opts.quiet)toast(tr('cloud.synced_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'good');
       return {ok:true,slot:sl,unchanged:!!r.data.unchanged};
     }catch(e){
-      CLOUD.lastErr=tr('cloud.err_network');
-      if(opts.manual)toast(CLOUD.lastErr,'bad');
-      return {ok:false,error:'network'};
+      return cloudCurrent(ctx)?cloudFailure('network',opts.manual):cloudCancelled();
     }finally{
-      CLOUD.inFlight.delete(id);
-      if(!CLOUD.inFlight.size){CLOUD.syncing=false;CLOUD.syncSlot=null;}
-      cloudRefreshUi();
+      if(cloudCurrent(ctx)){CLOUD.inFlight.delete(id);cloudBusy();}
+      else if(!CLOUD.user)cloudRefreshUi(true);
     }
   })();
   CLOUD.inFlight.set(id,run);
   return run;
 }
 function cloudOnLocalWrite(id,day){
-  if(!CLOUD.user||!CLOUD.configured||!CLOUD.auto||!slotOkId(id))return;
-  if(CLOUD.conflict&&CLOUD.conflict.slotId===id)return;
-  if(CLOUD.inFlight.has(id))return;
+  if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id||CLOUD.inFlight.has(id))return;
   const now=Date.now(),meta=cloudSlotMeta(id),lastDay=CLOUD.lastAutoDay[id];
-  const due=!meta?(now-CLOUD.lastAutoAt>=15000):(now-CLOUD.lastAutoAt>=CLOUD_AUTO_MS||(lastDay!==undefined&&Math.abs((day||0)-lastDay)>=CLOUD_AUTO_DAYS));
-  if(due)cloudUpload(id,{manual:false});
+  const due=!meta?.rev?(now-CLOUD.lastAutoAt>=15000):(now-CLOUD.lastAutoAt>=CLOUD_AUTO_MS||(lastDay!==undefined&&Math.abs((day||0)-lastDay)>=CLOUD_AUTO_DAYS));
+  if(due)cloudUpload(id);
 }
 function cloudFlush(id,keepalive){
-  if(!CLOUD.user||!CLOUD.configured||!CLOUD.auto||!slotOkId(id))return;
-  if(CLOUD.conflict&&CLOUD.conflict.slotId===id)return;
-  cloudUpload(id,{manual:false,keepalive:!!keepalive});
+  if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id)return;
+  return cloudUpload(id,{keepalive:!!keepalive});
 }
 function cloudOnPageHide(){
   const id=UI.slot;
-  if(id&&S&&!S.lost&&!pzOn())cloudFlush(id,true);
+  if(id&&S&&!S.lost&&!pzOn())return cloudFlush(id,true);
+}
+// A restore must not displace a different tab's game or a newer local save that landed during a download.
+const cloudSeq=id=>Math.max(SLOT.top[id]||0,SLOT.sq[id]||0,slotIdx().find(e=>e.id===id)?.seq||0);
+async function cloudWriteLocal(ctx,id,s,tier,prior){
+  const cleanTxt=JSON.stringify(packSave(s)),seq=prior+1,stamped=slotStamp(cleanTxt,seq);
+  const data=gzOk()&&stamped.length>=GZ_BG?await gzip(stamped):stamped;
+  if(!cloudCurrent(ctx))return cloudCancelled();
+  if(slotBusy(id))return cloudFailure('busy',true);
+  if(prior!==cloudSeq(id))return cloudFailure('local_changed',true);
+  try{localStorage.setItem(SLOT_K+id,data);}catch(e){saveErr(e,s);return {ok:false,error:'quota'};}
+  SLOT.top[id]=seq;SLOT.sq[id]=seq;SLOT.txt[id]=cleanTxt;SLOT.day[id]=s.day;SLOT.no.delete(id);
+  const list=slotIdx(),ent=list.find(x=>x.id===id);
+  const e=ent||{id};if(!ent)list.push(e);
+  Object.assign(e,slotClean({...e,...slotMeta(s,tier||e.tier||null),seq,at:Date.now(),size:data.length,gz:data.startsWith(GZ),broken:false}));
+  if(!slotIdxPut(list))return cloudFailure('local_changed',true);
+  return {ok:true,seq};
 }
 async function cloudDownload(slotId,opts={}){
   if(!CLOUD.user||!CLOUD.configured||!slotOkId(slotId))return {ok:false,error:'unauthorized'};
-  CLOUD.syncing=true;CLOUD.syncSlot=slotId;CLOUD.lastErr='';cloudRefreshUi();
+  const ctx=cloudScope(),localId=opts.asNew?slotRid():slotId,prior=opts.prior??cloudSeq(localId);
+  if(!cloudCurrent(ctx)||CLOUD.removing.has(slotId))return cloudCancelled();
+  if(!opts.asNew&&slotRaw(slotId)&&cloudSlotOwner(slotId)==='other')return cloudFailure('busy',true);
+  // A slow download can finish after the player has left the picker or started another game.
+  // Leave the downloaded copy on this device, but only resume from the original screen.
+  const title=$('titleResume'),view=CLOUD.view,initialSlot=UI.slot;
+  const canOpen=()=>!UI.started&&!$('modal').hidden&&cloudCurrent(ctx)&&
+    (title?title.isConnected:$('modal').classList.contains('cloud-dialog')&&CLOUD.view===view&&CLOUD.detailId===slotId);
+  CLOUD.lastErr='';cloudBusy(slotId);
   try{
-    const qs=opts.rev?`?rev=${encodeURIComponent(opts.rev)}`:'';
-    const r=await fetch(`/api/saves/${encodeURIComponent(slotId)}${qs}`,{credentials:'same-origin'});
-    if(r.status===401){CLOUD.user=null;CLOUD.slots=[];toast(tr('cloud.err_unauthorized'),'bad');return {ok:false,error:'unauthorized'};}
+    const qs=opts.rev?'?rev='+encodeURIComponent(opts.rev):'';
+    const r=await fetch('/api/saves/'+encodeURIComponent(slotId)+qs,{credentials:'same-origin',signal:ctx.signal});
+    if(!cloudCurrent(ctx))return cloudCancelled();
     if(!r.ok){
       const d=await r.json().catch(()=>({}));
-      const msg=cloudErrText(d.error);toast(msg,'bad');return {ok:false,error:d.error||'error'};
+      return cloudCurrent(ctx)?cloudFailure(r.status===401?'unauthorized':d.error||'error',true):cloudCancelled();
     }
-    const buf=await r.arrayBuffer();
-    const txt=await cloudGunzipBytes(buf);
+    const txt=await cloudGunzipBytes(await r.arrayBuffer());
+    if(!cloudCurrent(ctx))return cloudCancelled();
     const s=JSON.parse(txt);
     if(!s||typeof s!=='object'||s.v!==1||typeof s.day!=='number'||!s.pops||typeof s.pops!=='object'||!Array.isArray(s.links)||s.lost){
       toast(tr('game_and_settings.import_failed_that_save_is_damaged'),'bad');return {ok:false,error:'corrupt'};
     }
     for(const c of Object.keys(s.pops))if(!isCity(c)){toast(tr('save.that_save_has_a_pop_in',{city:esc(String(c).slice(0,12))}),'bad');return {ok:false,error:'bad_city'};}
-    if(typeof fedArrive==='function')fedArrive(s);
+    const servers=typeof fedArrive==='function'?fedArrive(s):[];
     const respRev=Number(r.headers.get('x-sot-rev')||0);
     const respSha=r.headers.get('x-sot-sha256')||'';
-    const localId=opts.asNew?slotRid():slotId;
-    const cleanTxt=JSON.stringify(packSave(s));
-    const seq=(SLOT.sq[localId]||0)+1;
-    const stamped=slotStamp(cleanTxt,seq);
-    const toStore=gzOk()&&stamped.length>=GZ_BG?await gzip(stamped):stamped;
-    try{localStorage.setItem(SLOT_K+localId,toStore);}catch(e){saveErr(e,s);return {ok:false,error:'quota'};}
-    SLOT.sq[localId]=seq;SLOT.txt[localId]=cleanTxt;SLOT.day[localId]=s.day;SLOT.no.delete(localId);
-    const list=slotIdx(),ent=list.find(x=>x.id===localId),rem=cloudSlotFind(slotId);
-    const e=ent||{id:localId};if(!ent)list.push(e);
-    Object.assign(e,slotClean({...e,...slotMeta(s,rem&&rem.tier||e.tier||null),seq,at:Date.now(),size:toStore.length,gz:toStore.startsWith(GZ),broken:false}));
-    slotIdxPut(list);
-    if(!opts.asNew){
-      const latestRev=rem?rem.rev:respRev;
-      // If restoring an older snapshot into the same slot, point expectedRev at latest cloud rev so next sync advances cleanly.
-      cloudSlotMetaSet(localId,{rev:latestRev||respRev,sha256:opts.rev?'':respSha,syncedAt:opts.rev?0:Date.now(),userId:CLOUD.user.id});
-      if(CLOUD.conflict&&CLOUD.conflict.slotId===slotId)CLOUD.conflict=null;
+    const rem=cloudSlotFind(slotId);
+    const write=await cloudWriteLocal(ctx,localId,s,rem?.tier,prior);
+    if(!cloudCurrent(ctx))return cloudCancelled();
+    if(!write.ok)return write;
+    if(typeof fuRememberRestore==='function')fuRememberRestore(localId,servers);
+    if(opts.asNew)cloudSlotCreated(localId);
+    else{
+      // Only a deliberate rollback to a historical snapshot should be pending for the next upload.
+      const latest=opts.rev&&(rem?.rev||respRev)>respRev?rem.rev:respRev;
+      const restore=latest>respRev;
+      cloudSlotMetaSet(localId,{rev:latest,sha256:restore?'':respSha,syncedAt:restore?0:Date.now(),seq:write.seq,userId:ctx.uid});
+      if(!restore&&rem&&respRev>rem.rev)cloudUpsertSlot({...rem,...slotMeta(s,rem.tier),rev:respRev,sha256:respSha});
+      if(CLOUD.conflict?.slotId===slotId)CLOUD.conflict=null;
     }
-    if(localId===UI.slot&&S&&UI.started&&!pzOn()){
-      S=migrate(s);compute();slotIn(localId,{seq});gameResume();
+    CLOUD.offline=false;
+    if(localId===initialSlot&&localId===UI.slot&&S&&UI.started&&!pzOn()){
+      S=migrate(s);compute();slotIn(localId,{seq:write.seq});gameResume();
     }else if(opts.openAfter){
-      slotOpen(localId,true);
-    }else if(!UI.started){
+      if(canOpen())slotOpen(localId,false,null,canOpen);
+    }else if(!UI.started&&opts.openAfter!==false){
       showTitle();
     }
-    toast(opts.asNew?tr('cloud.saved_as_new_toast',{name:esc(s.name||tr('common.unnamed_network'))}):opts.rev?tr('cloud.snapshot_restored_toast',{rev:opts.rev}):tr('cloud.downloaded_toast',{name:esc(s.name||tr('common.unnamed_network'))}),'good');
+    if(!opts.quiet)toast(opts.asNew?tr('cloud.saved_as_new_toast',{name:esc(s.name||tr('common.unnamed_network'))}):opts.rev?tr('cloud.snapshot_restored_toast',{rev:opts.rev}):tr('cloud.downloaded_toast',{name:esc(s.name||tr('common.unnamed_network'))}),'good');
     return {ok:true,localId};
   }catch(e){
-    toast(tr('cloud.err_network'),'bad');return {ok:false,error:'network'};
+    return cloudCurrent(ctx)?cloudFailure('network',true):cloudCancelled();
   }finally{
-    CLOUD.syncing=false;CLOUD.syncSlot=null;cloudRefreshUi();
+    if(cloudCurrent(ctx))cloudBusy();
+    else if(!CLOUD.user)cloudRefreshUi(true);
+  }
+}
+// Keep both preserves the remote original. Stage a copy of the local progress under a new id,
+// then upload that id only. Keep the copy marker until both steps succeed, even across a reload.
+async function cloudCopyLocal(id,restore){
+  if(!CLOUD.user||!slotOkId(id)||CLOUD.copying.has(id))return cloudCancelled();
+  const ctx=cloudScope(),prior=cloudSeq(id);
+  CLOUD.copying.add(id);cloudBusy(id);
+  try{
+    const loc=await cloudReadLocalJson(id);
+    if(!cloudCurrent(ctx))return cloudCancelled();
+    if(!loc)return cloudFailure('not_found',true);
+    // Reporting a failed upload itself appends to the activity log. That entry is not a new game.
+    const s=JSON.parse(loc.txt);
+    const source=await cloudSha256(new TextEncoder().encode(JSON.stringify({...s,log:undefined})));
+    if(!cloudCurrent(ctx))return cloudCancelled();
+    const meta=cloudMetaLoad();
+    // An edited copy now belongs to its player, and must not be overwritten on retry.
+    let copy=Object.keys(meta).find(k=>{
+      const m=meta[k];return m?.userId===ctx.uid&&m.copyOf===id&&m.source===source&&slotRaw(k)&&cloudSeq(k)===m.seq;
+    });
+    if(!copy){
+      copy=slotRid();
+      if(typeof fedDetach==='function')fedDetach(s);
+      const write=await cloudWriteLocal(ctx,copy,s,loc.meta.tier,0);
+      if(!cloudCurrent(ctx)||!write.ok)return write;
+      if(!cloudSlotMetaSet(copy,{userId:ctx.uid,rev:0,paused:true,copyOf:id,source,seq:write.seq}))return cloudFailure('local_changed',true);
+    }
+    const uploaded=await cloudUpload(copy,{manual:true,copy:true,quiet:true});
+    if(!cloudCurrent(ctx)||!uploaded.ok)return uploaded;
+    if(restore){
+      const downloaded=await cloudDownload(id,{prior,openAfter:false,quiet:true});
+      if(!cloudCurrent(ctx)||!downloaded.ok)return downloaded;
+    }
+    const m=cloudSlotMeta(copy);
+    if(m){delete m.copyOf;delete m.source;cloudSlotMetaSet(copy,m);}
+    toast(tr('cloud.saved_as_new_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'good');
+    return {ok:true,localId:copy};
+  }catch(e){
+    return cloudCurrent(ctx)?cloudFailure('error',true):cloudCancelled();
+  }finally{
+    if(cloudCurrent(ctx)){CLOUD.copying.delete(id);cloudBusy();}
   }
 }
 async function cloudLoadSnapshots(slotId){
   if(!CLOUD.user||!slotOkId(slotId))return [];
-  CLOUD.snapsFor=slotId;CLOUD.snapsLoading=true;CLOUD.snaps=[];cloudSnapsModal();
-  const r=await cloudApi(`/api/saves/${encodeURIComponent(slotId)}/snapshots`);
+  const ctx=cloudScope();
+  CLOUD.lastErr='';CLOUD.snapsFor=slotId;CLOUD.snapsLoading=true;CLOUD.snaps=[];cloudSnapsModal();
+  const r=await cloudApi('/api/saves/'+encodeURIComponent(slotId)+'/snapshots',{signal:ctx.signal});
+  if(!cloudCurrent(ctx)||CLOUD.snapsFor!==slotId)return [];
   CLOUD.snapsLoading=false;
   if(r.ok&&Array.isArray(r.data.snapshots))CLOUD.snaps=r.data.snapshots;
-  else CLOUD.snaps=[];
-  cloudSnapsModal();
-  return CLOUD.snaps;
+  else cloudFailure(r.status===401?'unauthorized':r.data?.error||'network',true);
+  if(CLOUD.view==='snaps')cloudSnapsModal();
+  return CLOUD.snaps||[];
+}
+function cloudPauseSlot(slotId){
+  CLOUD.listRev++;CLOUD.slots=CLOUD.slots.filter(x=>x.slotId!==slotId);
+  if(cloudSlotMeta(slotId))cloudSlotMetaSet(slotId,{userId:CLOUD.user.id,rev:0,paused:true});
+  if(CLOUD.conflict?.slotId===slotId)CLOUD.conflict=null;
 }
 async function cloudDeleteRemote(slotId){
-  if(!CLOUD.user||!slotOkId(slotId))return {ok:false};
-  const r=await cloudApi(`/api/saves/${encodeURIComponent(slotId)}`,{method:'DELETE'});
-  if(!r.ok){toast(cloudErrText(r.data&&r.data.error),'bad');return {ok:false};}
-  if(r.data&&r.data.quota)CLOUD.quota=r.data.quota;
-  CLOUD.slots=CLOUD.slots.filter(x=>x.slotId!==slotId);
-  cloudSlotMetaSet(slotId,null);
-  if(CLOUD.conflict&&CLOUD.conflict.slotId===slotId)CLOUD.conflict=null;
-  toast(tr('cloud.deleted_remote_toast'),'good');
-  cloudRefreshUi();
-  return {ok:true};
+  if(!CLOUD.user||!slotOkId(slotId)||CLOUD.removing.has(slotId)||CLOUD.copying.has(slotId))return cloudCancelled();
+  const ctx=cloudScope();
+  CLOUD.removing.add(slotId);cloudBusy(slotId);
+  try{
+    // Complete any outstanding PUT before the DELETE. Suppress new writes throughout.
+    if(CLOUD.inFlight.has(slotId))await CLOUD.inFlight.get(slotId);
+    if(!cloudCurrent(ctx))return cloudCancelled();
+    const r=await cloudApi('/api/saves/'+encodeURIComponent(slotId),{method:'DELETE',signal:ctx.signal});
+    if(!cloudCurrent(ctx))return cloudCancelled();
+    if(!r.ok)return cloudFailure(r.status===401?'unauthorized':r.data?.error||'network',true);
+    if(r.data?.quota)CLOUD.quota=r.data.quota;
+    cloudPauseSlot(slotId);
+    toast(tr('cloud.deleted_remote_toast'),'good');
+    return {ok:true};
+  }finally{
+    if(cloudCurrent(ctx)){CLOUD.removing.delete(slotId);cloudBusy();}
+    else if(!CLOUD.user)cloudRefreshUi(true);
+  }
 }
 async function cloudSyncAll(manual){
-  if(!CLOUD.user||!CLOUD.configured)return;
-  await cloudFetchSlots();
-  const ids=slotIdx().filter(e=>!e.broken).map(e=>e.id);
-  let conflicts=0,synced=0;
-  for(const id of ids){
-    const st=cloudSlotState(id);
-    if(st==='local_only'||st==='pending'||(manual&&st!=='cloud_only')){
-      const r=await cloudUpload(id,{manual:false});
-      if(r.conflict)conflicts++;else if(r.ok)synced++;
+  if(!CLOUD.user||!CLOUD.configured||CLOUD.batch)return cloudCancelled();
+  const ctx=cloudScope();
+  const summary={synced:0,failed:0,conflicts:0,skipped:0};
+  CLOUD.batch=true;CLOUD.lastErr='';cloudBusy();
+  try{
+    const slots=await cloudFetchSlots();
+    if(!cloudCurrent(ctx))return cloudCancelled();
+    if(!slots){
+      if(manual&&CLOUD.lastErr)toast(CLOUD.lastErr,'bad');
+      return {ok:false,...summary,failed:1};
     }
-  }
-  await cloudFetchSlots();
-  if(manual){
-    if(conflicts&&CLOUD.conflict)cloudConflictModal();
-    else toast(tr('cloud.sync_all_done',{n:synced}),'good');
+    let lastErr='';
+    for(const {id,broken} of slotIdx()){
+      const state=cloudSlotState(id);
+      if(state==='conflict'){summary.conflicts++;continue;}
+      if(broken||!cloudCanAuto(id)||state==='cloud_newer'||state==='syncing'||(!manual&&state==='synced')){
+        summary.skipped++;continue;
+      }
+      const r=await cloudUpload(id);
+      if(!cloudCurrent(ctx))return cloudCancelled();
+      if(r.conflict)summary.conflicts++;
+      else if(r.ok)summary.synced++;
+      else{summary.failed++;lastErr=CLOUD.lastErr;}
+    }
+    if(lastErr)CLOUD.lastErr=lastErr;
+    const ok=!summary.failed&&!summary.conflicts;
+    if(manual){
+      const msg=!ok||summary.skipped?tr('cloud.sync_summary',{n:summary.synced,...summary}):tr('cloud.sync_all_done',{n:summary.synced});
+      toast(msg,ok?'good':'bad');
+      if(summary.conflicts&&CLOUD.conflict)cloudConflictModal();
+    }
+    return {ok,...summary};
+  }finally{
+    if(cloudCurrent(ctx)){CLOUD.batch=false;cloudBusy();}
   }
 }

@@ -374,7 +374,7 @@ stay in the browser).`);
     ({ browser, proxy } = await launchEngine(PAGE, [HOST, ...HOSTS2, 'game.test'], ['--ignore-certificate-errors']));
 
     const players = {};
-    // title: start from the title screen's "Play with others" switch instead of joining from the menu afterwards.
+    // Two entry points: create a network in the title lobby or join from an existing game.
     // srvName: the server card to pick on the title screen.
     async function player(name, title, srvName = 'E2E Tubes') {
       const ctx = await browser.newContext(phone(390, 844));
@@ -389,14 +389,16 @@ stay in the browser).`);
       });
       await page.goto(PAGE, { waitUntil: 'load' });
       if (title) {
-        await page.locator('#fsTog').click();
+        await page.locator('#titlePlay').click();
+        await page.locator('[data-act=titleOnlineNew]').click();
+        await page.locator('#nmIn').fill(name);
+        await page.locator('.tgo [data-act=titleStep]').click();
         await page.locator('#fsList .fs-srv', { hasText: srvName }).first().click();
-        await page.evaluate((nm) => { const i = document.getElementById('nmIn'); if (i) i.value = nm; UI.pitched = true; }, name);
-        await page.locator('#modalCard .tcta [data-act="start"]').click();
+        await page.evaluate(() => { UI.pitched = true; });
+        await page.locator('#titleServerNext').click();
         await page.waitForFunction(() => typeof S !== 'undefined' && S && UI.started);
-        await page.locator('#modalCard [data-act="charter"][data-args*="global"]').first().click();
       } else {
-        await page.evaluate((nm) => { const i = document.getElementById('nmIn'); if (i) i.value = nm; UI.pitched = true; ACT.start({}); }, name);
+        await page.evaluate((nm) => { UI.nm = nm; UI.pitched = true; ACT.start({}); }, name);
         await page.waitForFunction(() => typeof S !== 'undefined' && S && UI.started);
       }
       await page.evaluate(() => { try { closeModal(); } catch (e) { /* none */ } });
@@ -1216,12 +1218,15 @@ async function lanMain() {
     await step('a player follows the invite (an IP address) on a new game: joins the LAN server over wss', async () => {
       // The link opens seriesoftub.es; here the same page from the stand-in server, with the same fragment.
       await page.goto(PAGE + link.slice(link.indexOf('#')), { waitUntil: 'load' });
+      await page.locator('#titlePlay').click();
+      await page.locator('[data-act=titleOnlineNew]').click();
+      await page.locator('#nmIn').fill('LAN Net');
+      await page.locator('.tgo [data-act=titleStep]').click();
       await page.waitForSelector('#fsList .fs-srv.on', { timeout: 15000 });
       must(await page.evaluate(() => UI.fs && UI.fs.on && UI.fs.inv), 'the title switch is not on with the invite');
-      await page.evaluate(() => { const i = document.getElementById('nmIn'); if (i) i.value = 'LAN Net'; UI.pitched = true; });
-      await page.locator('#modalCard .tcta [data-act="start"]').click();
+      await page.evaluate(() => { UI.pitched = true; });
+      await page.locator('#titleServerNext').click();
       await page.waitForFunction(() => typeof S !== 'undefined' && S && UI.started);
-      await page.locator('#modalCard [data-act="charter"][data-args*="global"]').first().click();
       await until(() => page.evaluate(() => fedStatus().state === 'connected'), 30000, 'connected');
       const w = frames.find((f) => f.m === 'welcome');
       must(w && w.server === ctl('status').server, 'welcome from another server');

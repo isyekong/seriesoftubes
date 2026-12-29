@@ -1,6 +1,8 @@
 Object.assign(ACT,{
  // Continue a network from the list (or the newest one).
  cont:({id}={})=>{if(!slotOkId(id)){const t=slotTop(slotIdx(true));if(!t)return;id=t.id;}
+   // An old Continue click must not retry a save marked damaged while the picker was open.
+   if(slotIdx().some(e=>e.id===id&&e.broken))return;
    if(id===UI.slot&&S&&!pzOn()){UI.started=true;closeModal();renderAll();return;}
    slotOpen(id,false,()=>track('game_continue',true));},
  // Back to the title with this network kept and saved.
@@ -31,4 +33,4 @@ function gameClear(){S=null;R=emptyR();UI.started=false;UI.sel=null;UI.nm=null;U
 // Back from the title (or a puzzle) into a loaded network.
 function gameResume(){UI.started=true;UI.sel=null;UI.confirm=null;$('dash').hidden=true;$('bankBox').hidden=true;setSpeed([0,0.5,1,2,4,8].includes(S.uiSpeed)?S.uiSpeed:1);
   if(S.cam&&isFinite(S.cam.x))Object.assign(cam,S.cam);else{const h=CITY[S.home];if(h){cam.x=h.x;cam.y=h.y;cam.z=innerWidth<760?1.1:1.4;}}
-  closeModal();renderAll();toast(tr('loop.welcome_back_name_your_network_is',{name:esc(S.name),date:dateStr(S.day)}),'good');}
+  closeModal();renderAll();toast(tr('loop.welcome_back_name_your_network_is',{name:esc(S.name),date:dateStr(S.day)}),'good');fuOfferRestore();}

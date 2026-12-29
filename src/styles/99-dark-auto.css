@@ -120,15 +120,20 @@
 :where(:root.dark) .ctag.bad{background:#3B2024;color:#E97283;border-color:#FF4D5E}
 :where(:root.dark) .ctag.muted{background:#272C32;color:var(--ink2);border-color:#C2CBE0}
 :where(:root.dark) .slot.cloud-only{border-color:#3AA6CF;background:#1D2D36;color:var(--ink)}
-:where(:root.dark) .cslot{background:var(--soft);color:var(--ink)}
-:where(:root.dark) .cslot .meta{color:var(--ink2)}
-:where(:root.dark) .ccard{background:var(--soft);color:var(--ink)}
-:where(:root.dark) .cquota{background:var(--soft);color:var(--ink)}
-:where(:root.dark) .cquota-hd{color:var(--ink2)}
+:where(:root.dark) .cl-kicker{color:var(--ink2)}
+:where(:root.dark) .cl-id{color:var(--ink2)}
+:where(:root.dark) .cl-body summary{color:var(--ink2)}
+:where(:root.dark) .cl-body .meta{color:var(--ink2)}
+:where(:root.dark) .cform input.t::placeholder{color:var(--ink2)}
+:where(:root.dark) .cl-body .cl-row{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .cl-next{color:var(--ink2)}
+:where(:root.dark) .cl-row time{color:var(--ink2)}
+:where(:root.dark) .ccard,:where(:root.dark) .cquota{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .cquota small{color:var(--ink2)}
 :where(:root.dark) .cquota-bar{background:var(--paper);color:var(--ink)}
-:where(:root.dark) .cquota-bar i{background:#2F8CFF;color:var(--on)}
-:where(:root.dark) .cquota-bar.warn i{background:#FFAA1F;color:var(--on)}
-:where(:root.dark) .cquota-bar.bad i{background:#FF4D5E;color:var(--on)}
+:where(:root.dark) .cquota-bar i{background:var(--t2)}
+:where(:root.dark) .cquota-bar.warn i{background:var(--warn);color:var(--on)}
+:where(:root.dark) .cquota-bar.bad i{background:var(--bad)}
 :where(:root.dark) .osum{color:var(--ink2)}
 :where(:root.dark) .dl-d{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .dl-d.soon{background:var(--bad);color:#fff}
@@ -568,6 +573,13 @@
 :where(:root.dark) .fnm-zoom .b{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .fnm-lg{color:var(--ink)}
 :where(:root.dark) .fnm-ix{background:var(--on);color:var(--paper)}
+:where(:root.dark) .fu-current,:where(:root.dark) .fu-quota{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .fu-user{color:var(--ink2)}
+:where(:root.dark) .fu-meter{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .fu-meter i{background:var(--wave);color:var(--on)}
+:where(:root.dark) .fu-site-panel,:where(:root.dark) .fu-srv.site{background:#351C28;color:var(--ink)}
+:where(:root.dark) .fu-site-panel .fu-quota{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .fu-net-slot.asking{background:#371D1F;color:var(--ink)}
 :where(:root.dark) .wrfight{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .wrfight.on{background:var(--sun);color:var(--on)}
 :where(:root.dark) .wrgpe{color:var(--bad)}
@@ -698,6 +710,21 @@
 :where(:root.dark) .wrgrab{background:#371D21;color:var(--ink)}
 :where(:root.dark) .wrgrab i{background:var(--ink2)}
 }
+:where(:root.dark) .title-account{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .title-account small,:where(:root.dark) .title-account .ctag{color:var(--ink2)}
+:where(:root.dark) #titleResume{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .title-intro p,:where(:root.dark) .title-recent p{color:var(--ink2)}
+:where(:root.dark) .title-stamp{color:var(--ink2)}
+:where(:root.dark) .title-start .door,:where(:root.dark) .title-start .door.tbuild{background:var(--sun);color:var(--on)}
+:where(:root.dark) .title-start .door#titlePlay{background:var(--wave);color:var(--on)}
+:where(:root.dark) #titleSlots{background:var(--soft);color:var(--ink)}
+:where(:root.dark) #titleSlotCount{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .lobby-site{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .lobby-site span,:where(:root.dark) .lobby-network small{color:var(--ink2)}
+:where(:root.dark) .lobby-create.door{background:var(--wave);color:var(--on)}
+:where(:root.dark) .title-lobby .lobby-create.door span{color:var(--ink)}
+:where(:root.dark) .lobby-network{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .lobby-network:disabled{background:var(--soft);color:var(--ink2)}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

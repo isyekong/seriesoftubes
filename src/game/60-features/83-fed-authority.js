@@ -55,6 +55,6 @@ function fedAuthRefuse(a,c){if(fedAuthBansSrv(a,c.srv))return 'banned';
   if(!fedPublicUrl(c.url)||typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(c.url))return '';return fedOutdated(a,c.impl,fedNow())?'outdated':'';}
 // A newer file came in: connections it refuses now close (and wait an hour before trying again).
 function fedAuthEnforce(){const a=FED.auth,M=FED.live;if(!a||!M)return;
-  for(const c of M.conns.values()){if(!c.srv||!fedLive(c))continue;const why=fedAuthRefuse(a,c);if(why){fedDrop(c,why,3600);const st=FED.st[c.url];if(st)st.cut=why;}}}
+  for(const c of M.conns.values()){if(!c.srv||!fedLive(c))continue;const why=fedAuthRefuse(a,c);if(why){fedDrop(c,why,3600,why);}}}
 // The servers a player may pick: the catalog without those the authority bans.
 async function fedServersAllowed(){const [l,a]=await Promise.all([fedServers(),fedAuthority()]);return l.filter(s=>!fedAuthBansSrv(a,s.id));}

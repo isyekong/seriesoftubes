@@ -12,3 +12,5 @@
 :root.dark select.pick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23E6ECF8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 :root.dark input,:root.dark textarea{background:var(--soft);color:var(--ink)}
 :root.dark a{color:#8FC3FF}
+/* The multiplayer buttons use the map's water colour, which is navy at night. */
+:root.dark .title-start .door#titlePlay,:root.dark .lobby-create.door{color:var(--ink)}

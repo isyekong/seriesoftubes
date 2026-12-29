@@ -1363,7 +1363,7 @@ test('start screen: the install card shows on the first visits or until closed, 
   assert.equal(d.querySelector('#modalCard .icard'), null); assert.ok(d.querySelector('#modalCard .iline'));
   assert.equal(ev("localStorage.getItem('sot-install-card')"), 'x');
   ev("installCard=null;showTitle()"); assert.equal(d.querySelector('#modalCard .icard'), null, 'still closed on the next visit');
-  assert.ok(d.querySelector('#nmIn'), 'the start screen is still the start screen');
+  assert.ok(d.querySelector('.tbuild'), 'the start screen is still the start screen');
   ev("ACT.settings()"); assert.ok(d.querySelector('#modalCard .icard'), 'Settings always has the card');
   assert.equal(d.querySelector('#modalCard .icard .ix'), null);
   // Storage that throws: the card simply stays.

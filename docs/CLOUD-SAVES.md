@@ -29,4 +29,26 @@ Register your account on the site, then promote it in D1 (or set `ADMIN_USERS` a
 npx wrangler d1 execute seriesoftubes-db --remote --command "UPDATE users SET role = 'admin' WHERE username = 'your_username';"
 ```
 
-Admins see a **Admin Console** button in the in-game Cloud Saves panel and can open `https://<your-domain>/admin` directly.
+Admins see an **Admin Console** button in the in-game Cloud Saves panel and can open `https://<your-domain>/admin` directly.
+
+## 5. Check the account and save flows
+
+Deploy the game and Worker from the same revision. Profile edits use the existing
+`users.display_name` column. No extra database migration is needed for this change.
+
+- Open **Account & cloud** to edit your display name. This updates your profile through
+  `POST /api/auth/profile` and leaves the login name, email and network names unchanged.
+- A new game created while signed in belongs to that account. An existing guest save stays on
+  the device until you select it and confirm the upload. Importing a save from a different
+  account creates a separate copy. Bulk sync skips unlinked and paused saves.
+- If two devices changed a network, **Keep both** uploads a copy of the local progress to a
+  new slot before restoring the original cloud version locally. If the upload fails, resolve
+  the quota or connectivity issue and retry. The original cloud slot is unchanged.
+- Deleting a cloud copy pauses sync for that network. A stale update referring to a deleted
+  revision receives HTTP 409 with `slot_deleted`. Use the save details to re-enable syncing.
+- A downloaded multiplayer save starts offline. Open the lobby to choose a server and confirm
+  which network to make public. Canceling the login dialog discards the pending request.
+
+Run the focused regression checks with
+`node --test tests/cloud-*.test.js tests/title-cloud.test.js tests/multiplayer-onboarding.test.js tests/fed-do-relay.test.js`.
+The tests use local doubles for the storage services and relay.

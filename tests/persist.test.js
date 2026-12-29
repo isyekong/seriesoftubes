@@ -20,7 +20,7 @@ const CHROMIUM_SHARE = `navigator.canShare=d=>!!d&&Array.isArray(d.files)&&d.fil
 async function sender(opts = {}) {
   const a = load({ gzip: true, ...opts });
   if (opts.share) a.ev(CHROMIUM_SHARE);
-  a.ev("$('nmIn').value='Tube Mover';ACT.start({});S.cash=4321987;for(let i=0;i<40;i++)dayTick();save(true)");
+  a.ev("UI.nm='Tube Mover';ACT.start({});S.cash=4321987;for(let i=0;i<40;i++)dayTick();save(true)");
   a.ev('ACT.xfer({})');
   await settle(a.ev, '!!UI.xfer', 'the send screen opens');
   return a;
@@ -91,6 +91,7 @@ const { lit } = require('../scripts/lib/js-literal');
 
 test('pick your own AS number next to the name, or leave it empty for a random one (#135)', () => {
   const { ev, errors } = load();
+  ev("ACT.titleStep({s:'co'})");
   assert.ok(ev("!!document.querySelector('.network-name .nmwrap #nmIn')&&!!document.querySelector('.nmwrap .reroll[data-act=randomName]')"), 'round reroll button inside the name box');
   const sug = ev("+document.getElementById('asnIn').placeholder");
   assert.ok(ev(`asnOk(${sug})`), 'the suggestion is usable');
@@ -107,6 +108,7 @@ test('an AS number that would not route is refused before the game starts', () =
   for (const bad of ['0', '23456', '64512', '4200000001', String(ev('NETS[0].asn'))]) {
     assert.equal(ev(`asnOk(${bad})`), false, bad);
   }
+  ev("ACT.titleStep({s:'co'})");
   ev("(()=>{const i=document.getElementById('asnIn');i.value='64512';i.dispatchEvent(new Event('input'))})()");
   assert.ok(ev("document.getElementById('asnIn').classList.contains('bad')"));
   ev('ACT.start({})');
@@ -506,7 +508,7 @@ let LEGACY = null;
 function legacySave() {
   if (LEGACY) return LEGACY;
   const a = load();
-  a.ev("$('nmIn').value='Old Faithful';ACT.start({});ACT.launchBB({city:'fra'});ACT.buyTransit({city:'fra',net:'cog',tier:1});for(let i=0;i<30;i++)dayTick();UI.speed=2");
+  a.ev("UI.nm='Old Faithful';ACT.start({});ACT.launchBB({city:'fra'});ACT.buyTransit({city:'fra',net:'cog',tier:1});for(let i=0;i<30;i++)dayTick();UI.speed=2");
   LEGACY = { txt: a.ev('JSON.stringify(packSave((S.uiSpeed=UI.speed,S.cam={x:cam.x,y:cam.y,z:cam.z},S)))'), snap: a.ev('JSON.stringify([S.name,S.day,S.cash,S.asn,Object.keys(S.pops),S.transit.length])') };
   a.dom.window.close();
   return LEGACY;
@@ -550,7 +552,7 @@ test('a browser with no room for the copy keeps playing from the old key', async
 
 test('a compressed (gz) single save migrates and loads the same network', async () => {
   const g = load({ gzip: true });
-  const raw = await g.dom.window.eval(`(async()=>{$('nmIn').value='Squeezed';ACT.start({});for(let i=0;i<8;i++)dayTick();return gzip(JSON.stringify(packSave(S)));})()`);
+  const raw = await g.dom.window.eval(`(async()=>{UI.nm='Squeezed';ACT.start({});for(let i=0;i<8;i++)dayTick();return gzip(JSON.stringify(packSave(S)));})()`);
   const day = g.ev('S.day');
   assert.ok(raw.startsWith('gz:'));
   const b = browser();
@@ -580,7 +582,9 @@ test('two networks coexist and load independently; the title lists them, newest 
   assert.equal(a.ev("document.querySelectorAll('#slotList .slot').length"), 2);
   const list = a.ev("[...document.querySelectorAll('#slotList .slot b')].map(b=>b.textContent).join('|')");
   assert.equal(list, 'Second Net|First Net', 'most recent first');
-  assert.match(card(a.ev), /Your networks/);
+  assert.equal(a.ev("$('titleSlots').hidden"), false);
+  assert.equal(a.ev("$('titleSlotCount').textContent"), '2');
+  assert.equal(a.ev("JSON.parse(document.querySelector('#titleResume [data-act=cont]').dataset.args).id"), second);
   a.ev(`ACT.cont({id:'${first}'})`);
   await settle(a.ev, 'UI.started===true');
   assert.equal(a.ev('S.name'), 'First Net');
@@ -626,7 +630,7 @@ test('each tab continues its own network on reload, and two tabs play two networ
   r2.ev('ACT.toTitle()');
   await flush();
   w3.ev('showTitle()');
-  assert.match(w3.ev("document.querySelector('#modalCard [data-act=cont].pink').textContent"), /Tab Two/);
+  assert.match(w3.ev("document.querySelector('#titleResume [data-act=cont]').getAttribute('aria-label')"), /Continue Tab Two/);
   for (const w of [r1, r2, w3]) assert.deepEqual(w.errors, []);
 });
 
@@ -746,7 +750,7 @@ test('deleting a network removes its save and its line, after a confirmation', a
   a.ev("document.querySelector('#modalCard [data-act=slotDelGo]').click()");
   assert.equal(b.ls.has('sot-save-v1:' + gone), false);
   assert.deepEqual(idx(a.ev).map((e) => e.name), ['Keeper']);
-  assert.match(card(a.ev), /Continue Keeper/);
+  assert.match(a.ev("document.querySelector('#titleResume [data-act=cont]').getAttribute('aria-label')"), /Continue Keeper/);
   assert.deepEqual(a.errors, []);
 });
 
@@ -911,6 +915,9 @@ test('a save the game could not load is tried again: by the next version, or wit
   a.ev('migrate=__m');
   assert.equal(idx(a.ev)[0].broken, true);
   assert.equal(JSON.parse(b.ls.get('sot-slots')).slots[0].bv, a.ev('APP_VERSION'));
+  a.ev(`ACT.cont({id:${q}})`);
+  await flush();
+  assert.equal(a.ev('!!UI.started'), false, 'a stale Continue cannot bypass the damaged-save warning');
   a.ev(`ACT.slotMenu({id:${q}})`);
   assert.match(card(a.ev), /Try again/);
   // Try again, with the bug gone: it opens, and is no longer damaged.

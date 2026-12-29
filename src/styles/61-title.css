@@ -1,0 +1,90 @@
+/* Home and multiplayer share the game's raised controls and palette. Keep the next action above the fold. */
+#modal.title-screen .card,#modal.title-lobby-screen .card{width:min(620px,100%);padding:22px 24px}
+.title-head,.title-footer,.title-stamp,.lobby-site,.lobby-network{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.title-head{margin-bottom:17px}
+.title-head .title-art{gap:10px}
+.title-head .title-art h1{font-size:clamp(29px,6vw,39px)}
+.title-head .title-art br{display:block}
+.title-head .title-art svg{width:54px;height:54px}
+#cloudTitleBar{min-width:0;max-width:48%;margin-left:auto}
+.title-account{display:grid;justify-items:end;align-content:center;border:2px solid var(--line);background:var(--soft);color:var(--ink);text-align:right;border-radius:14px;cursor:pointer;gap:2px;padding:6px 12px;max-width:100%;min-width:0;min-height:48px;font:800 15px/1.25 var(--body)}
+.title-account:hover,.lobby-network:hover:not(:disabled){border-color:var(--me)}
+.title-account b{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title-account small,.title-account .ctag{font-size:12px;color:var(--ink2);white-space:normal;overflow-wrap:anywhere}
+.title-account .ctag{padding:0;background:none;border:none}
+#titleResume{border:2.5px solid var(--edge);border-radius:17px;background:var(--soft);overflow:hidden}
+.title-intro,.title-recent{padding:16px 18px}
+.title-intro b{display:block;font:800 21px/1.2 var(--display)}
+.title-intro p,.title-recent p{font:650 14px/1.45 var(--body);margin:6px 0 0;color:var(--ink2)}
+.title-stamp{font-weight:850;color:var(--ink2);font-size:13px}
+.title-stamp .ctag{font-size:12px;padding:3px 8px;white-space:normal}
+.title-recent h2{margin:8px 0 0;font:850 27px/1.12 var(--display);overflow-wrap:anywhere}
+.title-recent .b{width:100%;min-height:46px;margin:13px 0 4px;display:flex;gap:8px;align-items:center;justify-content:center}
+.title-recent .b span{font:900 21px/1 var(--body)}
+.title-start{display:flex;gap:12px;margin:13px 0 16px}
+.title-start .door,.title-start .door.tbuild{display:flex;flex:1 1 0;gap:7px;padding:11px 6px;min-height:62px;min-width:0;align-items:center;justify-content:center;flex-direction:row;text-align:center;overflow-wrap:anywhere;background:var(--sun);color:var(--on)}
+.title-start .door#titlePlay{background:var(--wave);color:var(--ink)}
+.title-start .door b,.title-start .door.tbuild b{font-size:19px}
+.title-start .door.tbuild i{font:900 24px/1 var(--body)}
+.title-start .mm-ico{width:24px;height:24px;flex:none}
+#titleSlots{padding:0 12px;border-radius:13px;background:var(--soft);border:2px solid var(--line)}
+#titleSlots summary{display:flex;align-items:center;gap:9px;cursor:pointer;min-height:44px;font:850 15px var(--body);list-style:none}
+#titleSlots summary::-webkit-details-marker{display:none}
+#titleSlots summary:after{content:"›";margin-left:auto;font:900 22px/1 var(--body)}
+#titleSlots[open] summary:after{transform:rotate(90deg)}
+#titleSlotCount{background:var(--paper);border:1.5px solid var(--line);padding:1px 8px;border-radius:12px;font-size:13px}
+#titleSlots>.b{width:100%;margin:0 0 10px;min-height:44px}
+.title-extras{margin-top:20px}
+.title-extras .doors{gap:12px;margin-top:0}
+.title-extras .door{min-height:84px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:start;gap:5px 8px}
+.title-extras .door span{grid-column:1/-1;line-height:1.4}
+.title-extras .door i{font-size:20px}
+.title-extras .door b{overflow-wrap:anywhere}
+.title-extras .doors .door .pznew{top:-12px}
+.title-screen .tlinks{justify-content:space-between;gap:0 9px}
+.title-screen .tlinks .lnk{min-height:44px}
+.title-footer{border-top:1.5px solid var(--line);padding-top:10px;margin-top:4px}
+.title-footer .pick{max-width:42%;width:auto;min-height:42px;font-size:14px}
+.title-footer .ver{margin:0;text-align:right;overflow-wrap:anywhere}
+.title-lobby .thead h2{font-size:22px;margin:0}
+.title-lobby .thead{gap:9px;margin-bottom:14px}
+.title-lobby h3{font:800 16px var(--display);margin:18px 0 7px}
+.lobby-site{flex-wrap:wrap;padding:11px 13px;border:2px solid var(--line);border-radius:14px;background:var(--soft);gap:3px 12px;margin:12px 0;font-size:14px;overflow-wrap:anywhere}
+.lobby-site span,.lobby-network small{font:700 13px/1.35 var(--body);color:var(--ink2)}
+.lobby-create.door{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:3px 11px;width:100%;padding:12px 15px;background:var(--wave);color:var(--ink);margin-bottom:16px}
+.lobby-create.door i{grid-row:1/3;font:900 27px var(--body)}
+.title-lobby .lobby-create.door span{grid-column:2;color:var(--ink)}
+.lobby-network{width:100%;border:2px solid var(--line);background:var(--paper);border-radius:13px;margin-bottom:7px;padding:12px;cursor:pointer;color:var(--ink);text-align:left;font:800 15px/1.35 var(--body);overflow-wrap:anywhere}
+.lobby-network small{display:block;margin-top:3px}
+.lobby-network span:last-child{flex:none;max-width:43%;text-align:right;font-size:13px}
+.lobby-network:disabled{cursor:default;background:var(--soft);color:var(--ink2)}
+.lobby-picker .fs-list{max-height:36vh}
+.lobby-picker .fstart{margin:10px 0}
+@media(max-width:600px){
+  #modal.title-screen .card,#modal.title-lobby-screen .card{padding:16px 15px max(15px,env(safe-area-inset-bottom,0px))}
+  .title-head{gap:4px;margin-bottom:13px}
+  .title-head .title-art{gap:6px}
+  .title-head .title-art svg{width:39px;height:39px}
+  .title-head .title-art h1{font-size:clamp(22px,6.9vw,31px)}
+  .title-account{padding:6px 8px;font-size:14px}
+  .title-intro,.title-recent{padding:13px}
+  .title-recent h2{font-size:23px}
+  .title-intro b{font-size:18px}
+  .title-intro p,.title-recent p{font-size:13px}
+  .title-start,.title-extras .doors{gap:9px}
+  .title-start .door,.title-start .door.tbuild{gap:4px;min-height:54px}
+  .title-start .door b,.title-start .door.tbuild b{font-size:16px}
+  .title-start .mm-ico{width:20px;height:20px}
+  .title-extras .door{padding:9px;min-height:65px;column-gap:4px}
+  .title-extras .door span{font-size:12.5px}
+  .title-footer .pick{font-size:13px;padding-left:7px}
+  .title-lobby .thead h2{font-size:19px}
+  .title-lobby .thead #cloudTitleBar{max-width:40%}
+  .title-lobby .tback{flex:none}
+}
+@media(max-width:360px){
+  .title-start .door.tbuild i{display:none}
+  .title-extras .door span{display:none}
+  .title-screen .tlinks .lnk{font-size:12px}
+  .title-lobby .thead{flex-wrap:wrap}
+}

@@ -4,3 +4,4 @@ Object.assign(ACT,{
  fsSet:({on}={})=>{if(!fsCan()||!fsOnline()){fsPaint();return;}const f=fsUI();f.on=on===true;f.note=null;if(f.on)fsLoad(true);fsPaint();},
  fsPick:({url}={})=>{if(typeof url!=='string'||!UI.fs)return;UI.fs.url=url;UI.fs.typed='';fsPaint();},
 });
+Object.assign(ACT,{titleLobby,titleOnlineNew,titleNetwork:({id})=>titleNetwork(id)});

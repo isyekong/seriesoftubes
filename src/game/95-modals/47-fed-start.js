@@ -12,7 +12,7 @@
    The chosen node URL rides with the new game (beginGame o.fed -> UI.fedGo); once the charter is signed (fuInviteGo)
    the game joins it without opening the join sheet, and starts solo with a toast when that is refused. */
 const FS={srvs:null,busy:false,fetched:false,failed:false,want:false};
-FU_NOS.push('fsSet','fsPick');// they work on the title screen, before any game
+FU_NOS.push('fsSet','fsPick','titleLobby','titleOnlineNew','titleNetwork');// they work on the title screen, before any game
 // The remembered choice for the next new game on this device: {on, url}.
 function fsMem(v){if(v){try{localStorage.setItem('sot-fed-start',JSON.stringify(v));}catch(e){}return v;}
   let o=null;try{o=JSON.parse(localStorage.getItem('sot-fed-start')||'null');}catch(e){}
@@ -44,6 +44,7 @@ function fsRows(){const f=UI.fs,L=(FS.srvs||[]).filter(fsNode).sort((a,b)=>(fuIs
 const fsUsable=()=>!!UI.fs&&(!!fsTyped()||!!UI.fs.inv||!(FS.fetched&&FS.failed)&&fsRows().length>0);
 // On with nothing to join falls back off: with a note when the player asked for the list (said), silently otherwise.
 function fsCheck(said){const f=UI.fs;if(!f||FS.busy)return;
+  if(UI.tstep==='server'){f.on=true;f.note=fsUsable()?null:said?(FS.failed?'fail':'empty'):null;return;}
   if(f.on&&!fsUsable()){f.on=false;f.note=said?(FS.failed?'fail':'empty'):null;}
   else if(!f.on&&f.note&&fsOnline()&&fsTyped()){f.on=true;f.note=null;}}
 const fsRow=(r,on)=>{const isSite=!!(r.s&&fuIsSiteSrv(r.s)),needLogin=isSite&&typeof CLOUD==='object'&&CLOUD&&!CLOUD.user;
@@ -53,20 +54,21 @@ function fsList(){const rows=fsRows(),sel=UI.fs.typed.trim()?null:UI.fs.url;
 const fsNote=f=>!fsOnline()?tr('fedui.multiplayer_needs_a_connection'):f.note==='fail'?tr('fedui.couldn_t_reach_the_server_list'):f.note==='empty'?tr('fedui.no_servers_listed_yet'):'';
 const fsTog=on=>{const b=$('fsTog');if(b){b.setAttribute('aria-checked',on);b.dataset.args=JSON.stringify({on:!on});}const x=b&&b.closest('.fstart');if(x)x.classList.toggle('on',on);};
 function fsHtml(){if(!fsCan())return '';if(GAME_MODS.some(id=>UI.mods.includes(id)))return `<p class="meta fs-off">${fuIcon()} ${tr('title.solo_note')}</p>`;const f=fsUI(),net=fsOnline(),on=f.on&&net,note=fsNote(f);
-  return `<div class="fstart${on?' on':''}"><div class="fs-head"><label class="f" id="fsLbl" for="fsTog">${fuIcon()} ${tr('fedui.play_with_others')}</label><button class="fs-tog" id="fsTog" role="switch" aria-checked="${on}"${net?'':' disabled'} data-act="fsSet" data-args='{"on":${!on}}'><span aria-hidden="true"></span></button></div>
-  ${note?`<p class="meta fs-note" id="fsNote" role="status">${note}</p>`:''}${on?`<p class="meta">${tr('fedui.your_network_joins_once_its_charter')} ${tr('fedui.names_are_public')}</p><div id="fsList">${fsList()}</div>`:''}
+  return `<div class="fstart${on?' on':''}"><div class="fs-head"${UI.tstep==='server'?' hidden':''}><label class="f" id="fsLbl" for="fsTog">${fuIcon()} ${tr('fedui.play_with_others')}</label><button class="fs-tog" id="fsTog" role="switch" aria-checked="${on}"${net?'':' disabled'} data-act="fsSet" data-args='{"on":${!on}}'><span aria-hidden="true"></span></button></div>
+  ${note?`<p class="meta fs-note" id="fsNote" role="status">${note}</p>`:''}${on?`<p class="meta">${UI.tstep==='server'?'':tr('fedui.your_network_joins_once_its_charter')} ${tr('fedui.names_are_public')}</p><div id="fsList">${fsList()}</div>`:''}
   ${on||net&&f.note?`<label class="f" for="fsUrl">${tr('fedui.or_type_a_server_address')}</label><input class="t" id="fsUrl" type="url" inputmode="url" placeholder="wss://…" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.typed)}">`:''}</div>`;}
 // Redraws the switch in place (the name being typed stays); only the list while the address field has focus.
 function fsPaint(){const b=$('fsBox');if(!b)return;const l=$('fsList'),t=$('fsTog'),typing=document.activeElement&&document.activeElement.id==='fsUrl';
-  if(l&&typing&&t&&!GAME_MODS.some(id=>UI.mods.includes(id))&&t.getAttribute('aria-checked')===String(!!(UI.fs&&UI.fs.on&&fsOnline()))){l.innerHTML=fsList();return;}
+  if(l&&typing&&t&&!GAME_MODS.some(id=>UI.mods.includes(id))&&t.getAttribute('aria-checked')===String(!!(UI.fs&&UI.fs.on&&fsOnline()))){l.innerHTML=fsList();titleServerAction();return;}
   b.innerHTML=fsHtml();fsBind();const i=typing&&$('fsUrl');if(i)i.focus();}
 // The address field: typing deselects the rows; a valid address turns a fallen-back switch on, clearing it off again.
-function fsBind(){const i=$('fsUrl');if(i)i.addEventListener('input',e=>{const f=UI.fs,was=f.on;f.typed=e.target.value;const sel=f.typed.trim()?null:f.url;
+function fsBind(){titleServerAction();const i=$('fsUrl');if(i)i.addEventListener('input',e=>{const f=UI.fs,was=f.on;f.typed=e.target.value;titleServerAction();const sel=f.typed.trim()?null:f.url;
     document.querySelectorAll('.fs-srv').forEach(x=>{const on=x.dataset.url===sel;x.classList.toggle('on',on);x.setAttribute('aria-checked',on);});
     if(!was&&f.note||was&&!fsUsable()){fsCheck(true);if(f.on!==was){fsTog(f.on);const n=$('fsNote'),t=fsNote(f);if(n)n.textContent=t;else if(t)i.insertAdjacentHTML('beforebegin',`<p class="meta fs-note" id="fsNote" role="status">${t}</p>`);if(n&&!t)n.remove();}}});
   if(UI.fs&&UI.fs.on&&fsOnline()&&FS.srvs===null&&!FS.busy)fsLoad(false);}
 // Online and offline while the title is up: the switch follows (the remembered choice is never written by this).
-function fsNet(){const b=$('fsBox');if(!b||!UI.fs)return;b.innerHTML=fsHtml();fsBind();}
+function fsNet(){const b=$('fsBox');if(!b||!UI.fs)return;b.innerHTML=fsHtml();fsBind();
+  if(fsOnline()&&UI.tstep==='server'&&(!FS.fetched||FS.failed||FS.busy))fsLoad(true);}
 try{addEventListener('online',fsNet);addEventListener('offline',fsNet);}catch(e){}
 /* The cached catalog at once, then (when the player asked: net) the registry fetched afresh, once per page unless that
    failed. Asked for while a load runs, the fetch follows it. */
@@ -85,10 +87,10 @@ function fsChoice(){if(UI.mode==='sandbox'||GAME_MODS.some(id=>UI.mods.includes(
 /* After the charter: joins, then waits for the first word from the server. Connected: a toast and the dot. Refused
    (bad address, crypto, full): solo, with a toast to the join sheet. Offline or no answer in time: still joined, the
    offline dot and a toast. A hidden tab ('waiting') stays joined and connects when it is seen. */
-async function fsJoin(url){const s=S,code=await fedJoin(url).catch(()=>'internal');if(S!==s)return;
+async function fsJoin(url){
+  if(fedIsSiteUrl(url))return fuStartJoin(url);
+  const s=S,code=await fedJoin(url).catch(()=>'internal');if(S!==s)return;
   if(code){fsFail(code,url);return;}if(UI.fedInvite===url)UI.fedInvite=null;track('fed_join');fuDot();
-  if(typeof fedIsSiteUrl==='function'&&fedIsSiteUrl(url)&&typeof CLOUD==='object'&&CLOUD&&CLOUD.ready&&!CLOUD.user){
-    toast(tr('fedui.site_login_required_toast'),'',[{l:tr('cloud.login_submit'),act:'fuSiteLogin'}]);return;}
   let done=false,off=null,t=null;
   const end=ok=>{if(done)return;done=true;if(off)off();FED.clear(t);if(S!==s||!(s.fed&&s.fed.servers.includes(url)))return;
     // Not answering (yet): the game stays joined with the offline dot and connects when the server does; what the

@@ -4,6 +4,12 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+- Resume your latest network on a new device as soon as your cloud saves load. The home screen now puts building a network and playing online side by side.
+- Pick the network and server in the multiplayer lobby, then confirm before joining the official server. Canceling sign-in or changing games clears the invitation to join.
+- A save stays linked to its account when you switch accounts. Import guest saves explicitly, and choose when a deleted cloud copy should sync again.
+- Keeping both versions of a conflicted save now leaves the original cloud version intact. A failed copy can be retried from the conflict screen.
+- Manage your display name, cloud quota, save history and sync settings in the account panel. Registration errors keep the other fields in place.
+
 ## [1.0.0] — 2026-12-29
 
 - First standalone release of the [isyekong/seriesoftubes](https://github.com/isyekong/seriesoftubes) edition, based on upstream `v5.21.0` ([fjaeckel/seriesoftubes](https://github.com/fjaeckel/seriesoftubes)).
