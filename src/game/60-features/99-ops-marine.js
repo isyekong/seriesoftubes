@@ -2,10 +2,10 @@
    managed optical product: the carrier's traffic is removed at mwG(), never
    routed through the IP network or paid a second time as an L2 customer. */
 const HM_PLANS={
-  iru:['IRU','IRU',30,.93],
-  prepaid:['建设预付款','Construction advance',30,1],
-  fixed:['锁价交付','Fixed handover',14,1.05],
-  buffer:['宽限交付','Buffered handover',90,.88]
+  iru:{name:N_('ops.ocean.iru'),days:30,rate:.93},
+  prepaid:{name:N_('ops.terms.advance'),days:30,rate:1},
+  fixed:{name:N_('ops.terms.fixed'),days:14,rate:1.05},
+  buffer:{name:N_('ops.terms.buffer'),days:90,rate:.88}
 };
 const HM_G=[100,400,800,1600],HM_TERM=36;
 const hmEnd=(d,plan)=>{const {y,m,d:dd}=cal(d),end=y+(plan==='iru'?10:3);return dayOf(end,m,Math.min(dd,monDays(end,m)));};
@@ -43,7 +43,7 @@ function hubCableReserved(l){
 }
 function hmQuote(l,plan,g){
   if(!l||!hmAllowed(l)||l.ready<=S.day||!Number.isInteger(l.ready)||!own(HM_PLANS,plan)||!HM_G.includes(g)||hmFind(l.id))return null;
-  const k=edgeKey(l),due=l.ready+HM_PLANS[plan][2],future={...l,ready:0};
+  const k=edgeKey(l),due=l.ready+HM_PLANS[plan].days,future={...l,ready:0};
   // An upgrade scheduled beyond hand-off cannot back today's quote.
   for(const p of ['subterminal','subengineering'])if(Number.isFinite(l[p])&&l[p]<=due)future[p]=0;
   const lit=Math.max(0,Math.min(dfLit(future),cmTpG(future))-mwG(l)+oceanHeld(l)-oceanHeld(future));
@@ -54,7 +54,7 @@ function hmQuote(l,plan,g){
   const demand=Math.max(0,Math.floor(spot.pool*.6)-presold);
   const project=oceanFor(l);
   const floor=project?.strategic&&oceanPledged(project,l)?spot.ref*.85:0;
-  const rate=Math.max(1,Math.round(Math.max(floor||0,spot.spot)*HM_PLANS[plan][3]));
+  const rate=Math.max(1,Math.round(Math.max(floor||0,spot.spot)*HM_PLANS[plan].rate));
   const max=Math.min(lit,carrier,demand),x={id:l.id,k,plan,g,rate,due,end:hmEnd(due,plan),since:S.day,good:0,days:0,received:0};
   return {x,spot,demand,lit,carrier,max,ok:g<=max&&hmActive().length<24,
     stamp:JSON.stringify([x.id,x.k,plan,g,rate,due,S.day])};

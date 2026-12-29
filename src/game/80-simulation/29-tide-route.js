@@ -72,76 +72,6 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
     mask[j]=bits;floor[j]=min;ceiling[j]=max;
   }
   const initial=room.slice();
-  // Path scratch is shared across calls. Only numeric resource and flow
-  // indices appear here. Masks skip hours already exhausted by an earlier
-  // flow and prevent an overflow from entering another port twice.
-  function take(f,ci,x,P,want,remaining,keep){
-    const path=P.path,ni=P.ni,last=ni.length-1;
-    let bits=TIDE_ALL,count=0,whole=!init[f]&&want>=remaining;
-    for(let i=0;i<path.length;i++){
-      const j=path[i].i;
-      pathIds[count]=j;weights[count++]=1;bits&=mask[j];
-      if(floor[j]<remaining+keep*path[i].cap)whole=false;
-    }
-    for(let i=0;i<=last;i++)if(HAS[ni[i]]){
-      const j=NE+ni[i];
-      const w=i&&i<last?PASS[ni[i]]:1;
-      pathIds[count]=j;weights[count++]=w;bits&=mask[j];
-      if(floor[j]<remaining*w)whole=false;
-    }
-    if(!bits){P.dead=1;return 0;}
-    const end=nx+x;
-    bits&=mask[end]&open[f];
-    if(!bits)return 0;
-    pathIds[count]=end;weights[count++]=1;
-    const b=f*24,row=slots&&slots[f]?NC+slots[f]-1:ci,src=row*24;
-    let total=0,next=0;
-    // If even the smallest residual fits, all four windows get the entire
-    // flow. Avoid materialising the remaining demand in that common case.
-    if(whole&&floor[end]>=remaining){
-      for(let h=0;h<24;h++)packet[h]=remaining*times[src+h];
-    }else{
-      if(!init[f]){
-        for(let h=0;h<24;h++)need[b+h]=remaining*times[src+h];
-        init[f]=1;
-      }
-      const share=want<remaining?want/remaining:1;
-      for(let w=0;w<4;w++){
-        const a=w*6;
-        if(!(bits&(63<<a))){next|=open[f]&(63<<a);packet.fill(0,a,a+6);continue;}
-        for(let h=a;h<a+6;h++)packet[h]=need[b+h]*share;
-        for(let i=0;i<count;i++){
-          const at=pathIds[i]*24,coef=weights[i],reserve=i<path.length?keep*path[i].cap:0;
-          for(let h=a;h<a+6;h++){
-            const cap=(room[at+h]-reserve)/coef;
-            if(cap<packet[h])packet[h]=cap>0?cap:0;
-          }
-        }
-        for(let h=a;h<a+6;h++){
-          total+=packet[h];if(need[b+h]-packet[h]>1e-9)next|=1<<h;
-        }
-      }
-      if(!(total>1e-9))return 0;
-      for(let h=0;h<24;h++)need[b+h]-=packet[h];
-    }
-    open[f]=next;
-    for(let i=0;i<count;i++){
-      const j=pathIds[i],at=j*24,coef=weights[i];
-      let active=0,min=Infinity,max=0;
-      for(let h=0;h<24;h++){
-        const left=room[at+h]-=packet[h]*coef;
-        if(left>1e-7)active|=1<<h;
-        if(left<min)min=left;if(left>max)max=left;
-      }
-      floor[j]=min>0?min:0;ceiling[j]=max;mask[j]=active;
-    }
-    return next?Math.min(remaining,total/work[row]):remaining;
-  }
-  function record(ci,ratio,f,e,P){
-    if(slots&&slots[f])omRoutedTrace(clients.groups[slots[f]-1],packet,ratio,e,P);
-    const off=ci*24;
-    for(let h=0;h<24;h++)served[off+h]+=packet[h]*ratio;
-  }
   function commit(){
     // Bulk replication runs last. It may take only room available throughout
     // the day, never evicting interactive traffic from an individual hour.
@@ -156,7 +86,132 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
       NRES[i]=floor[NE+i];NLOAD[i]=r.nodeCap[CITIES[i].id]-NRES[i];
     }
   }
-  return {take,record,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,NE,open,packet,init,need,work,times};
+  // At most one remembered walk per destination. This keeps the scratch
+  // bounded by the city catalog, not the number of live origin pairs.
+  const paths=new Array(NC),checked=new Int32Array(NC),lanes=new Int32Array(NC);
+  return {revision:0,paths,checked,lanes,active:new Uint8Array(24),take:tideTake,record:tideRecord,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,
+    NE,NC,HAS,PASS,pathIds,weights,slots,served,open,packet,init,need,work,times};
+}
+// Path scratch is shared across calls. Only numeric resource and flow
+// indices appear here. Masks skip hours already exhausted by an earlier
+// flow and prevent an overflow from entering another port twice.
+function tideTake(f,ci,x,P,want,remaining,keep){
+  const {mask,HAS,NE,nx,open}=this;
+  const path=P.path,ni=P.ni,last=ni.length-1;
+  // Most attempts after a partial route have no remaining hour on
+  // every resource. Check just the masks first. Path exhaustion must
+  // still mark P.dead independently of the flow's open hours.
+  const dst=ni[0];
+  let bits=this.lanes[dst];
+  if(this.paths[dst]!==P||this.checked[dst]!==this.revision){
+    bits=TIDE_ALL;
+    for(let i=0;i<path.length;i++)bits&=mask[path[i].i];
+    for(let i=0;i<=last;i++)if(HAS[ni[i]])bits&=mask[NE+ni[i]];
+    if(!bits){P.dead=1;return 0;}
+    this.paths[dst]=P;this.checked[dst]=this.revision;this.lanes[dst]=bits;
+  }
+  const end=nx+x;
+  bits&=mask[end]&open[f];
+  if(!bits)return 0;
+  const {packet,pathIds,weights,floor,init,need,room,work,times,PASS,slots,NC}=this;
+  let count=0,whole=!init[f]&&want>=remaining&&floor[end]>=remaining;
+  for(let i=0;i<path.length;i++){
+    const j=path[i].i;
+    pathIds[count]=j;weights[count++]=1;
+    if(floor[j]<remaining+keep*path[i].cap)whole=false;
+  }
+  for(let i=0;i<=last;i++)if(HAS[ni[i]]){
+    const j=NE+ni[i],w=i&&i<last?PASS[ni[i]]:1;
+    pathIds[count]=j;weights[count++]=w;
+    if(floor[j]<remaining*w)whole=false;
+  }
+  pathIds[count]=end;weights[count++]=1;
+  const b=f*24,row=slots&&slots[f]?NC+slots[f]-1:ci,src=row*24;
+  let total=0,next=0,n=24;
+  // If even the smallest residual fits, all four windows get the entire
+  // flow. Avoid materialising the remaining demand in that common case.
+  if(whole){
+    for(let h=0;h<24;h++)packet[h]=remaining*times[src+h];
+  }else{
+    if(!init[f]){
+      for(let h=0;h<24;h++)need[b+h]=remaining*times[src+h];
+      init[f]=1;
+    }
+    const share=want<remaining?want/remaining:1;
+    // Preserve the four six-hour windows. Restrict only on
+    // resources whose smallest remaining lane could actually bind.
+    let peak=0;
+    for(let a=0;a<24;a+=6){
+      const lanes=63<<a;
+      if(!(bits&lanes)){
+        next|=open[f]&lanes;
+        for(let h=a;h<a+6;h++)packet[h]=0;
+        continue;
+      }
+      for(let h=a;h<a+6;h++){
+        const g=packet[h]=need[b+h]*share;
+        if(g>peak)peak=g;
+      }
+    }
+    for(let i=0;i<count;i++){
+      const j=pathIds[i],at=j*24,coef=weights[i],reserve=i<path.length?keep*path[i].cap:0;
+      if((floor[j]-reserve)/coef>=peak)continue;
+      for(let h=0;h<24;h++){
+        const cap=(room[at+h]-reserve)/coef;
+        if(cap<packet[h])packet[h]=cap>0?cap:0;
+      }
+    }
+    n=0;
+    const hits=this.active;
+    for(let h=0;h<24;h++){
+      const pay=packet[h];total+=pay;
+      if(pay>0)hits[n++]=h;
+      if(need[b+h]-pay>1e-9)next|=1<<h;
+    }
+    if(!(total>1e-9))return 0;
+    for(let h=0;h<24;h++)need[b+h]-=packet[h];
+  }
+  open[f]=next;
+  tideSpend(this,count-1,end,n);
+  return next?Math.min(remaining,total/work[row]):remaining;
+}
+function tideSpend(t,count,end,n){
+  const {room,mask,floor,ceiling,pathIds,weights,packet,active:hits}=t;
+  // The admission loop only subtracts non-negative packets. For routers
+  // and spans, the floor is monotone and a lane cannot reopen during this
+  // pass. Only an exit needs its exact maximum available capacity.
+  let changed=false;
+  for(let i=0;i<count;i++){
+    const j=pathIds[i],at=j*24,coef=weights[i];
+    let active=mask[j],min=floor[j];
+    if(n<14){
+      for(let k=0;k<n;k++){
+        const h=hits[k],left=room[at+h]-=packet[h]*coef;
+        if(left<=1e-7)active&=~(1<<h);
+        if(left<min)min=left;
+      }
+    }else for(let h=0;h<24;h++){
+      const left=room[at+h]-=packet[h]*coef;
+      if(left<=1e-7)active&=~(1<<h);
+      if(left<min)min=left;
+    }
+    floor[j]=min>0?min:0;
+    if(active!==mask[j]){mask[j]=active;changed=true;}
+  }
+  if(changed)t.revision++;
+  let active=0,min=Infinity,max=0;
+  for(let h=0;h<24;h++){
+    const left=room[end*24+h]-=packet[h];
+    if(left>1e-7)active|=1<<h;
+    if(left<min)min=left;if(left>max)max=left;
+  }
+  floor[end]=min>0?min:0;ceiling[end]=max;mask[end]=active;
+}
+function tideRecord(ci,ratio,f,e,P){
+  const {packet,clients,slots,served}=this;
+  if(slots&&slots[f])omRoutedTrace(clients.groups[slots[f]-1],packet,ratio,e,P);
+  const off=ci*24;
+  for(let h=0;h<24;h++)served[off+h]+=packet[h]*ratio;
 }
 // Split coincident edge load back over the exact ordered bundle. A hard
 // circuit cannot migrate to a standby wave when time-varying IP traffic

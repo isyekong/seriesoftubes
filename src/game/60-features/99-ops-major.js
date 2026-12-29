@@ -59,14 +59,50 @@ function omMajorParts(x){
 }
 const omMajorClients=()=>S.hub?.major?.deals.filter(x=>x.from<=S.day&&omLive(x)).flatMap(omMajorParts)||[];
 const omMajorHeld=()=>S.hub?.major?.deals.filter(x=>x.from>S.day&&omLive(x)).flatMap(omMajorParts)||[];
+// Recheck the actual bid at closing. New paths cannot stand in for the
+// signed paths, and two legs cannot both spend the last room on a common
+// span, corridor or router. This is scratch for the quote only.
+function omMajorFits(x,routes,r){
+  if(!x.dual)return true;
+  const {all}=omGuardGraph(r,null,true),links=new Map(S.links.map(l=>[l.id,l]));
+  const room=new Map(),nodes=new Map(),g=omMajorG(x)*omFactor(OM_MAJOR[x.k].t)/x.routes.length;
+  for(const v of routes.values()){
+    room.set(v.k,v.physical);
+    nodes.set(v.a,v.roomA);nodes.set(v.b,v.roomB);
+  }
+  const spend=(map,key)=>{
+    const left=map.get(key)-g;
+    if(!(left>=-1e-7))return false;
+    map.set(key,left);return true;
+  };
+  for(let i=0;i<x.routes.length;i++){
+    const [a,b]=x.routes[i].split('|'),paths=x.paths?.[i],avoid=new Set();
+    if(paths?.length!==2)return false;
+    for(const [j,path] of paths.entries()){
+      if(!path.length||path.length>40)return false;
+      const pin=omRoutedWalk(a,b,path,links);
+      if(!pin||!pin.every(c=>spend(nodes,c)))return false;
+      let ms=0;
+      for(const id of path){
+        const e=all.get(id);
+        if(!e||e.room<g||!spend(room,edgeKey(e.l)))return false;
+        if(j&&e.risks.some(k=>avoid.has(k)))return false;
+        if(!j)for(const k of e.risks)avoid.add(k);
+        e.room-=g;ms+=linkLat(e.l)+.05;
+      }
+      if(ms>OM_MAJOR[x.k].lat)return false;
+    }
+  }
+  return true;
+}
 // Prefer a new region and a new endpoint over a second sale at the same
 // router. The city pairs in a winning quote consume disjoint primary ports.
-function omMajorPlan(k,input,routes=omRoutes()){
+function omMajorPlan(k,input,routes=omRoutes(),r=R){
   const a=OM_MAJOR[k],p=omMajorChoices(k,input);
   const need=omMajorG({k,...p})/a.pairs,chosen=[],seen=new Set(),areas=new Set();
   const candidates=[],g=need*omFactor(a.t);
   if(k==='clearing'){
-    const v=omClientCorridor('lon|tok');
+    const v=omClientCorridor('lon|tok',r);
     if(v){
       const direct=routes.get(v.k);
       v.spare=Math.min(direct?.spare??Infinity,v.spare);
@@ -91,7 +127,7 @@ function omMajorPlan(k,input,routes=omRoutes()){
     if(!pick)break;
     if(pick.spare<g||pick.lat>a.lat){blocked.add(pick.k);continue;}
     if(p.dual){
-      const path=pick.paths?pick:omClientCorridor(pick.k);
+      const path=pick.paths?pick:omClientCorridor(pick.k,r);
       if(!path||path.protected<g||path.lat>a.lat){blocked.add(pick.k);continue;}
       pick={...pick,paths:path.paths};
     }
@@ -115,7 +151,8 @@ function omMajorPlan(k,input,routes=omRoutes()){
   const trust=txDeliveryTrust(OM_PARTNER[a.t]);
   const score=.41*trust+.24*(1-load/n)+.2*(2-rate/street)+.12*p.dual+.08*(p.sla===999)+
     .07*p.fine/100+.08*direct/(2*n)+.12*cached/(2*n)-.0015*p.extra+.06*p.share/100;
-  const qualified=hubUnlocked('long')&&chosen.length===a.pairs&&areas.size>=a.regions&&rate<=1e5;
+  const qualified=hubUnlocked('long')&&chosen.length===a.pairs&&areas.size>=a.regions&&rate<=1e5&&
+    omMajorFits(input.due?input:bid,routes,r);
   return {bid,qualified,score,street,n:chosen.length,regions:areas.size,need};
 }
 function omMajorLedger(x,r){
@@ -165,7 +202,7 @@ function omMajorDay(r){
   for(const [k,x] of Object.entries(m.offers)){
     if(x.due>d)continue;
     delete m.offers[k];
-    const plan=omMajorPlan(k,x,omRoutes(r));
+    const plan=omMajorPlan(k,x,omRoutes(r),r);
     const rival=opsCompetitors(...x.routes[0].split('|')).reduce((n,v)=>Math.max(n,v.down?0:v.fit),0);
     const won=plan.qualified&&plan.score>=.49+Math.min(1.5,rival)*.14+cmU(k,'flagship'+d)*.08;
     if(won){

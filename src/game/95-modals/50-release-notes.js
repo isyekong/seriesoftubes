@@ -1,14 +1,15 @@
 /* In-app notes stay short: at most NOTE_MAX changes, each cut to its first sentence. When anything was cut, a
    link leads to the full notes of this version on GitHub. The CHANGELOG and the GitHub release keep every word. */
 const NOTE_MAX=5,NOTE_CH=140;
+const releaseUrl=v=>RELEASE_PREVIEWS.includes(v)?APP_REPO+'/blob/v2.0/'+(LANG==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md'):APP_REPO+'/releases/tag/'+releaseTag(v);
 const releaseTag=v=>own(RELEASE_TAGS,v)?RELEASE_TAGS[v]:'v'+v;
 function slimNote(n){const m=String(n).match(/^(.+?[.!?])(\s|$)/);let t=m?m[1]:String(n);if(t.length>NOTE_CH)t=t.slice(0,NOTE_CH-1).replace(/\s+\S*$/,'')+'…';return t;}
 const notesLong=ns=>ns.length>NOTE_MAX||ns.some(n=>slimNote(n)!==n);
 // A release with a story tells it in full, then points to every change on GitHub.
-const storyHtml=(ps,ver)=>`<div class="story">${ps.map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}</p>`).join('')}</div><p style="margin:6px 0 0"><a class="b pink sm" href="${APP_REPO}/releases/tag/${esc(releaseTag(ver))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a></p>`;
+const storyHtml=(ps,ver)=>`<div class="story">${ps.map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}</p>`).join('')}</div><p style="margin:6px 0 0"><a class="b pink sm" href="${esc(releaseUrl(ver))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a></p>`;
 function notesHtml(ns,ver){if(RELEASE_STORY.length&&ver===APP_VERSION&&ns===RELEASE_NOTES)return storyHtml(RELEASE_STORY,ver);const more=Math.max(0,ns.length-NOTE_MAX);
   return `<ul class="notes">${ns.slice(0,NOTE_MAX).map(n=>`<li>${esc(slimNote(n))}</li>`).join('')}${more?`<li class="meta">${trn('release_notes.and_n_more_change',more)}</li>`:''}</ul>`+
-    (notesLong(ns)?`<p style="margin:6px 0 0"><a class="b pink sm" href="${APP_REPO}/releases/tag/${esc(releaseTag(ver))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a></p>`:'');}
+    (notesLong(ns)?`<p style="margin:6px 0 0"><a class="b pink sm" href="${esc(releaseUrl(ver))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a></p>`:'');}
 function newerVer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)>(y[i]||0))return true;if((x[i]||0)<(y[i]||0))return false;}return false;}
 function newerBranch(a,b){if(!a||!b||a===b)return false;const pa=String(a).match(/^([a-zA-Z_-]*)(.*)$/),pb=String(b).match(/^([a-zA-Z_-]*)(.*)$/);if(!pa||!pb||pa[1]!==pb[1])return false;const x=pa[2].split('.').map(Number),y=pb[2].split('.').map(Number);if(x.some(isNaN)||y.some(isNaN))return false;const n=Math.max(x.length,y.length);for(let i=0;i<n;i++){if((x[i]||0)>(y[i]||0))return true;if((x[i]||0)<(y[i]||0))return false;}return false;}
 function pickWebUpdate(j,cur){
@@ -93,8 +94,8 @@ function releaseContent(k,v){
   return `<ul class="notes" lang="${k}">${items(notes.slice(0,NOTE_MAX))}</ul>
     ${notes.length>NOTE_MAX?`<details class="gm-more"><summary>${trn('release_notes.and_n_more_change',notes.length-NOTE_MAX)}</summary>
     <ul class="notes" lang="${k}">${items(notes.slice(NOTE_MAX))}</ul></details>`:''}
-    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/${esc(v==='1.0.0'?'cn_test':releaseTag(v))}/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
-    ${v==='1.0.0'?'':`<a class="b ghost sm" href="${APP_REPO}/releases/tag/${esc(releaseTag(v))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a>`}</div>`;
+    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/${esc(v==='1.0.0'?'cn_test':RELEASE_PREVIEWS.includes(v)?'v2.0':releaseTag(v))}/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
+    ${v==='1.0.0'||RELEASE_PREVIEWS.includes(v)?'':`<a class="b ghost sm" href="${APP_REPO}/releases/tag/${esc(releaseTag(v))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a>`}</div>`;
 }
 document.addEventListener('change',e=>{
   const el=e.target;

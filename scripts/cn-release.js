@@ -31,7 +31,7 @@ function bullets(text) {
   return notes;
 }
 const forkLog=file=>read(file).split('<!-- Upstream changelog')[0];
-function archive(version) {
+function archive(version,limit=5) {
   const history=[...forkLog(logs[0]).matchAll(/^## \[([0-9]+\.[0-9]+\.[0-9]+)\]/gm)].map(x=>x[1]);
   const i=history.indexOf(version);
   // Bound the offline bundle. The complete history remains available on GitHub.
@@ -40,7 +40,7 @@ function archive(version) {
   for(const v of history.slice(i+1)){
     const data=locales(v);
     if(data.en)out[v]=data;
-    if(Object.keys(out).length===5)break;
+    if(Object.keys(out).length===limit)break;
   }
   return out;
 }

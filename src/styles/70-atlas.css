@@ -1,0 +1,30 @@
+#hubAtlasBar.atlas-player{width:550px;max-height:42vh;overflow:auto;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.atlas-player [hidden]{display:none!important}
+.atlas-player .atlas-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:4px 0;min-width:0}
+.atlas-player .atlas-row>*{min-width:0;max-width:100%}
+.atlas-player select{background:var(--soft);color:var(--ink);font:inherit;font-weight:700;border:2px solid var(--line);padding:5px 6px;border-radius:9px;min-width:0;max-width:100%}
+.atlas-nav>div,.atlas-player [data-archive] select,.atlas-player .hub-legend,.atlas-player .tide-seek{flex:1}
+.atlas-nav>div select{width:100%}
+.atlas-player [data-date]{flex:1}
+.atlas-player [data-picked]:not(:empty),.atlas-player [data-chapter]:not(:empty){border-inline-start:4px solid var(--me);background:var(--soft);padding:4px 6px;margin:4px 0}
+.atlas-player .b{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+  .atlas-player .atlas-row select,.atlas-player .atlas-row .b{min-height:40px}
+  .atlas-player .atlas-row select{font-size:14px}
+  .atlas-player .atlas-nav>select{max-width:28%}
+  .atlas-player .atlas-row>.b{padding-inline:7px}
+  .atlas-player .tide-seek{flex-basis:72px}
+}
+#hubAtlasTitle{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);
+  box-sizing:border-box;max-width:94vw;width:560px;border-radius:16px;padding:8px 14px;
+  background:var(--paper);color:var(--ink);box-shadow:0 3px var(--edge);border:2px solid var(--edge);
+  z-index:4;pointer-events:none;text-align:center;font-size:14px;line-height:1.35;max-height:28vh;overflow:hidden
+}
+#hubAtlasTitle strong{display:block;color:var(--ink2);font-size:12px}
+#hubAtlasTitle [data-chapter]{font-size:16px;font-weight:800}
+body.atlas-archive :is(#hud,#left,#leftToggle,#tabbar,#panel,#hint,#coach,#toasts,#lensBar,#wrPill,#operationStatus){visibility:hidden!important}
+body.atlas-archive #hubAtlasBar{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+@media(min-width:761px){
+  body:has(#hubAtlasBar.atlas-player) #toasts{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 84px)}
+}

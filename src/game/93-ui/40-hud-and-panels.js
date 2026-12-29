@@ -94,7 +94,7 @@ function renderLeft(){checkLayer();
     const hotR=hotPorts(),icIss=(R.icIssues||[]);
     if(opsOn()&&!NOC.win){
       const a=hubPeakAlert();
-      h+=hubBackButton('noc')+(a?btn(esc(omCorridor(edgeKey(a.l)))+' · '+pct(a.peak),'hubJump',{to:'hub',tab:'tide',id:a.l.id},'sm'):'');
+      h+=hubBackButton('noc')+(a?btn(esc(omCorridor(edgeKey(a.l)))+' · '+pct(a.peak),'hubJump',{to:'hub',tab:'tide',id:a.l.id,source:'noc'},'sm'):'');
     }
     h+=deskQueue({hot,slow,starve,ports:hotR,issues:icIss});
     // Incidents come first, the ones you can fix with one click at the top (#63): no scrolling past hot ports to replace an optic.

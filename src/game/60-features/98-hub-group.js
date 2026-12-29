@@ -48,8 +48,8 @@ function hubGroupClean(raw,s){
     if(g.renew?.[c])o.renew[c]=day(g.renew[c]);
   }
   for(const k of ['cool','optics','relay'])if(g.tech?.[k])o.tech[k]=int(g.tech[k],1,d+120,d+120);
-  for(const h of hubList(g.history,20))if(h&&Number.isInteger(h.d)&&h.d>=0&&h.d<=d)o.history.push({
-    d:h.d,c:hubCities(h.c,CITIES.length),pairs:hubList(h.pairs,600).filter(omRouteOk),
+  for(const h of hubList(g.history,Math.floor(d/365)+2))if(h&&Number.isInteger(h.d)&&h.d>=0&&h.d<=d)o.history.push({
+    d:h.d,c:hubCities(h.c,CITIES.length),pairs:Array.isArray(h.pairs)?h.pairs.filter(omRouteOk):[],
     net:num(h.net),cash:num(h.cash),served:Math.max(0,num(h.served)),loss:int(h.loss,0,1e6,0)});
   for(const e of hubList(g.events,24))if(['migrate','merge','unit','award','bid','tech','cable','hub'].includes(e?.k))o.events.push({d:day(e.d),k:e.k,c:isCity(e.c)?e.c:null});
   return o;
@@ -158,8 +158,8 @@ function hubGroupFlows(){
     if(hubCanRun(a,b,k))out.push({id,kind:HUB_UNITS[k][2],a,b,bw,name,fast:k==='fast'});
   }
   for(const x of g.units)if(divisionService(x))add('division'+x.k,x.k,x.a,x.b,x.g,hubUnit(x.k));
-  if(g.job)for(const x of g.job.rows)if(x.at!==null)add('take'+x.c,g.job.k,g.job.home,x.c,x.g,opsT('割接','Migration'));
-  if(g.bid)for(let i=0;i<2;i++)add('joint'+i,'fast',g.bid.p[i],g.bid.p[i+1],g.bid.g,opsT('联合投标','Joint bid'));
+  if(g.job)for(const x of g.job.rows)if(x.at!==null)add('take'+x.c,g.job.k,g.job.home,x.c,x.g,tr('ops.extra.migration'));
+  if(g.bid)for(let i=0;i<2;i++)add('joint'+i,'fast',g.bid.p[i],g.bid.p[i+1],g.bid.g,tr('ops.extra.joint_bid'));
   return out;
 }
 const HUB_TECH={cool:[2800000,60],optics:[6400000,90],relay:[3200000,45]};
@@ -182,14 +182,16 @@ function hubGroupFinance(r){
   return {income:all.reduce((s,v)=>s+v.income,0),cost};
 }
 function hubSnapshot(r){
-  return {d:S.day,c:Object.keys(S.pops),pairs:[...new Set(S.links.map(edgeKey))].slice(0,600),
+  return {d:S.day,c:Object.keys(S.pops),pairs:S.links.map(edgeKey),
     net:Math.round(r.revMo-r.costMo),cash:Math.round(S.cash),served:Math.round(r.served),loss:S.inc.length};
 }
 function hubGroupDay(r){
   const g=hubG(),d=S.day;
   if(monthIdx(d)!==g.mon){g.spent=0;g.mon=monthIdx(d);}
   if(!g.history.length||cal(d).y!==cal(g.history[0].d).y){
-    g.history.unshift(hubSnapshot(r));g.history.length=Math.min(20,g.history.length);
+    // Legacy callers need year starts only. The full topology belongs to
+    // S.journal, never duplicate it or collapse parallel ids here.
+    g.history.unshift({d,c:[],pairs:[]});
   }
   for(const [k,at] of Object.entries(g.tech))if(at===d)hubEvent('tech');
   for(const l of S.links)if(l.own&&l.sub&&l.ready===d)hubEvent('cable',l.a);

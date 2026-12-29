@@ -15,12 +15,12 @@ const OM_CLIENTS=[
 ];
 const OM_SITES=Object.fromEntries(OM_CLIENTS.map(c=>[c[0],c]));
 const OM_PRODUCTS={
-  firm:['保底','Firm','fixed',90,1],meter:['95 计费','95th','video',30,1.2],
-  offpeak:[null,null,'night',30,.74],iru:[null,null,'fixed',1095,.79],rescue:[null,null,'fixed',7,1.55],
+  firm:{name:N_('ops.sale.firm'),kind:'fixed',days:90,factor:1},meter:{name:N_('ops.sale.meter'),kind:'video',days:30,factor:1.2},
+  offpeak:{name:N_('ops.sale.offpeak'),kind:'night',days:30,factor:.74},iru:{name:N_('ops.sale.iru'),kind:'fixed',days:1095,factor:.79},rescue:{name:N_('ops.sale.rescue'),kind:'fixed',days:7,factor:1.55},
   // Active beta contracts retain their original terms. Burst is a leased wave.
-  night:['夜间','Night','night',30,.74],burst:[null,null,'live',7,1.58],
-  flex:['可中断','Interruptible','backup',30,.61],premium:['低延迟','Premium','game',90,1.43],
-  diverse:['双路由','Diverse','finance',90,1.62],long:['年度保量','Annual','fixed',365,.86]
+  night:{name:N_('ops.extra.night_2'),kind:'night',days:30,factor:.74},burst:{name:N_('ops.sale.burst'),kind:'live',days:7,factor:1.58},
+  flex:{name:N_('ops.terms.interrupt'),kind:'backup',days:30,factor:.61},premium:{name:N_('ops.terms.fast'),kind:'game',days:90,factor:1.43},
+  diverse:{name:N_('ops.terms.diverse'),kind:'finance',days:90,factor:1.62},long:{name:N_('ops.terms.year'),kind:'fixed',days:365,factor:.86}
 };
 const omQ=d=>Math.floor(monthIdx(d)/3),omStart=q=>dayOf(1+Math.floor(q/4),q%4*3,1);
 const omTarget=(d,m)=>omQ(d)+1+(omQ(d+1)!==omQ(d)&&m.history?.[0]?.q===omQ(d)?1:0);
@@ -104,12 +104,9 @@ const omBook=()=>S.hub.market.book;
 const omLive=x=>x.until>S.day;
 const omTrade=(k,side)=>omBook().find(x=>x.side===side&&x.k===k&&!x.standby&&omLive(x));
 const omName=t=>omClientLabels(t);
-const omProd=t=>({
-  firm:tr('ops.sale.firm'),meter:tr('ops.sale.meter'),offpeak:tr('ops.sale.offpeak'),iru:tr('ops.sale.iru'),
-  rescue:tr('ops.sale.rescue'),burst:tr('ops.sale.burst')
-})[t]||opsT(...OM_PRODUCTS[t].slice(0,2));
+const omProd=t=>tr(OM_PRODUCTS[t].name);
 const omCorridor=k=>k.split('|').map(cityName).join(' ↔ ');
-const omKind=x=>x.side==='client'?x.t:OM_PRODUCTS[x.t][2];
+const omKind=x=>x.side==='client'?x.t:OM_PRODUCTS[x.t].kind;
 // Capacity is leased on an existing carrier, so its router, cut, plane and premium rules
 // still apply. Never attach a removed circuit's lease to its replacement.
 function opsMarketSupply(l){
@@ -233,7 +230,8 @@ function omRoutes(r=R,closing=false){
   }
   for(const x of m.book.concat(omMajorHeld(),omMajorClients(),industryBook())){
     if(x.side==='buy'||!omLive(x))continue;
-    const [a,b]=x.k.split('|'),v=routes.get(x.k),out=closing&&!x.major&&x.until===S.day+1;
+    // A new direct span must not absorb reservations pinned to a longer path.
+    const [a,b]=x.k.split('|'),v=x.major&&x.paths?.[0]?.length>1?null:routes.get(x.k),out=closing&&!x.major&&x.until===S.day+1;
     const {used,onEdge}=omAllocation(r,x),n=out?0:omCommit(x);
     if(v){v.onEdge+=onEdge;v.sold+=n;}
     for(const c of [a,b])reserve(c,n-used);
@@ -284,7 +282,7 @@ function omRoutes(r=R,closing=false){
 // long-run growth. Lit supply, broken cables and published inventory move the clearing price.
 function omQuote(v,d=S.day){return omSpot(v,d);}
 function omFill(v,p,side='sell'){
-  const z=omQuote(v),{spot,unit,pool,stock}=z,buy=side==='buy',t=p.t,kind=OM_PRODUCTS[t][2],term=omTerm(t);
+  const z=omQuote(v),{spot,unit,pool,stock}=z,buy=side==='buy',t=p.t,kind=OM_PRODUCTS[t].kind,term=omTerm(t);
   const lowLat=!buy&&(p.lowLat===true||t==='premium'),diverse=!buy&&(p.diverse===true||t==='diverse');
   const rate=buy?Math.ceil(spot*(term===7?1.48:term===90?1.04:1.17)):p.rate;
   const ratio=clamp(.4+(1-rate/(spot*omMultiplier(p)))*1.5,0,.72);

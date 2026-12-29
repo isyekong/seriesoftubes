@@ -6,6 +6,11 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-29
+
+- Watch for early signs of computing booms, cable launches and rival mergers. Check market share, returns and risk on the map before choosing where to invest.
+- Replay your network’s journey from first site to ocean crossing. Each career has a multi-year challenge. Download anonymous annual reports and a card covering up to thirty years.
+
 ## [2.1.0] — 2026-12-29
 
 - List spare wavelengths in the lobby, buy a partial order or renew a lease. Settlement follows a five-minute real-time clock. Service continues when you pause or go offline.

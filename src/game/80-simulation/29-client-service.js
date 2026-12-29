@@ -314,7 +314,7 @@ function omClientCorridor(k,r=R){
   const [a,b]=k.split('|');
   if(!S.pops[a]||!S.pops[b]||!popUp(a)||!popUp(b)||hyper()&&cnCity(a)!==cnCity(b))return null;
   const ai=CIDX[a],bi=CIDX[b],local=hyper()||cnCity(a)&&cnCity(b);
-  const {all}=omGuardGraph(r),adj=new Array(CITIES.length);
+  const {all}=omGuardGraph(r,null,true),adj=new Array(CITIES.length);
   for(const e of all.values()){
     const {l}=e;
     if(local&&(cnCity(l.a)!==cnCity(a)||cnCity(l.b)!==cnCity(a)))continue;

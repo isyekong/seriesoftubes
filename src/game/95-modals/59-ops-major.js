@@ -1,4 +1,4 @@
-const omMajorStamp=x=>JSON.stringify([x.k,x.routes,x.due,x.rate,x.share,x.from,x.sla,x.dual,x.fine]);
+const omMajorStamp=x=>JSON.stringify([x.k,x.routes,x.paths,x.due,x.rate,x.share,x.from,x.sla,x.dual,x.fine]);
 const omMajorStatus=s=>({won:tr('ops.major.won'),lost:tr('ops.major.lost'),late:tr('ops.major.late'),complete:tr('ops.major.complete')})[s];
 function omMajorPanel(){
   const ui=omView(),m=S.hub.major,k=ui.project||'gaming',a=OM_MAJOR[k];

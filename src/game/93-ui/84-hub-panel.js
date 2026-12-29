@@ -4,13 +4,15 @@ const hubSheet=html=>`<div class="hub-sheet">${html.replace(/(data-(?:act|chg)=)
 const hubPanelTab=()=>UI.sel&&UI.hubDrawer?.sel===UI.sel?UI.hubDrawer.part:'';
 function hubDrawPart(part){UI.hubDrawer={sel:UI.sel,part};renderPanel();}
 function hubCityTools(c){
-  if(!opsOn()||!hubUnlocked('tide'))return '';
-  const t=opsT,here=hubPanelTab(),items=[];
+  if(!opsOn())return '';
+  if(!hubUnlocked('tide'))return UI.tab==='cust'?hubAtlasInfo(c)+empireLedgerMenu(c):'';
+  const here=hubPanelTab(),items=[];
   const add=(part,name)=>items.push(foldB(name,'hubPanel',{city:c,part},here===part));
   if(UI.tab==='links'&&landing(c)&&!cnCity(c)&&cabOpen()){
     items.push(btn(tr('ops.map.design_a_cable'),'sysPlan',{a:c},'sm',!!chFrozen()));
   }
   if(UI.tab==='cust'){
+    add('ledger',tr('ops.accounts.title'));
     if(!isNoTransit(c)&&(hubUnlocked('division')||S.hub.industry.pacts.some(x=>x.a===c)))add('industry',tr('ops.industry.title'));
     if(hubUnlocked('clients'))add('clients',tr('ops.map.key_accounts'));
     if(hubUnlocked('china')&&OCN_AT.has(c)){
@@ -24,6 +26,7 @@ function hubCityTools(c){
   if(!items.length)return '';
   let form='';
   if(UI.tab==='cust'){
+    if(here==='ledger')form=empireAssetPanel(c);
     if(here==='industry')form=industryPanel(c);
     if(here==='clients'&&hubUnlocked('clients'))form=opsMarketPanel('clients');
     if(OCN_AT.has(c)&&hubUnlocked('china')){
@@ -37,11 +40,13 @@ function hubCityTools(c){
 }
 const tideCompact=(l,a)=>`<div class="tide-compact">${opsTideChart(a,a.indexOf(Math.max(...a)),capOf(l))}</div>`;
 function opsTideLink(l){
-  if(!R.tide?.series||!opsOn()||!hubUnlocked('tide'))return '';
-  const t=opsT,k=edgeKey(l),part=hubPanelTab(),curve=R.tide.series.load[l.id]||opsTideHours();
+  if(!opsOn())return '';
+  if(!R.tide?.series||!hubUnlocked('tide'))return empireLineMenu(l);
+  const k=edgeKey(l),part=hubPanelTab(),curve=R.tide.series.load[l.id]||opsTideHours();
   const peak=Math.max(...curve),when=opsTideHH(curve.indexOf(peak)),market=hubUnlocked('market');
   const toggle=(v,label)=>foldB(label,'hubPanel',{id:l.id,part:v},part===v);
   let form='';
+  if(part==='ledger')form=empireAssetPanel(null,l);
   if(part==='compare')form=opsTideChoices(l);
   if(part==='priority')form=opsPriorityControls(l)+opsDelegateBox(k,'priority');
   if(part==='trade'&&market){
@@ -52,6 +57,7 @@ function opsTideLink(l){
     <div class="hub-row"><strong>${tr('ops.map.today_s_peak')} · ${when} UTC</strong><span>${fmtG(peak)}</span></div>
     ${tideCompact(l,curve)}
     <div class="hub-actions">
+      ${toggle('ledger',tr('ops.accounts.title'))}
       ${toggle('compare',tr('ops.map.tomorrow_s_plan'))}
       ${market?toggle('trade',tr('ops.map.lease_sell')):''}
       ${toggle('priority',tr('ops.map.timed_qos'))}
@@ -60,17 +66,18 @@ function opsTideLink(l){
     ${form?hubSheet(form):''}</div>`;
 }
 Object.assign(ACT,{
-  hubPanel:({id,city,part,contract})=>{
+  hubPanel:({id,city,part,contract,reveal})=>{
     if(!opsOn()||!UI.started||S.lost)return;
+    if(part!=='ledger'&&!hubUnlocked('tide'))return;
     const l=id&&S.links.find(l=>l.id===id),c=isCity(city)&&S.pops[city]?city:'';
     if(!l&&!c)return;
-    if(!['compare','priority','trade','buy','build','clients','industry','china','cnPath','cnTrade','group'].includes(part))return;
+    if(!['ledger','compare','priority','trade','buy','build','clients','industry','china','cnPath','cnTrade','group'].includes(part))return;
     if(!$('modal').hidden){
       if(!$('modal').classList.contains('hub'))return;
       hubTravel('focus',{id,city:c});
     }else if(l&&(UI.sel?.type!=='link'||UI.sel.id!==id))ACT.selLink({id});
     else if(c&&(UI.sel?.type!=='city'||UI.sel.id!==c))ACT.focusCity({city:c});
-    if(part===hubPanelTab()&&!contract){hubDrawPart('');return;}
+    if(!reveal&&part===hubPanelTab()&&!contract){hubDrawPart('');return;}
     if(c){
       UI.tab='cust';
       if(['china','cnPath','cnTrade'].includes(part))hubTarget({tab:'china',city:c});

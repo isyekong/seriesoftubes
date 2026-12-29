@@ -1,18 +1,18 @@
 /* China operations use only existing POPs. Each province has one buying group, even if several
    cities can host it. A campus is a valid destination but not a second pool of end users. */
 const OCN_REGIONS=[
-  ['北京','Beijing','finance','pek'],['天津','Tianjin','office','tsn'],['河北','Hebei','backup','sjw zjk'],
-  ['山西','Shanxi','ai','tyn'],['内蒙古','Inner Mongolia','ai','het'],['辽宁','Liaoning','office','she'],
-  ['吉林','Jilin','office','cgq'],['黑龙江','Heilongjiang','backup','hrb'],['上海','Shanghai','finance','sha'],
-  ['江苏','Jiangsu','office','nkg'],['浙江','Zhejiang','cache','hgh ngb'],['安徽','Anhui','ai','hfe'],
-  ['福建','Fujian','live','foc xmn'],['江西','Jiangxi','backup','khn'],['山东','Shandong','office','jin qdo'],
-  ['河南','Henan','cache','cgo'],['湖北','Hubei','cache','wuh'],['湖南','Hunan','video','csx'],
-  ['广东','Guangdong','live','gzh szx swa'],['广西','Guangxi','live','nng'],['海南','Hainan','video','hak'],
-  ['重庆','Chongqing','game','ckg'],['四川','Sichuan','game','ctu'],['贵州','Guizhou','ai','kwe gya'],
-  ['云南','Yunnan','live','kmg'],['西藏','Tibet','backup','lxa'],['陕西','Shaanxi','cache','xiy'],
-  ['甘肃','Gansu','backup','lhw'],['青海','Qinghai','backup','xnn'],['宁夏','Ningxia','ai','inc zhy'],
-  ['新疆','Xinjiang','office','urc']
-].map(([zh,en,kind,ids])=>{const cities=ids.split(' ');return {zh,en,kind,cities,id:cities[0]};});
+  [N_('ops.province.beijing'),'finance','pek'],[N_('ops.province.tianjin'),'office','tsn'],[N_('ops.province.hebei'),'backup','sjw zjk'],
+  [N_('ops.province.shanxi'),'ai','tyn'],[N_('ops.province.inner_mongolia'),'ai','het'],[N_('ops.province.liaoning'),'office','she'],
+  [N_('ops.province.jilin'),'office','cgq'],[N_('ops.province.heilongjiang'),'backup','hrb'],[N_('ops.province.shanghai'),'finance','sha'],
+  [N_('ops.province.jiangsu'),'office','nkg'],[N_('ops.province.zhejiang'),'cache','hgh ngb'],[N_('ops.province.anhui'),'ai','hfe'],
+  [N_('ops.province.fujian'),'live','foc xmn'],[N_('ops.province.jiangxi'),'backup','khn'],[N_('ops.province.shandong'),'office','jin qdo'],
+  [N_('ops.province.henan'),'cache','cgo'],[N_('ops.province.hubei'),'cache','wuh'],[N_('ops.province.hunan'),'video','csx'],
+  [N_('ops.province.guangdong'),'live','gzh szx swa'],[N_('ops.province.guangxi'),'live','nng'],[N_('ops.province.hainan'),'video','hak'],
+  [N_('ops.province.chongqing'),'game','ckg'],[N_('ops.province.sichuan'),'game','ctu'],[N_('ops.province.guizhou'),'ai','kwe gya'],
+  [N_('ops.province.yunnan'),'live','kmg'],[N_('ops.province.tibet'),'backup','lxa'],[N_('ops.province.shaanxi'),'cache','xiy'],
+  [N_('ops.province.gansu'),'backup','lhw'],[N_('ops.province.qinghai'),'backup','xnn'],[N_('ops.province.ningxia'),'ai','inc zhy'],
+  [N_('ops.province.xinjiang'),'office','urc']
+].map(([label,kind,ids])=>{const cities=ids.split(' ');return {label,kind,cities,id:cities[0]};});
 const OCN_AT=new Map(OCN_REGIONS.flatMap(p=>p.cities.map(c=>[c,p])));
 // Relative monthly site costs. These are market mechanics for contracted workloads, not changes
 // to the cost of an existing POP. A local site costs more but sends far less along the backbone.
@@ -29,11 +29,11 @@ function ocnJobChoice(a,b,west,job){
   if((job==='train'||job==='infer')&&!ocnAiAt(a,b)&&!OCN_COMPUTE.has(b))return 'local';
   return job;
 }
-const ocnRegionName=p=>opsT(p.zh,p.en);
+const ocnRegionName=p=>tr(p.label);
 const ocnKind=k=>({
-  finance:opsT('金融行情','Market data'),office:opsT('工业互联','Industrial WAN'),game:opsT('游戏加速','Gaming'),
-  video:opsT('视频分发','Streaming'),ai:opsT('算力互联','Compute fabric'),backup:opsT('异地备份','Off-site backups'),
-  live:opsT('直播电商','Live commerce'),cache:opsT('区域分发','Regional CDN')
+  finance:tr('ops.extra.market_data'),office:tr('ops.extra.industrial_wan'),game:tr('ops.extra.gaming'),
+  video:tr('ops.extra.streaming'),ai:tr('ops.extra.compute_fabric'),backup:tr('ops.extra.off_site_backups'),
+  live:tr('ops.extra.live_commerce'),cache:tr('ops.extra.regional_cdn')
 })[k];
 // Calendar without game RNG. The spring break moves across late January and February in the
 // fictional game years. Windows use [from,through] and deliberately never straddle 31 December.
@@ -41,27 +41,27 @@ let OCN_CAL=null;
 function ocnYear(y){
   if(OCN_CAL&&OCN_CAL.y===y)return OCN_CAL;
   const all=[],days=new Array(yearStart(y+1)-yearStart(y)),base=yearStart(y);
-  const add=(key,zh,en,from,n,profile,target)=>{
-    const event={key,zh,en,from,through:from+n-1,profile,target};
+  const add=(key,label,from,n,profile,target)=>{
+    const event={key,label,from,through:from+n-1,profile,target};
     all.push(event);for(let i=from;i<from+n;i++)days[i-base]=event;
   };
   const spring=dayOf(y,0,22)+(y*19%29);
-  add('travel','春运返乡','Spring travel',spring-5,5,{home:1.38,video:1.3,office:.76},'travel');
-  add('gala','春节直播周','Spring Festival',spring,7,{home:1.42,video:1.6,live:2.1,game:1.45,office:.72});
-  add('update','新游首发','Game release',dayOf(y,3,10),4,{home:1.24,update:2.3,game:1.85,cache:1.48});
-  add('aiforum','算力协作周','AI compute week',dayOf(y,4,17),5,{ai:1.75,office:1.18,cache:1.28},'ai');
-  add('618','618 大促','June shopping festival',dayOf(y,5,16),4,{home:1.3,live:1.8,office:1.8,cache:1.95,finance:1.55},'sales');
-  add('summer','暑期娱乐','Summer break',dayOf(y,6,1),58,{home:1.12,game:1.36,video:1.24});
-  add('school','开学季','Back to school',dayOf(y,7,29),9,{home:1.15,office:1.35,update:1.45,cache:1.15});
-  add('final','全国电竞总决赛','Esports finals',dayOf(y,8,23),3,{home:1.3,live:2.2,game:1.7,video:1.48});
-  add('11','双十一','Singles’ Day',dayOf(y,10,9),5,{home:1.4,live:2.05,office:2.2,cache:2.15,finance:1.8},'sales');
-  add('archive','年度数据归档','Year-end archiving',dayOf(y,11,24),7,{backup:1.9,ai:1.55,office:1.14},'compute');
+  add('travel',N_('ops.festival.travel'),spring-5,5,{home:1.38,video:1.3,office:.76},'travel');
+  add('gala',N_('ops.festival.gala'),spring,7,{home:1.42,video:1.6,live:2.1,game:1.45,office:.72});
+  add('update',N_('ops.festival.update'),dayOf(y,3,10),4,{home:1.24,update:2.3,game:1.85,cache:1.48});
+  add('aiforum',N_('ops.festival.aiforum'),dayOf(y,4,17),5,{ai:1.75,office:1.18,cache:1.28},'ai');
+  add('618',N_('ops.festival.sale'),dayOf(y,5,16),4,{home:1.3,live:1.8,office:1.8,cache:1.95,finance:1.55},'sales');
+  add('summer',N_('ops.festival.summer'),dayOf(y,6,1),58,{home:1.12,game:1.36,video:1.24});
+  add('school',N_('ops.festival.school'),dayOf(y,7,29),9,{home:1.15,office:1.35,update:1.45,cache:1.15});
+  add('final',N_('ops.festival.final'),dayOf(y,8,23),3,{home:1.3,live:2.2,game:1.7,video:1.48});
+  add('11',N_('ops.festival.singles'),dayOf(y,10,9),5,{home:1.4,live:2.05,office:2.2,cache:2.15,finance:1.8},'sales');
+  add('archive',N_('ops.festival.archive'),dayOf(y,11,24),7,{backup:1.9,ai:1.55,office:1.14},'compute');
   return OCN_CAL={all,days,base,y};
 }
 function opsChinaCalendar(day=S.day){
   const y=cal(day).y;
   return ocnYear(y).all.filter(e=>e.through>=day).concat(ocnYear(y+1).all).slice(0,10)
-    .map(e=>({...e,name:opsT(e.zh,e.en),focus:OCN_EVENT_CITIES[e.key].filter(cityOn)}));
+    .map(e=>({...e,name:tr(e.label),focus:OCN_EVENT_CITIES[e.key].filter(cityOn)}));
 }
 function ocnEvent(day){
   const cald=OCN_CAL&&day>=OCN_CAL.base&&day<OCN_CAL.base+OCN_CAL.days.length?OCN_CAL:ocnYear(cal(day).y);

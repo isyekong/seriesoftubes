@@ -68,7 +68,7 @@ function ocnKindOf(x){
   if(charter()==='boutique')return kind==='game'?'game':'finance';
   return kind;
 }
-const ocnJobName=x=>x.job==='train'?opsT('AI 训练','AI training'):
+const ocnJobName=x=>x.job==='train'?tr('ops.extra.ai_training'):
   x.job==='infer'?tr('ops.map.live_inference'):x.job==='transcode'?tr('ops.pro.transcode'):ocnKind(ocnKindOf(x));
 const ocnRouteLabel=x=>[x.a,x.via,x.b].filter(Boolean).map(c=>cityName(c)).join(' → ');
 function ocnTerms(x){

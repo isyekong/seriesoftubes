@@ -22,28 +22,27 @@ function opsTidePlot(day,band=S.hub.tide.band){
     span:l=>series.load[l.id]||opsTideHours(),port:p=>series.useT[p.id]||opsTideHours()};
 }
 function opsTideLabels(){
-  const t=opsT;
-  return {home:t('家庭宽带','Homes'),video:t('视频','Video'),short_video:tr('ops.map.short_video'),infer:tr('ops.map.live_inference'),game:t('游戏','Gaming'),office:t('企业办公','Offices'),
-    finance:t('金融','Finance'),live:t('直播','Live'),ai:t('AI 训练','AI training'),backup:t('备份','Backup'),
-    cache:t('缓存填充','Cache fill'),update:t('软件更新','Updates'),fixed:t('保底','Reserved'),night:t('夜间带宽','Night')};
+  return {home:tr('ops.extra.homes_2'),video:tr('ops.extra.video'),short_video:tr('ops.map.short_video'),infer:tr('ops.map.live_inference'),game:tr('sales.cat_game'),office:tr('ops.extra.offices'),
+    finance:tr('ops.extra.finance'),live:tr('ops.extra.live_2'),ai:tr('ops.extra.ai_training'),backup:tr('ops.extra.backup'),
+    cache:tr('ops.extra.cache_fill'),update:tr('ops.extra.updates'),fixed:tr('ops.extra.reserved'),night:tr('ops.extra.night')};
 }
 function opsTideChart(a,h,cap){
   const m=Math.max(1,cap,...a);
-  return `<div class="tide-chart" role="img" aria-label="${esc(opsT('24 小时流量预测','24-hour traffic forecast'))}">
+  return `<div class="tide-chart" role="img" aria-label="${esc(tr('ops.extra.24_hour_traffic_forecast'))}">
     ${Array.from(a,(x,i)=>`<i class="${h===i?'picked':''}${cap&&x>=cap*.9?' tight':''}" style="height:${Math.max(2,100*x/m)}%" title="${opsTideHH(i)} UTC · ${fmtG(x)}"></i>`).join('')}
     ${cap?`<b style="bottom:${100*cap/m}%"></b>`:''}</div>
     <div class="tide-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
 }
 function opsTideSeek(h){
-  return `<input type="range" min="0" max="23" step="1" value="${h}" aria-label="${opsT('查看时刻（UTC）','Inspect hour (UTC)')}" class="tide-seek">`;
+  return `<input type="range" min="0" max="23" step="1" value="${h}" aria-label="${tr('ops.extra.inspect_hour_utc')}" class="tide-seek">`;
 }
 function opsTidePanel(){
   if(!R?.tide)return '';
-  const v=opsTideInspector(),t=opsT,day=opsTideDate(v),h=v.hour,plan=opsTidePlot(day),band=S.hub.tide.band;
+  const v=opsTideInspector(),day=opsTideDate(v),h=v.hour,plan=opsTidePlot(day),band=S.hub.tide.band;
   const cities=Object.keys(plan.cities).sort((a,b)=>Math.max(...plan.cities[b])-Math.max(...plan.cities[a]));
   const links=S.links.slice().sort((a,b)=>(R.load[b.id]||0)-(R.load[a.id]||0));
   const ports=S.transit.slice().sort((a,b)=>R.p95[b.id]-R.p95[a.id]);
-  const opts=[['',t('全网需求','Network demand')],...cities.map(c=>['c/'+c,cityName(c)]),
+  const opts=[['',tr('ops.extra.network_demand')],...cities.map(c=>['c/'+c,cityName(c)]),
     ...ports.map((p,i)=>['p/'+p.id,'#'+(i+1)+' '+cityName(p.city)+' · '+netName(p.net)+' · '+fmtG(lagCap(PORT[p.tier].g,p.n))]),
     ...links.map(l=>['l/'+l.id,cityName(l.a)+' ↔ '+cityName(l.b)+' · '+fmtG(capOf(l))])];
   const port=ports.find(p=>v.scope==='p/'+p.id);
@@ -56,46 +55,46 @@ function opsTidePanel(){
   if(ev)times.push(['event',ev.name]);
   v.read={a,zone:opsTideZone(place),city:place};
   const chart=`<section class="hub-card"><div class="hub-actions">
-    ${opsSelect(t('分析范围','Scope'),'tideScope',{},opts,v.scope)}
-    ${opsSelect(t('预测日期','Horizon'),'tideDate',{},times,v.when)}
-    </div><div class="hub-row"><strong>${dateStr(day)} · ${opsTideWeekend(day)?tr('ops.map.weekend'):t('工作日','Weekday')}</strong>
-    <span>${t('时刻','Time')} <output id="tideRead">${opsTideRead(v)}</output></span></div>
+    ${opsSelect(tr('ops.extra.scope'),'tideScope',{},opts,v.scope)}
+    ${opsSelect(tr('ops.extra.horizon'),'tideDate',{},times,v.when)}
+    </div><div class="hub-row"><strong>${dateStr(day)} · ${opsTideWeekend(day)?tr('ops.map.weekend'):tr('ops.extra.weekday')}</strong>
+    <span>${tr('ops.extra.time')} <output id="tideRead">${opsTideRead(v)}</output></span></div>
     <div class="hub-meta">${esc(hubForecastNote()||'')}</div><div id="tideHours">${opsTideChart(a,h,cap)}${opsTideSeek(h)}</div>
-    <div class="hub-stats">${hubStat(t('峰值','Peak')+' · '+opsTideHH(a.indexOf(pk)),fmtG(pk))}${hubStat(t('日均','Mean'),fmtG(opsTideMean(a)))}${hubStat(t('低谷','Low')+' · '+opsTideHH(a.indexOf(low)),fmtG(low))}</div>
-    ${cap&&pk>=cap*.85?`<p class="why">${t('峰值占用','Forecast load')} ${pct(pk/cap)} · ${t('检查错峰空间或采购容量。','Check the shift options or rent more capacity.')}</p>`:''}
-    <div class="hub-actions">${opsBtn(t('查看潮汐地图','Explore the map'),'tideMap',{},'pink sm')}
-    ${opsBtn((v.shade?'✓ ':'')+t('昼夜阴影','Day & night'),'tideShade',{},'ghost sm')}
-    ${link||city||port?opsBtn(t('返回全网','All traffic'),'tideScope',{v:''},'ghost sm'):''}</div>
+    <div class="hub-stats">${hubStat(tr('common.peak')+' · '+opsTideHH(a.indexOf(pk)),fmtG(pk))}${hubStat(tr('ops.extra.mean'),fmtG(opsTideMean(a)))}${hubStat(tr('ops.extra.low')+' · '+opsTideHH(a.indexOf(low)),fmtG(low))}</div>
+    ${cap&&pk>=cap*.85?`<p class="why">${tr('ops.extra.forecast_load')} ${pct(pk/cap)} · ${tr('ops.extra.check_the_shift_options_or_rent_more_capa')}</p>`:''}
+    <div class="hub-actions">${opsBtn(tr('ops.extra.explore_the_map'),'tideMap',{},'pink sm')}
+    ${opsBtn((v.shade?'✓ ':'')+tr('ops.extra.day_night'),'tideShade',{},'ghost sm')}
+    ${link||city||port?opsBtn(tr('ops.extra.all_traffic'),'tideScope',{v:''},'ghost sm'):''}</div>
     <p class="hub-meta">${tr('ops.map.past_hours_keep_their_readings_futur')}</p></section>`;
   const alternate=band==='day'?'night':'day',other=Math.max(...series(opsTidePlot(day,alternate)));
-  const schedule=`<section class="hub-card"><h3>${t('弹性任务调度','Flexible jobs')}</h3>
-    <p class="hub-meta">${t('调整计算、备份、缓存填充和更新任务的当地时段。自动模式在有家庭或办公流量的站点错峰，任务总量不变。','Move compute, backups, cache fills and updates. Auto shifts at sites with home or office traffic. Daily volume is conserved.')}</p>
-    <div class="hub-actions">${['day','night','auto'].map((b,i)=>opsBtn([t('常规','Day'),t('夜间','Night'),t('自动','Auto')][i],'tideBand',{v:b},b===band?'pink sm':'ghost sm')).join('')}</div>
+  const schedule=`<section class="hub-card"><h3>${tr('ops.extra.flexible_jobs')}</h3>
+    <p class="hub-meta">${tr('ops.extra.move_compute_backups_cache_fills_and_upda')}</p>
+    <div class="hub-actions">${['day','night','auto'].map((b,i)=>opsBtn([tr('ops.extra.day'),tr('ops.extra.night_2'),tr('common.auto')][i],'tideBand',{v:b},b===band?'pink sm':'ghost sm')).join('')}</div>
     ${opsPriorityControls(link)}
-    ${hubKv(alternate==='day'?t('常规峰值','Day schedule peak'):t('夜间方案峰值','Night schedule peak'),fmtG(other))}
-    ${hubKv(t('可削减峰值','Potential peak reduction'),fmtG(Math.max(0,pk-other)))}
-    <p class="hub-meta">${t('同方向且路由条件相同的项目共享各时段容量。专线仍全天预留。','Projects can share hourly capacity on matching paths. Dedicated circuits reserve capacity all day.')}</p></section>`;
-  const bill=`<section class="hub-card"><h3>${t('转接计费','Transit billing')}</h3>
-    ${hubKv(t('预计月账单','Monthly estimate'),fmt$(R.cost.transit||0))}
-    <p class="hub-meta">${t('每个端口每天采集 8 个三小时均值。滚动 30 天，按第 95 百分位计费。历史每日样本逐步替换。','Eight three-hour means per port per day. The 95th percentile over 30 days gradually replaces older daily samples.')}</p>
-    ${port?hubKv(t('端口计费带宽','Port P95'),fmtG(R.p95[port.id]||0))+hubKv(t('端口月费用','Port cost'),fmt$(transitMo(port,R.p95[port.id]||0))):
+    ${hubKv(alternate==='day'?tr('ops.extra.day_schedule_peak'):tr('ops.extra.night_schedule_peak'),fmtG(other))}
+    ${hubKv(tr('ops.extra.potential_peak_reduction'),fmtG(Math.max(0,pk-other)))}
+    <p class="hub-meta">${tr('ops.extra.projects_can_share_hourly_capacity_on_mat')}</p></section>`;
+  const bill=`<section class="hub-card"><h3>${tr('ops.extra.transit_billing')}</h3>
+    ${hubKv(tr('ops.extra.monthly_estimate'),fmt$(R.cost.transit||0))}
+    <p class="hub-meta">${tr('ops.extra.eight_three_hour_means_per_port_per_day_t')}</p>
+    ${port?hubKv(tr('ops.extra.port_p95'),fmtG(R.p95[port.id]||0))+hubKv(tr('ops.extra.port_cost'),fmt$(transitMo(port,R.p95[port.id]||0))):
       ports.slice(0,3).map(p=>hubKv(opsBtn(esc(cityName(p.city))+' · '+esc(netName(p.net)),'tideScope',{v:'p/'+p.id},'ghost sm'),fmtG(R.p95[p.id]||0))).join('')}
     ${hubGo('market')}</section>`;
   const labels=opsTideLabels(),weights={};
   for(const [c,m] of Object.entries(R.tide.mix))if(!city||c===city)for(const [k,g] of Object.entries(m))weights[k]=(weights[k]||0)+g;
   for(const x of R.hubFlows||[])if(!city||x.city===city)weights[x.kind]=(weights[x.kind]||0)+x.peak;
-  const classes=link||port?'':`<section class="hub-card"><h3>${t('业务与高峰','Service mix')}</h3>
-    <p class="hub-meta">${t('各业务峰值在当地时间的分布。不同业务的峰值不能直接相加。','Peak hours in local time. Peaks occur at different hours and cannot simply be added.')}</p>
+  const classes=link||port?'':`<section class="hub-card"><h3>${tr('ops.extra.service_mix')}</h3>
+    <p class="hub-meta">${tr('ops.extra.peak_hours_in_local_time_peaks_occur_at_d')}</p>
     ${Object.keys(labels).filter(k=>weights[k]>0).map(k=>{
       const c=city||S.home,u=opsTideCurve(c,k,day),f=u.indexOf(Math.max(...u));
       return hubKv(labels[k],k==='fixed'?tr('ops.map.all_day'):opsTideHH((f+opsTideZone(c)+24)%24));
-    }).join('')||t('等待业务接入','Waiting for traffic')}</section>`;
+    }).join('')||tr('ops.extra.waiting_for_traffic')}</section>`;
 
   return chart+(link?opsTideChoices(link):'')+`<div class="hub-grid">${schedule}${bill}</div>${classes}`;
 }
 function opsTideRead(v){
   const {a,zone,city}=v.read;
-  return opsTideHH(v.hour)+' UTC'+(city?' / '+opsTideHH((v.hour+zone+24)%24)+opsT(' 当地',' local'):'')+' · '+fmtG(a[v.hour]);
+  return opsTideHH(v.hour)+' UTC'+(city?' / '+opsTideHH((v.hour+zone+24)%24)+tr('ops.extra.local'):'')+' · '+fmtG(a[v.hour]);
 }
 function opsTideAct(action,d){
   if((action==='tideBand'||action==='tidePriority')&&chFrozen())return false;

@@ -10,7 +10,7 @@ function omWarOptions(k){
   if(!z||!c||c.down)return null;
   const routes=omRoutes(),v=routes.get(k);
   if(!v)return null;
-  const zones=w.zones||[w],out={},locked=omFail(opsT),labels=omWarLabels();
+  const zones=w.zones||[w],out={},locked=omFail(),labels=omWarLabels();
   const accept=(key,data)=>{
     const burn=zones.reduce((s,y)=>{
       const a=omWar(y.k),choice=key==='match'||y.k===k?key:y.choice;

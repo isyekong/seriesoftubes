@@ -27,6 +27,7 @@ function opsRivalName(id){
 // Read-only. The market never advances a competitor during a preview.
 function opsCompetitors(a=S.home,b=a){
   const entries=opsCompetitorRoster(a,b);
+  worldTrendRivals(entries,a,b);
   if(S.hub?.ocean?.projects?.length){
     const campaign=oceanResponse(rvEk(a,b)),entry=campaign&&entries.find(x=>x.id===campaign.counter);
     if(entry&&!entry.down){entry.cut=Math.max(entry.cut||0,.12);entry.fit+=.15;}

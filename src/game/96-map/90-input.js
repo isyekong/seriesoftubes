@@ -79,7 +79,7 @@ cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointer
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   const d=UI.drag;
-  if(!d){if(spPick()){spHover(e.clientX,e.clientY);return;}const h=S&&pickCity(e.clientX,e.clientY);UI.hover=h?h.id:null;cv.style.cursor=h?(S.pops[h.id]?'crosshair':'pointer'):(hitLink(e.clientX,e.clientY)?'pointer':'grab');return;}
+  if(!d){if(HUB_ATLAS?.h){UI.hover=null;cv.style.cursor='grab';return;}if(spPick()){spHover(e.clientX,e.clientY);return;}const h=S&&pickCity(e.clientX,e.clientY);UI.hover=h?h.id:null;cv.style.cursor=h?(S.pops[h.id]?'crosshair':'pointer'):(hitLink(e.clientX,e.clientY)?'pointer':'grab');return;}
   if(d.mode==='pinch'){if(ptrs.size>=2){const [a,b]=[...ptrs.values()];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zoomAt(mx,my,clamp(d.z0*Math.hypot(a.x-b.x,a.y-b.y)/d.d0,ZMIN,ZMAX)/cam.z);}return;}
   const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>(e.pointerType==='touch'?11:6))d.moved=true;
   if(d.mode==='maybeLink'&&d.moved){d.mode='link';cv.classList.add('linking');}
@@ -89,10 +89,11 @@ cv.addEventListener('pointermove',e=>{
 function endPtr(e){
   ptrs.delete(e.pointerId);const d=UI.drag;if(!d)return;
   if(d.mode==='pinch'){if(ptrs.size===0){UI.drag=null;UI.snap=null;cv.classList.remove('linking');}return;}
-  if(HUB_ATLAS?.h){cancelPtr(e);return;}
+  if(HUB_ATLAS?.h){if(!d.moved)hubAtlasTap(e.clientX,e.clientY);cancelPtr(e);return;}
   if(d.mode==='link'){if(UI.snap&&UI.snap.id!==d.from){if(pzOn())pzLinkModal(d.from,UI.snap.id);else openLinkModal(d.from,UI.snap.id);sfx('click');}}
   // While the cable planner is open, a tap on the map is its pick (85-plan-picks.js).
   else if(!d.moved&&spPick())tapRun(()=>spTap(e.clientX,e.clientY));
+  else if(!d.moved&&hubAtlasLedgerTap(e.clientX,e.clientY))sfx('click');
   else if(!d.moved&&oceanTap(e.clientX,e.clientY))sfx('click');
   else if(!d.moved&&MA_FOCUS&&maMapTap(e.clientX,e.clientY))sfx('click');
   else if(!d.moved&&S&&shipHit(e.clientX,e.clientY)&&!cityCore(e.clientX,e.clientY))tapRun(()=>shipTap(shipHit(e.clientX,e.clientY)));
@@ -118,5 +119,11 @@ function zoomAt(mx,my,f){const wx=cam.x+(mx-CW/2)/cam.z,wy=cam.y+(my-CH/2)/cam.z
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015));},{passive:false});
 // A clicked button keeps focus, and Space would press it again (#381): Space presses only a button reached by keyboard.
 let ptrBtn=null;addEventListener('pointerdown',e=>{ptrBtn=e.target.closest&&e.target.closest('button,a');},true);addEventListener('keydown',e=>{if(e.key==='Tab')ptrBtn=null;},true);
-addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='metIn'){ACT.metricSet({id:e.target.dataset.id});return;}if(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]')){if(e.key!=='Escape'||e.target.id==='findIn'||e.target.closest('#modal.pie'))return;e.target.blur();}if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'&&e.target.closest){const b=e.target.closest('button,a');if(b){if(b!==ptrBtn)return;e.preventDefault();b.blur();}}if(e.code==='Space'&&(!S||rule('clock'))&&!pzOn()&&!UI.clockLocked){e.preventDefault();playPause();}if(e.key==='0')ACT.speed({v:0.5});if(e.key==='1')ACT.speed({v:1});if(e.key==='2')ACT.speed({v:2});if(e.key==='3')ACT.speed({v:4});if(e.key==='4')ACT.speed({v:8});if(e.key==='Escape'&&viewBack())return;if(e.key==='Escape'&&$('modal').hidden&&!$('bankBox').hidden){ACT.bankClose();return;}if(e.key==='Escape'&&$('modal').hidden&&!$('dash').hidden){ACT.dashClose();return;}if(e.key==='Escape'){if(!$('modal').hidden){if(S&&UI.started&&!S.lost&&$('modal').className!=='charter')closeModal();}else ACT.closePanel();}});
+addEventListener('keydown',e=>{
+  if(HUB_ATLAS?.h&&$('modal').hidden&&!e.target.closest('button,input,select,textarea')){
+    if(e.key==='Escape'){hubAtlasEnd();e.preventDefault();return;}
+    if(e.code==='Space'){ACT.hubAtlasView({op:'play'});e.preventDefault();return;}
+    if(['0','1','2','3','4'].includes(e.key))return;
+  }
+  if(e.key==='Enter'&&e.target.id==='metIn'){ACT.metricSet({id:e.target.dataset.id});return;}if(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]')){if(e.key!=='Escape'||e.target.id==='findIn'||e.target.closest('#modal.pie'))return;e.target.blur();}if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'&&e.target.closest){const b=e.target.closest('button,a');if(b){if(b!==ptrBtn)return;e.preventDefault();b.blur();}}if(e.code==='Space'&&(!S||rule('clock'))&&!pzOn()&&!UI.clockLocked){e.preventDefault();playPause();}if(e.key==='0')ACT.speed({v:0.5});if(e.key==='1')ACT.speed({v:1});if(e.key==='2')ACT.speed({v:2});if(e.key==='3')ACT.speed({v:4});if(e.key==='4')ACT.speed({v:8});if(e.key==='Escape'&&viewBack())return;if(e.key==='Escape'&&$('modal').hidden&&!$('bankBox').hidden){ACT.bankClose();return;}if(e.key==='Escape'&&$('modal').hidden&&!$('dash').hidden){ACT.dashClose();return;}if(e.key==='Escape'){if(!$('modal').hidden){if(S&&UI.started&&!S.lost&&$('modal').className!=='charter')closeModal();}else ACT.closePanel();}});
 

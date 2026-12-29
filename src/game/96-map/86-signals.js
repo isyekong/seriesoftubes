@@ -2,7 +2,7 @@
 // location and reuse markers on camera movement, so a tap stays on its button.
 let HUB_SIGNALS=null;
 function hubAlertList(){
-  const t=opsT,market=S.hub.market,job=hubG().job,out=[],seen=new Set();
+  const market=S.hub.market,job=hubG().job,out=[],seen=new Set();
   const add=(city,part,label,l,contract)=>{
     const key=l?edgeKey(l):city;
     if(seen.has(key))return;
@@ -11,6 +11,8 @@ function hubAlertList(){
     const pos=p?polyAt(p.pts,p.cum,.5):[x,y];
     out.push({pos,label,part,d:l?{part,id:l.id}:{part,city,contract}});
   };
+  const trend=S.hub.world?.pending;
+  if(trend)add(trend.a,'world',worldLabel(trend)+' · '+hubDate(trend.at),null,String(trend.n));
   const alert=hubPeakAlert();
   if(alert)add(alert.l.a,'compare',opsTideHH(alert.from%24)+' · '+pct(alert.peak),alert.l);
   if(job&&S.day>=job.next&&S.day-job.start<90){
@@ -109,8 +111,9 @@ Object.assign(ACT,{
   hubSignal:d=>{
     if(!opsOn()||!HUB_SIGNALS||HUB_SIGNALS.s!==S||HUB_SIGNALS.r!==R)return;
     if(!HUB_SIGNALS.list.some(a=>a.d.part===d.part&&a.d.id===d.id&&a.d.city===d.city&&a.d.contract===d.contract))return;
+    if(d.part==='world')return hubOpen({tab:'home'});
     if(d.part==='group'&&d.contract)return maOpen(d.contract,d.city);
-    if(d.part==='trade')omView().side='sell';
-    ACT.hubPanel(d);
+    if(d.part==='trade'&&omView().side!=='sell')opsMarketAct('marketSide',{v:'sell'});
+    ACT.hubPanel({...d,reveal:true});
   }
 });

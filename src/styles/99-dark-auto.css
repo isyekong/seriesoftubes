@@ -875,6 +875,10 @@
 :where(:root.dark) .ocean-plan{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .ocean-plan input{color:var(--ink);background:var(--paper)}
 :where(:root.dark) .ocean-emblem{color:#fff}
+:where(:root.dark) .atlas-player select{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .atlas-player [data-picked]:not(:empty),:where(:root.dark) .atlas-player [data-chapter]:not(:empty){background:var(--soft);color:var(--ink)}
+:where(:root.dark) #hubAtlasTitle{background:var(--paper);color:var(--ink)}
+:where(:root.dark) #hubAtlasTitle strong{color:var(--ink2)}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

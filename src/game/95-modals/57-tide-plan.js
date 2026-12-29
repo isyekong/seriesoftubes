@@ -1,6 +1,6 @@
 // Plain estimates on tomorrow's traffic, never a commit or a speculative compute().
 function opsPriorityControls(l){
-  const t=opsT,a=S.hub.tide,b=a.busy||{from:0,to:0};
+  const a=S.hub.tide,b=a.busy||{from:0,to:0};
   const hours=Array.from({length:24},(_,h)=>[h,opsTideHH(h)]);
   const scope=a.scope?
     hubKv(tr('ops.map.applies_to'),esc(omCorridor(a.scope))):hubKv(tr('ops.map.applies_to'),tr('ops.map.network'));
@@ -38,7 +38,7 @@ function opsNextTier(l){
   return i>0?{...waveQuote(l,i),name:LT[i].n,g:LT[i].g-LT[l.tier].g}:null;
 }
 function opsTideChoices(l){
-  const t=opsT,k=edgeKey(l),route=hubUnlocked('market')&&omRoutes().get(k),tomorrow=S.day+1;
+  const k=edgeKey(l),route=hubUnlocked('market')&&omRoutes().get(k),tomorrow=S.day+1;
   const a=opsTidePlot(tomorrow).span(l),shift=opsTidePlot(tomorrow,'night').span(l);
   const cap=capOf(l),u=opsBusyWindow(l,a),q=opsNextTier(l),cost=n=>hubMo(n);
   const lease=route&&omPreview(route,{...omView(),side:'buy',prod:'burst',mark:100,g:100});
@@ -63,7 +63,7 @@ function opsTideChoices(l){
     <div class="tide-alternatives">
     ${row(tr('ops.map.shift_batch_jobs'),shift,cap,free,now,shiftBtn)}
     ${row(tr('ops.map.short_lease'),a,leased?cap+lease.g:0,leased?cost(lease.g*lease.rate):no,leased?lease.term+tr('ops.map.days'):'—',rent,
-      leased?'+'+fmtG(lease.g):lease?.reason?omFail(t)[lease.reason]:tr('ops.map.requires_an_available_wave'))}
+      leased?'+'+fmtG(lease.g):lease?.reason?omFail()[lease.reason]:tr('ops.map.requires_an_available_wave'))}
     ${row(tr('ops.map.timed_qos'),a,cap,free,now,protect,tr('ops.map.peak_priority_with_no_new_capacity'))}
     ${row(tr('ops.map.upgrade'),a,q?cap+q.g*spanFactor(l):0,q?cost(q.delta):no,q?now:'—',inspect,q?q.name+' · '+tr('desk.now')+' '+fmt$(q.mo):'')}
     </div></section>`;

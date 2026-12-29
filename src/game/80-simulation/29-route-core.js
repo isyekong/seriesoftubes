@@ -174,9 +174,13 @@ function routeCore(){
   const allRoom=c=>{for(let k=0;k<c.length;k++){const x=c[k];if(!(USED[x]<CAPX[x])||gone(x))return false;}return true;},NOG=[];
   /* dud(x): send() to x would do nothing, its path from here is full and, with Auto-TE, no detour exists (TEF) or the
      exit is here. Both last for the rest of the routing. Most exits a flow tries once its first group is full are such
-     (seven in eight sends on a big network): they keep their share of a group's room, but are not called. */
-  const dud=x=>{if(WAVES&&!(WAVES.open[F]&WAVES.mask[WAVES.nx+x]))return true;const ci=CIX[x],P=PP[ci];return P!==undefined&&P.dead===1&&(!TE||ci===fci||TEF[fci*NC+ci]===1);};
-  const ROOM=[],sendGroup=(g,i0=0,i1=g.length)=>{let live=false;for(let k=i0;k<i1;k++){const x=g[k];VISX[x]=vis;if(!live&&!dud(x))live=true;}
+     (seven in eight sends on a big network): they keep their share of a group's room, but are not called.
+     With tide routing an exhausted hour is only a reason to skip a send on the very same walk and mask
+     revision. Auto-TE always gets its chance to find a detour, even if that walk fits none of this flow. */
+  const dud=x=>{const ci=CIX[x],P=PP[ci];if(WAVES){const m=WAVES.open[F]&WAVES.mask[WAVES.nx+x];if(!m||!TE&&P&&WAVES.paths[ci]===P&&WAVES.checked[ci]===WAVES.revision&&!(WAVES.lanes[ci]&m))return true;}return P!==undefined&&P.dead===1&&(!TE||ci===fci||TEF[fci*NC+ci]===1);};
+  const ROOM=[],sendGroup=(g,i0=0,i1=g.length)=>{
+    if(i1===i0+1){const x=g[i0];VISX[x]=vis;if(FREM[F]>1e-6&&!dud(x))send(x,FREM[F]);return;}
+    let live=false;for(let k=i0;k<i1;k++){const x=g[k];VISX[x]=vis;if(!live&&!dud(x))live=true;}
     if(!live)return;
     if(i1-i0>1){let tot=0;for(let k=i0;k<i1;k++){const x=g[k],r=Math.max(0,CAPX[x]-USED[x]);ROOM[k-i0]=r;tot+=r;}const want=FREM[F];if(tot>1e-6)for(let k=i0;k<i1;k++)if(!dud(g[k]))send(g[k],want*ROOM[k-i0]/tot);}
     for(let k=i0;k<i1;k++){if(FREM[F]<=1e-6)break;if(!dud(g[k]))send(g[k],FREM[F]);}};
@@ -244,10 +248,17 @@ function routeCore(){
       sendGroup(G,0,GN);
       if(FREM[F]<=1e-6)continue;
       // What is left, nearest first: with a kept order, the usable exits in it (the order sorting them gives).
-      REST.length=0;if(lst.ord){const A=xOrder(lst,fci);for(let i=lst.cur[fci]|0;i<A.length;i++)if(usable(A[i]))REST.push(A[i]);}
-      else{const L=lst.x;for(let li=0;li<L.length;li++)if(usable(L[li]))REST.push(L[li]);sortD(REST);}
-      for(let i=0;i<REST.length&&FREM[F]>1e-6;){
-        let j=i+1;while(j<REST.length&&HPX[REST[j]]===HPX[REST[i]]&&Math.abs(Dv[CIX[REST[j]]]-Dv[CIX[REST[i]]]+(DTX[REST[j]]-DTX[REST[i]]))<1e-6)j++;
+      // Keep the scratch array's storage. Only its live prefix [0, rn)
+      // participates in the stable sort and subsequent ECMP groups.
+      let rn=0;
+      if(lst.ord){const A=xOrder(lst,fci);for(let i=lst.cur[fci]|0;i<A.length;i++)if(usable(A[i]))REST[rn++]=A[i];}
+      else{const L=lst.x;for(let li=0;li<L.length;li++)if(usable(L[li]))REST[rn++]=L[li];
+        // Long runs use Array.sort in place. Discard a stale tail so
+        // sortD never needs a sliced copy of the live prefix.
+        if(rn>24)REST.length=rn;
+        sortD(REST,rn);}
+      for(let i=0;i<rn&&FREM[F]>1e-6;){
+        let j=i+1;while(j<rn&&HPX[REST[j]]===HPX[REST[i]]&&Math.abs(Dv[CIX[REST[j]]]-Dv[CIX[REST[i]]]+(DTX[REST[j]]-DTX[REST[i]]))<1e-6)j++;
         sendGroup(REST,i,j);i=j;
       }
     }};

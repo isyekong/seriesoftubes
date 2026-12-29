@@ -58,7 +58,7 @@ function hubGroupAct(a,d){
     u.path=q.p;u.path[d.i]=d.v;return;
   }
   if(a==='atlas'&&own(hubLayers(),d.v)){u.layer=d.v;u.period=-1;return;}
-  if(a==='period'&&Number.isInteger(+d.v)&&+d.v>=-1&&+d.v<g.history.length){u.period=+d.v;return;}
+  if(a==='period'&&Number.isInteger(+d.v)&&+d.v>=-1&&+d.v<hubJournalPeriods().length){u.period=+d.v;return;}
   if(a==='region'){u.region=d.v;return;}
   if(a==='stress'&&LAB_KINDS.includes(d.k)){
     if(u.trial?.k===d.k&&u.trial.target===d.target)u.previous=u.trial;

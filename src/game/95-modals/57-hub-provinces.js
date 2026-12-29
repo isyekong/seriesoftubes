@@ -56,7 +56,7 @@ function ocnRecovery(x,row){
 function ocnRecord(){
   const rows=S.hub.cn.events.map(h=>{
     const e=ocnEvent(h.from),share=h.served/Math.max(1,h.served+h.lost);
-    return hubKv(opsT(e.zh,e.en)+' · '+dateStr(h.from),h.good+'/'+h.days+' · '+pct(share)+' · +'+fmt$(h.bonus));
+    return hubKv(tr(e.label)+' · '+dateStr(h.from),h.good+'/'+h.days+' · '+pct(share)+' · +'+fmt$(h.bonus));
   }).join('');
   return rows?`<section class="hub-card"><h3>${tr('ops.pro.record')}</h3>${rows}</section>`:'';
 }

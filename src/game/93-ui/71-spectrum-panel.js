@@ -5,7 +5,7 @@ function rsPanel(l){
   let h=`<div class="ph lph"><div><div class="eyebrow">${tr('spectrum.eyebrow',{km:l.km.toLocaleString()})} · ${linkLat(l).toFixed(1)} ms${panelClock()}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${qlWorkLink()}${overlapSwitcher('link',l.id)}`;
   if(bld)h+=`<section><h3>${tr('spectrum.being_turned_up')}</h3><div class="kv"><span>${host}</span><b>${tr('common.n_days_left',{n:l.ready-S.day})}</b></div><p class="note">${tr('link_panels.you_can_pre_install_optics_now')}</p></section>`;
   else if(l.cut>S.day)h+=`<section><h3 style="color:var(--bad)">${tr('common.dark_6bf5')}</h3><p class="lead">${inc?esc(inc.msg):''} ${tr('link_panels.back_in_n_days',{n:l.cut-S.day})}</p><p class="note">${tr('spectrum.tenant_no_rush')}</p></section>`;
-  h+=borderSection(l);
+  h+=borderSection(l)+empireLineMenu(l);
   h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('spectrum.ghz_of_blocks',{x:used.toLocaleString(),y:tot.toLocaleString()})}</span><b>${bld?'':`${fmtG(load)} / ${fmtG(cap)}`}</b></div>${bld?'':`<div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>`}
   ${l.noisy>S.day?`<p class="why">${tr('spectrum.noisy_now',{date:dateStr(l.noisy)})}</p>`:''}${l.mw>S.day?`<p class="why">${tr('spectrum.window_on',{date:dateStr(l.mw)})}</p>`:''}
   <div class="kv"><span>${tr('spectrum.host')}</span><b>${host}</b></div><div class="kv"><span>${tr('common.line_system')}</span><b>${tr('spectrum.vendor_line',{sys:esc(DF_SYS[l.sys].n),v:OPT_V[DF_SYS[l.sys].v]||''})}</b></div><div class="kv"><span>${tr('spectrum.widest_channel')}</span><b>${H.w} GHz</b></div>`;

@@ -811,7 +811,7 @@ test('every declared argument is one the action really reads', () => {
     // uses the command's live quote/filter and must not provide a UI confirmation token.
     fpReq: ['review'], fpRenew: ['review'], pniAll: ['review'], batchCityIx: ['quote'], batchCityCache: ['quote'],
     connBatchPref: ['filter'], connBatchCarry: ['filter'], connBatchHot: ['filter','review'],
-    procOpen: ['a','scope','problem','resume','filter'], procView: ['a','op'],
+    procOpen: ['a','scope','problem','resume','filter','viaHub'], procView: ['a','op'],
   };
   // What each action destructures, from its source (in the page the actions are wrapped for puzzle mode).
   const reads = actArgs(), sch = TOOLS.find((t) => t.name === 'schema').run(s, {}), bad = [];

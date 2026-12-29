@@ -18,7 +18,7 @@ function opsTideMapStart(){
     UI.sel=null;UI.leftOpen=false;UI.confirm=null;
     renderPanel();renderLeft();renderTabbar();
   }
-  const el=document.createElement('section'),t=opsT,v=opsTideInspector();
+  const el=document.createElement('section'),v=opsTideInspector();
   el.id='tideBar';el.setAttribute('aria-label',tr('ops.map.tide_map'));
   el.innerHTML=`<div class="tide-cap"><output></output>
     <button type="button" data-act="tideExit" aria-label="${tr('common.close')}">×</button></div>
@@ -27,7 +27,7 @@ function opsTideMapStart(){
       ${segB(tr('ops.map.day_night'),'tideDisplay',{k:'shade'},v.shade)}
     </div>
     <div class="tide-controls">
-      ${btn(t('实时','Live'),'tideLive',{},'sm ghost')}${btn(t('回放','Replay'),'tideReplay',{},'sm')}${opsTideSeek(v.hour)}${btn(t('分析','Inspect'),'tideReturn',{},'sm ghost')}
+      ${btn(tr('ops.extra.live_3'),'tideLive',{},'sm ghost')}${btn(tr('ops.extra.replay'),'tideReplay',{},'sm')}${opsTideSeek(v.hour)}${btn(tr('ops.extra.inspect_3'),'tideReturn',{},'sm ghost')}
     </div>`;
   document.body.appendChild(el);
   const ref=v.scope.slice(2);
@@ -80,9 +80,9 @@ Object.assign(ACT,{
     const m=TIDE_MAP,v=opsTideInspector(),b=m.el.querySelector('[data-act=tideReplay]');
     if(m.live)ACT.tideLive();
     if(m.timer){
-      clearInterval(m.timer);m.timer=0;b.textContent=opsT('回放','Replay');
+      clearInterval(m.timer);m.timer=0;b.textContent=tr('ops.extra.replay');
     }else{
-      b.textContent=opsT('暂停','Pause');
+      b.textContent=tr('ops.atlas.pause');
       m.timer=setInterval(()=>{
         if(!opsTideMapValid())return opsTideMapStop();
         if(document.hidden||!$('modal').hidden)return;

@@ -10,12 +10,23 @@ function omGuardClean(x){
   if(!valid(x?.main)||!Array.isArray(x.hops)||!x.hops.length||x.hops.length>40||!x.hops.every(valid))return null;
   return {main:x.main,hops:x.hops.slice()};
 }
-function omGuardGraph(r,exclude){
+function omGuardGraph(r,exclude,quote=false){
   const adj=new Map(),reserved=new Map(),all=new Map();
   const add=(a,l)=>{if(!adj.has(a))adj.set(a,[]);adj.get(a).push(l);};
   // A reserved backup cannot back another sale on the same failure.
   for(const x of omBook())if(x!==exclude&&omGuardBook(x)&&x.guard){
     for(const id of x.guard.hops)reserved.set(id,(reserved.get(id)||0)+omCommit(x));
+  }
+  // A new quote must see accepted projects even during the construction
+  // period. The delivery pass itself measures its own protection from the
+  // remaining capacity, so must not deduct the same entitlement here.
+  if(quote)for(const x of omMajorHeld().concat(omMajorClients())){
+    const n=omCommit(x),used=omAllocation(r,x).used;
+    for(const [i,path] of (x.paths||[]).entries()){
+      if(i&&!x.diverse)continue;
+      const held=i?n:Math.max(0,n-used);
+      for(const id of path)reserved.set(id,(reserved.get(id)||0)+held);
+    }
   }
   const hold=1-S.hub.market.reserve/100;
   for(const l of S.links){
@@ -32,7 +43,7 @@ function omGuardGraph(r,exclude){
 // carries the actual ordered link IDs so an irreplaceable leg can't silently
 // become a different circuit on reload or automatically offer protection again.
 function omProtect(v,r=R,exclude){
-  const {adj}=omGuardGraph(r,exclude);
+  const {adj}=omGuardGraph(r,exclude,true);
   let best=0,guard=null;
   for(const e of adj.get(v.a)||[]){
     if(!samePair(e.l,v.a,v.b)||e.room<=best)continue;
@@ -74,11 +85,11 @@ const omCommit=x=>x.g*omFactor(omKind(x));
 const omFlexible=x=>x.t==='flex'||x.t==='offpeak';
 const omLong=t=>t==='iru'||t==='long';
 const omTerm=(t,d=S.day)=>{
-  if(t!=='iru')return OM_PRODUCTS[t][3];
+  if(t!=='iru')return OM_PRODUCTS[t].days;
   const c=cal(d+1);
   return dayOf(c.y+3,c.m,Math.min(c.d,monDays(c.y+3,c.m)))-d-1;
 };
-const omMultiplier=p=>OM_PRODUCTS[p.t][4]*(p.lowLat?1.25:1)*(p.diverse?1.35:1);
+const omMultiplier=p=>OM_PRODUCTS[p.t].factor*(p.lowLat?1.25:1)*(p.diverse?1.35:1);
 const omCostRate=(q,v)=>q.unit+(v.lineRate||0);
 const omIruCredit=x=>36*x.g*x.rate;
 const omIruEarned=x=>clamp(x.quality/Math.max(1,x.until-x.start-1),0,1);

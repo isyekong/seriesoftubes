@@ -29,9 +29,14 @@ async function inspect(browser){
     ACT.buildPop({city:'par'});closeModal();S.rules.chaos='none';
     for(const c of ['fra','par'])S.pops[c].rgen=RG_TOP;
     S.links=[{a:'par',b:'fra',id:'fp',kind:'wave',tier:3,ready:0,km:475,cut:0,trench:'t',mo:4000}];
-    S.day=20;opsStart(false);compute();UI.sel=null;UI.leftOpen=false;UI.speed=0;resize();draw(0);`);
+    S.day=20;opsStart(false);compute();dayTick();UI.sel=null;UI.leftOpen=false;UI.speed=0;resize();draw(0);`);
+  if(process.argv.includes('--session')||process.argv.includes('--tour')){
+    await require('./lib/ops-tour')(page,process.argv.includes('--session'));
+    assert.deepEqual(errors,[]);
+    return page.close();
+  }
   const views=[
-    ...['home','tide','market','china','capital','clients'].map(tab=>[tab,`hubOpen({tab:'${tab}'})`]),
+    ...['home','tide','market','china','capital','clients','report','atlas','plant','alliance','tech','industry','major','cnTrade'].map(tab=>[tab,`hubOpen({tab:'${tab}'})`]),
     ...['compare','buy','priority'].map(part=>[part,`closeModal();ACT.hubPanel({id:'fp',part:'${part}'})`]),
     ['map',"ACT.hubDo({action:'tideMap',d:{id:'fp'}});draw(0)"]
   ];
@@ -48,7 +53,26 @@ async function inspect(browser){
     }
   }
   assert.deepEqual(issues,[]);
-  console.log('Map and sheets:',views.length*6,'views checked');
+  await page.evaluate("S.name='private@example.com';hubOpen({tab:'report'})");
+  for(const career of [false,true]){
+    if(career)await page.locator('[data-act="empireChoose"]').nth(1).click();
+    for(const json of [false,true]){
+      const event=page.waitForEvent('download',{timeout:20000});
+      await page.locator('[data-act="empireShare"]').nth(+json).click();
+      const dl=await event;
+      const data=fs.readFileSync(await dl.path());
+      assert.equal(dl.suggestedFilename(),'network-'+(career?'history-':'year-')+'1.'+(json?'json':'png'));
+      assert.equal(data.indexOf('private@example.com'),-1);
+      if(json)assert.equal(JSON.parse(data)[0].days,1);
+      else{
+        assert.equal(data.subarray(1,4).toString(),'PNG');
+        assert.equal(data.readUInt32BE(16),1920);assert.equal(data.readUInt32BE(20),1200);
+      }
+      if(!json&&!career&&process.env.OPS_CARD)fs.writeFileSync(process.env.OPS_CARD,data);
+      await dl.delete();
+    }
+  }
+  console.log('Map and sheets:',views.length*6,'views checked, 4 private exports verified');
   if(!process.argv.includes('--layout')){
     await page.evaluate(data=>{window.source=data;},JSON.stringify(huge));
     await page.evaluate(`closeModal();S=migrate(JSON.parse(window.source));S.day=29;S.nextFail=S.nextEvent=1e9;

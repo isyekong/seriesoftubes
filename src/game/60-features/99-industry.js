@@ -132,9 +132,10 @@ function industryMigrate(n){
   const cities=Object.keys(n.sites).filter(c=>popUp(c)&&(!cnCity(c)||cnOk()&&!cnPark(CITY[c])));
   const occupied=new Float64Array(CITIES.length);
   for(const x of n.firms)occupied[CIDX[x.c]]+=x.base+x.extra;
+  const magnets=new Set(cities.filter(c=>worldPull(c)>0));
   const appeal=c=>{
     const q=n.sites[c];if(!q||!popUp(c))return -1;
-    return q.score*.6+q.target*.4-occupied[CIDX[c]]/Math.max(40,hsGrid(c)*.85);
+    return q.score*.6+q.target*.4+(magnets.has(c)?.32:0)-occupied[CIDX[c]]/Math.max(40,hsGrid(c)*.85);
   };
   for(const x of n.firms){
     if(x.since>S.day-180&&popUp(x.c))continue;

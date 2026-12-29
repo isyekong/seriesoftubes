@@ -34,6 +34,9 @@ function omMarketStory(v,z){
   const m=S.hub.market,history=m.monthly[v.k]||[],last=history.at(-1)?.[1];
   const delta=last?(z.spot>last?'+':'')+((z.spot/last-1)*100).toFixed(1)+'%':'—';
   const drivers=[];
+  if(z.trend?.mask)for(const [i,k] of WORLD_KINDS.entries()){
+    if(z.trend.mask&(1<<i))drivers.push(esc(tr(WORLD_LABEL[k])));
+  }
   if(z.drivers&4)drivers.push(tr('ops.exchange.fault'));
   if(z.drivers&2)drivers.push(tr('ops.exchange.cloud'));
   if(z.drivers&16)drivers.push(tr('ops.exchange.rival'));

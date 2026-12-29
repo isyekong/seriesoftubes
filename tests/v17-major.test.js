@@ -57,3 +57,34 @@ test('the six tenders enforce footprint, delivery date, duration, capacity and i
   assert.equal(ev('plan().qualified'),false);
   assert.equal(ev('propose()'),false);
 });
+
+test('a substitute path does not sign a stale offer or silently replace its lost standby at closing',t=>{
+  const ev=firm(t);
+  assert.ok(ev('propose()'));
+  ev(`window.original=S.hub.major.offers.clearing;
+    S.links[0].cut=180;connect('lon','par',500);connect('par','tok',10000);compute()`);
+  assert.ok(ev('plan().qualified'));
+  assert.ok(ev('omMajorStamp(plan().bid)!==omMajorStamp(original)'));
+  assert.equal(ev('omMajorPlan(project,original).qualified'),false);
+  ev('dayTick()');
+  assert.equal(ev('omMajorHeld().length'),0);
+  assert.equal(ev('S.hub.major.past[0].result'),'lost');
+});
+
+test('the whole protected bid shares router room. A later shortcut does not release reserved hops',t=>{
+  const ev=firm(t);
+  assert.equal(ev(`(()=>{
+    const routes=omRoutes();
+    for(const v of routes.values()){
+      if(v.a==='lon')v.roomA=250;
+      if(v.b==='lon')v.roomB=250;
+    }
+    return omMajorPlan(project,{mark:80},routes).qualified;
+  })()`),false);
+  assert.ok(ev('propose()'));
+  ev('dayTick();connect("lon","tok",8000);compute()');
+  assert.equal(ev('omRoutes().get("lon|tok").sold'),0);
+  assert.equal(ev('S.links.slice(0,4).every(l=>omRoutes().get(edgeKey(l)).backup>=200)'),true);
+  assert.ok(ev(`S.links.slice(0,4).every(l=>omGuardGraph(R).all.get(l.id).room-
+    omGuardGraph(R,null,true).all.get(l.id).room>=199.999)`));
+});

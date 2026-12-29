@@ -104,7 +104,7 @@ function omTender(ui){
       ${hubKv(tr('ops.sale.net'),hubMo(a.g*(b.rate-o.z.unit-(v.lineRate||0))))}
       ${why&&a.why!=='ok'?`<div class="hub-meta">${tr('ops.client.driver')} · ${why}</div>`:''}
       ${omClientScore(a)}
-      ${blocked?'<small class="hub-meta">'+omFail(opsT).diverse+'</small>':''}
+      ${blocked?'<small class="hub-meta">'+omFail().diverse+'</small>':''}
       <div class="hub-actions">${opsBtn(o.b?tr('ops.client.revise'):tr('ops.client.submit'),'marketBid',{t:key,stamp:omBidStamp(key,b)},'pink sm',blocked||!o.pool||b.term>1&&!hubUnlocked('long'))}</div>`}
     </section></div>${omContracts()}`;
 }

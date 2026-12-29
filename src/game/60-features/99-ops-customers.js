@@ -149,7 +149,7 @@ function omLots(routes,q=omTarget(S.day,S.hub.market)){
       const pair=k.split('|'),v=routes.get(k),z=v?.base?omQuote(v):null;
       const cities=[...new Set([...pair.filter(c=>CITY[c].reg===area),...pair,...g.hubs])].slice(0,5);
       const total=Math.round((410+Math.min(2600,(OM_MARKET_SIZE[area]||400)*.8))*size*
-        Math.sqrt(cmGrowth(omStart(q)))*(.9+cmU(area,t+'|'+q)*.2));
+        Math.sqrt(cmGrowth(omStart(q)))*worldSector(t,area,k)*(.9+cmU(area,t+'|'+q)*.2));
       const held=Math.ceil(major.get(net+'|'+area)||0),pool=Math.max(omClientLocked(old,q)?old.g:0,total-held);
       const locked=omClientLocked(old,q),quality=old?.days?old.quality/old.days:txDeliveryTrust(net);
       const stage=locked?'locked':old?(quality<.9?'shrink':'renew'):S.tx.m[net]?.service?.periods?'return':'trial';
@@ -173,10 +173,11 @@ function omAward(o,b,headroom=Infinity,assume={}){
   const use=v?.use||0,loss=assume.loss??Math.max(prev?.loss||0,clamp(use-.82,0,1));
   const lat=prev?.lat||v?.lat||2000,jitter=assume.jitter??prev?.jitter??Math.max(0,use-.5)*10;
   const safe=b?.service==='protected'?v?.base&&!!omProtect(v,R,old).guard:!!old?.diverse&&v?.base&&diversePaths(v.a,v.b);
+  const sensitive=worldSensitive(t,o.area);
   const parts={price:clamp(1-ratio,-1,.6)*value,quality:(quality-.8)*.48,trust:(trust-.6)*.35,
     loss:-loss*.62,coverage:coverage*.13,cache:cache*(media?.28:.04),
-    lat:clamp(1-lat/Math.max(o.cap,1),-1,1)*sensitivity*.12,
-    jitter:-(fast?.32:.09)*clamp(jitter/(fast?8:30),0,1),
+    lat:clamp(1-lat/Math.max(o.cap,1),-1,1)*sensitivity*(sensitive?.2:.12),
+    jitter:-(sensitive?.44:fast?.32:.09)*clamp(jitter/(sensitive?5:fast?8:30),0,1),
     diverse:safe?(fast?.18:.06):0,pni:pni*(media?.17:.12)};
   const score=clamp(.72+Object.values(parts).reduce((a,v)=>a+v,0),0,2);
   const rivals=opsCompetitors(...o.k.split('|'));

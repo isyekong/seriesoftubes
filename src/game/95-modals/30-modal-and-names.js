@@ -5,7 +5,7 @@ const nameModal=()=>{const m=$('modalCard'),h=m.querySelector('h1,h2,h3,.eyebrow
 function openModal(html,cls=''){HOOKS.modal?.(true);$('modal').className=cls;$('modal').toggleAttribute('data-prestart',!UI.started);$('modalCard').setAttribute('aria-modal',cls==='link-check'&&isPhone()?'false':'true');if($('modal').hidden){markLayer();const f=document.activeElement;UI.modalFrom=f&&f!==document.body&&!f.closest('#modal')?f:null;}$('modalCard').innerHTML=html;nameModal();$('modal').hidden=false;updateClockLabels();const a=document.activeElement;if(a&&a!==document.body&&!a.closest('#modal')){a.blur();const m=$('modalCard');m.tabIndex=-1;m.focus({preventScroll:true});}}
 // Pie Control is a management panel, like the NOC dashboard: the clock keeps running under it (and it follows the days,
 // pieModal(true)). Every other window stops the clock until it is closed (#376).
-const CLOCK_MODALS={pie:1},modalStops=()=>!$('modal').hidden&&!CLOCK_MODALS[$('modal').className];
+const CLOCK_MODALS={pie:1},modalStops=()=>!!HUB_ATLAS?.h||!$('modal').hidden&&!CLOCK_MODALS[$('modal').className];
 // Chrome (unlike Safari) focuses a button when it is clicked. Handing focus back to what opened a window is for keyboards:
 // after a click it would leave Space pressing that button again (the bank opening again) instead of pausing (#381).
 let byKeys=false;addEventListener('pointerdown',()=>{byKeys=false;},true);addEventListener('keydown',e=>{if(!['Shift','Control','Alt','Meta'].includes(e.key))byKeys=true;},true);

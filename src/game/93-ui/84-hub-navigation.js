@@ -20,8 +20,11 @@ function hubCapture(from,to){
   HUB_TRAIL.push({s:S,from,to,cam:{x:cam.x,y:cam.y,z:cam.z},left:UI.left,show:UI.leftOpen,sel:UI.sel,tab:UI.tab,
     filters:Object.fromEntries([...deskCaptureKeys,'logAll','logKind','hubDrawer'].map(k=>[k,UI[k]])),desk:DESK_ORIGIN,
     atlas:{...u,path:[...u.path]},plan:!!document.querySelector('[data-ops-plan]')?.open,
-    section:UI.hubSection||'home',market:{...omView()},china:{...ocnView()},tide:{...opsTideInspector(),read:null},
-    fu:{v:f.v||'home',id:f.id,key:f.key,back:f.back},purchase:p&&{tab:p.tab,city:p.city,kind:p.kind,type:p.type,state:p.state,goal:p.goal,query:p.query,limit:p.limit,detail:p.detail},
+    section:UI.hubSection||'home',market:{...omView()},china:{...ocnView(),confirm:''},tide:{...opsTideInspector(),read:null},
+    industry:{...industryView()},ma:{...maView(),review:null},tech:{...techDraft()},
+    fu:{v:f.v||'home',id:f.id,key:f.key,back:f.back},purchase:p&&{tab:p.tab,city:p.city,kind:p.kind,type:p.type,state:p.state,goal:p.goal,query:p.query,limit:p.limit,detail:p.detail,
+      scroll:{...p.scroll},pages:{...p.pages},problem:p.problem,upfront:p.upfront,monthly:p.monthly,
+      policy:p.policy===null?null:S.proc?.policies?.[p.policy]},
     hubTop:top('.hub-body'),listTop:top('.pc-list'),detailTop:top('.pc-detail'),
     panelTop:top('#panelBody .scroll'),cardTop:top('#modalCard'),leftTop:top('#leftBody')});
 }
@@ -41,6 +44,7 @@ function hubBack(){
   Object.assign(cam,b.cam);DESK_ORIGIN=b.desk;
   Object.assign(UI,b.filters,{sel:b.sel,tab:b.tab,left:b.left,leftOpen:b.show,confirm:null});
   if(UI.sel?.type==='link'&&!S.links.some(l=>l.id===UI.sel.id))UI.sel=null;
+  Object.assign(industryView(),b.industry);Object.assign(maView(),b.ma);Object.assign(techDraft(),b.tech);
   Object.assign(hubDraft(),b.atlas);Object.assign(omView(),b.market);Object.assign(ocnView(),b.china);Object.assign(opsTideInspector(),b.tide);
   renderPanel();renderLeft();renderTabbar();
   scroll('#panelBody .scroll',b.panelTop);scroll('#leftBody',b.leftTop);
@@ -50,7 +54,12 @@ function hubBack(){
     scroll('.hub-body',b.hubTop);
   }
   if(b.from==='purchase'){
-    const p=procState();Object.assign(p,b.purchase);p.scroll[p.tab]=b.listTop;
+    const p=procState(),prior=b.purchase;
+    // Another comparison may have reordered policies or changed the cart.
+    // Keep its edits but never reinstate its trial, payment or confirmation.
+    const index=prior.policy?S.proc?.policies?.indexOf(prior.policy):-1;
+    Object.assign(p,prior,{policy:index>=0?index:null,trial:null,comp:null,notice:'',returnTo:null});
+    p.scroll[p.tab]=b.listTop;
     if(p.detail&&!procValid(p.detail))p.detail=null;
     procDraw(true);scroll('.pc-detail',b.detailTop);
   }
@@ -71,11 +80,11 @@ function hubTarget({tab,city,id,contract}){
 }
 function hubTravel(to,d={}){
   if(!opsOn()||!UI.started||S.lost||!['hub','focus','lobby','purchase','noc'].includes(to))return;
-  const from=hubLocation();
+  const from=d.source==='noc'&&UI.left==='noc'&&$('modal').hidden?'noc':hubLocation();
   if(to==='focus'&&!(isCity(d.city)&&cityOn(d.city)||S.links.some(l=>l.id===d.id)))return;
   hubCapture(from,to==='focus'?'map':to);
   if(to==='hub')return hubOpen(d);
-  if(to==='purchase')return ACT.procOpen({city:d.city,kind:d.kind,a:d.a});
+  if(to==='purchase')return ACT.procOpen({viaHub:true,city:d.city,kind:d.kind,a:d.a,tab:d.tab,problem:d.problem});
   if(to==='lobby')return ACT.fuOpen({v:'home'});
   closeModal();$('dash').hidden=true;DESK_ORIGIN=null;mapOrigin=null;
   if(to==='noc'){UI.sel=null;renderPanel();ACT.leftTab({t:'noc'});return;}

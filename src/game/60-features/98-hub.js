@@ -1,14 +1,14 @@
 // The operations desk is opt-in, per network. Scenarios, puzzles and ranked records
 // keep their original economy. Simulations, the routing worker and UI read the same gate.
-const opsT=(zh,en)=>LANG==='zh'?zh:en;
 const hubEligible=s=>!!s&&(s.mode==='normal'||s.mode==='sandbox')&&!s.scn&&!s.fed?.ranked;
 const opsOn=()=>!!S?.hub&&hubEligible(S);
 const opsDelivered=(r,id)=>r?.hubBw?.[id]>0?clamp((r.l2[id]||0)/r.hubBw[id],0,1):0;
-const hubLabel=()=>opsT('运营中心','Operations');
+const hubLabel=()=>tr('ops.extra.operations');
 function hubClean(raw,s){
   return {v:1,start:int(raw.start,0,s.day,s.day),last:int(raw.last,0,s.day,s.day),strict:raw.strict===true,
     until:int(raw.until,0,int(raw.start,0,s.day,s.day)+90,0),modeAt:int(raw.modeAt,0,s.day+90,0),
     posted:hubPosted(s,raw.posted),legacy:hubLegacy(s,raw.legacy),observed:hubObservationClean(s,raw.observed),forecast:hubForecastClean(s,raw.forecast),
+    world:worldTrendClean(raw.world,s),empire:empireClean(raw.empire,s),
     tide:opsTideClean(raw.tide,s),
     major:omMajorClean(raw.major,s),
     market:opsMarketClean(raw.market,s),
@@ -50,6 +50,7 @@ function hubCircuits(r,clients){
   add(hubGroupFlows());
   add(maFlows());
   add(industryFlows());
+  add(worldTrendFlows());
   add(opsMarketFlows());
   if(clients)add(omRoutedCircuits(clients));
   return list;
@@ -71,6 +72,7 @@ function hubMoney(r,V,C){
   book('merger',maFinance(r));
   book('ocean',oceanFinance(r));
   book('industry',industryFinance(r));
+  book('world',worldTrendFinance(r));
   book('tech',techFinance(r));
   hubTransition(r,C);
 }
@@ -78,7 +80,9 @@ function hubDay(r){
   if(!opsOn()||S.hub.last>=S.day)return;
   S.hub.last=S.day;
   S.hub.posted={d:S.day,ports:Object.fromEntries(S.transit.map(t=>[t.id,[t.tier,t.n||1,txKey(t),r.p95[t.id]||0]]))};
+  empireDay(r);
   opsTideDay(r);
+  worldTrendDay(r);
   omMajorDay(r);
   opsMarketDay(r);
   opsChinaDay(r);

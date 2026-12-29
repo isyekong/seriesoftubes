@@ -40,18 +40,19 @@ function omSpot(v,d){
   const shock=Array.isArray(S.cm?.sh)?cmShock(v,'w400',d):1;
   const growth=Math.sqrt(cmGrowth(d)),crisis=omCrisis(v);
   const organic=(base+Math.min(.25*base,homes*.15)+Math.min(.5*base,cloud*.25))*growth*season*shock;
-  const pool=Math.max(1,Math.round(organic*(S.hub?.group?hubPool(a,b):1)));
+  const trend=worldCorridor(a,b,d);
+  const pool=Math.max(1,Math.round(organic*trend.demand*(S.hub?.group?hubPool(a,b):1)));
   const war=omWar(k,d),rivals=1/rvDemF(a,b);
   const listed=S.hub?.market?omTrade(k,'sell')?.g||0:0;
-  const supply=base*rivals+v.base*.18+listed;
+  const supply=base*rivals*trend.supply+v.base*.18+listed;
   const stress=1+Math.min(.55,v.cut*.22)+.19*clamp(v.use-.65,0,.8);
   const index=clamp((pool/supply)**.47*stress,.35,2.4)*(1+1.5*crisis);
   const ref=Math.max(6,waveMo(km,sub,2)/400*1.45),unit=Math.round(ref*.17*100)/100;
-  const spot=Math.max(2,Math.round(ref*index*(1-(war?.cut||0))*(1-oceanSupply(k,d))));
+  const spot=Math.max(2,Math.round(ref*index*trend.price*(1-(war?.cut||0))*(1-oceanSupply(k,d))));
   const drivers=(v.base?1:0)|(cloud?2:0)|(v.cut||crisis?4:0)|(growth>1.05||homes>0?8:0)|
     (war||rivals>1?16:0)|(season>1?32:0)|(listed?64:0)|(shock!==1?128:0);
   const stock=Math.min(1600,Math.floor(Math.min(supply*.45*(1-crisis),v.wave?LT[v.wave.tier].g*.5:0)));
-  return {spot,unit,pool,ref,war,index,stock,crisis,drivers,supply,season,homes,cloud,listed};
+  return {spot,unit,pool,ref,war,trend,index,stock,crisis,drivers,supply,season,homes,cloud,listed};
 }
 const omStandbyLive=k=>S.hub.market.standby.find(x=>x.k===k&&omLive(x));
 function omStandbyHold(k){

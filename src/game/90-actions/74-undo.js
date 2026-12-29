@@ -13,16 +13,28 @@ const undoSame=(x,y)=>{if(Array.isArray(x))return Array.isArray(y)&&x.length===y
 const undoMarks=()=>Object.keys(S.done||{}).length+':'+Object.keys(S.ach||{}).length+':'+S.cash+':'+(S.won?1:0);
 const undoLive=u=>!!u&&!!S&&u.S===S&&u.day===S.day&&u.keys.every((k,i)=>undoSame(S[k],u.a[i]));
 // Run fn (the removal), then offer Undo with html as the toast's text.
-function undoDo(fn,keys,html){if(!S)return fn();const u={S,day:S.day,keys,b:keys.map(k=>undoCopy(S[k])),g:undoMarks()};fn();
+function undoDo(fn,keys,html){if(!S)return fn();const u={S,day:S.day,keys,b:keys.map(k=>undoCopy(S[k])),g:undoMarks()};
+  const frames=S.journal?.frames,n=frames?.length;
+  fn();
   if(!S||S!==u.S||S.day!==u.day||undoMarks()!==u.g)return;
   u.a=keys.map(k=>undoCopy(S[k]));if(u.a.every((v,i)=>undoSame(v,u.b[i])))return;
+  // A removed PNI changes the city's equipment count. Remember only the
+  // appended delta, never copy years of network history into the toast.
+  if(frames&&frames.length===n+1)u.delta=frames[n];
   undoEnd();UI.undo=u;const el=toastShow(html,'',[{l:'↶ '+tr('puzzles.undo'),act:'undo',args:{}}],null,UNDO_MS);if(el)el.classList.add('undo','imp');
   // The day moving on (or another network) ends it at once, toast and all.
   u.w=setInterval(()=>{if(UI.undo!==u||!undoLive(u))undoEnd(u);},300);}
 function undoEnd(u=UI.undo){if(!u)return;clearInterval(u.w);if(UI.undo===u)UI.undo=null;for(const t of document.querySelectorAll('#toasts .toast.undo'))toastDrop(t);}
 Object.assign(ACT,{
  undo:()=>{const u=UI.undo;if(!u)return;const ok=undoLive(u);undoEnd(u);if(!ok){toast(tr('undo.too_late'),'');return;}
-   u.keys.forEach((k,i)=>{S[k]=undoCopy(u.b[i]);});sfx('click');after();},
+   u.keys.forEach((k,i)=>{S[k]=undoCopy(u.b[i]);});
+   // Preserve intervening work. With no later frames, rebuild the diff
+   // against the pre-cancel network, not the cached post-removal one.
+   if(u.delta&&S.journal?.frames.at(-1)===u.delta){
+     S.journal.frames.pop();
+     JOURNAL_CACHE.delete(S.journal);
+   }
+   sfx('click');after();},
  // A toast that points somewhere: tapping it goes there, as its line in the NOC log would, and puts it away.
  toastGo:({id})=>{if(!S)return;for(const t of document.querySelectorAll('#toasts .toast.tgo'))if(t.dataset.args===JSON.stringify({id}))toastDrop(t);ACT.logOpen({id});},
  // The counter on the toast: this one goes, the next one waiting shows.

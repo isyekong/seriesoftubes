@@ -55,7 +55,7 @@ function maQuote(p,mode){
 }
 // Prefer the seller's busiest junction. In a regional carve-out, include the
 // buyer's overlapping corridors and a new destination, not only parallel spans.
-function maFootprint(source,k,original){
+function maFootprint(source,k,original,focus){
   const isp=source.startsWith('isp:'),net=source.startsWith('net:')&&NET[source.slice(4)];
   const live=original?.l||[],sites=original?.cities||net?.pops||[];
   const anchor=new Map(),score=c=>(S.pops[c]?3:0)+(c===S.home?1:0);
@@ -72,6 +72,10 @@ function maFootprint(source,k,original){
     }
     const pairs=[...groups.values()].filter(v=>v.length>1).flat().sort((a,b)=>kmBetween(S.home,a)-kmBetween(S.home,b));
     for(const c of pairs)if(!anchor.has(c))anchor.set(c,0);
+  }
+  if(isCity(focus)){
+    for(const c of anchor.keys())if(regCont(CITY[c].reg)!==regCont(CITY[focus].reg))anchor.delete(c);
+    if(k!=='compute'||hsSite(focus))anchor.set(focus,(anchor.get(focus)||0)+30);
   }
   let best=null;
   for(const [a] of [...anchor].sort((x,y)=>y[1]-x[1]).slice(0,8)){
@@ -99,12 +103,12 @@ function maFootprint(source,k,original){
   }
   return best;
 }
-function maList(source,reason='sale',B=null){
+function maList(source,reason='sale',B=null,focus=null){
   if(!opsOn()||!hubUnlocked('group')||!opsRivalKey(source))return false;
   const m=S.hub.ma,d=S.day,k=hubMainUnit();
   if(m.offers.length>=12||m.offers.some(p=>p.source===source))return false;
   const rival=source.startsWith('isp:')&&S.rv?.r.find(x=>'isp:'+x.k===source);
-  const plan=maFootprint(source,k,rival);
+  const plan=maFootprint(source,k,rival,focus);
   if(!plan)return false;
   const id='ma'+(++m.counter),a=plan.home;
   const p={id,source,reason,k,home:a,from:d,until:B?.until||d+60,rows:[],debt:0};

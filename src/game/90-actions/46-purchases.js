@@ -72,6 +72,7 @@ function procCommit(){
 }
 function procFocusCity(a){
   if(!procValid(a))return;
+  if(opsOn())hubCapture('purchase','map');
   const p=PROC;p.returnTo=a;closeModal();$('dash').hidden=true;selectCity(a.c);
   ACT.tab({t:'links'});
 }
@@ -102,9 +103,14 @@ function procCityPick(a,op,quote){
   if(focus)now?.querySelector('[data-pni-choice]')?.focus({preventScroll:true});
 }
 Object.assign(ACT,{
- procOpen:({tab,city,kind,a,scope,problem,resume,filter}={})=>{
+ procOpen:({tab,city,kind,a,scope,problem,resume,filter,viaHub}={})=>{
    if(!S||S.lost||pzOn())return;
    const p=procState();
+   if(!viaHub&&opsOn()&&$('modal').hidden){
+     if(resume&&p.returnTo&&HUB_TRAIL.at(-1)?.from==='purchase'&&hubBack())return;
+     const from=problem&&UI.left==='noc'?'noc':hubLocation();
+     if(!resume&&(from==='map'||from==='noc'))hubCapture(from,'purchase');
+   }
    if(!resume){
      procTab(p,tab||'catalog');p.city=S.pops[city]?city:'';p.kind=own(PROC_KINDS,kind)?kind:'';
      p.query=p.type=p.state=p.goal='';p.problem=problem||null;p.policy=null;p.scroll={};p.pages={};p.limit=18;
