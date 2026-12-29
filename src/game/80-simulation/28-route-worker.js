@@ -133,6 +133,13 @@ function rwGzBack(){const q=[...RW.gzq.values()];RW.gzq.clear();for(const x of q
 const FL_COLS=['FREM','FCI','FNJ','FCA','FBZ','FGT','FGI','FGP','FGH','FTI','FII'];
 function rwPack(R){const o={};for(const k in R)o[k]=k==='ef'?0:k==='ddos'?R.ddos.map(m=>({...m,attack:m.attack?m.attack.id:null,ports:null})):R[k];
   const p=R.efp,c={...R.flc,E:R.flc.E.map(e=>e.id)},L=rwLOut(p.L),tr=[p.ACN.buffer,p.ACD.buffer,...L.tr];for(const k of FL_COLS)tr.push(c[k].buffer);
+  // Cities share one contiguous buffer per metric. Transfer once, including
+  // frozen observations for ports removed earlier today.
+  if(R.tide){
+    const buffers=new Set();
+    for(const rows of Object.values(R.tide.series))for(const a of Object.values(rows))if(a.buffer)buffers.add(a.buffer);
+    for(const b of buffers)tr.push(b);
+  }
   return {o,p:{...p,L:L.o,flc:c},tr};}
 function rwUnpack(o,p){o.ef={};p.flc.E=p.flc.E.map(id=>({id}));efBuild(o,rwLIn(p.L),p.ACN,p.ACD,p.NKN,p.NC,p.NN);flDefine(o,p.flc);
   const as=ddosAll(S,false);for(const m of o.ddos){m.attack=as.find(a=>a.id===m.attack)||null;m.ports=new Map();}return o;}

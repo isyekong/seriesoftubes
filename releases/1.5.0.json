@@ -1,59 +1,57 @@
 {
   "announce": false,
   "zh": [
-    "从网络菜单打开运营中心，先看看分时流量会怎样改变这张网的账单。普通和沙盒存档可选择轻松经营或严格履约。",
-    "用 24 小时曲线找出晚高峰，把备份移到低谷。带宽紧张时可短租增容，富余时可签约出售。",
-    "每季度和三家运营商争取八类超级客户。遇到价格战时，你可以跟着降价，也可以靠低时延和履约记录保住份额。",
-    "郑州、成都、广州均可开设持牌云区域，承接 AI 训练和实时推理。中国业务提供 31 个区域市场和四条运营路线。",
-    "分批接管收购的网络，为海缆预售容量，或用租来的玩家波长完成联合投标。季度报告会显示你的份额和交付表现。"
+    "点选地图上的线路就能看一天的忙闲变化。比较夜间错峰、短租、优先保障实时业务和扩容的费用，再决定怎么处理。",
+    "不同时区可以轮流利用同一段骨干。端口账单按实际交付采样，线路中断也会保留此前的流量记录。",
+    "选择经营方针，把重复决定交给常规指令。你可以设置预算和现金底线，也能查到指令跳过的原因。",
+    "旧网络可先预览现金缺口，再决定是否开启动态经营。启用后的前 90 天，原有转接端口保留价格上限。"
   ],
   "en": [
-    "Open Operations from the network menu to preview time-of-day billing. Normal and sandbox saves can choose Relaxed or Strict SLA terms.",
-    "Find the evening peak on a 24-hour curve, shift backups off peak, rent extra capacity or sell spare bandwidth.",
-    "Compete with three operators for eight key accounts each quarter. Counter a price cut with a lower bid, faster delivery or a strong track record.",
-    "Zhengzhou, Chengdu and Guangzhou can host licensed cloud regions, AI training and real-time inference. Explore 31 mainland markets and four operator paths.",
-    "Migrate acquired networks in stages, pre-sell subsea capacity or use waves leased from players for joint bids. Check market share and delivery in the quarterly report."
+    "Select a link on the map to see its day and night traffic. Compare shifting jobs, leasing capacity, prioritizing live traffic and upgrading the link.",
+    "Different time zones can share backbone capacity. Port bills use delivered traffic, and a cut leaves earlier readings intact.",
+    "Choose an operating policy and delegate routine work. Set a budget and cash floor, then see why an order ran or was skipped.",
+    "Preview the cash shortfall before enabling dynamic traffic on an older network. Existing transit ports keep their old price cap for 90 days."
   ],
   "de": [
-    "Öffne Operations im Netzwerkmenü und prüfe die Auswirkungen der Tageszeit auf deine Kosten. Im normalen Spiel und im Sandkasten stehen zwei Vertragsstufen zur Wahl.",
-    "Verlege Backups in ruhige Stunden. Miete zusätzliche Kapazität oder verkaufe freie Bandbreite.",
-    "Bewirb dich jedes Quartal um acht Großkunden und behalte deinen Marktanteil im Blick.",
-    "Zhengzhou, Chengdu und Guangzhou unterstützen lizenzierte Cloud-Regionen, KI-Training und Echtzeit-Inferenz. Erkunde 31 regionale Märkte in China."
+    "Wähle eine Leitung auf der Karte und vergleiche Nachtbetrieb, Miete, Priorisierung und Ausbau.",
+    "Zeitzonen teilen sich die Backbone-Kapazität. Für die Abrechnung zählt der tatsächlich übertragene Verkehr.",
+    "Lege Budget und Rücklagen für automatische Aufträge fest. Das Protokoll erklärt ausgelassene Aufträge.",
+    "Prüfe vor der Umstellung deine Liquidität. Für bisherige Transitports gilt 90 Tage lang die alte Preisgrenze."
   ],
   "es": [
-    "Abre Operations en el menú de red para ver cómo influye la hora en los costes. En el modo normal y el modo libre puedes elegir entre dos niveles de exigencia.",
-    "Programa las copias de seguridad fuera de las horas punta. Alquila capacidad adicional o vende el ancho de banda libre.",
-    "Compite por ocho grandes clientes cada trimestre y consulta tu cuota de mercado en el informe.",
-    "Zhengzhou, Chengdu y Guangzhou admiten regiones de nube con licencia, entrenamiento de IA e inferencia en tiempo real. Explora 31 mercados regionales en China."
+    "Selecciona un enlace del mapa y compara el turno nocturno, el alquiler, la prioridad y la ampliación.",
+    "Las zonas horarias comparten capacidad troncal. Las facturas reflejan el tráfico entregado.",
+    "Delega tareas habituales con un presupuesto y una reserva mínima. Consulta por qué se omitió cada orden.",
+    "Revisa tu liquidez antes del cambio. Los puertos existentes conservan el precio máximo anterior durante 90 días."
   ],
   "fr": [
-    "Ouvrez Operations depuis le menu du réseau pour simuler la facturation selon l’heure. Deux niveaux d’exigence sont proposés en mode normal et en mode bac à sable.",
-    "Décalez les sauvegardes en heures creuses. Louez de la capacité supplémentaire ou vendez votre bande passante disponible.",
-    "Chaque trimestre, disputez-vous huit grands comptes et suivez votre part de marché dans le bilan.",
-    "Zhengzhou, Chengdu et Guangzhou accueillent des régions cloud agréées, l’entraînement de modèles d’IA et l’inférence en temps réel. Explorez 31 marchés régionaux en Chine."
+    "Sélectionne une liaison sur la carte pour comparer décalage de nuit, location, priorité et extension.",
+    "Les fuseaux horaires partagent la capacité du réseau. Le trafic livré détermine la facture des ports.",
+    "Délègue les tâches courantes avec un budget et une réserve de trésorerie. Consulte les motifs des ordres ignorés.",
+    "Vérifie ta trésorerie avant la transition. Le prix des ports existants reste plafonné pendant 90 jours."
   ],
   "it": [
-    "Apri Operations dal menu della rete per stimare i costi in base all’orario. Nelle modalità normale e sandbox puoi scegliere tra due livelli di servizio.",
-    "Sposta i backup nelle ore di minor traffico. Affitta capacità aggiuntiva o vendi la banda libera.",
-    "Ogni trimestre competi per otto grandi clienti e controlla la tua quota di mercato nel resoconto.",
-    "Zhengzhou, Chengdu e Guangzhou ospitano regioni cloud autorizzate, addestramento di modelli IA e inferenza in tempo reale. Esplora 31 mercati regionali in Cina."
+    "Seleziona un collegamento sulla mappa e confronta orari notturni, noleggio, priorità e ampliamento.",
+    "I fusi orari condividono la capacità della dorsale. Il traffico consegnato determina la bolletta delle porte.",
+    "Delega il lavoro quotidiano con un budget e una riserva minima. Scopri perché un ordine è stato saltato.",
+    "Controlla la liquidità prima del cambio. Le porte esistenti mantengono il vecchio tetto di prezzo per 90 giorni."
   ],
   "ja": [
-    "ネットワークメニューの「Operations」で時間帯別の料金を試算できます。通常モードとサンドボックスでは、契約条件を2段階から選べます。",
-    "混雑の少ない時間帯にバックアップを移し、不足する帯域を借りたり、余った帯域を販売したりできます。",
-    "四半期ごとに大口顧客8社の獲得を競い、レポートで市場シェアを確認しましょう。",
-    "鄭州・成都・広州で認可済みのクラウドリージョンを開設し、AIの学習とリアルタイム推論を受注できます。中国の地域市場は31か所です。"
+    "マップで回線を選び、夜間への移動、短期レンタル、優先制御、増設を比較できます。",
+    "時差を利用してバックボーンの容量を共有できます。ポート料金は実際の転送量で決まります。",
+    "予算と手元資金の下限を設定して日々の作業を任せ、見送られた指示の理由を確認できます。",
+    "既存ネットワークでは移行前に資金不足を確認できます。既存のポートは90日間、従来の料金が上限です。"
   ],
   "ko": [
-    "네트워크 메뉴의 Operations에서 시간대별 요금을 미리 확인하세요. 일반 및 샌드박스 모드에서는 두 가지 계약 조건 중 하나를 선택할 수 있습니다.",
-    "백업을 한산한 시간대로 옮기고, 필요한 용량을 임대하거나 남는 대역폭을 판매하세요.",
-    "분기마다 대형 고객 8곳을 두고 경쟁하고 보고서에서 시장 점유율을 확인하세요.",
-    "정저우, 청두, 광저우에 허가받은 클라우드 리전을 개설해 AI 학습과 실시간 추론을 수주할 수 있습니다. 중국 내 31개 지역 시장을 탐색하세요."
+    "지도에서 회선을 선택해 야간 분산, 단기 임대, 우선순위 조정, 증설을 비교하세요.",
+    "시차를 활용해 백본 용량을 공유해요. 포트 요금에는 실제로 전달한 트래픽이 반영돼요.",
+    "예산과 최소 보유 현금을 설정해 일상 업무를 맡기고 지시가 생략된 이유를 확인하세요.",
+    "기존 네트워크는 전환 전에 부족한 자금을 확인할 수 있어요. 기존 포트의 요금 상한은 90일 동안 유지돼요."
   ],
   "pt": [
-    "Abra Operations no menu da rede para simular os custos por horário. Nos modos normal e sandbox, escolha entre dois níveis de exigência.",
-    "Mova os backups para horários de menor movimento. Alugue capacidade extra ou venda a largura de banda disponível.",
-    "Dispute oito grandes clientes a cada trimestre e acompanhe sua participação no mercado pelo relatório.",
-    "Zhengzhou, Chengdu e Guangzhou podem receber regiões de nuvem licenciadas, treinamento de IA e inferência em tempo real. Explore 31 mercados regionais na China."
+    "Selecione um enlace no mapa e compare o turno da noite, o aluguel, a prioridade e a expansão.",
+    "Fusos horários diferentes compartilham o backbone. As contas das portas refletem o tráfego entregue.",
+    "Delegue tarefas com um orçamento e uma reserva mínima. Confira por que uma ordem foi ignorada.",
+    "Confira o caixa antes de mudar. As portas de trânsito existentes mantêm o teto anterior por 90 dias."
   ]
 }

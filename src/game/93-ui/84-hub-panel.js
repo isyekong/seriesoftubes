@@ -1,0 +1,87 @@
+// The same forms are used from a side sheet as in Operations. Change only
+// their return destination, never the quote, signature or confirmation.
+const hubSheet=html=>`<div class="hub-sheet">${html.replace(/(data-(?:act|chg)=)"hubDo"/g,'$1"hubInline"')}</div>`;
+const hubPanelTab=()=>UI.sel&&UI.hubDrawer?.sel===UI.sel?UI.hubDrawer.part:'';
+function hubDrawPart(part){UI.hubDrawer={sel:UI.sel,part};renderPanel();}
+function hubCityTools(c){
+  if(!opsOn()||!hubUnlocked('tide'))return '';
+  const t=opsT,here=hubPanelTab(),items=[];
+  const add=(part,name)=>items.push(foldB(name,'hubPanel',{city:c,part},here===part));
+  if(UI.tab==='links'&&landing(c)&&!cnCity(c)&&cabOpen()){
+    items.push(btn(tr('ops.map.design_a_cable'),'sysPlan',{a:c},'sm',!!chFrozen()));
+  }
+  if(UI.tab==='cust'){
+    if(hubUnlocked('clients'))add('clients',tr('ops.map.key_accounts'));
+    if(hubUnlocked('china')&&OCN_AT.has(c))add('china',tr('ops.map.local_handoffs'));
+    if(hubUnlocked('group')&&(hubG().job||hubDraft().layer==='rival'&&HUB_ATLAS))add('group',tr('ops.map.m_a'));
+    items.push(btn(tr('ops.map.tide_map'),'hubInline',{action:'tideMap',d:{city:c}},'ghost sm'));
+  }
+  if(!items.length)return '';
+  let form='';
+  if(UI.tab==='cust'){
+    if(here==='clients'&&hubUnlocked('clients'))form=opsMarketPanel('clients');
+    if(here==='china'&&OCN_AT.has(c)&&hubUnlocked('china'))form=ocnAccessPanel(ocnView());
+    if(here==='group'&&hubUnlocked('group'))form=hubTakeoverPanel();
+  }
+  return hubAtlasInfo(c)+`<div class="btns hub-mini">${items.join('')}</div>`+(form?hubSheet(form):'');
+}
+const tideCompact=(l,a)=>`<div class="tide-compact">${opsTideChart(a,a.indexOf(Math.max(...a)),capOf(l))}</div>`;
+function opsTideLink(l){
+  if(!R.tide?.series||!opsOn()||!hubUnlocked('tide'))return '';
+  const t=opsT,k=edgeKey(l),part=hubPanelTab(),curve=R.tide.series.load[l.id]||opsTideHours();
+  const peak=Math.max(...curve),when=opsTideHH(curve.indexOf(peak)),market=hubUnlocked('market');
+  const toggle=(v,label)=>foldB(label,'hubPanel',{id:l.id,part:v},part===v);
+  let form='';
+  if(part==='compare')form=opsTideChoices(l);
+  if(part==='priority')form=opsPriorityControls(l)+opsDelegateBox(k,'priority');
+  if(part==='trade'&&market){
+    const v=omRoutes().get(k);
+    form=v?`<div class="hub-row">${omRate(omQuote(v).spot)} · ${tr('ops.map.sellable')} ${fmtG(v.sale)}</div>${omTradeForm(v,omView())}`:omEmpty();
+  }
+  return `<div class="hub-span">
+    <div class="hub-row"><strong>${tr('ops.map.today_s_peak')} · ${when} UTC</strong><span>${fmtG(peak)}</span></div>
+    ${tideCompact(l,curve)}
+    <div class="hub-actions">
+      ${toggle('compare',tr('ops.map.tomorrow_s_plan'))}
+      ${market?toggle('trade',tr('ops.map.lease_sell')):''}
+      ${toggle('priority',tr('ops.map.timed_qos'))}
+      ${opsBtn(tr('ops.map.tide_map'),'tideMap',{id:l.id},'sm ghost')}
+    </div>
+    ${form?hubSheet(form):''}</div>`;
+}
+Object.assign(ACT,{
+  hubPanel:({id,city,part,contract})=>{
+    if(!opsOn()||!UI.started||S.lost)return;
+    const l=id&&S.links.find(l=>l.id===id),c=isCity(city)&&S.pops[city]?city:'';
+    if(!l&&!c)return;
+    if(!['compare','priority','trade','buy','build','clients','china','group'].includes(part))return;
+    if(!$('modal').hidden){
+      if(!$('modal').classList.contains('hub'))return;
+      hubTravel('focus',{id,city:c});
+    }else if(l&&(UI.sel?.type!=='link'||UI.sel.id!==id))ACT.selLink({id});
+    else if(c&&(UI.sel?.type!=='city'||UI.sel.id!==c))ACT.focusCity({city:c});
+    if(part===hubPanelTab()){hubDrawPart('');return;}
+    if(c){
+      UI.tab='cust';
+      if(part==='china')hubTarget({tab:'china',city:c});
+      if(part==='clients'){
+        const o=omLots(omRoutes(R,true)).find(x=>x.v&&(x.v.a===c||x.v.b===c)&&(!contract||x.t===contract));
+        if(o)omView().account=o.t;
+      }
+    }
+    if(l&&part==='build'){
+      hubDrawPart('');
+      const el=$('panelBody').querySelector('[data-act="upLink"],[data-act="waveReview"],[data-act="addCh"],[data-act="upSys"],[data-act="openLink"]');
+      if(el){el.scrollIntoView?.({block:'center'});el.focus({preventScroll:true});}
+      else if(!chFrozen())openLinkModal(l.a,l.b);
+      return;
+    }
+    if(l&&(part==='buy'||part==='trade')){
+      const d=omView();d.k=edgeKey(l);
+      if(part==='buy'){Object.assign(d,{side:'buy',prod:'burst',g:100,mark:100});part='trade';}
+    }
+    hubDrawPart(part);
+    const sheet=$('panelBody').querySelector('.hub-sheet');
+    if(sheet)sheet.scrollIntoView?.({block:'nearest'});
+  }
+});

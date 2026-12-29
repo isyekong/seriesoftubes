@@ -26,7 +26,9 @@ function dayPre(){const g=dayPreRun();for(;;){const s=g.next();if(s.done)return 
 function* dayPreRun(){
   if(!S||S.lost||!rule('clock'))return false; // no clock (puzzles): no days, no bills, nothing fires
   wrHandAll(); // a day forced past an open War Room: the night shift takes over first
+  if(opsOn())hubCloseHours();
   S.day++;
+  if(S.dynamic&&!S.hub)hubProgress();
   const d=S.day;
   // Each part of the day says what its notices are about (NCAT, 30-settings.js): the settings decide what pops up.
   catDo('world',()=>dkTick(d));catDo('peer',()=>{ixPriceWar(d);peeringDeskDay(d);pniDay(d);});catDo('world',()=>mergerDay(d));
@@ -171,6 +173,7 @@ function* dayPost(d){
   else S.neg=0;
   if(S.cash<-100000){if(rule('broke')==='rescue')catDo('money',rescueLoan);else{S.lost=true;track('bankrupt');showLose();return;}}
   {const c=cal(d);if(c.m===0&&c.d===1&&[2,3,5].includes(c.y))track('game_year_'+c.y,true);}
+  if(S.journal&&hubEligible(S))journalScan(R);
   if(d%10===0)save();
 }
 function spawnOffer(){if(hyper()){hsSpawn();return;} // a Hyperscaler sells cloud bundles, nothing else (37-hyper.js)

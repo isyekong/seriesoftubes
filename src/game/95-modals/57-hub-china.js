@@ -9,7 +9,7 @@ function ocnLicenseCard(){
     <p>${hyper()?t('云服务商达到 7 级后可通过本地伙伴开设云区域。伙伴分得 35% 的项目收入，数据全程留在大陆内。','At level 7, open regions with a local partner. The partner keeps 35% of project revenue. Data stays on the mainland.'):
       t('通过合资公司取得运营许可，随后可建设节点和承接区域项目。','Open a joint venture to build sites and take on regional projects.')}</p>
     ${pending?t('预计批准','Expected approval')+' · '+dateStr(S.cnLic.ready):`
-    ${hubKv(t('筹备时间','Lead time'),days+t(' 天',' days'))}
+    ${hubKv(t('筹备时间','Lead time'),days+tr('ops.map.days'))}
     ${hubKv(t('合资公司固定费用','Joint venture overhead'),hubMo(CN_JV_MO))}
     ${opsBtn(t('申请许可','Apply')+' · '+fmt$(cost),'cnLicence',{},'sm pink',locked||S.cash<cost||!!chFrozen())}`}
   </section>`;
@@ -47,7 +47,7 @@ function ocnOffer(v){
     <div class="hub-actions">${opsBtn(t('区域业务','Regional'),'cnWest',{},v.west?'sm':'sm sun',!v.west)}
       ${ocnPoolOpen()?opsBtn(t('东数西算','Remote compute'),'cnWest',{},v.west?'sm sun':'sm',v.west||OCN_COMPUTE.has(v.a)):`<span class="hub-meta">${t('精简地图改用城市云区域，挑战要求两地同时达标。','This compact map uses metro regions. Deliver in two at once to complete the challenge.')}</span>`}</div>
     <div class="hub-actions">${opsSelect(t('交付地 · ✓ 已连通','Destination · ✓ connected'),'cnHost',{},sel,v.b)}
-    ${!v.west&&ocnAiAt(x.a,x.b)?opsSelect(t('工作负载','Workload'),'cnJob',{},[['local',ocnKind(ocnKindOf({...x,job:'local'}))],['train',t('AI 训练','AI training')],['infer',t('实时推理','Live inference')]],x.job):''}
+    ${!v.west&&ocnAiAt(x.a,x.b)?opsSelect(t('工作负载','Workload'),'cnJob',{},[['local',ocnKind(ocnKindOf({...x,job:'local'}))],['train',t('AI 训练','AI training')],['infer',tr('ops.map.live_inference')]],x.job):''}
     ${opsSelect(t('合同带宽','Contract volume'),'cnSize',{},OCN_SIZES.filter(g=>g<=max).map(g=>[g,fmtG(g)]),v.g)}</div>
     ${!v.west&&ocnAiAt(x.a,x.b)?`<p class="hub-meta">${t('郑州、成都、广州支持 AI 项目。训练可错峰，报价提高 10%，云服务商需双倍计算槽位。实时推理要求单程不超过 12 ms，报价提高 24%。','Zhengzhou, Chengdu and Guangzhou offer AI projects. Shiftable training pays 10% extra and takes twice the cloud slots. Interactive inference pays 24% extra for a 12 ms one-way target.')}</p>`:''}
     <div class="hub-row"><span class="hub-meta">${t('园区运行成本指数','Site cost index')} ${pct(ocnSiteIndex(x.b))} · ${t('季度报价指数','Quarterly rate index')} ${pct(m.demand)}</span>
@@ -145,7 +145,7 @@ function ocnAccessPanel(v){
   if(!popUp(c)||!cnOk())return `<section class="hub-card">${t('在这座城市开通节点后，可以购买本地接入。','Open a live site here to order local access.')}</section>`;
   const lanes=ocnAccess(c,R),premium=OCN_PREM.filter(n=>sellsAt(NET[n],c));
   return `<section class="hub-card">
-    <div class="hub-row"><h3>${t('本地多线接入','Local handoffs')}</h3><span class="hub-pill">${ocnLines(lanes)} / 3</span></div>
+    <div class="hub-row"><h3>${tr('ops.map.local_handoffs')}</h3><span class="hub-pill">${ocnLines(lanes)} / 3</span></div>
     <p class="hub-meta">${t('全球骨干网与云服务商的区域合同，每条达标线路需有至少合同量 10% 的可用端口容量。电信、联通、移动中，第二家和第三家各增加 8% 收入。共享 IX 按会话均摊估算。','For backbone and cloud contracts, each handoff needs live port capacity of at least 10% of the order. The second and third carriers each add 8% among Telecom, Unicom and Mobile. Shared IX estimates split by sessions.')}</p>
     ${opsSelect(t('新购或扩容端口','New or upgraded port'),'cnTier',{},PORT.map((p,i)=>[i,p.n]),v.tier)}
     <p class="hub-meta">${t('按当前 95 计费值估算月费变化，新流量另计。下单按钮显示开通费。','Estimates use current 95th percentiles, excluding new traffic. Order buttons show setup cost.')}</p></section>

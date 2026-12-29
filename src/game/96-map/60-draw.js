@@ -35,7 +35,9 @@ function drawFrame(now){
   }
   }
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  if(!S){if(TIDE_MAP)opsTideMapStop();return;}
+  if(HUB_ATLAS&&(!opsOn()||S!==HUB_ATLAS.s||!UI.started||S.lost||SPM))hubAtlasEnd();
+  if(HUB_ATLAS?.h){hubMapSignals();hubAtlasDraw(ks);return;}
+  if(!S){hubMapSignals();if(TIDE_MAP)opsTideMapStop();return;}
   const sc=iconScale(),day=S.day;zoomHold(sc,G);
   // cable systems
   const lens=mapLens();if(!TIDE_MAP&&!lens?.cables)drawCables(cabKs());
@@ -122,6 +124,7 @@ function drawFrame(now){
       const t=`${km.toLocaleString()} km${sub&&!inlandNo(UI.drag.from,b)?' · '+tr('common.subsea'):''} · ${sub&&inlandNo(UI.drag.from,b)?tr('draw.no_direct_route'):sub&&!cablesFor(UI.drag.from,b).length?tr('draw.no_cable_lands_here'):tr('draw.from_price_mo',{price:fmt$(waveMo(km,sub,0))})}`;
       ctx.font='800 13px "Baloo 2", sans-serif';tip=[t,ctx.font,ctx.measureText(t).width+18,(ax+tx)/2,(ay+ty)/2-22];}
   }
+  if(HUB_ATLAS)hubAtlasDraw(ks);
   // cities
   UI.feed=null;UI.dest=null;if(UI.sel&&UI.sel.type==='link'){const sl=S.links.find(x=>x.id===UI.sel.id);const rec=sl&&R.ef[edgeKey(sl)];if(rec){const egKeys=Object.keys(rec.eg).filter(k=>sl.l2Only?k.startsWith('l2:'):sl.noL2?!k.startsWith('l2:'):true);UI.feed=new Set(egKeys.map(k=>R.egDesc[k]&&R.egDesc[k].city).filter(Boolean));if(sl.l2Only){const ld=new Set();for(const k of egKeys){const b=S.biz.find(x=>x.id===k.slice(3));if(b)for(const c of bCities(b))ld.add(c);}UI.dest=ld;}else UI.dest=new Set(Object.keys(rec.dst));}}
   // Place labels: your POPs and the selected city first, then others; a label that would overlap moves above its city or hides.
@@ -183,6 +186,7 @@ function drawFrame(now){
   for(let i=FLOATS.length-1;i>=0;i--){const f=FLOATS[i],a=(now-f.t)/1600;if(a>1||f.s!==S){FLOATS.splice(i,1);continue;}
     const font='800 17px "Baloo 2", sans-serif';if(f.w===undefined){ctx.font=font;f.w=ctx.measureText(f.text).width;}
     for(const k of ks){const [sx,sy]=toS(f.x,f.y,k);ctx.globalAlpha=1-a*a;textStamp(f.text,font,17,f.w,f.col,'#fff',4,sx,sy-a*40);ctx.globalAlpha=1;}}
+  hubMapSignals();
   if(tip)pill(tip[0],tip[1],tip[2],24,12,'#1E2640','#fff','#1E2640',1,tip[3],tip[4],1);
 }
 /* A map with more than MAP_BUSY lines on screen (huge late-game networks) is a tangle where nobody reads thousands of

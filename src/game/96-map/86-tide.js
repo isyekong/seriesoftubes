@@ -11,7 +11,7 @@ function opsTideMapValid(){
   return TIDE_MAP&&TIDE_MAP.s===S&&UI.started&&opsOn()&&R.tide&&!S.lost&&!SPM&&TIDE_MAP.lens===mapLens();
 }
 function opsTideMapStart(){
-  opsTideMapStop();
+  opsTideMapStop();hubAtlasEnd();
   // The map may be launched from a link inspector or a phone goals sheet.
   // Dismiss that sheet so the forecast controls remain reachable.
   if(isPhone()&&(UI.sel||UI.leftOpen)){
@@ -19,16 +19,23 @@ function opsTideMapStart(){
     renderPanel();renderLeft();renderTabbar();
   }
   const el=document.createElement('section'),t=opsT,v=opsTideInspector();
-  el.id='tideBar';el.setAttribute('aria-label',t('潮汐地图','Tide map'));
+  el.id='tideBar';el.setAttribute('aria-label',tr('ops.map.tide_map'));
   el.innerHTML=`<div class="tide-cap"><output></output>
     <button type="button" data-act="tideExit" aria-label="${tr('common.close')}">×</button></div>
+    <div class="tide-horizon">
+      ${[['today',tr('ops.map.today')],['next',tr('ops.map.tomorrow')],['weekend',tr('ops.map.weekend')]].map(([k,n])=>segB(n,'tideDisplay',{k},v.when===k)).join('')}
+      ${segB(tr('ops.map.day_night'),'tideDisplay',{k:'shade'},v.shade)}
+    </div>
     <div class="tide-controls">
       ${btn(t('实时','Live'),'tideLive',{},'sm ghost')}${btn(t('回放','Replay'),'tideReplay',{},'sm')}${opsTideSeek(v.hour)}${btn(t('分析','Inspect'),'tideReturn',{},'sm ghost')}
     </div>`;
   document.body.appendChild(el);
-  TIDE_MAP={s:S,lens:mapLens(),el,timer:0,slider:el.querySelector('input'),out:el.querySelector('output')};
+  const ref=v.scope.slice(2);
+  const c=v.scope.startsWith('l/')?S.links.find(l=>l.id===ref)?.a:v.scope.startsWith('p/')?S.transit.find(l=>l.id===ref)?.city:ref;
+  TIDE_MAP={s:S,place:isCity(c)?c:S.home,lens:mapLens(),el,timer:0,slider:el.querySelector('input'),out:el.querySelector('output')};
   el.addEventListener('input',e=>{
     if(!opsTideMapValid())return opsTideMapStop();
+    if(e.target!==TIDE_MAP.slider)return;
     if(TIDE_MAP.timer)ACT.tideReplay();
     if(TIDE_MAP.live)ACT.tideLive();
     v.hour=clamp(+e.target.value,0,23);FRAME.length=0;
@@ -39,17 +46,32 @@ function opsTideMapStart(){
 function opsTideMapRead(v){
   const m=TIDE_MAP;
   if(!m)return;
-  const n=m.plot?.total[v.hour],txt=dateStr(opsTideDate(v))+' · '+opsTideHH(v.hour)+' UTC'+(n!=null?' · '+fmtG(n):'');
+  const n=m.plot?.total[v.hour],local=v.hour+opsTideZone(m.place);
+  const txt=dateStr(opsTideDate(v))+' · '+opsTideHH(v.hour)+' UTC · '+cityName(m.place)+' '+opsTideHH((local+24)%24)+
+    (local<0?' (−1)':local>=24?' (+1)':'')+(n!=null?' · '+fmtG(n):'');
   if(m.out.textContent!==txt)m.out.textContent=txt;
   m.slider.value=String(v.hour);
 }
+function tideDisplayButtons(m,v){
+  for(const b of m.el.querySelectorAll('[data-act=tideDisplay]')){
+    const {k}=JSON.parse(b.dataset.args),on=k==='shade'?v.shade:k===v.when;
+    b.className=on?'b pink sm':'b ghost sm';b.setAttribute('aria-pressed',String(on));
+  }
+}
 Object.assign(ACT,{
+  tideDisplay:({k})=>{
+    if(!opsTideMapValid()||!['today','next','weekend','shade'].includes(k))return;
+    const m=TIDE_MAP,v=opsTideInspector();
+    if(k==='shade')v.shade=!v.shade;
+    else{if(m.live)ACT.tideLive();v.when=k;m.r=null;}
+    tideDisplayButtons(m,v);opsTideMapRead(v);FRAME.length=0;
+  },
   tideLive:()=>{
     if(!opsTideMapValid())return opsTideMapStop();
     const m=TIDE_MAP;
     if(m.timer)ACT.tideReplay();
     m.live=!m.live;
-    if(m.live){opsTideInspector().when='today';m.r=null;}
+    if(m.live){opsTideInspector().when='today';m.r=null;tideDisplayButtons(m,opsTideInspector());}
     m.el.querySelector('[data-act=tideLive]').className=m.live?'b pink sm':'b ghost sm';
     FRAME.length=0;
   },

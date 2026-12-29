@@ -216,7 +216,8 @@ function fuWaitHtml(url){
 function fuHomeHtml(){const f=S&&S.fed,ok=S&&UI.started&&fedEligible(),on=!!(f&&f.on),st=fedStatus(),play=ok&&on&&!!f.key;
   const j=FU.attempt;
   if(j&&j.game===S&&j.slot===UI.slot&&FED.st[j.url]&&!FED.st[j.url].cut)return fuWaitHtml(j.url);
-  let h=fuHead(fuIcon()+' '+tr('fedui.multiplayer'),tr('title.lobby'));
+  let h=fuHead(fuIcon()+' '+tr('fedui.multiplayer'),tr('title.lobby'))+hubBackButton('lobby');
+  if(ok&&opsOn()&&hubUnlocked('alliance'))h+=btn(hubSections().alliance,'hubJump',{to:'hub',tab:'alliance'},'ghost sm');
   if(!play)h+=`<p class="tagline">${tr('fedui.other_players_networks_become_places_to')}</p>`;h+=fuMsg();
   if(!ok)h+=`<p class="note fu-why">${fuWhyMode()}</p>`+(S&&UI.started?btn(tr('mpentry.options'),'fuOpen',{v:'blocked'},'pink'):'');
   // Excluded by the federation: why, and that solo play goes on.

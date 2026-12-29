@@ -1,13 +1,11 @@
-/* Time of day in the operations centre.
-   The main solver sizes each POP once for its simultaneous busy hour, not the
-   sum of ten unrelated busy hours. With those paths fixed, a port's curve is
-   the sum of the traffic actually sent there by each POP, in the same UTC
-   slots. No clock or random numbers are read by the solver or its worker.
-   The slider only reads these results, it can never advance or re-bill a day. */
+/* Local demand profiles. The admission solver consumes the same immutable
+   curves as the timeline, on the worker or synchronously on the page. */
 const TIDE_SHAPES={
   // Nominal percentages at local midnight, 03, 06, 09, 12, 15, 18, 21.
   home:   [52,18,35,55,70,50,85,100],
   video:  [46,12,18,32,69,46,81,100],
+  short_video:[67,24,22,48,83,68,92,100],
+  infer:  [18,12,26,77,95,100,81,56],
   game:   [64,16,13,28,43,54,86,100],
   office: [10, 5,15,95,75,100,35,10],
   finance:[ 8, 4,12,100,47,96,26,9],
@@ -19,22 +17,38 @@ const TIDE_SHAPES={
   update: [10, 6,12,31,46,28,100,72],
   fixed:  [100,100,100,100,100,100,100,100]
 };
-const TIDE_SERVICE={equal:[],realtime:['game','finance','live'],business:['office','fixed'],media:['video','cache'],compute:['backup','ai','night','update']};
+const TIDE_SERVICE={equal:[],realtime:['game','finance','live','infer'],business:['office','fixed'],media:['video','short_video','cache'],compute:['backup','ai','night','update']};
 const TIDE_FLEX=['ai','backup','cache','update'];
 const TIDE_BIZ={game:'game',cgame:'game',metav:'game',isp:'home',provedor:'home',stream:'video',gpu:'ai',host:'cache',ingest:'update',event:'live',esport:'live',hft:'finance',bulk:'backup'};
-// Representative civil time zones. The simulation has no daylight-saving transitions.
-const TIDE_TZ={GB:0,PT:0,IE:0,IS:0,ES:1,FR:1,NL:1,DE:1,BE:1,IT:1,PL:1,IN:5.5,NP:5.75,LK:5.5,BD:6,MM:6.5,
-  CN:8,HK:8,MO:8,TW:8,MY:8,SG:8,PH:8,JP:9,KR:9,TH:7,VN:7,KH:7,PK:5,AE:4,TR:3,ZA:2,NZ:12,AR:-3,CL:-4,CO:-5,MX:-6,EG:2,IL:2,SA:3,IR:3.5,GR:2,FI:2};
-function opsTideZone(c){
-  const C=CITY[c];if(!C)return 0;
-  const x=C.lon||0;
-  if(C.cc==='US'||C.cc==='CA')return x<-150?-10:x<-135?-9:x<-114?-8:x<-103?-7:x<-85?-6:x<-66?-5:-4;
-  if(C.cc==='RU')return x<25?2:x<46?3:x<58?4:x<70?5:x<80?6:x<100?7:x<120?8:x<135?9:x<150?10:x<165?11:12;
-  if(C.cc==='AU')return x<129?8:x<141?9.5:10;
-  if(C.cc==='ID')return x<115?7:x<130?8:9;
-  return TIDE_TZ[C.cc]??Math.round(x/15);
+// Standard civil time (the game's fictional calendar has no DST). Coordinates
+// alone get political offsets, Alaska, Newfoundland and western China wrong.
+const TIDE_ZONES=[
+  [-11,'AS'],[-10,'PF'],[-8,'PN'],[-6,'MX GT CR BZ SV HN NI'],[-5,'US CA EC CO PE PA JM CU BS HT'],
+  [-4,'BO VE CL BM PR DO TT BB MQ CW AG KN DM LC VC GD GY'],[-3,'BR UY PY AR SR'],[-2,'GL'],[-1,'CV'],
+  [0,'GB PT IS IE SN CI GH SH BF GM GN GW LR ML MR SL TG ST'],
+  [1,'NL DE FR BE LU NO DK RS CH SE ES NG CM CD AO MA DZ TN PL CZ AT HU IT AL AD BA HR LI MT MC ME MK SM SK SI BJ NE CF TD GA GQ CG'],
+  [2,'FI BG EG ZA RW MZ NA ZM ZW BW RO EE UA GR LV CY LT MD IL LB BI SZ LS LY MW SS SD'],
+  [3,'RU KE DJ ET TZ UG TR SA QA MG BY IQ JO KW SY YE BH KM ER SO'],[3.5,'IR'],
+  [4,'AE RE MU SC OM AM AZ GE'],[4.5,'AF'],[5,'PK MV KZ TJ TM UZ'],[5.5,'IN LK'],[5.75,'NP'],
+  [6,'BD KG BT'],[6.5,'MM'],[7,'ID TH VN KH LA'],[8,'PH SG HK CN TW MY BN MN MO'],[9,'KR JP PW KP TL'],
+  [10,'AU GU PG'],[11,'SB NC FM VU'],[12,'NZ MH FJ KI NR TV'],[13,'TO WS']
+];
+const TIDE_CIVIL=[
+  [-10,'hnl'],[-9,'anc jnu ome brw dut'],[-8,'sea sjc lax sac csn sle olm lvs pdx sdo sfo bdm qcy van prr yyj'],
+  [-7,'den phx slc boi hln saf cys cal yeg yxy yzf'],
+  [-6,'dal chi kcy hou mgm lit spi dsm top btr stp jan jef lnk bis okc pir bna aus msn mem mke msy snt stl abi cbf mtp rlp yqr yxe ywg'],
+  [-5,'rbr'],[-4,'hfx yfc yyg bvb cgr cgb mao pvh'],[-3.5,'yyt'],[-1,'pdl'],[0,'tci'],
+  [4,'kuf'],[5,'ufa cek pee svx'],[6,'oms'],[7,'dks kja ovb'],[8,'ikt dps bdj upg per phe'],
+  [9,'tik'],[9.5,'drw adl asp'],[10,'khv vvo'],[11,'gdx uus'],[12,'pvs dyr pkc']
+];
+const tideOffsets=L=>Object.fromEntries(L.flatMap(([h,ids])=>ids.split(' ').map(c=>[c,h])));
+const TIDE_TZ=tideOffsets(TIDE_ZONES),TIDE_LOCAL=tideOffsets(TIDE_CIVIL);
+const opsTideZone=c=>TIDE_LOCAL[c]??TIDE_TZ[CITY[c]?.cc]??0;
+const opsTideWeekend=d=>(d%7+7)%7>=5;
+function opsTideLocal(c,h,d=S.day){
+  const local=h+opsTideZone(c),delta=Math.floor(local/24);
+  return {day:d+delta,hour:local-delta*24};
 }
-const opsTideWeekend=d=>d%7>=5;
 function opsTideClean(raw,s){
   const band=raw?.band,ports={};
   // Keep samples only for active contract IDs. A missing or stale window
@@ -43,16 +57,18 @@ function opsTideClean(raw,s){
     const k='$'+t?.id,a=raw?.ports?.[k];
     if(Array.isArray(a)&&a.length>=9&&a.length<=241&&a.length%8===1&&a[0]===s.day&&a.every(x=>Number.isFinite(x)&&x>=0&&x<=1e10))ports[k]=a.slice();
   }
-  return {band:['day','night','auto'].includes(band)?band:'day',ports,
+  const busy=raw?.busy,valid=h=>Number.isInteger(h)&&h>=0&&h<24;
+  return {busy:valid(busy?.from)&&valid(busy?.to)?{from:busy.from,to:busy.to}:null,
+    scope:omRouteOk(raw?.scope)?raw.scope:'',band:['day','night','auto'].includes(band)?band:'day',ports,
     priority:typeof raw?.priority==='string'&&own(TIDE_SERVICE,raw.priority)?raw.priority:'equal'};
 }
 function opsTidePeak(c,k,d){
   let f=1;
   if(opsTideWeekend(d)){
-    if(k==='office'||k==='finance')f=.7;
-    else if(k==='home'||k==='video'||k==='game'||k==='live')f=1.12;
+    if(k==='office'||k==='finance'||k==='infer')f=.7;
+    else if(k==='home'||k==='video'||k==='short_video'||k==='game'||k==='live')f=1.12;
   }
-  return f*(CITY[c]?.cn&&k!=='fixed'?opsChinaDemand(c,k,d):1);
+  return f*(CITY[c]?.cn&&k!=='fixed'?opsChinaDemand(c,k==='short_video'?'video':k==='infer'?'office':k,Math.max(0,d)):1);
 }
 // Shifting a batch rotates a whole day's curve, never removes work. For auto
 // scheduling use local night only at sites serving users or office clients.
@@ -67,24 +83,45 @@ function opsTideDeferred(c,k,band=S.hub?.tide?.band){
 // Profiles depend only on the civil offset, business, shift and the finite set
 // of calendar multipliers. Reuse their immutable shape in forecasts and billing.
 const TIDE_CURVES=new Map();
+// Each policy switch permutes only unobserved jobs. Replaying the short
+// list of dispatch changes means neither a save nor a second change can
+// delete work, duplicate an earlier peak or schedule yesterday's bytes.
+function opsTideDispatch(a,shifts,next){
+  const normal=a.slice(),night=a.slice(15).concat(a.slice(0,15));
+  let plan=shifts[0]==='1'?night.slice():normal.slice();
+  for(let h=1;h<24;h++){
+    const prev=shifts[h-1]??next,cur=shifts[h]??next;
+    if(cur===prev)continue;
+    const target=cur==='1'?night:normal,work=plan.slice(h).sort((x,y)=>y-x);
+    const slots=work.map((_,i)=>i+h).sort((i,j)=>target[j]-target[i]);
+    for(let i=0;i<slots.length;i++)plan[slots[i]]=work[i];
+  }
+  return plan;
+}
 function opsTideCurve(c,kind,day=S.day,band=S.hub?.tide?.band){
   const k=own(TIDE_SHAPES,kind)?kind:'home',p=TIDE_SHAPES[k],z=opsTideZone(c),
     defer=opsTideDeferred(c,k,band);
-  const f=opsTidePeak(c,k,day),key=k+'|'+z+'|'+Number(defer)+'|'+f;
+  const f=opsTidePeak(c,k,day),adj=opsTidePeak(c,k,day+(z<0?-1:1));
+  const obs=S.hub?.observed;
+  const shifts=obs?.d===day&&obs.bands?.length&&TIDE_FLEX.includes(k)?
+    obs.bands.map(b=>Number(opsTideDeferred(c,k,b))).join(''):'';
+  const key=k+'|'+z+'|'+Number(defer)+'|'+f+'|'+adj+'|'+shifts;
   if(TIDE_CURVES.has(key))return TIDE_CURVES.get(key);
   const a=new Array(24);
   let peak=0;
   for(let h=0;h<24;h++){
-    const t=((h+z+(defer?15:24))%24)/3,i=Math.floor(t),v=p[i]+(p[(i+1)%8]-p[i])*(t-i);
-    a[h]=v;peak=Math.max(peak,v);
+    const local=h+z,t=((local+24)%24)/3,i=Math.floor(t),v=p[i]+(p[(i+1)%8]-p[i])*(t-i);
+    // Apply the local date to the work before rotating. A Friday-night
+    // queue served on Saturday keeps its original number of bytes.
+    a[(h+(defer&&!shifts?9:0))%24]=v*(local<0||local>=24?adj:f);peak=Math.max(peak,v);
   }
-  // Half-hour zones have a peak between UTC samples.
-  for(let h=0;h<24;h++)a[h]=f*(a[h]/peak);
-  if(TIDE_CURVES.size>2048)TIDE_CURVES.clear();
-  TIDE_CURVES.set(key,Object.freeze(a));
-  return a;
+  for(let h=0;h<24;h++)a[h]/=peak;
+  if(TIDE_CURVES.size>4096)TIDE_CURVES.clear();
+  const result=shifts?opsTideDispatch(a,shifts,defer?'1':'0'):a;
+  TIDE_CURVES.set(key,Object.freeze(result));
+  return result;
 }
-const opsTideScale=(c,k,day=S.day)=>opsTidePeak(c,own(TIDE_SHAPES,k)?k:'home',day);
+const opsTideScale=(c,k,day=S.day)=>Math.max(...opsTideCurve(c,k,day));
 const opsTideHours=()=>new Array(24).fill(0);
 function opsTideAdd(a,b,w){for(let h=0;h<24;h++)a[h]+=b[h]*w;return a;}
 function opsTideMix(c,m,d=S.day,band=S.hub.tide.band){
@@ -93,7 +130,8 @@ function opsTideMix(c,m,d=S.day,band=S.hub.tide.band){
   return a;
 }
 function opsTideBegin(r){
-  const o=r.tide={mix:{},ports:{},sources:{},total:opsTideHours()};
+  const series={load:{},nodeLoad:{},useIx:{},usePni:{},useT:{},useCache:{},citySrv:{},cityDem:{},hub:{}};
+  const o=r.tide={band:S.hub.tide.band,mix:{},sources:{},ports:{},series,total:opsTideHours()};
   for(const b of S.biz){
     const t=BIZ_T[b.type];
     if(t.l2||t.fiber||t.cloud||t.orbit||t.event&&!eventLive(b))continue;
@@ -109,12 +147,12 @@ function opsTideLoad(o,c,base,biz){
   if(rest>1e-6)m.fixed=rest;
   if(base>0){
     // Households include downloads and cache fills available for deferral.
-    m.home=(m.home||0)+base*.9;m.cache=(m.cache||0)+base*.06;m.update=(m.update||0)+base*.04;
+    m.home=(m.home||0)+base*.72;m.short_video=(m.short_video||0)+base*.18;m.cache=(m.cache||0)+base*.06;m.update=(m.update||0)+base*.04;
   }
   if(!(base+biz>0))return [0,0];
   const a=opsTideMix(c,m),peak=Math.max(...a),h=a.indexOf(peak);
   if(!base)return [0,peak];
-  const eye=base*(.9*opsTideCurve(c,'home')[h]+.06*opsTideCurve(c,'cache')[h]+.04*opsTideCurve(c,'update')[h]);
+  const eye=base*(.72*opsTideCurve(c,'home')[h]+.18*opsTideCurve(c,'short_video')[h]+.06*opsTideCurve(c,'cache')[h]+.04*opsTideCurve(c,'update')[h]);
   return [eye,Math.max(0,peak-eye)];
 }
 // Traffic records for a cloud front door. Outbound traffic actually placed at
@@ -132,30 +170,6 @@ function opsTideCloud(r){
     const m=r.tide.mix[t.v]||(r.tide.mix[t.v]={}),shape=cloudShape(b.p);
     const k=b.p.includes('arc')?'backup':b.p.includes('cdn')?'cache':'office';
     m[k]=(m[k]||0)+(Math.max(0,b.bw*hsSpike(b)*shape.out-t.es)*t.f+t.es)/opsTideScale(t.v,k);
-  }
-}
-function opsTideFinish(r,E){
-  const o=r.tide,byCity={};if(r.hs)opsTideCloud(r);
-  let ip=0;
-  for(const c in o.mix){
-    const a=opsTideMix(c,o.mix[c]),peak=Math.max(...a);if(!peak)continue;
-    for(let h=0;h<24;h++)a[h]/=peak;
-    byCity[c]=a;
-    const g=r.citySrv[c]||0;opsTideAdd(o.total,a,g);ip+=g;
-  }
-  // Non-IP traffic already in served keeps its original accounting.
-  for(let h=0;h<24;h++)o.total[h]+=Math.max(0,r.served-ip);
-  for(const e of E){
-    if(e.k!=='t'||!e.used)continue;
-    const a=opsTideHours(),key='$'+e.id,src=o.sources[key]||(o.sources[key]={});let counted=0;
-    if(e.byC)for(const [i,[g]] of e.byC){
-      const c=CITIES[i].id,u=byCity[c];if(!u)continue;
-      src[c]=(src[c]||0)+g;
-      opsTideAdd(a,u,g);counted+=g;
-    }
-    // Anything not attributable to a source (e.g. flood traffic) is flat.
-    const row=o.ports[key]||(o.ports[key]=new Array(8).fill(0));
-    for(let i=0;i<8;i++)row[i]+=Math.max(0,e.used-counted)+(a[3*i]+a[3*i+1]+a[3*i+2])/3;
   }
 }
 function opsTideP95(curve){
@@ -191,6 +205,14 @@ function opsTideDay(r){
 // peak once on all physical links, all routers and the applicable L2 plane.
 // A failure cuts the admitted share, by priority when explicitly configured.
 // Dedicated legacy circuits never release their reservation.
+function opsTideHigh(b,first){
+  const scope=S.hub.tide.scope;
+  return first.includes(b.hubJob)&&(!scope||edgeKey({a:b.city,b:b.city2})===scope);
+}
+function opsTideActive(h){
+  const t=S.hub.tide.busy;
+  return !t||t.from===t.to||(t.from<t.to?h>=t.from&&h<t.to:h>=t.from||h<t.to);
+}
 function opsTidePools(list){
   const keyed=new Map(),out=[],first=TIDE_SERVICE[S.hub.tide.priority];
   for(const b of list){
@@ -204,7 +226,7 @@ function opsTidePools(list){
     circuit.parts.push(b);
     const curve=opsTideCurve(b.city,b.hubJob),n=b.bw/opsTideScale(b.city,b.hubJob);
     opsTideAdd(circuit.hour,curve,n);
-    if(first.includes(b.hubJob))opsTideAdd(circuit.priority||(circuit.priority=opsTideHours()),curve,n);
+    if(opsTideHigh(b,first))opsTideAdd(circuit.priority||(circuit.priority=opsTideHours()),curve,n);
     circuit.bw=Math.max(...circuit.hour);
   }
   for(const b of keyed.values())if(b.parts.length>1)b.name+=' + '+(b.parts.length-1);
@@ -212,40 +234,38 @@ function opsTidePools(list){
   return out.concat([...keyed.values()].sort((a,b)=>Number(!!b.priority)-Number(!!a.priority)));
 }
 function opsTideDeliver(r,circuits){
+  const first=TIDE_SERVICE[S.hub.tide.priority];
   for(const c of circuits){
     const b=c.b;if(!b.hubJob)continue;
     const route=c.parts[0]?.[3]?.map(i=>CITIES[i].id).reverse()||[];
     const cap=r.l2[b.id]||0;
-    let share=clamp(cap/b.bw,0,1),protectedShare=share;
-    if(b.priority&&share<1){
-      // Preserve the protected profile before allocating each hourly residual.
-      // The tightest hour limits the share accepted for non-priority work.
-      protectedShare=Math.min(1,cap/Math.max(...b.priority));share=1;
-      for(let h=0;h<24;h++){
-        const other=b.hour[h]-b.priority[h];
-        if(other>1e-9)share=Math.min(share,Math.max(0,cap-b.priority[h]*protectedShare)/other);
-      }
-    }
-    // A pooled circuit appears once in R.efg, under the first project's ID.
-    // Attribute its physical reservation at the binding hour to the projects
-    // actually using it, even if each contract's individual peak is higher.
-    const first=TIDE_SERVICE[S.hub.tide.priority];
-    let binding=0,maximum=0;
+    let binding=0;
+    for(let h=1;h<24;h++)if(b.hour[h]>b.hour[binding])binding=h;
+    // At each hour the selected service takes its share first. A contract
+    // guarantees its weakest hour, metered resale bills actual samples.
+    const high=new Float64Array(24),low=new Float64Array(24);
     for(let h=0;h<24;h++){
-      const high=b.priority?.[h]||0,load=high*protectedShare+(b.hour[h]-high)*share;
-      if(load>maximum){binding=h;maximum=load;}
+      const g=opsTideActive(h)?b.priority?.[h]||0:0,d=b.hour[h]-g;
+      high[h]=g>cap?cap/g:1;
+      low[h]=d>1e-9?clamp((cap-g)/d,0,1):1;
     }
+    const pool=c.delivered=new Float64Array(24);
     for(const x of b.parts){
-      const used=x.bw*(first.includes(x.hubJob)?protectedShare:share);
-      const mix=r.hubMedium[x.id];
+      const use=r.tide.series.hub[x.id]=new Float64Array(24),boost=opsTideHigh(x,first);
+      const curve=opsTideCurve(x.city,x.hubJob),scale=x.bw/Math.max(...curve);
+      let fraction=1;
+      for(let h=0;h<24;h++){
+        const f=boost&&opsTideActive(h)?high[h]:low[h];
+        if(curve[h]>1e-9)fraction=Math.min(fraction,f);
+        pool[h]+=use[h]=curve[h]*scale*f;
+      }
+      const used=x.bw*fraction,mix=r.hubMedium[x.id];
       if(mix){
-        const fraction=used/x.bw;
         mix.owned*=fraction;mix.glass*=fraction;
         if(!used)mix.partners=[];
       }
       r.l2[x.id]=used;r.l2lat[x.id]=r.l2lat[b.id];
-      const physical=used*opsTideCurve(x.city,x.hubJob)[binding]/opsTideScale(x.city,x.hubJob);
-      r.hubFlows.push({id:x.id,physical,allocated:cap,city:x.city,kind:x.hubJob,peak:x.bw,used,route,split:c.parts.length!==1,pool:b.id,to:b.city2,fast:b.route==='fast',local:!!b.hubLocal});
+      r.hubFlows.push({id:x.id,physical:use[binding],allocated:cap,city:x.city,kind:x.hubJob,peak:x.bw,used,route,split:c.parts.length!==1,pool:b.id,to:b.city2,fast:b.route==='fast',local:!!b.hubLocal});
     }
   }
 }
@@ -263,4 +283,90 @@ function opsTideSpare(a,b,kind,capacity,day=S.day){
   const room=spare+Math.max(...hours);let n=room/Math.max(1,...newJob);
   for(let h=0;h<24;h++)if(newJob[h]>0)n=Math.min(n,(room-hours[h])/newJob[h]);
   return Math.max(0,n);
+}
+
+// Forecast demand on the last routed paths. Keep it cheap even when a
+// 1,000-link save takes a daily forecast: calculate only requested rows,
+// never mutate the current route, the calendar, or the worker generation.
+const TIDE_PROJECTIONS=new WeakMap();
+function opsTideForecast(day,band=S.hub.tide.band){
+  const live=R,o=live.tide;
+  if(day===S.day&&band===S.hub.tide.band)return o;
+  let cache=TIDE_PROJECTIONS.get(R);
+  if(!cache){cache=new Map();TIDE_PROJECTIONS.set(R,cache);}
+  const key=day+'/'+band;
+  if(cache.has(key))return cache.get(key);
+  const total=opsTideHours(),series={cityDem:{},citySrv:{},load:{},useT:{},hub:{}};
+  const pools=new Map();
+  for(const c in live.cityDem){
+    const mix=o.mix[c],now=mix?opsTideMix(c,mix):opsTideHours();
+    const peak=Math.max(...now),scale=peak>0?live.cityDem[c]/peak:1;
+    const profile=mix?opsTideMix(c,mix,day,band):now;
+    const a=series.cityDem[c]=new Float64Array(24);
+    for(let h=0;h<24;h++){
+      a[h]=peak>0?profile[h]*scale:live.cityDem[c];
+      total[h]+=a[h];
+    }
+  }
+  for(const x of live.hubFlows||[]){
+    const wanted=opsTideCurve(x.city,x.kind,day,band),amount=x.peak/opsTideScale(x.city,x.kind);
+    const a=series.hub[x.id]=opsTideAdd(new Float64Array(24),wanted,amount);
+    opsTideAdd(total,a,1);
+    const pool=pools.get(x.pool)||{load:opsTideHours(),peak:x.allocated};
+    opsTideAdd(pool.load,a,1);pools.set(x.pool,pool);
+  }
+  let fixed=live.egT.l2||0;
+  for(const pool of pools.values())fixed-=pool.peak;
+  for(let h=0;h<24;h++)total[h]+=Math.max(0,fixed);
+  // A forecast of demand can exceed the circuit's capacity. Unknown sources
+  // stay flat. Lazy rows avoid visiting all paths for a city-only forecast.
+  function row(dest,id,build){
+    Object.defineProperty(dest,id,{enumerable:true,configurable:true,get(){
+      const value=build();
+      Object.defineProperty(dest,id,{enumerable:true,value});
+      return value;
+    }});
+  }
+  // Attribute egress amounts to the city that generated the traffic, not
+  // the timezone of the port. Use source work, before today's capacity
+  // ceiling, so two sources sharing a saturated span can forecast overload.
+  const spans=new Map(),weight=new Map();
+  for(const l of S.links){
+    const k=edgeKey(l);
+    weight.set(k,(weight.get(k)||0)+(live.load[l.id]||0));
+  }
+  function source(a,c,g){
+    const d=live.citySrv[c];
+    if(d>0&&series.cityDem[c])opsTideAdd(a,series.cityDem[c],g/d);
+    else for(let h=0;h<24;h++)a[h]+=g;
+  }
+  for(const l of S.links)row(series.load,l.id,()=>{
+    const k=edgeKey(l),load=live.load[l.id]||0;
+    if(!load)return opsTideHours();
+    if(!spans.has(k)){
+      const rec=live.ef[k],a=opsTideHours();let ip=0;
+      for(const [eg,g] of Object.entries(rec?.eg||{})){
+        if(!eg.startsWith('l2:')){ip+=g;continue;}
+        const pool=pools.get(eg.slice(3));
+        if(pool?.peak)opsTideAdd(a,pool.load,g/pool.peak);
+        else for(let h=0;h<24;h++)a[h]+=g;
+      }
+      let attributed=0;
+      for(const [c,g] of Object.entries(rec?.dst||{}))if(live.citySrv[c]>0)attributed+=g;
+      if(attributed>0){
+        for(const [c,g] of Object.entries(rec.dst))if(live.citySrv[c]>0)source(a,c,ip*g/attributed);
+      }else for(let h=0;h<24;h++)a[h]+=ip;
+      spans.set(k,a);
+    }
+    return spans.get(k).map(g=>g*load/weight.get(k));
+  });
+  for(const t of S.transit)row(series.useT,t.id,()=>{
+    const a=opsTideHours(),origins=o.sources['$'+t.id];
+    if(origins)for(const c in origins)source(a,c,origins[c]);
+    return a;
+  });
+  const forecast={total,series};
+  if(cache.size>6)cache.clear();
+  cache.set(key,forecast);
+  return forecast;
 }

@@ -290,8 +290,10 @@ function compute(){RW.gen++;fedNetsSync();
      where a sum by key would box every new value. EGO and NEO keep the order each first got traffic, which is the order
      R.egT and R.netEg list them in; both are written back after routing. NEG: each network's R.netEg record. */
   const EGT=new Float64Array(4),EGO=[],NEA=new Float64Array(NN*4),NEO=[],NEG=[];
-  ROUTE.run({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
+  const waves=R2.tide?tideChannels(R2,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF):null;
+  ROUTE.run({waves,E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi:IPD,SPi,IPP,ALONE,TR,base,eff},PASSES,RANKS,RSET);
+  if(waves)waves.commit();
   for(const i of NORD)R2.nodeLoad[CITIES[i].id]=NLOAD[i];
   for(const k of EGO)R2.egT[EXK[k]]=EGT[k];for(const j of NEO){const ne=NEG[j];for(let k=0;k<4;k++)ne[EXK[k]]=NEA[j*4+k];}
   // The charter reads what its hauls got (37-content-core.js).
@@ -322,7 +324,7 @@ function compute(){RW.gen++;fedNetsSync();
   for(const e of TORD){const m=R2.tNet[e.id]={},b=e.ts*NN;for(const j of TNK[e.ts])m[NET_IDS[j]]=TNA[b+j];}
   R2.peerShare=R2.served>0?R2.peered/R2.served:0;
   for(const e of E){if(e.k==='t')R2.useT[e.id]=(R2.useT[e.id]||0)+e.used;else if(e.k==='ix')R2.useIx[e.id]=e.used;else if(e.k==='p')R2.usePni[e.id]=e.used;else R2.useCache[e.id]=e.used;}})();
-  if(R2.tide)opsTideFinish(R2,E);
+  if(waves)opsTideFinish(R2,E,waves,edges,L2K,L2C);
   computeMoney(R2,PX);
   // R.fl: from this call's own columns, made into objects only when something asks.
   flDefine(R2,{NF,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});

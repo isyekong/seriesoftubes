@@ -11,19 +11,62 @@
 const RC={on:true,gk:null,g:null,xk:null,x:null};
 // The graph key: EA lists the edges in the order compute() made them (so adj, and the order Dijkstra settles ties, follow).
 function rcGraphKey(pops,remote,EA){let k=pops.join(',')+'|'+remote.join(',');for(let i=0;i<EA.length;i++){const e=EA[i];k+='|'+e.ai+','+e.bi+','+e.w;}return k;}
+// A cut, repair or metric change touches only the source trees for which
+// an edited edge was (or can become) a shortest step. Index numbers can
+// shift on a cut, so rebind old predecessors to today's edge objects. If a
+// reachable component has equal-cost choices, even heap settlement order
+// matters. Rebuild its trees rather than risk changing the chosen route.
+function rcGraphDelta(g,EA,NC){
+  const key=e=>e.ai*NC+e.bi;
+  const was=new Map(g.arcs.map(e=>[key(e),e])),edits=[];
+  const index=new Int32Array(g.arcs.length).fill(-1);
+  let prev=-1,ordered=true;
+  for(const e of EA){
+    const k=key(e),a=was.get(k);
+    if(!a){edits.push(e);continue;}
+    index[a.i]=e.i;
+    if(a.i<prev)ordered=false;
+    prev=a.i;
+    if(a.w!==e.w)edits.push(a.w<e.w?a:e);
+    was.delete(k);
+  }
+  for(const e of was.values())edits.push(e);
+  return i=>{
+    const D=g.D[i];
+    if(!D)return null;
+    let touched=!ordered;
+    for(const e of edits){
+      if(e.w===Infinity)continue;
+      const a=D[e.ai],b=D[e.bi];
+      if(a===Infinity&&b===Infinity)continue;
+      if(a+e.w<=b||b+e.w<=a)return null;
+      touched=true;
+    }
+    const PI=g.PI[i];
+    if(touched)for(const e of g.arcs){
+      const a=D[e.ai],b=D[e.bi];
+      if(a===Infinity||b===Infinity)continue;
+      if(a+e.w===b&&PI[e.bi]!==e.i||b+e.w===a&&PI[e.ai]!==e.i)return null;
+    }
+    const P=new Array(NC);
+    for(let x=0;x<NC;x++)if(PI[x]>=0)P[x]=EA[index[PI[x]]];
+    return {D,P};
+  };
+}
 // Shortest paths from every POP, from the cache or worked out (and kept when key is not null). P arrays hold today's edges.
 function rcGraph(key,pops,adj,EA,NC,wW){const SPD={},SPP={},SDi=[],SPi=[],G=key!==null&&RC.gk===key?RC.g:null;
   if(G){for(const s of pops){const i=CIDX[s],PI=G.PI[i],P=new Array(NC);for(let x=0;x<NC;x++){const k=PI[x];if(k>=0)P[x]=EA[k];}SDi[i]=SPD[s]=G.D[i];SPi[i]=SPP[s]=P;}
     return {SPD,SPP,SDi,SPi,ALONE:G.ALONE,COMP:G.COMP,NCOMP:G.NCOMP,HAS_STUB:G.HAS_STUB};}
   // ALONE[i]: no other city lies within 1e-6 of POP i (so only its own exits can be at distance 0 from it).
   const ALONE=new Uint8Array(NC),PIs=[];
-  for(const s of pops){const i=CIDX[s],r=dijkstra(adj,i,wW);SDi[i]=SPD[s]=r.D;SPi[i]=SPP[s]=r.P;ALONE[i]=1;for(let x=0;x<NC;x++)if(x!==i&&r.D[x]<1e-6)ALONE[i]=0;
+  const reuse=key!==null&&RC.g?.arcs&&opsOn()?rcGraphDelta(RC.g,EA,NC):null;
+  for(const s of pops){const i=CIDX[s],r=reuse?.(i)||dijkstra(adj,i,wW);SDi[i]=SPD[s]=r.D;SPi[i]=SPP[s]=r.P;ALONE[i]=1;for(let x=0;x<NC;x++)if(x!==i&&r.D[x]<1e-6)ALONE[i]=0;
     if(key!==null){const PI=PIs[i]=new Int32Array(NC).fill(-1);for(let x=0;x<NC;x++)if(r.P[x])PI[x]=r.P[x].i;}}
   // COMP[i]: the island city i is on (-1: no POP reaches it). Seed transit-capable POPs first so a stub node never merges two islands.
   const COMP=new Int32Array(NC).fill(-1);let NCOMP=0,HAS_STUB=false;
   for(const s of pops){const i=CIDX[s];if(NO_TRANSIT[i]){HAS_STUB=true;continue;}if(COMP[i]>=0)continue;const D=SDi[i],k=NCOMP++;for(let x=0;x<NC;x++)if(!NO_TRANSIT[x]&&D[x]<Infinity)COMP[x]=k;}
   for(const s of pops){const i=CIDX[s];if(COMP[i]>=0)continue;const D=SDi[i],k=NCOMP++;COMP[i]=k;for(let x=0;x<NC;x++)if(COMP[x]<0&&D[x]<Infinity)COMP[x]=k;}
-  if(key!==null){RC.gk=key;RC.g={D:SDi.slice(),PI:PIs,ALONE,COMP,NCOMP,HAS_STUB};RC.xk=null;RC.x=null;}
+  if(key!==null){RC.gk=key;RC.g={D:SDi.slice(),PI:PIs,ALONE,COMP,NCOMP,HAS_STUB,arcs:EA.map(({ai,bi,w,i})=>({ai,bi,w,i}))};RC.xk=null;RC.x=null;}
   return {SPD,SPP,SDi,SPi,ALONE,COMP,NCOMP,HAS_STUB};}
 /* The exits key. What an exit reaches: a transit port every network its flags allow (the flags are in the key), a PNI its
    network's cone (fixed at load), a cache its network, an exchange (or the courtesy route) its sessions with their cones,

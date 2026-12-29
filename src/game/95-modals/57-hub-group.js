@@ -18,11 +18,11 @@ function hubGroupPanel(tab){
   };
   const options=Object.keys(HUB_UNITS).map(k=>[k,hubUnit(k)+(k===hubMainUnit()?' ★':'')]);
   return `<div class="hub-stats">${hubStat(t('集团业务月结余','Group margin'),hubMo((b?.income||0)-(b?.cost||0)))}
-    ${hubStat(t('子公司','Subsidiaries'),g.units.length+'/5')} ${hubStat(t('成功整合','Integrations'),g.wins)}</div>
+    ${hubStat(tr('ops.map.divisions'),g.units.length+'/5')} ${hubStat(t('成功整合','Integrations'),g.wins)}</div>
     ${hubMaturity()}
     ${hubTakeoverPanel()}
-    <section class="hub-card"><h3>${t('投资子公司','Fund a subsidiary')}</h3>
-    <p class="hub-meta">${t('同类业务限一家。主营方向 ★ 投资与运营成本更低。每份合同至少经营 90 天。','One company per sector. Your speciality ★ costs less to start and operate. Minimum term 90 days.')}</p>
+    <section class="hub-card"><h3>${tr('ops.map.open_a_division')}</h3>
+    <p class="hub-meta">${tr('ops.map.one_division_per_sector_your_special')}</p>
     <div class="hub-actions">${opsSelect(t('部门','Sector'),'unitKind',{},options,u.unit)}
       ${q.v?opsSelect(t('线路','Span'),'unitPair',{},q.eligible.map(v=>[v.k,omCorridor(v.k)]),q.v.k):''}
       ${opsSelect(t('承诺带宽','Commit'),'unitG',{},hubGB(),u.g)}</div>

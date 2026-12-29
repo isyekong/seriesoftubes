@@ -27,12 +27,17 @@ function l2Place(C,R2,sby){const LK=new Map(),ord=C.slice().sort((x,y)=>{const p
       // Attribute a direct project only to strands that actually carried it.
       // A leased wave waiting on standby cannot earn a partner-day or an
       // owned-fibre premium merely because the endpoints match.
-      const trace=c.b.hubJob&&path.length===1?[]:null;
+      const trace=c.b.hubJob?[]:null;
+      const place=e=>{
+        const start=trace?trace.length:0,lat=l2Take(LK,e,a,trace||T);
+        if(trace)for(let i=start;i<trace.length;i++)(c.strands||(c.strands=[])).push([e,trace[i][0],trace[i][1]]);
+        return lat;
+      };
       let t=0;
-      if(te)for(const e of path)t+=l2Take(LK,e,a,trace||T)+0.05;
-      else{for(const e of path)t+=l2Take(LK,e,a,trace||T);t+=path.length*0.05;}
+      if(te)for(const e of path)t+=place(e)+0.05;
+      else{for(const e of path)t+=place(e);t+=path.length*0.05;}
       m=Math.max(m,t);
-      if(trace){
+      if(trace&&path.length===1){
         const e=path[0];
         if(e.links?.length===1)trace.push([{l:e.links[0]},a]);
         for(const [{l},taken] of trace)if(taken>0){

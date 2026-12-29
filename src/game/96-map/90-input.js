@@ -72,7 +72,7 @@ function wrapCam(){cam.x=((cam.x%W)+W)%W;cam.y=clamp(cam.y,0,H);}
 const ptrs=new Map();
 cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size>=2){if(!UI.drag||UI.drag.mode!=='pinch'){const [a,b]=[...ptrs.values()];UI.drag={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z};UI.snap=null;cv.classList.remove('linking');}return;}
-  const hit=S&&hitCity(e.clientX,e.clientY);
+  const hit=S&&!HUB_ATLAS?.h&&hitCity(e.clientX,e.clientY);
   if(hit&&S.pops[hit.id]&&!spPick())UI.drag={mode:'maybeLink',from:hit.id,sx:e.clientX,sy:e.clientY,camx:cam.x,camy:cam.y,moved:false};
   else UI.drag={mode:'pan',sx:e.clientX,sy:e.clientY,camx:cam.x,camy:cam.y,moved:false};
 });
@@ -89,6 +89,7 @@ cv.addEventListener('pointermove',e=>{
 function endPtr(e){
   ptrs.delete(e.pointerId);const d=UI.drag;if(!d)return;
   if(d.mode==='pinch'){if(ptrs.size===0){UI.drag=null;UI.snap=null;cv.classList.remove('linking');}return;}
+  if(HUB_ATLAS?.h){cancelPtr(e);return;}
   if(d.mode==='link'){if(UI.snap&&UI.snap.id!==d.from){if(pzOn())pzLinkModal(d.from,UI.snap.id);else openLinkModal(d.from,UI.snap.id);sfx('click');}}
   // While the cable planner is open, a tap on the map is its pick (85-plan-picks.js).
   else if(!d.moved&&spPick())tapRun(()=>spTap(e.clientX,e.clientY));

@@ -111,6 +111,7 @@ function procDetails(p,a){
     ${fix?btn(tr('proc.fix'),'procView',{op:'fix',a},'sm'):''}
     ${q.code==='ports'?btn(tr('proc.router'),'procView',{a:{k:'r',c:a.c,id:a.c,op:'router'}},'ghost sm'):''}
     ${selected?btn(tr('proc.drop'),'procSelect',{op:'drop',a},'ghost sm'):''}</div>
+    ${opsOn()&&hubUnlocked('tide')?btn(hubTabs().tide,'hubJump',{to:'hub',tab:'tide',city:a.c},'sm ghost'):''}
     ${procLocationsHtml(a)}`;
 }
 function procScope(p){
@@ -214,7 +215,7 @@ function procDraw(first=false){
   const main=p.tab==='cart'?procBasket(p,b):p.tab==='review'?procHistory():p.tab==='plan'?procPlanHtml(p,b):p.tab==='policy'?procPolicyHtml(p):procList(p);
   const last=p.tab==='cart';
   const h=`<div class="pc-body">
-    <header class="pc-head"><h2>${tr('proc.title')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></header>
+    <header class="pc-head">${hubBackButton('purchase')}<h2>${tr('proc.title')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></header>
     <nav class="pc-nav">${Object.keys(PROC_TABS).map(k=>procTabBtn(p,k)).join('')}</nav>
     ${p.policy!==null?`<div class="pc-tools">${tr('proc.policy_on')}${btn(tr('proc.stop'),'procPolicy',{op:'stop'},'ghost sm')}</div>`:''}
     <div class="pc-notice" role="status"${p.notice?'':' hidden'}>${p.notice}</div>

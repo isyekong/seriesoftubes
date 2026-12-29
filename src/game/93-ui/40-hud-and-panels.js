@@ -92,6 +92,10 @@ function renderLeft(){checkLayer();
     const slow=Object.keys(S.pops).filter(latSlow).sort((a,b)=>R.latF[a]-R.latF[b]);
     const starve=Object.keys(S.pops).map(c=>[c,txStarved(c)]).filter(x=>x[1].length);
     const hotR=hotPorts(),icIss=(R.icIssues||[]);
+    if(opsOn()&&!NOC.win){
+      const a=hubPeakAlert();
+      h+=hubBackButton('noc')+(a?btn(esc(omCorridor(edgeKey(a.l)))+' · '+pct(a.peak),'hubJump',{to:'hub',tab:'tide',id:a.l.id},'sm'):'');
+    }
     h+=deskQueue({hot,slow,starve,ports:hotR,issues:icIss});
     // Incidents come first, the ones you can fix with one click at the top (#63): no scrolling past hot ports to replace an optic.
     for(const i of S.inc.filter(i=>i.type!=='ddos').sort((a,b)=>(b.cost?1:0)-(a.cost?1:0)||(b.impact||0)-(a.impact||0))){h+=`<div class="inc" data-event="${esc(i.id)}"><div class="nm">${incTitle(i.type)}</div><div class="meta">${esc(i.msg)}</div><div class="meta">${shipSea(i)?'🚢 '+esc(shipStatus(i)):trn('hud_and_panels.auto_fix_in_n_day',i.until-S.day)}${i.impact?` · ${tr('hud_and_panels.g_lost',{g:fmtG(i.impact)})}`:''}</div>${i.cost?`<div class="btns">${btn(`${esc(i.fix||tr('common.rush_repair'))} ${fmt$(i.cost)}`,'fixInc',{id:i.id},'red sm',S.cash<i.cost)}</div>`:''}</div>`;}
@@ -127,7 +131,7 @@ function renderPanel(){UI.previewLink=null;checkLayer();
   // Don't wipe a half-typed custom metric on the daily re-render.
   const fe=document.activeElement;if(fe&&fe.id==='metIn'&&UI.sel.type!=='city'&&fe.dataset.id===UI.sel.id)return;
   const scrollEl=$('panelBody').querySelector('.scroll');const st=scrollEl?scrollEl.scrollTop:0;
-  const content=pzOn()?pzPanel(UI.sel):UI.sel.type==='city'?cityPanel(UI.sel.id):UI.sel.type==='sys'?sysSelPanel(UI.sel.id):UI.sel.type==='plan'?sysPlanPanel():UI.sel.type==='lp'?lpPanel(UI.sel.id):linkPanel(UI.sel.id);const html=content&&deskReturnButton()+content;if(!html){P.hidden=true;return;}if(html===UI._ph&&!P.hidden&&$('panelBody').firstChild)return;UI._ph=html;morph($('panelBody'),html);
+  const content=pzOn()?pzPanel(UI.sel):UI.sel.type==='city'?cityPanel(UI.sel.id):UI.sel.type==='sys'?sysSelPanel(UI.sel.id):UI.sel.type==='plan'?sysPlanPanel():UI.sel.type==='lp'?lpPanel(UI.sel.id):linkPanel(UI.sel.id);const html=content&&hubBackButton('map')+deskReturnButton()+content;if(!html){P.hidden=true;return;}if(html===UI._ph&&!P.hidden&&$('panelBody').firstChild)return;UI._ph=html;morph($('panelBody'),html);
   const ns=$('panelBody').querySelector('.scroll');if(ns)ns.scrollTop=st;
   if(S.tut!=null||hsGuideOn())coachGlow();
 }

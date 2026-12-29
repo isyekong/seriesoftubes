@@ -41,7 +41,7 @@ const thrOut=id=>txLoyal(id)+txPers(id).loy+txMd(id)/400-(txGrudge(id)?TX_GRUDGE
 // is dropped.
 function txMSet(id,f){const M=S.tx.m,e=M[id]||{md:0},d=S.day;f(e);
   if(!(e.gu>d)){delete e.gu;delete e.gw;delete e.ga;}if(!(e.na>d))delete e.na;if(!(d-e.sg<TX_WAR_HOLD))delete e.sg;
-  if(e.md||e.gu||e.na||'sg' in e)M[id]=e;else delete M[id];return e;}
+  if(e.md||e.gu||e.na||e.service||'sg' in e)M[id]=e;else delete M[id];return e;}
 // An event from TX_MOOD (times mul), clamped to ±100. Returns the new mood.
 function txMood(id,ev,mul=1){if(!txOn()||!NET[id]||!own(TX_MOOD,ev))return txMd(id);
   return txMSet(id,e=>{e.md=clamp(Math.round(e.md+TX_MOOD[ev]*mul),-100,100);}).md;}
@@ -114,3 +114,40 @@ function txDecide(n,d){const id=n.id;txFade(id);// 1: fade; grudges and quiet da
 // Step 4: a month as your customer moves its mood by how you served it.
 function txSvcMonth(b){const w=txPers(b.net).svc;if(b.mood>=90)txMood(b.net,'svcUp',w);else if(b.mood<60)txMood(b.net,'svcDn',w);}
 // Steps 2 and 3 (txWithdraw(), txDrift()) are in 48-peering-disputes.js, step 5 (txChoose()) in 46-net-asks.js.
+
+// Operations and wholesale share the ASN ledger. Keeping the account id separate
+// from the business type lets legacy contracts retain their original workload.
+const OM_PARTNER={video:'nfx',game:'tgi',ai:'ggl',finance:'ntt',live:'akm',office:'mlv',backup:'ovh',update:'msf'};
+const txDeliveryNew=(trust=.75)=>({trust,quality:trust,periods:0,rate:0,breach:0,partner:0,cut:0});
+function txDeliveryClean(s,old,ledger,valid){
+  if(!s.hub)return;
+  const put=(k,h)=>{if(valid(k))(ledger.m[k]||(ledger.m[k]={md:0})).service=h;};
+  for(const [k,e] of Object.entries(txObj(old.m))){
+    const x=e?.service;if(!x||typeof x!=='object')continue;
+    put(k,{trust:omNum(x.trust,1,.75),quality:omNum(x.quality,1,.75),periods:int(x.periods,0,1e5,0),
+      rate:omNum(x.rate,1e6),breach:int(x.breach,0,s.day+365,0),partner:int(x.partner,0,s.day+3650,0),
+      cut:omNum(x.cut,1)});
+  }
+  // beta.1 used an industry-keyed trust table. Preserve earned history once.
+  for(const [t,k] of Object.entries(OM_PARTNER)){
+    const v=s.hub.market?.trust?.[t];
+    if(Number.isFinite(v)&&v!==.75&&!ledger.m[k]?.service)put(k,txDeliveryNew(clamp(v,0,1)));
+  }
+}
+function txDeliveryTrust(k){
+  const e=S.tx.m[k],h=e?.service;
+  return clamp((h?.trust??.75)+(e?.md||0)/1000-(txGrudge(k)||h?.breach>S.day?.14:0)+(h?.partner>S.day?.05:0),0,1);
+}
+function txDeliverySettle(k,quality,rate,street){
+  if(!opsOn()||!isNet(k)||merged(k))return;
+  txMSet(k,e=>{
+    const h=e.service||(e.service=txDeliveryNew());
+    h.periods++;h.quality=clamp(quality,0,1);h.rate=rate;
+    h.cut=street>0?clamp(1-rate/street,0,1):0;
+    h.trust=.4*h.trust+.6*h.quality;
+    const good=h.quality>=.98;
+    if(h.quality<.9){h.breach=S.day+90;h.partner=0;}
+    if(good&&h.periods>=2&&h.trust>=.95)h.partner=S.day+180;
+    e.md=clamp(e.md+(good?4:h.quality<.9?-12:-2),-100,100);
+  });
+}

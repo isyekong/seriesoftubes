@@ -49,6 +49,8 @@ function lensOpen(){
   const f=(k,l,v)=>btn(`${v?'✓':'○'} ${l}`,'lensToggle',{k},'ghost sm',false,'',` aria-pressed="${!!v}"`);
   openModal(`<div class="plan-heading"><h2>${tr('lens.title')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>
     <div class="lens-grid">${Object.keys(LENS_NAMES).filter(k=>k!=='players'||S?.fed?.on).map(k=>tab(LENS_MARK[k],tr(LENS_NAMES[k]),'lensSet',{k},k===on)).join('')}</div>
+    ${opsOn()?`<div class="hub-actions">${hubUnlocked('tide')?opsBtn(tr('ops.map.tide_map'),'tideMap',{},'sm pink'):''}
+    ${Object.entries(hubLayers()).map(([v,l])=>segB(l,'hubAtlasView',{v},HUB_ATLAS?.layer===v)).join('')}</div>`:''}
     <p class="meta">${on==='players'?tr('partners.legend'):tr('lens.legend')}</p>
     ${on==='players'?btn(tr('partners.city_list'),'fpCities',{},'ghost'):''}
     <div class="btns">${f('caps',tr('common.capacity'),!opt?.caps)}${f('cables',tr('common.subsea_cables'),!opt?.cables)}${f('hide',tr('lens.others'),!opt?.hide)}</div>

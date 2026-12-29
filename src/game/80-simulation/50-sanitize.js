@@ -228,7 +228,11 @@ function sanitize(s){
         const frac=age>=240?fill:clamp(fill*(age/240),0.05,fill);
         p.bb.d=Math.max(Math.min(3,P),+(P*frac).toFixed(2));}
     }finally{S=prevS;}}
+  s.econEdition=s.econEdition===1?1:0;
+  s.dynamic=['relaxed','strict'].includes(s.dynamic)?s.dynamic:'';
+  s.journal=journalClean(s);
   s.hub=s.hub?.v===1&&(s.mode==='normal'||s.mode==='sandbox')?hubClean(s.hub,s):null;
+  if(s.hub&&!s.journal)s.journal=journalNew(s.day);
   if(s.career)careerSane(s);
   if(s.proc)procSanitize(s);
   IXWS=IXSV=null;return s;}

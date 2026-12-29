@@ -128,19 +128,31 @@ test('after crossing the border, a gateway route cannot re-enter the mainland on
   assert.deepEqual(errors, []);
 });
 
-test('only a live legacy wave grants a gateway, even when the IGP graph stays identical', t => {
-  const { ev, errors } = mainland(t, ['szx', 'nyc'], wave('legacy', 'szx', 'nyc', 0, 13000));
+test('a legacy wave keeps private service, but cannot grant a public gateway even if the IGP graph stays identical', t => {
+  const { ev, errors } = mainland(t, ['szx', 'nyc', 'gzh'], wave('legacy', 'szx', 'nyc', 0, 13000));
   ev("S.pops.szx.bb={d:100};S.transit=[{id:'exit',city:'nyc',net:'cog',tier:2}];compute()");
-  assert.equal(ev('R.useT.exit'), 10);
+  assert.equal(ev('R.useT.exit'), 0);
+  assert.equal(ev('R.cnNoIgw.szx'), 1);
   const graph = ev('RC.gk'), exits = ev('RC.xk');
   ev("Object.assign(S.links[0],{kind:'vxc',prov:Object.keys(FAB)[0],vt:0});compute()");
   assert.equal(ev('RC.gk'), graph);
-  assert.notEqual(ev('RC.xk'), exits);
+  assert.equal(ev('RC.xk'), exits);
   assert.equal(ev('R.cnNoIgw.szx'), 1);
   assert.equal(ev('R.useT.exit'), 0);
   assert.equal(ev("traceroute('szx',{net:'cog'}).asPath"), null);
-  ev("S.links[0].kind='wave';compute()");
-  assert.equal(ev('R.useT.exit'), 10);
+  ev("S.links[0].kind='wave';" + circuit('private', 4, 'szx', 'nyc') + 'S=migrate(JSON.parse(JSON.stringify(S)));compute()');
+  assert.equal(got(ev,'private'), 4);
+  assert.equal(loadOn(ev,'legacy'), 4);
+  assert.equal(ev('R.useT.exit'), 0);
+  ev(wave('gateway','szx','gzh',1,110) + 'compute()');
+  assert.equal(got(ev,'private'), 4);
+  assert.equal(loadOn(ev,'legacy'), 10);
+  assert.ok(Math.abs(ev('R.useT.exit') - 6) < 1e-9);
+  assert.ok(Math.abs(loadOn(ev,'gateway') - 6) < 1e-9);
+  assert.deepEqual(traceHops(ev("traceroute('szx',{net:'cog'})")), ['szx', 'gzh', 'szx', 'nyc']);
+  ev('S.links[1].cut=S.day+1;compute()');
+  assert.equal(got(ev,'private'), 4);
+  assert.equal(ev('R.useT.exit'), 0);
   assert.deepEqual(errors, []);
 });
 

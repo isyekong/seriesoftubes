@@ -1,6 +1,9 @@
 /* ================= AGENT API: what the state and the results hold =================
    One line per field of S and of R (tests/tooling.test.js fails on a field without one). */
 const API_STATE_DOC={
+ dynamic:{type:"string",doc:"Automatic unlock choice for Operations, empty to keep classic traffic."},
+ econEdition:{type:"integer",doc:"Operations tariff generation. Zero for pre-market networks awaiting a transition preview."},
+ journal:{type:"map",doc:"Annual network checkpoints, dated physical asset changes and milestones, from the first known topology."},
  hub:{type:'map',doc:'Operations, null until enabled on a network. start and last are day numbers, strict selects SLA penalties. tide holds scheduling and port samples, market holds bids and contracts, cn holds regional work, marine holds subsea reservations and group holds units, equipment and annual snapshots.'},
  v:{type:'integer',doc:'Save format version.'},
  name:{type:'string',doc:'Your network\'s name.'},
@@ -156,6 +159,7 @@ const API_RESULTS_DOC={
  hubBw:{type:'map',doc:'Requested busy-hour Gbps by operating project id.'},
  hubFlows:{type:'array',doc:'Projects with delivered Gbps, shared circuit, reserved capacity, endpoints and route.'},
  hubMedium:{type:'map',doc:'Share of each project on a direct fiber or owned strand and the active player waves carrying it.'},
+ graceCredit:{type:"number",doc:"Transit discount on unchanged legacy ports through the transition, in dollars per month."},
  hubMoney:{type:'map',doc:'Monthly project income and cost by ledger. Included in network revenue and costs.'},
  hubPlant:{type:'map',doc:'Monthly support fees and technology savings in Operations.'},
  pie:{type:'map',doc:'Orbit this compute (only with a rocket company): revenue (rev; 0 while the founder has orbit billing down, with billOff what it would have been; including patchy: {mo, cr} from patchy-sky customers who pay from 10% coverage, before a crust carries anything, and fade out between 40% and 60%), service per orbit customer, landing dishes, flows through the sky, backhaul for cut-off POPs (bh), crust and dish load, government money (gov).'},

@@ -1,12 +1,10 @@
 // Public IP only. The IGP still supplies physical paths for circuits, private hauls and foreign transit.
 const CN_MAINLAND=CITIES.map(c=>!!c.cn);
-function cnIpAnchors(pops,EA){
+function cnIpAnchors(pops){
   const IGWS=[],down=new Set();
   for(const c of pops){const i=CIDX[c];if(!(nodeCap(c)>0))down.add(i);else if(isCnIgw(c))IGWS.push(i);}
-  // A live, uncatalogued legacy wave grandfathers its landing. A temporary cable ban does not.
-  for(const e of EA)if(CN_MAINLAND[e.ai]!==CN_MAINLAND[e.bi]&&(e.ipcap!==undefined?e.ipcap:e.cap)>0&&e.links.some(l=>l.kind==='wave'&&!l.l2Only)&&
-      isSub(e.a,e.b)&&!cablesFor(e.a,e.b).length){
-    const i=CN_MAINLAND[e.ai]?e.ai:e.bi;if(!down.has(i)&&!IGWS.includes(i))IGWS.push(i);}
+  // A legacy wave keeps its capacity, loss tier and private service.
+  // The landing itself never grants a public gateway licence.
   return {IGWS,down};
 }
 // One domestic tree per mainland city and one outward tree per gateway. Once outside, an outward
@@ -65,7 +63,7 @@ function cnIpRoutes(pops,remote,adj,EA,SDi,R2,E,PX){
       if(r.path)paths[dst]=cnIpPath(src,dst,r.path);
     }
   }
-  // rcGraphKey already includes every edge's endpoints and weight, but not liveness or legacy eligibility.
+  // rcGraphKey already includes every edge's endpoints and weight, but not router liveness or dark capacity.
   const key='|igw:'+IGWS.join(',')+'|down:'+Array.from(down).join(',')+'|dark:'+EA.filter(e=>!((e.ipcap!==undefined?e.ipcap:e.cap)>0)).map(e=>e.i).join(',');
   return {IPD,IPP,IGWS,key};
 }

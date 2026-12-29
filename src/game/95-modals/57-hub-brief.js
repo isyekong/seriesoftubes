@@ -18,7 +18,7 @@ function hubDeadlines(){
     if(deal)push(deal.start+OCN_TERM,'china',hubEscCity(deal.a)+' · '+t('区域续约','Regional renewal'));
   }
   for(const x of h.marine.active)if(x.due>=d)push(x.due,'plant',esc(omCorridor(x.k))+' · '+t('海缆交付','Cable due'));
-  return `<section class="hub-card"><h3>${t('经营日历','Deadlines')}</h3>${out.sort((a,b)=>a.at-b.at).slice(0,4).map(x=>`<div class="hub-row"><span><small>${x.at<=d?t('今天','Today'):hubDate(x.at)}</small><br>${x.label}</span>${hubGo(x.tab,hubTabs()[x.tab],'ghost sm')}</div>`).join('')}</section>`;
+  return `<section class="hub-card"><h3>${t('经营日历','Deadlines')}</h3>${out.sort((a,b)=>a.at-b.at).slice(0,4).map(x=>`<div class="hub-row"><span><small>${x.at<=d?tr('ops.map.today'):hubDate(x.at)}</small><br>${x.label}</span>${hubGo(x.tab,hubSections()[x.tab],'ghost sm')}</div>`).join('')}</section>`;
 }
 // The whole-network result comes from the posted daily financial history.
 // No re-rating past service at the price on the screen today.

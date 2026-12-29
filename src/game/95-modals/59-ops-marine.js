@@ -16,7 +16,7 @@ function hmClosePanel(x,l,u){
   return `<section class="hub-card"><h3>${hmTerm(x.plan)} · ${status}</h3>
     ${hubKv(t('锁定容量','Reserved'),fmtG(x.g)+' · '+omRate(x.rate))}
     ${hubKv(t('交付日','Handover'),dateStr(x.due))}
-    ${warn?hubKv(t('预计超期','Delay'),(l.ready-x.due)+t(' 天',' days')):''}
+    ${warn?hubKv(t('预计超期','Delay'),(l.ready-x.due)+tr('ops.map.days')):''}
     ${hubKv(t('到期日','Expires'),dateStr(x.end))}
     ${hubKv(t('履约率','Daily SLA'),x.days?pct(x.good/x.days):'—')}
     ${hubKv(t('待抵扣预付款','Advance balance'),fmt$(hmOwed(x,S.day)))}

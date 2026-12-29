@@ -835,7 +835,7 @@ const API_CMD={
 };
 
 const API_VIEW={
- hubOpen:{args:[['tab','string',false]],doc:'Inspect Operations for this network. Tabs are home, tide, market, clients, china, group, plant, atlas, alliance and report. Before activation this shows a preview.'},
+ hubOpen:{args:[['tab','string',false],['city','string',false],['id','string',false],['contract','string',false]],doc:'Inspect Operations for this network. Tabs are home, tide, market, china and capital. Before activation this shows a preview.'},
  openTideSpan:{args:[['id','entityId']],doc:'View the 24-hour forecast for a link when Operations is enabled.'},
  tideLive:{args:[],doc:'Toggle current time on the open traffic map.'},
  tideExit:{args:[],doc:'Close the traffic map.'},
@@ -1194,7 +1194,7 @@ const API_WHY={
   cloud:'cloud accounts and cloud saves are the player\'s choice',
 };
 const API_DENY={
-  hubDo:'desk',tideReplay:'browser',
+  hubDo:'desk',hubMode:'desk',hubJump:'desk',hubInline:'desk',hubBack:'desk',hubPanel:'desk',hubSignal:'desk',hubAtlasView:'desk',tideDisplay:'desk',tideReplay:'browser',
   titleRanked:'start',worldRealm:'fed',titleCopy:'start',titleSoloStart:'start',titleRetryServers:'fed',
   fuEntry:'fed',fuUseSlot:'fed',fuBlockedBack:'fed',fuPauseGo:'fed',fuResume:'fed',fuRetry:'fed',
   fpInvite:'fed',fpInviteUse:'fed',fpInviteDismiss:'fed',fpInviteCopy:'fed',fpCityAll:'fed',fpPartnerMap:'fed',fpCities:'fed',

@@ -41,7 +41,7 @@ function cityPanel(c){pnState(); // another city or tab starts with short lists 
     return h;
   }
   const tabs=[['cust',hyper()?tr('hyper.cloud_tab'):tr('common.customers')],['up',tr('common.transit')],['peer',tr('common.peering')],['links',tr('common.infra')]];
-  h+=`<nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="${UI.tab===k?'on':''}" role="tab" aria-selected="${UI.tab===k}" data-act="tab" data-args='{"t":"${k}"}'>${l}</button>`).join('')}</nav><div class="scroll">${qlWorkLink()}${rvCityFact(c)}`;
+  h+=`<nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="${UI.tab===k?'on':''}" role="tab" aria-selected="${UI.tab===k}" data-act="tab" data-args='{"t":"${k}"}'>${l}</button>`).join('')}</nav><div class="scroll">${qlWorkLink()}${hubCityTools(c)}${rvCityFact(c)}`;
   if(C.cn&&UI.tab==='cust')h+=chinaSection(c);
   if(isNoTransit(c)&&UI.tab==='cust')h+=`<section><h3>${tr('city_panel.no_transit_fact')}</h3><p class="note">${tr('city_panel.no_transit_note')}</p></section>`;
   const sf=sfOf(R,c),dem=R.cityDem[c]||0;

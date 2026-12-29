@@ -1,0 +1,72 @@
+// At most one marker per decision type. Group parallel spans at the same
+// location and reuse markers on camera movement, so a tap stays on its button.
+let HUB_SIGNALS=null;
+function hubAlertList(){
+  const t=opsT,market=S.hub.market,job=hubG().job,out=[],seen=new Set();
+  const add=(city,part,label,l,contract)=>{
+    const key=l?edgeKey(l):city;
+    if(seen.has(key))return;
+    seen.add(key);
+    const {x,y}=CITY[city],p=l&&linkGeom(l);
+    const pos=p?polyAt(p.pts,p.cum,.5):[x,y];
+    out.push({pos,label,part,d:l?{part,id:l.id}:{part,city,contract}});
+  };
+  const alert=hubPeakAlert();
+  if(alert)add(alert.l.a,'compare',opsTideHH(alert.from%24)+' · '+pct(alert.peak),alert.l);
+  if(job&&S.day>=job.next&&S.day-job.start<90){
+    const target=job.rows.find(x=>x.at==null&&S.pops[x.c]);
+    if(target)add(target.c,'group',tr('ops.map.migrate'));
+  }
+  const war=market.war;
+  if(war&&war.end>S.day){
+    const l=S.links.find(l=>edgeKey(l)===war.k);
+    if(l)add(l.a,'trade',tr('ops.map.price_cut')+' −'+pct(war.cut),l);
+  }
+  if(hubUnlocked('clients')&&omStart(omTarget(S.day,market))-S.day<=7){
+    const p=omLots(omRoutes(R,true)).find(o=>!o.b&&o.v&&o.v.spare>0);
+    if(p)add(p.v.a,'clients',omName(p.t),null,p.t);
+  }
+  return out;
+}
+function hubMapSignals(){
+  const visible=opsOn()&&UI.started&&!SPM&&!S.lost&&!TIDE_MAP&&!HUB_ATLAS?.h&&!pzOn();
+  if(!visible){
+    if(HUB_SIGNALS){HUB_SIGNALS.el.remove();HUB_SIGNALS=null;}
+    return;
+  }
+  let m=HUB_SIGNALS;
+  if(!m||m.s!==S){
+    if(m)m.el.remove();
+    const el=document.createElement('div');el.id='hubSignals';
+    document.body.appendChild(el);m=HUB_SIGNALS={s:S,el};
+  }
+  if(m.r!==R||m.d!==S.day){
+    m.r=R;m.d=S.day;m.list=hubAlertList();m.last=null;
+    const html=m.list.map(a=>btn(esc(a.label),'hubSignal',a.d,'sm signal-'+a.part,false,'',
+      ` aria-label="${esc(a.label+' · '+(a.d.city?cityName(a.d.city):deskWaveRoute(S.links.find(l=>l.id===a.d.id))))}"`)).join('');
+    if(m.html!==html){m.html=html;morph(m.el,html);}
+  }
+  if(!m.list.length)return;
+  const key=[cam.x,cam.y,cam.z,CW,CH,!!UI.drag,UI.sel,UI.leftOpen];
+  if(m.last&&key.every((k,i)=>k===m.last[i]))return;
+  m.last=key;
+  const phone=isPhone(),placed=[],max=phone?2:3;
+  for(let i=0;i<m.list.length;i++){
+    const {pos:[x,y]}=m.list[i],button=m.el.children[i],copy=Math.round((cam.x-x)/W);
+    const [sx,sy]=toS(x,y,copy),py=sy-(m.list[i].d.city?46:31);
+    const show=!UI.drag&&sx>=57&&sx<=CW-57&&py>92&&py<CH-90&&placed.length<max&&
+      !placed.some(([px,y])=>Math.abs(px-sx)<117&&Math.abs(y-py)<48)&&!(phone&&(UI.leftOpen||UI.sel));
+    button.hidden=!show;
+    if(!show)continue;
+    placed.push([sx,py]);
+    button.style.left=Math.round(sx)+'px';button.style.top=Math.round(py)+'px';
+  }
+}
+Object.assign(ACT,{
+  hubSignal:d=>{
+    if(!opsOn()||!HUB_SIGNALS||HUB_SIGNALS.s!==S||HUB_SIGNALS.r!==R)return;
+    if(!HUB_SIGNALS.list.some(a=>a.d.part===d.part&&a.d.id===d.id&&a.d.city===d.city&&a.d.contract===d.contract))return;
+    if(d.part==='trade')omView().side='sell';
+    ACT.hubPanel(d);
+  }
+});

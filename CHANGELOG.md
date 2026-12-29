@@ -8,13 +8,10 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [1.5.0] — 2026-12-29
 
-- Open Operations in a normal or sandbox network to preview the impact on today's bills, then choose Relaxed or Strict SLA terms for that save. Existing saves start with Operations off. Ranked games, puzzles and scenarios retain their usual rules.
-- Inspect 24-hour traffic curves, link forecasts and peak replays. Shift backups away from daytime work and compare the costs of temporary capacity, priority changes and new builds.
-- Trade eight types of bandwidth contracts, set automatic orders and respond to price wars. Compete against three rivals for eight key accounts each quarter. Rates, latency, headroom and delivery history shape your share.
-- Develop 31 mainland markets with separate three-stage goals for backbone, low-latency, fiber wholesale and cloud operators. Plan multi-carrier access, regional backhaul and westbound compute around holiday and shopping peaks.
-- Zhengzhou now has base demand comparable to Chengdu and Guangzhou. All three cities can host licensed partner regions and take AI training and real-time inference orders, with an initial ceiling of 800 Gbps.
-- Open five types of business unit, migrate an acquired network in stages or sell capacity before a submarine cable enters service. Plan equipment renewals, invest in technology and simulate failures of one or two links, a city or a region.
-- Deliver joint bids over two real legs, including active waves leased from other players. Review expansion costs, market share and service quality on the strategic map, annual snapshots and quarterly reports.
+- Select a link on the map to see its day and night traffic. Compare shifting jobs, leasing capacity, prioritizing live traffic and upgrading the link.
+- Different time zones can share backbone capacity. Port bills use delivered traffic, and a cut leaves earlier readings intact.
+- Choose an operating policy and delegate routine work. Set a budget and cash floor, then see why an order ran or was skipped.
+- Preview the cash shortfall before enabling dynamic traffic on an older network. Existing transit ports keep their old price cap for 90 days.
 
 ## [1.4.0] — 2026-12-29
 

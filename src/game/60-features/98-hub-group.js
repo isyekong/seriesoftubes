@@ -46,7 +46,7 @@ function hubGroupClean(raw,s){
   return o;
 }
 const hubG=()=>S.hub.group;
-function hubEvent(k,c=null){const a=hubG().events;a.unshift({k,c,d:S.day});a.length=Math.min(a.length,24);}
+function hubEvent(k,c=null){journalEvent(k,c);const a=hubG().events;a.unshift({k,c,d:S.day});a.length=Math.min(a.length,24);}
 const hubActive=k=>hubG().tech[k]&&hubG().tech[k]<=S.day;
 const hubAttract=c=>hubG().clout[c]||0;
 const hubPool=(a,b)=>1+.25*(hubAttract(a)+hubAttract(b));
@@ -156,7 +156,7 @@ const HUB_TECH={cool:[2800000,60],optics:[6400000,90],relay:[3200000,45]};
 function hubPlant(c){
   const p=S.pops[c],g=hubG(),age=Math.max(0,S.day-Math.max(rBorn(p),g.renew[c]||0));
   const value=Math.max(10000,RG[p.rgen||0].cost)*(p.routers||1),stage=age<3*365?0:age<5*365?1:age<8*365?2:3;
-  const transition=clamp((S.day-S.hub.start)/90,0,1);
+  const transition=hubGrace()?0:clamp((S.day-S.hub.start)/90,0,1);
   return {c,age,value,stage,fee:Math.round(value*[0,.003,.007,.012][stage]*transition),price:Math.round(value*.19)};
 }
 function hubGroupFinance(r){
@@ -223,7 +223,8 @@ function hubGroupDay(r){
     }
     if(g.auto&&!chFrozen())for(const c of Object.keys(S.pops)){
       const a=hubPlant(c);if(a.stage<2||g.spent+a.price>g.limit||S.cash-a.price<Math.max(100000,S.ops?.floor||0))continue;
-      S.cash-=a.price;g.spent+=a.price;g.renew[c]=d;
+      if(opsPolicyRoom(a.price)<0){opsPolicyLog('plant','','budget');break;}
+      S.cash-=a.price;g.spent+=a.price;g.renew[c]=d;opsPolicySpend(a.price);opsPolicyLog('plant','','ok',0,a.price);
     }
   }
 }

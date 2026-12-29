@@ -7,6 +7,8 @@ const opsDelivered=(r,id)=>r?.hubBw?.[id]>0?clamp((r.l2[id]||0)/r.hubBw[id],0,1)
 const hubLabel=()=>opsT('运营中心','Operations');
 function hubClean(raw,s){
   return {v:1,start:int(raw.start,0,s.day,s.day),last:int(raw.last,0,s.day,s.day),strict:raw.strict===true,
+    until:int(raw.until,0,int(raw.start,0,s.day,s.day)+90,0),modeAt:int(raw.modeAt,0,s.day+90,0),
+    posted:hubPosted(s,raw.posted),legacy:hubLegacy(s,raw.legacy),observed:hubObservationClean(s,raw.observed),forecast:hubForecastClean(s,raw.forecast),
     tide:opsTideClean(raw.tide,s),
     market:opsMarketClean(raw.market,s),
     cn:opsChinaClean(raw.cn,s),
@@ -16,6 +18,9 @@ function hubClean(raw,s){
 function opsStart(strict=false){
   if(!hubEligible(S)||S.lost||S.hub||chFrozen())return false;
   S.hub=hubClean({strict},S);
+  if(!S.econEdition)hubActivateLegacy();
+  S.econEdition=1;
+  if(!S.journal){S.journal=journalNew(S.day);journalScan(R);}
   return true;
 }
 // Wholesale commitments share the circuit allocator, including the ordered customer
@@ -51,10 +56,12 @@ function hubMoney(r,V,C){
   book('china',opsChinaFinance(r));
   book('plant',hubCableFinance(r));
   book('group',hubGroupFinance(r));
+  hubTransition(r,C);
 }
 function hubDay(r){
   if(!opsOn()||S.hub.last>=S.day)return;
   S.hub.last=S.day;
+  S.hub.posted={d:S.day,ports:Object.fromEntries(S.transit.map(t=>[t.id,[t.tier,t.n||1,txKey(t),r.p95[t.id]||0]]))};
   opsTideDay(r);
   opsMarketDay(r);
   opsChinaDay(r);

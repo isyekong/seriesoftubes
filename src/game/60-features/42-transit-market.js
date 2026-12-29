@@ -52,7 +52,7 @@ function txFix(s){const o=txObj(s.tx),n=txNew(),day=s.day|0,ws=txSaveOn(s),ok=k=
       n.ask.push({id:a.id,net:a.net,k:a.k,city:a.city,exp:Math.round(a.exp),g:Math.max(0,num(a.g)),r:Math.max(0,Math.round(num(a.r)))});}
   for(const [k,e] of Object.entries(txObj(o.ovr)))if(ok(k)&&e&&TX_OVR_K.includes(e.k))n.ovr[k]={k:e.k,d:int(e.d,0,day,0)};
   if(typeof o.sl==='string'&&o.sl&&o.sl.length<=120)n.sl=o.sl;
-  txFix2(s,o,n,day,ws,ok);s.tx=n;}
+  txDeliveryClean(s,o,n,ok);txFix2(s,o,n,day,ws,ok);s.tx=n;}
 // The policy card's state and what hangs on it: unknown settings back to their defaults, days clamped,
 // nothing that points at a city, exchange or network that is not there; none of the sparse parts in a classic game.
 function txFix2(s,o,n,day,ws,ok){const p=txObj(o.pp),P=n.pp;

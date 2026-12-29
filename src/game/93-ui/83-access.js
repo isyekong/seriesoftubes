@@ -27,7 +27,7 @@ function announceSelection(){
 // Record only navigation choices, never an arbitrary form, payment, or rendered HTML.
 let menuTrail=null,cloudTrail=[],mapOrigin=null;
 function clearNavigation(){
-  menuTrail=mapOrigin=DESK_ORIGIN=LENS_CACHE=null;
+  menuTrail=mapOrigin=DESK_ORIGIN=LENS_CACHE=null;HUB_TRAIL=[];
   cloudTrail=[];UI.pending=UI.workRoute=UI.previewLink=null;
 }
 function navigationClick(b){
@@ -58,6 +58,7 @@ function returnMap(){
   if(o&&o.game===S){cam.x=o.x;cam.y=o.y;cam.z=o.z;}
 }
 function viewBack(){
+  if(HUB_TRAIL.length&&hubBack())return true;
   if(worldVisible()){if(WORLD.view?.ask)ACT.worldCancel();else worldBack();return true;}
   if(!$('modal').hidden){
     if($('modal').classList.contains('cloud-dialog')){

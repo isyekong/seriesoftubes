@@ -15,7 +15,7 @@
 #tideBar .tide-seek{min-width:64px}
 body:has(#tideBar) #lensBar,body.sheet-open #tideBar{display:none}
 @media(max-width:760px),(pointer:coarse){
-  #tideBar{bottom:calc(var(--tabbar,62px) + 12px)}
+  #tideBar{width:min(96vw,490px);bottom:calc(var(--tabbar,62px) + 12px)}
   #tideBar .b,#tideBar [data-act=tideExit],.tide-seek{min-width:44px;min-height:44px}
 }
 @media(max-height:500px) and (orientation:landscape){#tideBar{bottom:12px}}
@@ -23,3 +23,15 @@ body:has(#tideBar) #lensBar,body.sheet-open #tideBar{display:none}
 @media(min-width:761px) and (min-height:501px){
   body:has(#tideBar) #toasts{bottom:136px}
 }
+.tide-compact .tide-chart{height:46px;margin-top:5px;gap:2px}
+.tide-compact .tide-axis{margin:1px 0 5px}
+.tide-alternatives{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:8px}
+.tide-alternatives article{display:grid;align-content:start;gap:4px;border-radius:10px;background:var(--soft);padding:10px;min-width:0}
+.tide-alternatives small{color:var(--ink2)}
+.tide-horizon{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;margin-top:4px}
+.tide-horizon .b{flex:1 1 auto}
+#tideBar .tide-controls .b,#tideBar .tide-horizon .b{padding:4px 6px;font-size:12px;line-height:1.1;white-space:normal;overflow-wrap:anywhere}
+#tideBar .tide-horizon{flex-wrap:nowrap}
+#tideBar .tide-controls .tide-seek{flex:1}
+#tideBar output{overflow-wrap:anywhere}
+@media(min-width:761px) and (min-height:501px){body:has(#tideBar) #toasts{bottom:170px}}

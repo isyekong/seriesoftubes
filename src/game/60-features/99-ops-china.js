@@ -55,7 +55,7 @@ function ocnKindOf(x){
   return kind;
 }
 const ocnJobName=x=>x.job==='train'?opsT('AI 训练','AI training'):
-  x.job==='infer'?opsT('实时推理','Live inference'):ocnKind(ocnKindOf(x));
+  x.job==='infer'?tr('ops.map.live_inference'):ocnKind(ocnKindOf(x));
 const ocnRouteLabel=x=>cityName(x.a)+' → '+cityName(x.b);
 function ocnTerms(x){
   const p=OCN_AT.get(x.a),role=charter(),km=kmBetween(x.a,x.b),trust=S.hub.cn.trust[p.id]||0;

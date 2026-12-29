@@ -22,12 +22,12 @@ function hubEngineering(){
    </section>
    <section class="hub-card"><h3>${t('海缆工程','Subsea systems')}</h3>
    <p>${t('规划登陆点、分支、光纤对和开通路由。海缆运营商可立即开工，其他职业通常在 9 级解锁。','Plan landings, branches, fibre pairs and lit routes. Brokers can start immediately. Other charters normally unlock at level 9.')}</p>
-    ${opsBtn(t('设计海缆','Design a cable'),'cablePlan',{},'pink sm',!cabOpen()||!!chFrozen())}</section>
+    ${opsBtn(tr('ops.map.design_a_cable'),'cablePlan',{},'pink sm',!cabOpen()||!!chFrozen())}</section>
    ${hubCablePanel()}
    <section class="hub-card"><h3>${t('技术投资','Technology')}</h3>${hubMaturity()}
    ${Object.entries(jobs).map(([k,[name,why]])=>{
      const [price,days]=HUB_TECH[k];
-     return `<div class="hub-item">${hubKv(name,g.tech[k]?hubActive(k)?'✓':hubDate(g.tech[k]):opsBtn(fmt$(price)+' · '+days+t(' 天',' days'),'research',{k},'sm',!hubReady()||S.cash<price||!!chFrozen()))}
+     return `<div class="hub-item">${hubKv(name,g.tech[k]?hubActive(k)?'✓':hubDate(g.tech[k]):opsBtn(fmt$(price)+' · '+days+tr('ops.map.days'),'research',{k},'sm',!hubReady()||S.cash<price||!!chFrozen()))}
       <small>${why}</small></div>`;}).join('')}</section>
    <section class="hub-card"><h3>${t('设备延寿','Fleet overhaul')}</h3>
     <p>${t('从第 3、5、8 年起，月维护费为设备价值的 0.3%、0.7%、1.2%。翻修重置维护周期，不改变厂商停产日。启用后额外费用在 90 天内逐步生效。','Monthly support costs 0.3%, 0.7% and 1.2% of hardware value after 3, 5 and 8 years. Overhaul resets the service cycle, with vendor retirement unchanged. Fees phase in over 90 days.')}</p>

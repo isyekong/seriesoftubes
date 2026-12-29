@@ -158,14 +158,14 @@ function tLvlHtml(){const card=(l,D,d,chips)=>`<button class="tlv${l===UI.tlv?' 
   <div class="tlvls" role="radiogroup">${Object.keys(DIFF).map(l=>card(l,DIFF[l],DIFF[l].d,tChips(l))).join('')}${card('custom',{i:'🧪',c:'#B79CFF',n:tr('title.level_custom'),t:tr('title.lvtag_custom'),b:0},tr('title.level_custom_d'),'')}</div>
   <div class="tcust" id="tCust"${UI.tlv==='custom'?'':' hidden'}><p class="note" id="tCustIntro">${tCustIntro()}</p>${modeOptionsHtml()}</div>
   <div id="fsBox">${fsHtml()}</div><p class="note lockn">🔒 ${tr('title.rules_are_picked_once_and_locked')}</p>
-  <div class="btns cta tgo">${btn(tr('common.start_building'),'start',{},'pink big')}</div></div>`;}
+  ${hubChoice()}<div class="btns cta tgo">${btn(tr('common.start_building'),'start',{},'pink big')}</div></div>`;}
 // Sandbox: its chaos, map density, and home city, then start.
 function tSbHtml(){const ch=own(CHAOS,UI.sbChaos)?UI.sbChaos:'none';
   return `<div class="tstep">${tBack('home')}<h2>🏖️ ${tr('common.sandbox')}</h2><p class="tagline">${tr('title.a_billion_dollars_and_every_toy')}</p>${titleNameHtml()}
   <label class="f">${tr('title.chaos_in_your_sandbox')}</label><div class="chaos">${Object.entries(CHAOS).map(([k,C])=>`<button class="chs${k===ch?' on':''}" data-chaos="${k}" data-act="chaosSet" data-args='{"c":"${k}"}'><i aria-hidden="true">${C.i}</i><b>${C.n}</b><span>${C.d}</span></button>`).join('')}</div>
   <div style="margin-top:10px">${modeSwitchHtml('compact')}</div>
   <label class="f" id="homeLbl" for="homeSel">${tr('title.pick_your_home_city')}</label>${homePick()}<p class="note" id="homeWhat">${homeWhat()}</p>
-  <div class="btns cta tgo">${btn(tr('common.start_building'),'start',{},'pink big')}</div></div>`;}
+  ${hubChoice()}<div class="btns cta tgo">${btn(tr('common.start_building'),'start',{},'pink big')}</div></div>`;}
 function titleStep(s,savedName){
   if(UI.onlineSetup?.fromLevel&&s==='lvl')UI.onlineSetup=null;
   if(s==='home'){
