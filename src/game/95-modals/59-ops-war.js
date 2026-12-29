@@ -37,14 +37,14 @@ function omWarOptions(k){
     accept(key,{margin,credit,share:g/Math.max(1,pool),picks,why:full?tr('ops.war.full'):!picks.length?locked[reason]||tr('ops.map.unavailable'):'',
       token:picks.map(q=>[q.k,q.g,q.rate,q.term,q.margin,q.lat,q.guard?.main,q.guard?.hops]),g});
   }
-  const lots=hubUnlocked('clients')?omLots(omRoutes(R,true)).filter(o=>o.k===k&&o.v?.base):[];
+  const lots=hubUnlocked('clients')?omLots(omRoutes(R,true)).filter(o=>o.k===k&&o.v?.base&&!o.locked&&o.pool):[];
   let best=null;
   for(const o of lots){
-    const bid=omBidDraft(o,{request:Math.max(100,o.old?.g||0),bid:85,renew:o.b?.auto});
+    const key=omClientKey(o),bid=omBidDraft(o,{term:1,service:'standard',request:OM_SIZES.find(g=>g>=Math.max(100,o.old?.g||0))||OM_SIZES.at(-1),bid:85,renew:o.b?.auto});
     const a=omAward(o,bid);
     if(!a.g)continue;
     const margin=a.g*(bid.rate-o.z.unit-o.v.lineRate),rank=margin+(o.old?o.old.g*o.street:0);
-    if(!best||rank>best.rank)best={rank,margin,g:a.g,credit:0,share:a.g/o.pool,t:o.t,bid,token:[o.t,omBidStamp(o.t,bid),o.b]};
+    if(!best||rank>best.rank)best={rank,margin,g:a.g,credit:0,share:a.g/o.pool,t:o.t,account:key,bid,token:[key,omBidStamp(key,bid),o.b]};
   }
   accept('retain',best||{why:hubUnlockNote('clients')||tr('ops.war.no_tender')});
   const {a,b}=v;
@@ -101,7 +101,7 @@ function omWarAct(action,d){
     closeModal();ACT.sysPlan({a:v.a,b:v.b});return 'map';
   }
   if(key==='exit')for(const t of x.bids)delete m.bids[t];
-  if(key==='retain')m.bids[x.t]=x.bid;
+  if(key==='retain')m.bids[x.account]=x.bid;
   if(x.picks){
     // All fills were jointly limited by endpoint headroom. Preserve atomicity
     // if any product rejects the batch before the market recomputes.

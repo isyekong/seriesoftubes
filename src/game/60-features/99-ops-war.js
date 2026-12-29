@@ -154,7 +154,7 @@ function omRivalReceipts(m,d){
     if(margin<=0)continue;
     for(const c of opsCompetitors(v.a,v.b)){
       if(c.down||row.ids?.[c.i]!==c.id)continue;
-      const amount=Math.min(q.pool,row.pool*(row.others[c.i]||0));
+      const amount=Math.min(q.pool,row.units?.[c.i]??row.pool*(row.others[c.i]||0));
       const income=Math.floor(amount*margin);
       c.balance.cash+=income;
       if(m.war?.id===c.id&&omWar(row.k,d))m.war.earned+=income;

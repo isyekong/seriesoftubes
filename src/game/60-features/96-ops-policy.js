@@ -111,6 +111,7 @@ function opsPolicyRenew(o,b,room){
   if(p.paused||chFrozen())return skip('freeze');
   if(!v?.base)return skip('offline');
   if(omWarExit(o.k))return skip('held');
+  if(o.old?.cost>o.old?.income)return skip('margin');
   const rate=Math.round(o.street*(p.mode==='growth'?.95:p.mode==='margin'?1.15:1));
   if(rate<omCostRate(o.z,v)*(1+p.margin/100))return skip('margin');
   const factor=['video','game','live'].includes(o.t)?1.12:1;

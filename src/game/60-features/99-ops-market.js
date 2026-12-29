@@ -10,7 +10,8 @@ const OM_CLIENTS=[
   ['live','星光直播','Starlive',1.7,1.32,.75,1],
   ['office','集市电商','Market Square',1.15,1.55,.6,.9],
   ['backup','深海归档','Abyss Vault',1.8,.85,0,1.65],
-  ['update','补丁工厂','Patch Works',1.4,1.08,.3,1.1]
+  ['update','补丁工厂','Patch Works',1.4,1.08,.3,1.1],
+  ['short_video',null,null,2.8,1.22,.45,1.22],['cloud',null,null,2.2,1.4,.8,.95]
 ];
 const OM_SITES=Object.fromEntries(OM_CLIENTS.map(c=>[c[0],c]));
 const OM_PRODUCTS={
@@ -26,7 +27,7 @@ const omTarget=(d,m)=>omQ(d)+1+(omQ(d+1)!==omQ(d)&&m.history?.[0]?.q===omQ(d)?1:
 const omRouteOk=k=>{if(typeof k!=='string'||k.length>32)return false;const [a,b,...tail]=k.split('|');return !tail.length&&isCity(a)&&isCity(b)&&a<b;};
 const omNum=(n,hi=1e9,def=0)=>Number.isFinite(n)&&n>=0?Math.min(n,hi):def;
 const omArray=(a,n)=>Array.isArray(a)?a.slice(0,n):[];
-const omStats=()=>({income:0,cost:0,days:0,asked:0,moved:0,late:0,auto:0,low:1,key:''});
+const omStats=()=>({income:0,cost:0,days:0,asked:0,moved:0,clientIncome:0,clientCost:0,late:0,auto:0,low:1,key:''});
 const omSafeStats=x=>Object.fromEntries(Object.entries(omStats()).map(([k,v])=>[k,k==='key'?(omRouteOk(x?.key)?x.key:''):omNum(x?.[k],k==='low'?1:1e15,v)]));
 const omWeights=x=>omArray(x,5).map(n=>omNum(n,1));
 function opsMarketClean(raw,s){
@@ -36,11 +37,11 @@ function opsMarketClean(raw,s){
     period:omSafeStats(m.period),history:[],fatigue:omWeights(m.fatigue),war:null,day:Math.trunc(omNum(m.day,d,-1))};
   omTradeClean(o,m,d);
   const seen=new Set();
-  for(const x of omArray(m.book,80)){
-    if(!x||!omRouteOk(x.k)||!Number.isSafeInteger(x.until)||x.until<=d||x.until>d+(x.t==='iru'?1097:366)||!(omNum(x.g,1e5)>0&&omNum(x.rate)>0))continue;
+  for(const x of omArray(m.book,160)){
+    if(!x||!omRouteOk(x.k)||!Number.isSafeInteger(x.until)||x.until<=d||x.until>d+(x.t==='iru'?1097:x.side==='client'?734:366)||!(omNum(x.g,1e5)>0&&omNum(x.rate)>0))continue;
     if(typeof x.t!=='string')continue;
     const side=x.side,t=x.t,k=x.k,standby=t==='rescue'&&x.standby===true&&side==='sell';
-    const id=side==='client'?'mktC'+t:(side==='buy'?'mktB':standby?'mktR':'mktS')+k;
+    const id=side==='client'?'mktC'+omTenderKey(x.key,t,omTenderArea(x)):(side==='buy'?'mktB':standby?'mktR':'mktS')+k;
     if(seen.has(id)||!['client','buy','sell'].includes(side)||!(side==='client'?own(OM_SITES,t):own(OM_PRODUCTS,t)))continue;
     if(side==='buy'&&(!(typeof x.link==='string'&&x.link.length<90)||!['burst','firm','meter'].includes(t)))continue;
     if(t==='iru'&&(side!=='sell'||!Number.isInteger(x.start)||x.start<0||x.start>d||x.until!==x.start+omTerm(t,x.start)+1))continue;
@@ -48,6 +49,11 @@ function opsMarketClean(raw,s){
     const p={side,k,id,t,until:x.until,g:omNum(x.g,1e5),rate:omNum(x.rate,1e5),unit:omNum(x.unit,1e5),
       lat:omNum(x.lat,2e3),pool:omNum(x.pool,1e6),hist:[],
       days:omNum(x.days,1096),quality:omNum(x.quality,1096),flex:omNum(x.flex,1,1)};
+    if(side==='client'){
+      Object.assign(p,omClientDetails(x),omClientStats(x));
+      p.jitter=omNum(x.jitter,500);p.diverse=p.service==='protected';
+      if(p.diverse)p.guard=omGuardClean(x.guard);
+    }
     if(side==='sell'){
       p.start=int(x.start,0,d,d);p.lineRate=omNum(x.lineRate,1e8);
       p.profit=clamp(num(x.profit),-1e14,1e14);
@@ -74,10 +80,7 @@ function opsMarketClean(raw,s){
     }
     o.book.push(p);
   }
-  for(const [t] of OM_CLIENTS){
-    const b=m.bids?.[t];
-    if(b&&b.q===omTarget(d,m)&&omRouteOk(b.k)&&omNum(b.rate)>0&&omNum(b.g)>0)o.bids[t]={k:b.k,q:b.q,g:omNum(b.g,1e5),rate:omNum(b.rate,1e5),auto:b.auto===true};
-  }
+  o.bids=omClientBids(m,d);
   // Expose old scripted market controls without saving a second set of orders.
   Object.defineProperty(o,'rules',{get:()=>s.ops.policy.rules,set:x=>{s.ops.policy.rules=omArray(x,20).map(opsPolicyRule).filter(Boolean);}});
   Object.assign(o,omExchangeClean(s,m));
@@ -87,7 +90,7 @@ function opsMarketClean(raw,s){
   if(f&&(o.regional.includes(f.id)||opsRivalKey(f.id))&&f.until>d&&f.until<=d+60)o.divest={id:f.id,from:int(f.from,0,d,d),until:int(f.until,d,d+60,d)};
   for(const z of omArray(m.history,8)){
     if(!Number.isInteger(z?.q)||z.q<0||z.q>q)continue;
-    const rows=omArray(z.rows,8).filter(x=>x&&typeof x.t==='string'&&omRouteOk(x.k)&&own(OM_SITES,x.t)).map(x=>({k:x.k,t:x.t,g:omNum(x.g,1e5),prev:omNum(x.prev,1e5),pool:omNum(x.pool,1e6),quality:omNum(x.quality,1),others:omWeights(x.others),ids:omArray(x.ids,5).map(id=>opsRivalKey(id)?id:'')}));
+    const rows=omClientHistory(z);
     o.history.push({...omSafeStats(z),q:z.q,rows});
   }
   // Bound history by the saved network instead of dropping quotes for large networks.
@@ -100,7 +103,7 @@ function opsMarketClean(raw,s){
 const omBook=()=>S.hub.market.book;
 const omLive=x=>x.until>S.day;
 const omTrade=(k,side)=>omBook().find(x=>x.side===side&&x.k===k&&!x.standby&&omLive(x));
-const omName=t=>opsT(OM_SITES[t][1],OM_SITES[t][2]);
+const omName=t=>omClientLabels(t);
 const omProd=t=>({
   firm:tr('ops.sale.firm'),meter:tr('ops.sale.meter'),offpeak:tr('ops.sale.offpeak'),iru:tr('ops.sale.iru'),
   rescue:tr('ops.sale.rescue'),burst:tr('ops.sale.burst')
@@ -118,10 +121,10 @@ function opsMarketSupply(l){
 function opsMarketFlows(){
   const L=[];
   for(const x of omBook()){
-    if(!omLive(x)||x.side==='buy')continue;
+    if(!omLive(x)||x.side!=='sell')continue;
     const [a,b]=x.k.split('|'),g=x.g*(omFlexible(x)?x.flex:1);
     if(!S.pops[a]||!S.pops[b]||!(g>0))continue;
-    L.push({a,b,id:x.id,kind:omKind(x),fast:!!x.lat||x.t==='rescue',bw:g,name:x.side==='client'?omName(x.t):omProd(x.t)+' · '+omCorridor(x.k)});
+    L.push({a,b,id:x.id,kind:omKind(x),fast:!!x.lat||x.t==='rescue',bw:g,name:omProd(x.t)+' · '+omCorridor(x.k)});
   }
   return L;
 }
@@ -140,6 +143,7 @@ function omInventory(){
 // of this contract's curve. Never bill above its limit, even during an event.
 // After settlement, recomputing today replaces today's row only in the preview.
 function omDelivered(x,r){
+  if(x.side==='client')return omClientService(x,r).sf;
   const sf=opsDelivered(r,x.id);
   // Cloud customers may use leased capacity. Only a resale on the operator's
   // own lit span earns wholesale revenue, including on a mixed parallel path.
@@ -198,7 +202,7 @@ function omLedger(r){
   for(const x of omBook()){
     if(!omLive(x))continue;
     if(x.side==='buy'){cost+=x.rate*x.g;continue;}
-    const l=omService(x,r,shared,stock);income+=l.income;cost+=l.cost;rows.push({x,...l});
+    const l=x.side==='client'?omClientInvoice(x,r):omService(x,r,shared,stock);income+=l.income;cost+=l.cost;rows.push({x,...l});
   }
   return {income,cost,rows};
 }
@@ -208,6 +212,7 @@ function opsMarketFinance(r){const {income,cost}=omLedger(r);return {income,cost
 function omAllocation(r,x){
   const flow=r.hubFlows?.find(v=>v.id===x.id);
   if(!flow)return {used:r.l2?.[x.id]||0,onEdge:r.efg?.[x.k]?.get('l2:'+x.id)||0};
+  if(flow.ip)return {used:flow.physical||0,onEdge:0};
   const pooled=r.efg?.[x.k]?.get('l2:'+flow.pool)||0;
   return {used:flow.physical,onEdge:flow.allocated>0?pooled*flow.physical/flow.allocated:0};
 }
@@ -225,12 +230,26 @@ function omRoutes(r=R,closing=false){
     v.rent+=Math.max(0,l.mo||0);v.base+=Math.max(0,unit);v.cap+=c;v.load+=r.load[l.id]||0;v.lease+=extra;v.lat=Math.min(v.lat,linkLat(l));
     if(l.kind==='wave'&&!(l.deg>S.day)&&!(l.loss?.until>S.day)&&(!v.wave||LT[l.tier].g>LT[v.wave.tier].g))v.wave=l;
   }
-  for(const x of m.book){
+  for(const x of m.book.concat(omMajorHeld(),omMajorClients())){
     if(x.side==='buy'||!omLive(x))continue;
-    const [a,b]=x.k.split('|'),v=routes.get(x.k),out=closing&&(x.side==='client'||x.until===S.day+1);
+    const [a,b]=x.k.split('|'),v=routes.get(x.k),out=closing&&!x.major&&x.until===S.day+1;
     const {used,onEdge}=omAllocation(r,x),n=out?0:omCommit(x);
     if(v){v.onEdge+=onEdge;v.sold+=n;}
     for(const c of [a,b])reserve(c,n-used);
+    if(x.side==='client')for(const [c,share] of omClientSpokes(x))reserve(c,(n-used)*share);
+    if(n>0&&x.major&&x.paths){
+      byId??=new Map(S.links.map(l=>[l.id,l]));
+      for(const [index,path] of x.paths.entries()){
+        if(!index&&v||index&&!x.diverse)continue;
+        const via=new Set(),amount=index?n:Math.max(0,n-used);
+        for(const id of path){
+          const l=byId.get(id);if(!l)continue;
+          const alt=routes.get(edgeKey(l));if(alt)alt.backup+=amount;
+          via.add(l.a);via.add(l.b);
+        }
+        for(const c of via)if(index||c!==a&&c!==b)reserve(c,amount);
+      }
+    }
     if(n>0&&x.guard){
       byId??=new Map(S.links.map(l=>[l.id,l]));
       const via=new Set();
@@ -253,7 +272,7 @@ function omRoutes(r=R,closing=false){
     v.own=Math.max(0,v.load-v.onEdge);
     v.held=v.sold+v.backup-v.onEdge;
     v.physical=Math.max(0,v.base-v.own-v.sold-v.security-v.backup);
-    v.node=Math.floor(Math.min(room(v.a),room(v.b)));
+    v.roomA=room(v.a);v.roomB=room(v.b);v.node=Math.floor(Math.min(v.roomA,v.roomB));
     v.spare=Math.floor(Math.min(v.physical,v.node));
     v.sale=Math.max(0,Math.min(v.spare,Math.floor(v.stock*hold-v.sold-v.backup)));
     v.use=(v.load+Math.max(0,v.held))/Math.max(v.cap,1);
@@ -284,64 +303,6 @@ function omFill(v,p,side='sell'){
   const revenue=g*rate,margin=revenue-g*(unit+v.lineRate),credit=t==='iru'?revenue*36:0;
   return {rate,g,unit,buy,term,reason,lat,side,t,k:v.k,pool,lowLat,diverse,guard:protection?.guard,revenue,margin,credit,ratio};
 }
-// Each anchor controls one external pool. Incumbents keep their territory until they
-// withdraw, even when another corridor is built. Proposals compete at a fixed price.
-function omLots(routes,q=omTarget(S.day,S.hub.market)){
-  const m=S.hub.market,rs=[...routes.values()].filter(v=>v.cap>0).sort((x,y)=>x.k<y.k?-1:x.k>y.k?1:0);
-  const rows=[];
-  for(const [i,c] of OM_CLIENTS.entries()){
-    const [t,,,size,mul]=c,b=m.bids[t],old=m.book.find(x=>x.side==='client'&&x.t===t);
-    const pick=rs[(hstr(S.asn+'|lots|'+q)+i)%rs.length];
-    const v=b?routes.get(b.k):old&&routes.get(old.k)||pick;
-    if(!v){if(b||old)rows.push({t,b,old,v:null,k:b?.k||old.k});continue;}
-    const z=omQuote(v),pool=Math.max(10,Math.round(z.pool*size)),street=Math.ceil(z.spot*mul),cap=Math.ceil(v.lat*1.2+2);
-    rows.push({t,v,k:v.k,b,old,pool,street,cap,z});
-  }
-  return rows;
-}
-function omAward(o,b,headroom=Infinity){
-  if(!o.v||!o.v.base||!b)return {g:0,score:0,other:[],quality:0};
-  const {v,t,pool,street,z}=o,[,,,,,sensitivity,value]=OM_SITES[t];
-  const m=S.hub.market,trust=txDeliveryTrust(OM_PARTNER[t]),ratio=b.rate/street;
-  const quality=o.old&&o.old.days?clamp(o.old.quality/o.old.days,0,1):trust;
-  const cache=['video','live','update'].includes(t)&&S.caches.some(c=>c.city===v.a||c.city===v.b);
-  const reach=Math.min(1,Object.keys(S.pops).length/20);
-  const speed=clamp((kmBetween(v.a,v.b)/200+2)/Math.max(1,v.lat),0,1);
-  const safe=['finance','game'].includes(t)&&diversePaths(v.a,v.b);
-  const score=clamp(.22+.32*quality+.15*trust+.1*reach+.12*cache+.1*safe+.14*sensitivity*speed+(1-ratio)*value,0,1.75);
-  const rivals=opsCompetitors(v.a,v.b);
-  const other=rivals.map(c=>c.down?0:Math.max(.01,c.fit*(.8+.4*cmU(v.k,t+c.id+omQ(S.day)))-.23*(m.fatigue[c.i]||0)+c.cut+(z.war?.i===c.i?.4:0)));
-  const share=ratio>1.5||score<.3?0:score/(score+other.reduce((a,n)=>a+n,0));
-  const floor=['video','live','game'].includes(t)?1.12:1;
-  const g=Math.max(0,Math.floor(Math.min(pool*share,b.g,Math.min(headroom,v.spare)/floor)));
-  return {g,score,other,quality,floor,ids:rivals.map(c=>c.id)};
-}
-function omClose(r){
-  const m=S.hub.market,q=omQ(S.day),routes=omRoutes(r,true),rows=[],bids={},next=[],remaining=new Map();
-  const held=c=>remaining.get(c)||0;
-  for(const o of omLots(routes)){
-    const {t,b,old,v,k}=o,prev=old?.g||0,pool=o.pool||old?.pool||0;
-    const quality=old?.days?old.quality/old.days:txDeliveryTrust(OM_PARTNER[t]);
-    if(old?.days)txDeliverySettle(OM_PARTNER[t],quality,old.rate,o.street);
-    const room=v?Math.min(v.spare,v.node-Math.max(held(v.a),held(v.b))):0;
-    const a=omAward(o,b,room),g=a.g;
-    if(g){
-      next.push({side:'client',t,k,id:'mktC'+t,until:omStart(q+2),g,rate:b.rate,lat:['finance','game','live'].includes(t)?o.cap:0,
-        pool,days:0,quality:0,hist:[],flex:1,unit:o.z.unit});
-      v.spare-=g*a.floor;
-      for(const c of [v.a,v.b])remaining.set(c,held(c)+g*a.floor);
-    }
-    const renewal=opsPolicyRenew(o,b,room);
-    if(renewal)bids[t]=renewal;
-    if(old||b){
-      const rivals=a.ids?null:opsCompetitors(...k.split('|'));
-      const w=a.ids?a.other:rivals.map(c=>c.down?0:c.fit),sum=w.reduce((x,y)=>x+y,0);
-      rows.push({t,k,prev,g,pool,quality,ids:a.ids||rivals.map(c=>c.id),others:w.map(n=>sum?(1-g/Math.max(pool,1))*n/sum:0)});
-    }
-  }
-  m.history.unshift({...m.period,q,rows});m.history.length=Math.min(m.history.length,8);
-  m.book=m.book.filter(x=>x.side!=='client').concat(next);m.bids=bids;m.period=omStats();
-}
 function omOrders(routes){opsPolicyOrders(routes);}
 function opsMarketDay(r){
   const m=S.hub.market,d=S.day;
@@ -354,6 +315,9 @@ function opsMarketDay(r){
   for(const l of L.rows){
     const x=l.x;
     if(l.asked>0||!omFlexible(x)){x.quality+=l.sla;x.days++;}h.asked+=l.asked;h.moved+=l.moved;
+    if(x.side==='client'){
+      omClientDay(x,l,r,days);h.clientIncome+=l.income/days;h.clientCost+=l.cost/days;
+    }
     if(x.side==='sell'){
       const earned=x.t==='iru'?omIruCredit(x)*l.sla/(x.until-x.start-1):l.income/days;
       x.profit=(x.profit||0)+earned-(l.cost+x.g*(x.lineRate||0))/days;

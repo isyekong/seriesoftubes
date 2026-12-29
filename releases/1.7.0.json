@@ -1,0 +1,48 @@
+{
+  "announce": false,
+  "zh": [
+    "超级客户按区域招标，你可以限制承运量、修改报价或撤标。季报会说明谁赢得了流量，以及拥塞、抖动和价格对评分的影响。",
+    "内容客户通过真实的接入、交换中心、私有互联和缓存交付。补上回源链路，或为金融与算力项目铺设独立的备用路径。",
+    "挑战六类旗舰项目，从国际赛事直播到东京与伦敦的金融双路由。中标后须按期交付，季度竞标不会冲掉已锁定的容量。"
+  ],
+  "en": [
+    "Bid by region, cap the capacity you offer, revise a quote or withdraw. Quarterly reports explain where traffic went and how congestion, jitter and price affected your score.",
+    "Content accounts use live transit, exchange ports, private links and caches. Improve origin connectivity or build independent protection for trading and compute jobs.",
+    "Pursue six flagship tenders from international finals to protected Tokyo–London trading. Meet your handover dates and keep long-term reservations across quarterly auctions."
+  ],
+  "de": [
+    "Biete regional, begrenze die Menge oder ändere dein Angebot. Der Quartalsbericht erklärt, wie Auslastung, Jitter und Preis die Vergabe beeinflussen.",
+    "Inhalte fließen über Transit, Internetknoten, private Verbindungen und Caches. Schaffe getrennte Wege für Finanz- und Rechenaufträge.",
+    "Sechs Großaufträge reichen vom internationalen Finale bis zur Börsenverbindung Tokio–London. Langfristig gebuchte Kapazität bleibt bei der nächsten Auktion erhalten."
+  ],
+  "es": [
+    "Licita por región, limita tu oferta o retírala. El informe trimestral explica el efecto de la congestión, el jitter y los precios.",
+    "Los clientes de contenido usan tránsito, puntos de intercambio, conexiones privadas y cachés. Protege los proyectos de bolsa y cómputo con rutas independientes.",
+    "Compite en seis grandes concursos, desde finales internacionales hasta la doble ruta Tokio–Londres. Las reservas a largo plazo se mantienen en la siguiente subasta."
+  ],
+  "fr": [
+    "Enchérissez par région, limitez la capacité ou retirez votre offre. Le bilan trimestriel explique le poids de la congestion, de la gigue et du prix.",
+    "Les contenus passent par le transit, les points d’échange, les liaisons privées et les caches. Protégez les projets financiers et de calcul par des chemins indépendants.",
+    "Six grands marchés vont des finales internationales à la double liaison Tokyo–Londres. Les engagements à long terme survivent aux enchères trimestrielles."
+  ],
+  "it": [
+    "Fai offerte regionali, limita la capacità o ritira un’offerta. Il rapporto trimestrale chiarisce il peso di congestione, jitter e prezzi.",
+    "I contenuti passano per transito, punti di scambio, collegamenti privati e cache. Proteggi finanza e calcolo con percorsi indipendenti.",
+    "Sei grandi gare vanno dalle finali internazionali al doppio percorso Tokyo–Londra. Gli impegni pluriennali restano validi alle aste successive."
+  ],
+  "ja": [
+    "地域ごとに受注量の上限を決め、入札の変更や撤回ができます。四半期報告では混雑、ジッター、価格の影響を確認できます。",
+    "コンテンツは実際のトランジット、IX、専用接続、キャッシュを使います。金融や計算案件には独立した予備経路を用意しましょう。",
+    "国際大会の決勝から東京・ロンドン間の金融回線まで、大型案件は6種類。長期契約の容量は次の入札でも確保されます。"
+  ],
+  "ko": [
+    "지역별 입찰에서 수주량을 조절하고 제안을 변경하거나 철회하세요. 분기 보고서에서 혼잡과 지터, 가격의 영향을 확인할 수 있습니다.",
+    "콘텐츠 고객은 실제 트랜짓, IX, 전용 연결과 캐시를 사용합니다. 금융 및 연산 프로젝트에 독립적인 예비 경로를 마련하세요.",
+    "국제 대회 결승부터 도쿄–런던 금융망까지 여섯 가지 대형 사업에 도전하세요. 장기 예약은 다음 분기에도 유지됩니다."
+  ],
+  "pt": [
+    "Concorra por região, limite a capacidade ou retire a proposta. O relatório trimestral explica os efeitos do congestionamento, da variação do atraso e do preço.",
+    "Os conteúdos usam trânsito, pontos de troca, ligações privadas e caches. Proteja as operações financeiras e a computação com rotas independentes.",
+    "Dispute seis grandes projetos, das finais internacionais à ligação dupla Tóquio–Londres. As reservas de longo prazo mantêm-se nos leilões trimestrais."
+  ]
+}

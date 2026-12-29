@@ -13,9 +13,10 @@ const l2Links=e=>{const r=fillRanks(e.links,e.id);return e.links.map((l,i)=>({l,
 // Up to a of a circuit on edge e, in that order: the latency of the slowest link used, which need not be the last one
 // (metrics and standby go before speed).
 // One link, or none (orbit and backhaul edges): the edge's own latency. T, when given, notes what went on which link.
-function l2Take(LK,e,a,T){if(!e.links||e.links.length<2)return e.l2lat!==undefined&&isFinite(e.l2lat)?e.l2lat:e.lat;
+function l2Take(LK,e,a,T,strands){if(!e.links||e.links.length<2)return e.l2lat!==undefined&&isFinite(e.l2lat)?e.l2lat:e.lat;
   let P=LK.get(e);if(!P){P=l2Links(e);LK.set(e,P);}
-  let left=a,lat=0;for(const x of P){if(left<=1e-9)break;if(x.l.noL2)continue;const t=Math.min(left,x.c-x.put);if(!(t>1e-9))continue;x.put+=t;left-=t;lat=Math.max(lat,x.lat);if(T)T.push([x,t]);}
+  const order=strands?P.slice().sort((x,y)=>Number(strands.includes(y.l.id))-Number(strands.includes(x.l.id))):P;
+  let left=a,lat=0;for(const x of order){if(left<=1e-9)break;if(x.l.noL2)continue;const t=Math.min(left,x.c-x.put);if(!(t>1e-9))continue;x.put+=t;left-=t;lat=Math.max(lat,x.lat);if(T)T.push([x,t]);}
   const l2p=P.filter(x=>!x.l.noL2),ref=l2p.length?l2p:P;
   return left>1e-6?Math.max(...ref.map(x=>x.lat)):lat||ref[0].lat;}
 // C: [{b, parts: [[path, Gbps, te, cities]…], lat0: the latency of a circuit TE found no room for, noPath}] in customer order.
@@ -29,7 +30,7 @@ function l2Place(C,R2,sby){const LK=new Map(),ord=C.slice().sort((x,y)=>{const p
       // owned-fibre premium merely because the endpoints match.
       const trace=c.b.hubJob?[]:null;
       const place=e=>{
-        const start=trace?trace.length:0,lat=l2Take(LK,e,a,trace||T);
+        const start=trace?trace.length:0,lat=l2Take(LK,e,a,trace||T,c.b.strands);
         if(trace)for(let i=start;i<trace.length;i++)(c.strands||(c.strands=[])).push([e,trace[i][0],trace[i][1]]);
         return lat;
       };

@@ -1,4 +1,5 @@
 const hubLayers=()=>({
+  ...(hubUnlocked('clients')?{clients:tr('ops.map.key_accounts')}:{}),
   traffic:opsT('流量','Traffic'),market:opsT('市场需求','Demand'),margin:opsT('商业收益','Earnings'),
   risk:opsT('网络风险','Risk'),rival:opsT('价格竞争','Competition'),works:opsT('工程建设','Works'),
   assets:opsT('设备老化','Equipment'),influence:opsT('区域影响力','Influence')
@@ -33,6 +34,10 @@ function hubAtlasData(layer,region='all',period=-1){
       }
       if(layer==='risk')for(const c of sites)if(!(links[c]>=2))score[c]=1;
     }
+    if(layer==='clients')for(const o of omLots(omRoutes(R,true))){
+      if(o.locked||!o.v?.base||o.b)continue;
+      for(const [i,c] of omClientCities(o).entries())add(c,o.cityPool?.[i]||0);
+    }
     if(layer==='margin'){
       for(const z of omLedger(R).rows)for(const c of z.x.k.split('|'))add(c,(z.income-z.cost)/2);
       for(const x of g.units){const a=hubUnitLedger(x,R);for(const c of [x.a,x.b])add(c,(a.income-a.cost)/2);}
@@ -44,7 +49,7 @@ function hubAtlasData(layer,region='all',period=-1){
       if(layer==='assets')score[c]=hubPlant(c).age;
       if(layer==='influence')score[c]=hubAttract(c);
       const n=score[c];
-      detail[c]=layer==='traffic'||layer==='market'?fmtG(n):layer==='margin'?hubMo(n):
+      detail[c]=layer==='traffic'||layer==='clients'||layer==='market'?fmtG(n):layer==='margin'?hubMo(n):
         layer==='risk'&&n>=1?t('单点或满载','Single path or full'):layer==='works'?String(n):
         layer==='assets'?(n/365).toFixed(1)+t(' 年',' yr'):pct(Math.min(1,n));
     }

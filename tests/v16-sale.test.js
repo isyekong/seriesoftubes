@@ -114,8 +114,8 @@ test('Rescue contracts require a real shortage and have priority over other spot
   assert.equal(ev("quote('rescue').reason"),'crisis');
   ev(`S.links[0].tier=1;S.hub.market.crisis={zone:'red',from:S.day,until:50,cuts:[],backups:[],impacts:opsCompetitors().map(c=>({id:c.id,k:'fra|par',until:50}))};compute();`);
   assert.ok(ev("sign('rescue')"));
-  ev(`omBook().push({id:'mktCoffice',side:'client',k:'fra|par',t:'office',g:200,until:50,rate:20,unit:5,lat:0,quality:0,days:0});compute();`);
-  assert.ok(ev("omBook()[0].until===S.day+8&&R.l2[omBook()[0].id]===omBook()[0].g&&R.l2.mktCoffice<100"));
+  ev(`omBook().push({id:'mktCoffice',side:'client',net:'mlv',cities:['fra','par'],k:'fra|par',t:'office',g:200,until:50,rate:20,unit:5,lat:0,quality:0,days:0});compute();`);
+  assert.ok(ev("omBook()[0].until===S.day+8&&R.l2[omBook()[0].id]===omBook()[0].g&&omClientService(omBook()[1],R).moved<100"));
 });
 
 test('Past losses stop a delegated renewal until a better price clears them',t=>{

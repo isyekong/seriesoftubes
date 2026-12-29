@@ -10,6 +10,7 @@ function hubClean(raw,s){
     until:int(raw.until,0,int(raw.start,0,s.day,s.day)+90,0),modeAt:int(raw.modeAt,0,s.day+90,0),
     posted:hubPosted(s,raw.posted),legacy:hubLegacy(s,raw.legacy),observed:hubObservationClean(s,raw.observed),forecast:hubForecastClean(s,raw.forecast),
     tide:opsTideClean(raw.tide,s),
+    major:omMajorClean(raw.major,s),
     market:opsMarketClean(raw.market,s),
     cn:opsChinaClean(raw.cn,s),
     marine:hubCableClean(raw.marine,s),
@@ -26,7 +27,7 @@ function opsStart(strict=false){
 // Wholesale commitments share the circuit allocator, including the ordered customer
 // queue, router capacity, outages and the optical/IP split. Never append to S.biz:
 // doing so would sign duplicate contracts and earn normal circuit revenue as well.
-function hubCircuits(r){
+function hubCircuits(r,clients){
   const list=S.biz.slice();r.hubBw={};r.hubFlows=[];r.hubMedium={};
   function add(flows,domestic=false){
     for(const f of flows){
@@ -37,12 +38,13 @@ function hubCircuits(r){
       r.hubBw[f.id]=bw;
       const local=domestic||(cnCity(f.a)&&cnCity(f.b))||hyper();
       if(domestic&&(!cnCity(f.a)||!cnCity(f.b))||hyper()&&cnCity(f.a)!==cnCity(f.b))continue;
-      list.push({type:'l2vpn',id:f.id,name:f.name,bw,city:f.a,city2:f.b,hubLocal:local,hubJob:f.kind,route:f.fast?'fast':'normal'});
+      list.push({type:'l2vpn',id:f.id,name:f.name,bw,city:f.a,city2:f.b,hubLocal:local,hubJob:f.kind,pin:f.pin,strands:f.strands,route:f.fast?'fast':'normal'});
     }
   }
   add(opsChinaFlows(),true);
   add(hubGroupFlows());
   add(opsMarketFlows());
+  if(clients)add(omRoutedCircuits(clients));
   return list;
 }
 function hubMoney(r,V,C){
@@ -52,6 +54,7 @@ function hubMoney(r,V,C){
     ledgers[key]={income,cost};V.hub+=income;C.hub+=cost;
   }
   V.hub=C.hub=0;
+  book('major',omMajorFinance(r));
   book('market',opsMarketFinance(r));
   book('china',opsChinaFinance(r));
   book('plant',hubCableFinance(r));
@@ -63,6 +66,7 @@ function hubDay(r){
   S.hub.last=S.day;
   S.hub.posted={d:S.day,ports:Object.fromEntries(S.transit.map(t=>[t.id,[t.tier,t.n||1,txKey(t),r.p95[t.id]||0]]))};
   opsTideDay(r);
+  omMajorDay(r);
   opsMarketDay(r);
   opsChinaDay(r);
   hubCableDay(r);

@@ -153,6 +153,7 @@ function compute(){RW.gen++;fedNetsSync();
   const CH=CX_FLOW.length?cxFlows(R2,flow,DEMTO,{reach:(a,b)=>!!SPD[b]&&SPD[b][CIDX[a]]<Infinity,nf:()=>FLB.n,
     ms:(a,b)=>a===b?0:SPD[b]&&SPD[b][CIDX[a]]<Infinity?walkI(SPP[b],CIDX[b],CIDX[a]).path.reduce((n,e)=>n+e.lat,0):Infinity}):null;
   if(Object.keys(S.pops).length)for(let j=0;j<NN;j++)R2.demTo[NETS[j].id]=DEMTO[j];
+  const clients=R2.tide?omRoutedPlan(R2,NN,NC,NE,flow,cacheNets,edgeNets,UT,E):null;
   // What each flow got by kind of exit (FGT transit, FGI exchange, FGP PNI elsewhere, FGH PNI with that network here) and
   // the last transit and exchange exit it used (FTI, FII: an index into E, -1 for none). Fresh each call: R.fl reads them.
   const NF=FLB.n,FREM=FLB.rem?FLB.rem.slice(0,NF):new Float64Array(0),FCI=FLB.ci?FLB.ci.slice(0,NF):new Int32Array(0),FNJ=FLB.nj?FLB.nj.slice(0,NF):new Int32Array(0),FCA=FLB.ca?FLB.ca.slice(0,NF):new Uint8Array(0),FBZ=FLB.bz?FLB.bz.slice(0,NF):new Uint8Array(0),
@@ -199,7 +200,7 @@ function compute(){RW.gen++;fedNetsSync();
     R2.l2route[key]=out.map(r=>({keys:r.path.map(e=>e.id),ns:cityIds(r.ni),share:r.share}));return out;};
   // What each circuit carried and where ([path, Gbps, te, cities]), for l2Place() below: R2.l2lat comes from there.
   const L2C=[];
-  const circuitQueue=opsOn()?opsTidePools(hubCircuits(R2)):S.biz;
+  const circuitQueue=opsOn()?opsTidePools(hubCircuits(R2,clients)):S.biz;
   (()=>{for(const b of circuitQueue){if(!BIZ_T[b.type].l2)continue;
     // An SD-WAN is hub-and-spoke: one circuit from the first site to each of the others.
     const pairs=b.sites?b.sites.slice(1).map(x=>[b.sites[0],x]):[[b.city,b.city2]];let minF=1,maxLat=0,tot=0,noPath=false;const C={b,parts:[],lat0:0,noPath:false,A:'',B:'',T:null};L2C.push(C);
@@ -212,7 +213,7 @@ function compute(){RW.gen++;fedNetsSync();
       // Residency applies to every hop. A shorter international detour is not a
       // legal fallback for a domestic workload, even when it is the only path.
       let routes;
-      if(b.hubLocal){
+      if(b.hubLocal&&!b.pin){
         const ai=CIDX[A],bi=CIDX[B],dom=cnCity(A);
         const {D,P}=dijkstra(adj,ai,l2Lat,(v,e)=>!!CN_MAINLAND[v]!==dom||e.l2cap<=0||e.l2w===Infinity,bi);
         if(!Number.isFinite(D[bi])){noPath=true;minF=0;continue;}
@@ -290,10 +291,11 @@ function compute(){RW.gen++;fedNetsSync();
      where a sum by key would box every new value. EGO and NEO keep the order each first got traffic, which is the order
      R.egT and R.netEg list them in; both are written back after routing. NEG: each network's R.netEg record. */
   const EGT=new Float64Array(4),EGO=[],NEA=new Float64Array(NN*4),NEO=[],NEG=[];
-  const waves=R2.tide?tideChannels(R2,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF):null;
+  const waves=R2.tide?tideChannels(R2,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients):null;
   ROUTE.run({waves,E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi:IPD,SPi,IPP,ALONE,TR,base,eff},PASSES,RANKS,RSET);
   if(waves)waves.commit();
+  if(clients)Object.assign(clients,{before:SRV.slice(),E,okBy,IPD,IPP,SPi});
   for(const i of NORD)R2.nodeLoad[CITIES[i].id]=NLOAD[i];
   for(const k of EGO)R2.egT[EXK[k]]=EGT[k];for(const j of NEO){const ne=NEG[j];for(let k=0;k<4;k++)ne[EXK[k]]=NEA[j*4+k];}
   // The charter reads what its hauls got (37-content-core.js).

@@ -1,5 +1,5 @@
 // Navigation is deliberately transient. No HTML, translated labels or open tabs in a save.
-const HUB_CHANGES=new Set(['marketCombat','marketStandby','marketPin','start','tideBand','tidePriority','tideWindow','tideScopeRule','tideProtect','marketReserve','marketBid','marketSign','marketRule',
+const HUB_CHANGES=new Set(['majorBid','majorCancel','marketCombat','marketStandby','marketPin','start','tideBand','tidePriority','tideWindow','tideScopeRule','tideProtect','marketReserve','marketBid','marketSign','marketRule',
   'marketPolicy','marketDelegate','marketAuto','marketPause','marketWithdraw','marketRemove','openUnit','closeUnit','acquire','release','cutover','joint','research','maintain','maintAuto',
   'maintBudget','cablePlan','cableOrder','cableExit','cableShip','cablePrep']);
 const hubFrozen=action=>HUB_CHANGES.has(action)&&!!chFrozen();
@@ -19,7 +19,7 @@ const hubTabs=()=>({
 // Keep deep links to older sections without putting ten destinations in the main navigation.
 const HUB_SECTIONS={home:['home','report','atlas'],market:['market','clients','alliance'],capital:['group','plant']};
 const hubSections=()=>({...hubTabs(),market:opsT('带宽市场','Bandwidth'),home:tr('ops.map.briefing'),
-  clients:tr('ops.map.key_accounts'),group:tr('ops.map.divisions_m_a'),
+  major:tr('ops.major.call'),clients:tr('ops.map.key_accounts'),group:tr('ops.map.divisions_m_a'),
   plant:opsT('工程与设备','Engineering'),atlas:opsT('战略地图','Atlas'),alliance:opsT('联合投标','Joint bids'),report:opsT('季度报告','Reports')
 });
 const hubGo=(tab,label=hubSections()[tab],cls='sm')=>opsBtn(label,'go',{tab},cls);

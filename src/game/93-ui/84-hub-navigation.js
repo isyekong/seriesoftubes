@@ -13,7 +13,7 @@ function hubLocation(){
 function hubCapture(from,to){
   const p=from==='purchase'?procState():null;
   const top=sel=>document.querySelector(sel)?.scrollTop||0;
-  if(!from||from===to||!S||!UI.started)return;
+  if(!from||from===to&&from!=='map'||!S||!UI.started)return;
   const u=hubDraft(),f=UI.fu||{};
   if(HUB_TRAIL.at(-1)?.s!==S||HUB_TRAIL.at(-1)?.to!==from)HUB_TRAIL=[];
   if(HUB_TRAIL.length>=6)HUB_TRAIL.shift();
@@ -62,7 +62,10 @@ function hubTarget({tab,city,id,contract}){
   if(tab==='tide'&&(l||c))opsTideInspector().scope=l?'l/'+l.id:'c/'+c;
   if(tab==='market'){
     if(l)omView().k=edgeKey(l);
-    if(contract&&own(OM_SITES,contract))omView().account=contract;
+    if(contract){
+      const o=omLots(omRoutes(R,true)).find(x=>omClientKey(x)===contract);
+      if(o)omChooseLot(o);
+    }
   }
   if(tab==='china'&&OCN_AT.has(c)&&ocnView().a!==c)opsChinaAct('cnOrigin',{v:c});
 }
@@ -72,7 +75,7 @@ function hubTravel(to,d={}){
   if(to==='focus'&&!(isCity(d.city)&&cityOn(d.city)||S.links.some(l=>l.id===d.id)))return;
   hubCapture(from,to==='focus'?'map':to);
   if(to==='hub')return hubOpen(d);
-  if(to==='purchase')return ACT.procOpen({city:d.city,kind:d.kind});
+  if(to==='purchase')return ACT.procOpen({city:d.city,kind:d.kind,a:d.a});
   if(to==='lobby')return ACT.fuOpen({v:'home'});
   closeModal();$('dash').hidden=true;DESK_ORIGIN=null;mapOrigin=null;
   if(to==='noc'){UI.sel=null;renderPanel();ACT.leftTab({t:'noc'});return;}

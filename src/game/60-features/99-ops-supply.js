@@ -31,8 +31,8 @@ function omGuardGraph(r,exclude){
 // Pick a primary direct span and a widest independent backup. The quote
 // carries the actual ordered link IDs so an irreplaceable leg can't silently
 // become a different circuit on reload or automatically offer protection again.
-function omProtect(v,r=R){
-  const {adj}=omGuardGraph(r);
+function omProtect(v,r=R,exclude){
+  const {adj}=omGuardGraph(r,exclude);
   let best=0,guard=null;
   for(const e of adj.get(v.a)||[]){
     if(!samePair(e.l,v.a,v.b)||e.room<=best)continue;
@@ -69,7 +69,7 @@ function omGuardShare(x,r,links){
   }
   return last===b?clamp(g/amount,0,1):0;
 }
-const omFactor=t=>['video','game','live'].includes(t)?1.12:1;
+const omFactor=t=>['video','short_video','game','live'].includes(t)?1.12:1;
 const omCommit=x=>x.g*omFactor(omKind(x));
 const omFlexible=x=>x.t==='flex'||x.t==='offpeak';
 const omLong=t=>t==='iru'||t==='long';

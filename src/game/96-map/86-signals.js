@@ -24,9 +24,26 @@ function hubAlertList(){
     const l=S.links.find(l=>edgeKey(l)===z.k&&!linkDown(l));
     if(l)add(l.a,'trade',tr('ops.map.price_cut')+' −'+pct(live.cut),l);
   }
-  if(hubUnlocked('clients')&&omStart(omTarget(S.day,market))-S.day<=7){
-    const p=omLots(omRoutes(R,true)).find(o=>!o.b&&o.v&&o.v.spare>0);
-    if(p)add(p.v.a,'clients',omName(p.t),null,p.t);
+  if(hubUnlocked('clients')){
+    const expanded=HUB_ATLAS?.layer==='clients',due=omStart(omTarget(S.day,market))-S.day<=7;
+    const groups=new Map();
+    for(const o of omLots(omRoutes(R,true))){
+      if(o.locked||!o.v?.base||o.b||!o.pool||(!expanded&&!o.v.spare))continue;
+      for(const [i,c] of omClientCities(o).entries()){
+        if(!S.pops[c]||!popUp(c))continue;
+        const demand=o.cityPool?.[i]||0;
+        const rank=Math.min(o.v.spare,demand)*o.street*(o.old?2:1);
+        if(demand&&(!groups.has(c)||groups.get(c).rank<rank))groups.set(c,{o,demand,rank});
+      }
+    }
+    const clients=new Set();
+    for(const [c,{o,demand}] of [...groups].sort((a,b)=>b[1].rank-a[1].rank)){
+      const id=omClientKey(o);
+      if((clients.has(id)&&!expanded)||seen.has(c))continue;
+      clients.add(id);
+      add(c,'clients',netName(o.net)+' · '+fmtG(demand),null,id);
+      if(!expanded&&clients.size>=(due?2:1))break;
+    }
   }
   return out;
 }
@@ -42,7 +59,8 @@ function hubMapSignals(){
     const el=document.createElement('div');el.id='hubSignals';
     document.body.appendChild(el);m=HUB_SIGNALS={s:S,el};
   }
-  if(m.r!==R||m.d!==S.day){
+  if(m.r!==R||m.d!==S.day||m.layer!==HUB_ATLAS?.layer){
+    m.layer=HUB_ATLAS?.layer;
     m.r=R;m.d=S.day;m.list=hubAlertList();m.last=null;
     const html=m.list.map(a=>btn(esc(a.label),'hubSignal',a.d,'sm signal-'+a.part,false,'',
       ` aria-label="${esc(a.label+' · '+(a.d.city?cityName(a.d.city):deskWaveRoute(S.links.find(l=>l.id===a.d.id))))}"`)).join('');

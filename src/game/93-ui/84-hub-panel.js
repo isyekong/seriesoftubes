@@ -60,13 +60,15 @@ Object.assign(ACT,{
       hubTravel('focus',{id,city:c});
     }else if(l&&(UI.sel?.type!=='link'||UI.sel.id!==id))ACT.selLink({id});
     else if(c&&(UI.sel?.type!=='city'||UI.sel.id!==c))ACT.focusCity({city:c});
-    if(part===hubPanelTab()){hubDrawPart('');return;}
+    if(part===hubPanelTab()&&!contract){hubDrawPart('');return;}
     if(c){
       UI.tab='cust';
       if(part==='china')hubTarget({tab:'china',city:c});
       if(part==='clients'){
-        const o=omLots(omRoutes(R,true)).find(x=>x.v&&(x.v.a===c||x.v.b===c)&&(!contract||x.t===contract));
-        if(o)omView().account=o.t;
+        const rows=omLots(omRoutes(R,true)).filter(x=>x.v&&omClientCities(x).includes(c));
+        const o=rows.find(x=>omClientKey(x)===contract)||rows.find(x=>!x.b)||rows[0];
+        omView().clientTab='tender';
+        if(o)omChooseLot(o);
       }
     }
     if(l&&part==='build'){

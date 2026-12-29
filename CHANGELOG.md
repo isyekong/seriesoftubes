@@ -6,6 +6,12 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-29
+
+- Bid by region, cap the capacity you offer, revise a quote or withdraw. Quarterly reports explain where traffic went and how congestion, jitter and price affected your score.
+- Content accounts use live transit, exchange ports, private links and caches. Improve origin connectivity or build independent protection for trading and compute jobs.
+- Pursue six flagship tenders from international finals to protected Tokyo–London trading. Meet your handover dates and keep long-term reservations across quarterly auctions.
+
 ## [1.6.0] — 2026-12-29
 
 - Watch monthly prices and their drivers before you open a site. A new cable can cut both your buying costs and your wholesale prices.

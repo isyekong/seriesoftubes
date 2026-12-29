@@ -31,7 +31,7 @@ test('peak hour follows local time, office and home demand diverge at weekends, 
 
 test('day/night projects on one path share peak capacity without freeing slots held by dedicated circuits or crossing outages',t=>{
   const {ev,errors}=setup(t);
-  ev(`opsStart();S.hub.market=opsMarketClean({book:['video','backup'].map(t=>({side:'client',t,k:'fra|par',g:65,rate:100,until:80}))},S);
+  ev(`opsStart();opsMarketFlows=()=>['video','backup'].map(kind=>({id:'mktC'+kind,kind,a:'fra',b:'par',name:kind,bw:65}));
     S.biz.push({type:'l2vpn',id:'leased',bw:10,rate:5,name:'Dedicated',city:'fra',city2:'par',reqs:[]});compute()`);
   assert.ok(ev("R.hubFlows.length===2&&R.hubFlows.every(x=>x.used<x.peak)"));
   assert.equal(ev('R.l2.leased'),10);

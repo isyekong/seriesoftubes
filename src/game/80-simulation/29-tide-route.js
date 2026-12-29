@@ -10,10 +10,11 @@ function tideScratch(n){
   if(TIDE_WORK.need.length<n)TIDE_WORK.need=new Float64Array(n);
   return TIDE_WORK.need;
 }
-function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF){
+function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
   const o=r.tide,s=o.series;
   if(r.hs)opsTideCloud(r);
-  const times=new Float64Array(NC*24),work=new Float64Array(NC);
+  const rows=NC+(clients?.groups.length||0),slots=clients?.groups.length?clients.slots:null;
+  const times=new Float64Array(rows*24),work=new Float64Array(rows);
   const demand=new Float64Array(NC*24),served=new Float64Array(NC*24);
   const init=new Uint8Array(NF),need=tideScratch(NF*24),open=new Int32Array(NF).fill(TIDE_ALL);
   const nx=NE+NC,n=nx+E.length,room=new Float64Array(n*24),floor=new Float64Array(n),ceiling=new Float64Array(n),mask=new Int32Array(n);
@@ -24,9 +25,10 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF){
     s.citySrv[c]=served.subarray(i,i+24);
     for(let h=0;h<24;h++){
       const f=peak>0?a[h]/peak:1;
-      times[i+h]=f;work[ci]+=f;demand[i+h]=r.cityDem[c]*f;
+      times[i+h]=f;work[ci]+=f;demand[i+h]=(r.cityDem[c]-(clients?.extra[ci]||0))*f;
     }
   }
+  if(slots)omRoutedShapes(clients,r,times,work,demand,NC);
   const release=new Map(),base=new Float64Array(NE);
   for(const k in edges){
     const e=edges[k];
@@ -92,7 +94,7 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF){
     bits&=mask[end]&open[f];
     if(!bits)return 0;
     pathIds[count]=end;weights[count++]=1;
-    const b=f*24,src=ci*24;
+    const b=f*24,row=slots&&slots[f]?NC+slots[f]-1:ci,src=row*24;
     let total=0,next=0;
     // If even the smallest residual fits, all four windows get the entire
     // flow. Avoid materialising the remaining demand in that common case.
@@ -133,9 +135,10 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF){
       }
       floor[j]=min>0?min:0;ceiling[j]=max;mask[j]=active;
     }
-    return next?Math.min(remaining,total/work[ci]):remaining;
+    return next?Math.min(remaining,total/work[row]):remaining;
   }
-  function record(ci,ratio){
+  function record(ci,ratio,f,e,P){
+    if(slots&&slots[f])omRoutedTrace(clients.groups[slots[f]-1],packet,ratio,e,P);
     const off=ci*24;
     for(let h=0;h<24;h++)served[off+h]+=packet[h]*ratio;
   }
@@ -153,7 +156,7 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF){
       NRES[i]=floor[NE+i];NLOAD[i]=r.nodeCap[CITIES[i].id]-NRES[i];
     }
   }
-  return {take,record,commit,room,initial,base,mask,ceiling,floor,nx,release,NE,open};
+  return {take,record,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,NE,open};
 }
 // Split coincident edge load back over the exact ordered bundle. A hard
 // circuit cannot migrate to a standby wave when time-varying IP traffic
@@ -196,7 +199,8 @@ function opsTideFinish(r,E,t,edges,L2K,L2C){
     const a=s.citySrv[c],d=s.cityDem[c],total=a.reduce((x,y)=>x+y,0);
     // Post-routing filters and control-plane losses can only decrease the
     // delivered amount. Retain their effect on every observed hour.
-    const expected=d.reduce((x,y)=>x+y,0)*(r.citySrv[c]||0)/(r.cityDem[c]||1);
+    const expected=t.clients?total*(r.citySrv[c]||0)/(t.clients.before[CIDX[c]]||1):
+      d.reduce((x,y)=>x+y,0)*(r.citySrv[c]||0)/(r.cityDem[c]||1);
     if(expected<total-1e-7)for(let h=0;h<24;h++)a[h]*=expected/total;
     opsTideAdd(o.total,a,1);
   }
@@ -221,7 +225,9 @@ function opsTideFinish(r,E,t,edges,L2K,L2C){
     for(let h=0;h<24;h++)a[h]+=Math.min(e.cap,Math.max(0,e.cap-t.room[at+h]+e.J));
   }
   for(const k of uses)for(const id in s[k])r[k][id]=Math.max(...s[k][id]);
+  if(t.clients)omRoutedMeter(t.clients,r,edges);
   hubObserved(o);
+  if(t.clients)omRoutedClose(t.clients,r);
   for(const id in s.useT){
     const a=s.useT[id],row=o.ports['$'+id]=new Array(8);
     for(let j=0;j<8;j++)row[j]=(a[j*3]+a[j*3+1]+a[j*3+2])/3;

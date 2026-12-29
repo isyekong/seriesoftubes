@@ -82,7 +82,7 @@ test('a midday cut changes only future samples, reuses unrelated trees, and a re
 
 test('time and corridor scoped QoS share the occupied wave but never borrow a hard reservation',t=>{
   const {ev}=setup(t);
-  ev(`S.hub.market=opsMarketClean({book:['video','backup'].map(t=>({side:'client',t,k:'fra|par',g:65,rate:100,until:80}))},S);
+  ev(`opsMarketFlows=()=>['video','backup'].map(kind=>({id:'mktC'+kind,kind,a:'fra',b:'par',name:kind,bw:65}));
     S.biz.push({type:'l2vpn',id:'leased',bw:10,rate:5,name:'Dedicated',city:'fra',city2:'par',reqs:[]});
     S.hub.tide.priority='media';S.hub.tide.scope='lax|sea';compute();
     window.first=R.tide.series.hub.mktCvideo.slice();

@@ -218,7 +218,7 @@ function opsTidePools(list){
   const urgent=new Set(S.hub.market.book.filter(x=>x.t==='rescue'&&omLive(x)).map(x=>x.id));
   for(const b of list){
     if(!b.hubJob){out.push(b);continue;}
-    const emergency=urgent.has(b.id),key=[b.city,b.city2,b.hubLocal,b.route,emergency].join('/');
+    const emergency=urgent.has(b.id),key=[b.city,b.city2,b.hubLocal,b.route,emergency,b.strands?.join(',')].join('/');
     let circuit=keyed.get(key);
     if(!circuit){
       circuit={...b,parts:[],hour:opsTideHours(),priority:null,emergency};
@@ -238,7 +238,9 @@ function opsTideDeliver(r,circuits){
   const first=TIDE_SERVICE[S.hub.tide.priority];
   for(const c of circuits){
     const b=c.b;if(!b.hubJob)continue;
-    const route=c.parts[0]?.[3]?.map(i=>CITIES[i].id).reverse()||[];
+    const route=c.parts[0]?.[3]?.map(i=>CITIES[i].id)||[];if(route[0]!==b.city)route.reverse();
+    const strands=[...new Set(c.parts.flatMap(([path,g])=>g?path.flatMap(e=>e.links?.length===1?[e.links[0].id]:[]):[])
+      .concat((c.strands||[]).map(([,x])=>x.l.id)))];
     const cap=r.l2[b.id]||0;
     let binding=0;
     for(let h=1;h<24;h++)if(b.hour[h]>b.hour[binding])binding=h;
@@ -266,7 +268,7 @@ function opsTideDeliver(r,circuits){
         if(!used)mix.partners=[];
       }
       r.l2[x.id]=used;r.l2lat[x.id]=r.l2lat[b.id];
-      r.hubFlows.push({id:x.id,physical:use[binding],allocated:cap,city:x.city,kind:x.hubJob,peak:x.bw,used,route,split:c.parts.length!==1,pool:b.id,to:b.city2,fast:b.route==='fast',local:!!b.hubLocal});
+      r.hubFlows.push({id:x.id,strands,physical:use[binding],allocated:cap,city:x.city,kind:x.hubJob,peak:x.bw,used,route,split:c.parts.length!==1,pool:b.id,to:b.city2,fast:b.route==='fast',local:!!b.hubLocal});
     }
   }
 }
@@ -298,18 +300,32 @@ function opsTideForecast(day,band=S.hub.tide.band){
   const key=day+'/'+band;
   if(cache.has(key))return cache.get(key);
   const total=opsTideHours(),series={cityDem:{},citySrv:{},load:{},useT:{},hub:{}};
-  const pools=new Map();
+  const pools=new Map(),claims=new Map();
+  for(const q of o.claims||[]){
+    if(!claims.has(q.city))claims.set(q.city,[]);
+    claims.get(q.city).push(q);
+  }
   for(const c in live.cityDem){
     const mix=o.mix[c],now=mix?opsTideMix(c,mix):opsTideHours();
-    const peak=Math.max(...now),scale=peak>0?live.cityDem[c]/peak:1;
+    const cityClaims=claims.get(c)||[],extra=cityClaims.reduce((s,x)=>s+x.peak-x.base,0);
+    const peak=Math.max(...now),scale=peak>0?(live.cityDem[c]-extra)/peak:1;
     const profile=mix?opsTideMix(c,mix,day,band):now;
     const a=series.cityDem[c]=new Float64Array(24);
     for(let h=0;h<24;h++){
-      a[h]=peak>0?profile[h]*scale:live.cityDem[c];
+      a[h]=peak>0?profile[h]*scale:live.cityDem[c]-extra;
       total[h]+=a[h];
+    }
+    for(const q of cityClaims){
+      const target=opsTideHours();
+      for(const part of q.parts)opsTideAdd(target,opsTideCurve(c,part.kind,day,band),part.g);
+      for(let h=0;h<24;h++){
+        const gain=Math.max(0,target[h]-(peak>0?profile[h]/peak:1)*q.base);
+        a[h]+=gain;total[h]+=gain;
+      }
     }
   }
   for(const x of live.hubFlows||[]){
+    if(x.ip)continue;
     const wanted=opsTideCurve(x.city,x.kind,day,band),amount=x.peak/opsTideScale(x.city,x.kind);
     const a=series.hub[x.id]=opsTideAdd(new Float64Array(24),wanted,amount);
     opsTideAdd(total,a,1);
