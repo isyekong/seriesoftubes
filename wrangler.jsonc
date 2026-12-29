@@ -6,8 +6,19 @@
     "directory": "./_site",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  }
-  // Once you create your D1 database and R2 bucket (see docs/CLOUD-SAVES.md),
-  // paste the d1_databases and r2_buckets blocks from wrangler.cloud.example.jsonc here
-  // so Cloudflare Workers Builds binds DB and SAVES_BUCKET on every deploy.
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "seriesoftubes-db",
+      "database_id": "f81a68ba-e022-4e57-822c-4043d3f13b28",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "SAVES_BUCKET",
+      "bucket_name": "seriesoftubes-saves"
+    }
+  ]
 }
