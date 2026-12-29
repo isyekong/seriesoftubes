@@ -34,17 +34,30 @@ function archive(version) {
   const history=[...forkLog(logs[0]).matchAll(/^## \[([0-9]+\.[0-9]+\.[0-9]+)\]/gm)].map(x=>x[1]);
   const i=history.indexOf(version);
   // Bound the offline bundle. The complete history remains available on GitHub.
-  return i<0?{}:Object.fromEntries(history.slice(i+1,i+6).map(v=>[v,locales(v)]));
-}
-function locales(version) {
-  const extra = `releases/${version}.json`;
-  const all = /^\d+\.\d+\.\d+$/.test(version)&&fs.existsSync(path.join(root,extra))?json(extra):{};
-  for (const [i,k] of ['en','zh'].entries()) {
-    const a = bullets(section(forkLog(logs[i]),version));
-    if (a.length)all[k]=a;
+  if(i<0)return {};
+  const out={};
+  for(const v of history.slice(i+1)){
+    const data=locales(v);
+    if(data.en)out[v]=data;
+    if(Object.keys(out).length===5)break;
   }
-  return all;
+  return out;
 }
+// Player copy is opt-in. Never copy GitHub bullets, release stories or git subjects
+// into the game. A maintenance release with no player copy has no announcement.
+function playerNotes(version) {
+  const file=`releases/${version}.json`;
+  if(!/^\d+\.\d+\.\d+$/.test(version)||!fs.existsSync(path.join(root,file)))return {locales:{},announce:false};
+  const {announce=true,...data}=json(file);
+  if(typeof announce!=='boolean'||!data.en||!data.zh)throw Error(`Expected player notes in English and Chinese in ${file}`);
+  for(const [lang,list] of Object.entries(data)) {
+    if(!/^[a-z]{2}$/.test(lang)||!Array.isArray(list)||!list.length||list.some(x=>typeof x!=='string'||!x.trim()))throw Error(`Invalid player notes in ${file} (${lang})`);
+    // Catch accidental pasting of release instructions during review.
+    if(list.some(x=>/cn_test|github actions|\bCI\/(?:CD|CT)\b|npm (?:run|test)|发布流程|提交并推送|跑完完整测试/i.test(x)))throw Error(`Keep publishing instructions in the changelogs, outside ${file} (${lang})`);
+  }
+  return {locales:data,announce};
+}
+const locales=version=>playerNotes(version).locales;
 function body(version) {
   const [en,zh]=logs.map(f=>section(forkLog(f),version));
   if (!bullets(en).length||!bullets(zh).length)throw Error('Both Chinese and English notes are required');
@@ -78,9 +91,8 @@ function validate(version,base) {
   if(base&&version!==next(JSON.parse(git('show',`${base}:package.json`)).version))throw Error('Bump the minor version for each release.');
   const lock=json('package-lock.json');
   if(lock.version!==version||lock.packages[''].version!==version)throw Error('Version mismatch');
-  for(const [lang,list] of Object.entries(locales(version))) {
-    if(!Array.isArray(list)||!list.length||list.some(x=>typeof x!=='string'||!x.trim()))throw Error(`Empty release note in ${lang}`);
-  }
+  playerNotes(version);
+  archive(version);
 }
 // The push workflow owns publication. Publishing in parallel with a local
 // token would race CI and also trigger the upstream Pages release workflow.
@@ -144,5 +156,5 @@ async function main() {
   validate(version,base);
   if(cmd==='publish')return publish(version,git('rev-parse','HEAD'));
 }
-module.exports={next,section,locales,body,archive,waitForRelease};
+module.exports={next,section,playerNotes,locales,body,archive,waitForRelease};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -22,8 +22,9 @@ function pickWebUpdate(j,cur){
   const bTs=Number(j.buildTs)||0,cTs=Number(c.buildTs)||0;
   const bldNew=!upNew&&!brNew&&!!j.build&&!!c.build&&!String(c.build).startsWith('__')&&j.build!==c.build&&(!(bTs>0&&cTs>0)||bTs>cTs);
   if(!upNew&&!brNew&&!bldNew)return null;
-  const note=j.locales?.[LANG]?.[0]||j.notes?.[0]||'';
-  return {kind:upNew?'upstream':brNew?'branch':'build',version:j.version||c.version,branch:j.branch||'',build:j.build||j.version,note:upNew?note:(j.branchNote||note)};
+  // Only legacy branch builds may provide an explicitly written branch announcement.
+  const note=j.announce===false?'':(j.locales?.[LANG]?.[0]||j.notes?.[0]||'');
+  return {kind:upNew?'upstream':brNew?'branch':'build',version:j.version||c.version,branch:j.branch||'',build:j.build||j.version,note:!upNew&&j.branch&&j.announce!==false?(j.branchNote||note):note};
 }
 // While the game is open, look for a newer release or commit build now and then and offer a reload.
 function checkUpdate(force,silent){
@@ -72,15 +73,17 @@ function releaseOptions(data,preferred){
   const lang=list.includes(preferred)?preferred:list.includes('en')?'en':list[0];
   return list.map(k=>`<option lang="${k}" value="${k}"${lang===k?' selected':''}>${esc(LANGS[k])}</option>`).join('');
 }
+// An engineering-only release can still show the last available player notes on request.
+const latestPlayerVersion=()=>RELEASE_NOTES.length||RELEASE_STORY.length||Object.keys(RELEASE_LOCALES).length?APP_VERSION:Object.keys(RELEASE_ARCHIVE)[0];
 function releasePicker(){
-  const list=releaseLanguages(RELEASE_LOCALES);
+  const v=latestPlayerVersion(),data=releaseEdition(v)||{},list=releaseLanguages(data);
   if(!list.length)return notesHtml(RELEASE_NOTES,APP_VERSION);
-  const lang=list.includes(LANG)?LANG:'en',older=Object.keys(RELEASE_ARCHIVE);
+  const lang=list.includes(LANG)?LANG:'en',older=Object.keys(RELEASE_ARCHIVE).filter(k=>k!==v);
   return `<div class="release-langs">${older.length?`<label>${tr('release_notes.version_label')}
-    <select class="pick" id="releaseEdition">${[APP_VERSION,...older].map(v=>`<option value="${esc(v)}">v${esc(v)}</option>`).join('')}</select></label>`:''}
+    <select class="pick" id="releaseEdition">${[v,...older].map(v=>`<option value="${esc(v)}">v${esc(v)}</option>`).join('')}</select></label>`:''}
     <label>${tr('common.language')}
-    <select class="pick" id="releaseLanguage">${releaseOptions(RELEASE_LOCALES,lang)}</select></label></div>
-    <div id="releaseBody" aria-live="polite">${releaseContent(lang,APP_VERSION)}</div>`;
+    <select class="pick" id="releaseLanguage">${releaseOptions(data,lang)}</select></label></div>
+    <div id="releaseBody" aria-live="polite">${releaseContent(lang,v)}</div>`;
 }
 function releaseContent(k,v){
   const notes=releaseEdition(v)[k],full=k==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md';
@@ -95,7 +98,7 @@ function releaseContent(k,v){
 document.addEventListener('change',e=>{
   const el=e.target;
   if(!['releaseEdition','releaseLanguage'].includes(el.id)||!$('releaseBody'))return;
-  const v=$('releaseEdition')?.value||APP_VERSION,pick=$('releaseLanguage');
+  const v=$('releaseEdition')?.value||latestPlayerVersion(),pick=$('releaseLanguage');
   if(v!==APP_VERSION&&!own(RELEASE_ARCHIVE,v))return;
   const data=releaseEdition(v);
   if(el.id==='releaseEdition')pick.innerHTML=releaseOptions(data,pick.dataset.preferred||LANG);

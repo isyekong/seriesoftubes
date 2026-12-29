@@ -37,7 +37,7 @@ if (!/^[0-9A-Za-z._+-]{1,64}$/.test(BUILD_ID)) die(`BUILD_VERSION '${BUILD_ID}' 
 const BUILD_TS = process.env.BUILD_TS !== undefined ? Number(process.env.BUILD_TS) : Math.floor(Date.now() / 1000);
 if (!Number.isFinite(BUILD_TS) || BUILD_TS < 0) die(`BUILD_TS '${process.env.BUILD_TS}' is not a valid timestamp`);
 const CACHE_VERSION = (BUILD_ID === VERSION || BUILD_ID.startsWith(`${VERSION}+`) ? BUILD_ID : `${VERSION}-${BUILD_ID}`).replace(/[^0-9A-Za-z._-]/g, '-');
-const BRANCH_NOTE = String(process.env.BRANCH_NOTE ?? gitOut(['log', '-1', '--pretty=%s'])).replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+const BRANCH_NOTE = String(BRANCH_VERSION ? process.env.BRANCH_NOTE || '' : '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'site'), OUT, { recursive: true });
@@ -88,18 +88,19 @@ function relayFeed() {
 // Release notes for this version, baked into the page ("What's new") and published as version.json so
 // open games can spot a newer release.
 const release = require('./cn-release');
-const locales = release.locales(VERSION), archive = release.archive(VERSION);
-const notes = execFileSync(process.execPath, [path.join(__dirname, 'release-notes.js'), VERSION], { encoding: 'utf8' });
-if (process.env.REQUIRE_NOTES === '1' && notes === '[]') die(`CHANGELOG.md has no '## [${VERSION}]' section with bullets (still under [Unreleased]?)`);
+const {locales,announce} = release.playerNotes(VERSION), archive = release.archive(VERSION);
+if (process.env.REQUIRE_NOTES === '1') release.body(VERSION); // GitHub requires both full logs.
+const notes = JSON.stringify(locales.en || []);
 const page = path.join(OUT, 'index.html'), PH = '/*__RELEASE_NOTES__*/[]', html = fs.readFileSync(page, 'utf8');
 if (!html.includes('/*__NOTE_ARCHIVE__*/{}') || !html.includes('/*__LOCALE_NOTES__*/{}')) die('localized notes placeholder missing from the page');
-if (process.env.REQUIRE_NOTES === '1' && VERSION === PKG.version && !locales.zh?.length) die('Chinese release notes required in CHANGELOG.zh-CN.md');
+if (!html.includes('/*__ANNOUNCE_NOTES__*/false')) die('release announcement placeholder missing from the page');
 if (!html.includes(PH)) die('release-notes placeholder missing from the page');
 // Function replacer: no $& / $$ expansion. Escape "<" so a note can never close the <script>.
-// A release can also open with a story (prose before its first bullet), shown in full in "What's new".
-const story = execFileSync(process.execPath, [path.join(__dirname, 'release-notes.js'), VERSION, '--story'], { encoding: 'utf8' }), PS = '/*__RELEASE_STORY__*/[]';
+// This edition only ships reviewed player copy. Older page templates also have a story slot.
+const story = '[]', PS = '/*__RELEASE_STORY__*/[]';
 if (!html.includes(PS)) die('release-story placeholder missing from the page');
-fs.writeFileSync(page, html.replace('/*__NOTE_ARCHIVE__*/{}', () => JSON.stringify(archive).replace(/</g, '\\u003c')).replace('/*__LOCALE_NOTES__*/{}', () => JSON.stringify(locales).replace(/</g, '\\u003c')).replace(PH, () => notes.replace(/</g, '\\u003c')).replace(PS, () => story.replace(/</g, '\\u003c')));
+const withNotes=html.replace('/*__ANNOUNCE_NOTES__*/false',String(announce));
+fs.writeFileSync(page, withNotes.replace('/*__NOTE_ARCHIVE__*/{}', () => JSON.stringify(archive).replace(/</g, '\\u003c')).replace('/*__LOCALE_NOTES__*/{}', () => JSON.stringify(locales).replace(/</g, '\\u003c')).replace(PH, () => notes.replace(/</g, '\\u003c')).replace(PS, () => story.replace(/</g, '\\u003c')));
 // Minified once its text is final (the notes above went into comment placeholders), so the CSP hashes what ships.
 fs.writeFileSync(page, require('./lib/minify').minifyPage(fs.readFileSync(page, 'utf8')));
 // Last change to the page: its Content Security Policy, with the hashes of its finished inline scripts.
@@ -116,6 +117,7 @@ fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({
   buildTs: Math.floor(BUILD_TS),
   date: BUILD_DATE,
   branchNote: BRANCH_NOTE,
+  announce,
   notes: JSON.parse(notes),
   locales,
   story: JSON.parse(story),

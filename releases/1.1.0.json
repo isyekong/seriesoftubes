@@ -1,44 +1,82 @@
 {
+  "en": [
+    "Switch between construction, traffic, incident and interconnection maps. Select overlapping links one at a time.",
+    "Compare costs and latency for leased, self-built and relayed routes. Check equipment, permits and budget for both legs of a relay.",
+    "Metro drills show affected cities and alternate routes. Run the drill again after rerouting.",
+    "Choose a specialty, read monthly reports and take on submarine cable maintenance challenges. Share your scorecard anonymously.",
+    "The top bar flags congestion. The NOC lists active incidents first and takes you straight to overloaded ports, caches and routers.",
+    "Preview the cost of a wavelength upgrade and compare traffic before and after. Return to the same spot in your filtered list.",
+    "Pending interconnection requests no longer appear as new suggestions. Weekly reports show direct traffic, estimated transit savings and interrupted agreements.",
+    "Search local and cloud saves from the home screen. On a new device, resume your latest network once your cloud saves load.",
+    "Check difficulty and multiplayer eligibility before starting. After a loss, retry with the same starting seed.",
+    "Start another network without losing the first. The network menu brings together save switching, backups and transfers between devices.",
+    "Tap the cloud status at the top of the map for save details. Sync resumes when you reconnect.",
+    "If your device cannot save, return to the game or export a backup. Restoring a cloud version backs up local progress first.",
+    "Saves stay linked to their original account. You decide when to import guest saves or resume syncing a deleted cloud copy.",
+    "Keeping both versions of a save now preserves the original cloud copy. If copying fails, retry from the conflict screen.",
+    "Manage your display name, storage, save history and sync settings in the account panel.",
+    "Confirm your network and server before joining. Canceling sign-in or switching games clears the pending request.",
+    "Touch controls are larger, keyboard focus is easier to see and screen readers announce more changes."
+  ],
+  "zh": [
+    "地图可切换建设、流量、故障和商务互联视图。标签会按屏幕空间排列，重叠的线路也能逐条选择。",
+    "比较租用、自建和中转线路的首付、月租与延迟。中转线路的两段会分别检查连通性、设备、许可和预算。",
+    "都市圈演练会列出受影响的城市和可选绕行路线，调整网络后可以再次演练。",
+    "选择经营专精、查看月报，参加海缆检修挑战，还能匿名分享成绩单。",
+    "顶部栏会提示网络拥塞。NOC 优先列出未解决的故障，点按即可直达过载的端口、缓存或路由器。",
+    "升级波道前可预览费用，升级后可对比实际流量变化。返回列表时保留筛选条件和浏览位置。",
+    "待审互联申请不再重复推荐。周报会列出直连流量、预计节省的转接费用和中断的合同。",
+    "首页可搜索本地和云端存档。换设备后，云存档加载完即可继续经营最近的网络。",
+    "开局前可查看难度和联机资格。失败后可用相同的初始种子重试。",
+    "新建网络会保留原存档。切换存档、备份和跨设备传输都能在网络菜单中找到。",
+    "点按地图顶部的云同步状态即可打开存档详情。重新联网后可继续同步。",
+    "设备无法保存时，可返回游戏或导出备份。恢复云端历史版本前会先备份本地进度。",
+    "切换账号后，存档仍与原账号绑定。你可以决定何时导入游客存档，或重新同步已从云端删除的存档。",
+    "存档冲突时选择「保留两份」，原云端副本会保持不变。复制失败可在冲突页面重试。",
+    "账号面板可管理昵称、云端容量、存档历史和同步设置。",
+    "在联机大厅选好网络和服务器后，再确认加入。取消登录或切换游戏会清除待处理的加入请求。",
+    "触控按钮更大，键盘焦点更清晰，读屏提示更完整。"
+  ],
   "de": [
     "Passe die Karte an Bau, Verkehr, Störungen oder Zusammenschaltung an. Vergleiche Miete, Eigenbau und beide Teilstrecken eines Umwegs.",
     "Teste den Ausfall einer Metropolregion erneut. Wähle einen Schwerpunkt, plane Seekabelwartungen und teile dein Ergebnis anonym.",
-    "Prüfe Kosten und gelieferte Kapazität im NOC. Offene Anfragen und geschätzte Ersparnisse stehen im Netzwerkbereich.",
+    "Vergleiche im NOC die Kosten und den tatsächlichen Datenverkehr nach einem Ausbau. Die Wochenübersicht zeigt die geschätzten Einsparungen bei den Transitkosten.",
     "Suche Spielstände, erstelle mehrere Netze und stelle frühere Cloud-Versionen mit einer lokalen Sicherung wieder her."
   ],
   "es": [
     "Cambia las capas del mapa para construir, ver tráfico, resolver incidentes o interconectar redes. Compara alquiler, fibra propia y rutas de dos tramos.",
     "Repite simulacros metropolitanos, elige una especialidad, planifica el mantenimiento de cables y comparte resultados anónimos.",
-    "Consulta los costes y el tráfico entregado en el NOC. Las solicitudes pendientes y el ahorro estimado aparecen en Redes.",
+    "Consulta el coste de una ampliación en el NOC y compara el tráfico antes y después. El informe semanal muestra el ahorro estimado en tránsito.",
     "Busca partidas, crea varias redes y recupera versiones de la nube tras guardar una copia local."
   ],
   "fr": [
     "Adaptez la carte aux travaux, au trafic, aux incidents ou aux interconnexions. Comparez location, construction et trajets en deux étapes.",
     "Répétez les exercices de panne, choisissez une spécialité, préparez la maintenance des câbles et partagez un bilan anonyme.",
-    "Vérifiez les coûts et le trafic livré dans le NOC. Retrouvez les demandes en attente et les économies estimées dans Réseaux.",
+    "Consultez le coût d’une mise à niveau dans le NOC et comparez le trafic avant et après. Le bilan hebdomadaire indique les économies de transit estimées.",
     "Recherchez vos parties, créez plusieurs réseaux et sauvegardez la partie locale avant de restaurer une version en ligne."
   ],
   "it": [
     "Adatta la mappa a costruzione, traffico, guasti o interconnessioni. Confronta affitto, posa e percorsi con due tratte.",
     "Ripeti le prove di guasto, scegli una specialità, prepara la manutenzione dei cavi e condividi i risultati in forma anonima.",
-    "Verifica i costi e il traffico consegnato nel NOC. Trovi le richieste in attesa e il risparmio stimato in Reti.",
+    "Consulta il costo di un potenziamento nel NOC e confronta il traffico prima e dopo. Il rapporto settimanale mostra il risparmio stimato sul transito.",
     "Cerca salvataggi, crea più reti e conserva una copia locale prima di ripristinare una versione dal cloud."
   ],
   "ja": [
     "建設、通信量、障害、相互接続の地図を切り替え、借用・自設・経由の費用を比較できます。経由ルートは両区間を検証します。",
     "都市圏の障害訓練を再実施できます。専門分野を選び、海底ケーブルの保守に備え、成績を匿名で共有できます。",
-    "NOC で費用と配信量を確認できます。ネットワーク画面には承認待ちの申請と節約額の見込みが表示されます。",
+    "NOC で増強費用を確認し、増強前後の通信量を比較できます。週間レポートにはトランジット費用の削減見込みが表示されます。",
     "セーブデータを検索し、複数のネットワークを作成できます。クラウド復元の前に端末へバックアップします。"
   ],
   "ko": [
     "건설, 트래픽, 장애, 상호 연결 지도를 전환하고 임대, 자체 건설, 두 구간 경유 경로를 비교하세요.",
     "도시권 장애 훈련을 다시 실행하고 전문 분야를 선택하세요. 해저 케이블 정비를 준비하고 익명으로 성적표를 공유할 수 있습니다.",
-    "NOC에서 비용과 전송량을 확인하세요. 네트워크 탭에는 대기 중인 요청과 예상 절감액이 표시됩니다.",
+    "NOC에서 증설 비용을 확인하고 증설 전후의 트래픽을 비교하세요. 주간 보고서에서 예상 트랜짓 비용 절감액을 확인할 수 있습니다.",
     "저장 파일을 검색하고 여러 네트워크를 만드세요. 클라우드 버전을 복원하기 전에 로컬 사본이 저장됩니다."
   ],
   "pt": [
     "Use os mapas de construção, tráfego, incidentes e interconexão. Compare aluguel, fibra própria e rotas com dois trechos.",
     "Repita simulações de falhas, escolha uma especialidade, planeje a manutenção dos cabos e compartilhe resultados anônimos.",
-    "Confira os custos e o tráfego entregue no NOC. Pedidos pendentes e economia estimada ficam na aba Redes.",
+    "Consulte o custo de uma ampliação no NOC e compare o tráfego antes e depois. O relatório semanal mostra a economia estimada com trânsito.",
     "Encontre partidas, crie várias redes e mantenha uma cópia local antes de restaurar uma versão da nuvem."
   ]
 }

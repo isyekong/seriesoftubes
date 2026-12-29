@@ -1,0 +1,22 @@
+{
+  "en": [
+    "Sign in to play on the official multiplayer server. Each account can link up to five networks.",
+    "Save your networks in the cloud with up to 8 MB per save and 64 MB per account.",
+    "Choose from up to five earlier versions of a cloud save. If the local and cloud copies conflict, choose one or keep both.",
+    "Route traffic through seven international gateways in mainland China. Domestic and international carrier networks use separate AS numbers.",
+    "Connect to provincial cable operators and regional data centers. Plan backhaul routes and apply for a license to run an exchange.",
+    "Carrier coverage, exchanges, submarine cables, latency and traffic demand now reflect real-world network conditions more closely.",
+    "Play in Simplified Chinese and switch to a compact city view.",
+    "Manage your own internet exchanges and inspect Layer 2 and IP links separately."
+  ],
+  "zh": [
+    "登录后即可加入官方联机服务器，每个账号最多可绑定 5 个网络。",
+    "支持云存档，单个存档上限为 8 MB，每个账号共有 64 MB 空间。",
+    "云存档最多保留 5 个历史版本。本地与云端进度冲突时，可以选择其中一份或保留两份。",
+    "中国大陆新增 7 个国际出入口，运营商的境内网络与国际网络使用不同的自治系统号。",
+    "可以接入省级广电网络和区域数据中心，规划回传路由，申请自建交换中心许可。",
+    "运营商覆盖范围、交换中心、海缆线路、网络延迟和流量需求更贴近现实。",
+    "支持简体中文，城市面板可切换到精简模式。",
+    "可以管理自建交换中心，分别查看二层链路和 IP 链路。"
+  ]
+}

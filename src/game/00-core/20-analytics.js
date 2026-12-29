@@ -11,6 +11,7 @@ const UPSTREAM_REPO='https://github.com/fjaeckel/seriesoftubes';
 const APP_SITE='https://seriesoftubes.yuanli.moe/';
 // Filled in by scripts/build.js from CHANGELOG.md for this version.
 const RELEASE_ARCHIVE=/*__NOTE_ARCHIVE__*/{};
+const RELEASE_ANNOUNCE=/*__ANNOUNCE_NOTES__*/false;
 const RELEASE_LOCALES=/*__LOCALE_NOTES__*/{};
 const RELEASE_NOTES=/*__RELEASE_NOTES__*/[];
 // A big release's story, shown in full in "What's new" (paragraphs; **bold** allowed). Empty for most releases.

@@ -99,11 +99,10 @@ function titleNameBind(){
 }
 // "What's new": shown once to returning players after an update, or on demand.
 function whatsNew(returning,force){
-  if(IS_DEV||(!RELEASE_NOTES.length&&!RELEASE_STORY.length))return false;let seen=null;
+  const version=latestPlayerVersion();if(IS_DEV||!version)return false;let seen=null;
   try{seen=localStorage.getItem('sot-seen-version');localStorage.setItem('sot-seen-version',APP_VERSION);}catch(e){}
-  if(!force&&(!returning||seen===APP_VERSION))return false;
-  const up=appUpstreamVer();
-  openModal(`<div style="display:flex;align-items:center"><div><div class="eyebrow">${tr('common.release_notes')}${up?` · ${esc(tr('release_notes.upstream_tag',{u:up}))}`:''}</div><h2 id="releaseHeading" style="font-size:28px">${tr('title.new_in_series_of_tubes_v',{v:esc(APP_VERSION)})}</h2></div><button class="x" data-act="${UI.started?'closeModal':'helpClose'}" aria-label="${tr('common.close')}">×</button></div>
+  if(!force&&(!RELEASE_ANNOUNCE||!returning||seen===APP_VERSION))return false;
+  openModal(`<div style="display:flex;align-items:center"><div><div class="eyebrow">${tr('common.release_notes')}</div><h2 id="releaseHeading" style="font-size:28px">${tr('title.new_in_series_of_tubes_v',{v:esc(version)})}</h2></div><button class="x" data-act="${UI.started?'closeModal':'helpClose'}" aria-label="${tr('common.close')}">×</button></div>
   ${releasePicker()}
   ${returning&&S?`<p class="note">${tr('title.your_network_name_was_saved_and',{name:esc(S.name)})}</p>`:''}
   <div class="btns" style="margin-top:12px">${btn(UI.started?tr('title.back_to_my_network'):tr('common.got_it'),UI.started?'closeModal':'helpClose',{},'pink big')}${Object.keys(RELEASE_LOCALES).length||notesLong(RELEASE_NOTES)||RELEASE_STORY.length?'':`<a class="b ghost" href="${APP_REPO}/blob/cn_test/CHANGELOG.md" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>`}</div>`);

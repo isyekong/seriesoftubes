@@ -6,6 +6,10 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-29
+
+- In-game update history now focuses on what changed for players. The game reads curated notes in each language, keeping development and release records on GitHub.
+
 ## [1.2.0] — 2026-12-29
 
 - Browse previous updates in the game. Change the version or language without changing the language of your network.
@@ -1691,7 +1695,7 @@ And in On-call and BGP at 3 a.m., a **chaos monkey** sometimes moves into your n
   out, which takes two clicks. Trying to leave gets you a retention discount
   that ends with a loyalty fee.
 
-## [1.3.0] — 2026-10-23
+## [Upstream 1.3.0] — 2026-10-23
 
 - Event networks: festivals, trade fairs and big games book a fat temporary
   pipe in a city weeks ahead. Nothing is paid up front; deliver the bandwidth

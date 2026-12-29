@@ -194,12 +194,16 @@ test('the shipped page is minified, and its scripts still compile', () => {
   assert.match(html, /\.integrity=/, 'and its SRI');
 });
 
-test('version.json carries the release notes from the changelog', () => {
+test('version.json carries the independently reviewed player notes', () => {
   execFileSync(process.execPath, ['scripts/build.js'], { cwd: root, env: { ...process.env, OUT, VERSION: '1.0.0', BUILD_DATE: '2026-12-29' } });
   const v = JSON.parse(fs.readFileSync(path.join(OUT, 'version.json'), 'utf8'));
   assert.equal(v.version, '1.0.0');
   assert.equal(v.upstream, '5.21.0');
   assert.ok(v.notes.length >= 5);
+  assert.deepEqual(v.notes,require('../releases/1.0.0.json').en);
+  assert.equal(v.branchNote,'');
+  assert.deepEqual(v.story,[]);
+  assert.doesNotMatch(JSON.stringify(v.locales),/Cloudflare|Durable Objects|upstream/i);
   assert.ok(v.notes.every((n) => !n.startsWith('-')));
   // The relays' update feed: the release date comes from the CHANGELOG heading, not the build date.
   const r = JSON.parse(fs.readFileSync(path.join(OUT, 'federation', 'relay.json'), 'utf8'));

@@ -47,6 +47,14 @@ test('release preparation rejects other branches, missing notes, duplicate bumps
   assert.equal(JSON.parse(read('package.json')).upstreamVersion,'5.21.0');
   assert.match(cmd('notes'),/甲[\s\S]*English[\s\S]*continued/);
   assert.throws(()=>cmd('prepare'),/already in progress/);
+  fs.mkdirSync(path.join(cwd,'releases'));
+  const file='releases/2.20.0.json';
+  write(file,JSON.stringify({en:['My network']}));
+  assert.throws(()=>cmd('check','HEAD'),/English and Chinese/);
+  write(file,JSON.stringify({en:['My network'],zh:['cn_test 的新版本']}));
+  assert.throws(()=>cmd('check','HEAD'),/publishing instructions/);
+  write(file,JSON.stringify({en:['My network'],zh:['我的网络']}));
+  cmd('check','HEAD');
   write('package.json',JSON.stringify({version:'2.19.2'}));
   assert.throws(()=>cmd('check','HEAD'),/minor version/);
 });
@@ -94,5 +102,30 @@ test('switching release and language preserves the game language and the preferr
   change('releaseLanguage','zh');
   assert.match(ev("$('releaseBody').querySelector('a').href"),/CHANGELOG\.zh-CN\.md$/);
   assert.equal(ev('LANG'),initial);
+  assert.deepEqual(errors,[]);
+});
+
+test('GitHub notes stay separate from player copy in every language, even for past versions',()=>{
+  const {archive,playerNotes}=require('../scripts/cn-release');
+  const current=playerNotes('1.3.0'),past=archive('1.3.0');
+  assert.equal(current.announce,false);
+  assert.deepEqual(Object.keys(past),['1.2.0','1.1.0','1.0.0']);
+  assert.match(body('1.2.0'),/cn_test/);
+  assert.doesNotMatch(JSON.stringify([current,past]),/cn_test|GitHub|Cloudflare|D1 与 R2|复核后期|Rechecked late-game|跑完完整测试|test suite/i);
+  assert.equal(Object.keys(past['1.2.0']).length,9);
+  for(const entries of Object.values(past['1.2.0']))assert.equal(entries.length,3);
+  assert.deepEqual(playerNotes('999.0.0'),{locales:{},announce:false});
+});
+
+test('after a silent update the previous player notes still open manually and the banner never uses a commit subject',()=>{
+  const {ev,errors}=require('./harness').load();
+  ev(`Object.assign(RELEASE_ARCHIVE,{'1.2.0':{en:['Play'],zh:['开局']}})`);
+  assert.equal(ev('latestPlayerVersion()'),'1.2.0');
+  ev(`openModal('<h2 id="releaseHeading"></h2>'+releasePicker());`);
+  assert.equal(ev("$('releaseBody').querySelector('li').textContent"),'Play');
+  ev(`$('releaseLanguage').value='zh';$('releaseLanguage').dispatchEvent(new Event('change',{bubbles:true}));`);
+  assert.equal(ev("$('releaseBody').querySelector('li').textContent"),'开局');
+  assert.equal(ev("pickWebUpdate({version:'1.3.0',build:'new',branchNote:'commit subject',announce:false,notes:['hidden']},{version:'1.2.0',build:'old'}).note"),'');
+  assert.equal(ev("pickWebUpdate({version:'1.3.0',build:'new',branchNote:'commit subject'},{version:'1.3.0',build:'old'}).note"),'');
   assert.deepEqual(errors,[]);
 });

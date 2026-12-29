@@ -71,7 +71,7 @@ function gameMenuHtml(){
   <div class="gm-prefs">${menuAction('settings',tr('common.settings'))}${soundTile()}${menuAction('help',tr('common.how_to_play'))}</div>
   <details class="gm-more"><summary>${tr('menu.files')}</summary><div class="gm-files">${menuAction('cloudOpen',tr('cloud.account_btn'))}${failed?'':backup}${menuAction('importPick',tr('common.import_a_save'))}${menuAction('xfer',tr('transfer.send_to_another_device'))}</div></details>
   <details class="gm-more"><summary>${tr('menu.about')}<span>v${esc(APP_VERSION)}</span></summary>
-    <div class="menu-plugs">${RELEASE_NOTES.length?`<button class="mplug" data-act="whatsNewShow">${tr('common.what_s_new_in_v',{v:esc(APP_VERSION)})}</button>`:''}
+    <div class="menu-plugs">${latestPlayerVersion()?`<button class="mplug" data-act="whatsNewShow">${tr('common.what_s_new_in_v',{v:esc(latestPlayerVersion())})}</button>`:''}
       <a class="mplug" href="${ISSUES}" target="_blank" rel="noopener">${tr('modal_and_names.found_a_bug_or_have_an')}</a>
       <a class="mplug" href="${APP_REPO}" target="_blank" rel="noopener">${tr('title.source_on_github')}</a>
       <a class="mplug" href="${UPSTREAM_REPO}" target="_blank" rel="noopener" title="fjaeckel/seriesoftubes">${tr('title.upstream_repo')}</a>
