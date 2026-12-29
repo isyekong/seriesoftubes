@@ -68,6 +68,7 @@ function opsTidePeak(c,k,d){
     if(k==='office'||k==='finance'||k==='infer')f=.7;
     else if(k==='home'||k==='video'||k==='short_video'||k==='game'||k==='live')f=1.12;
   }
+  if(S.hub?.drillVideo&&(k==='video'||k==='short_video'))f*=4;
   return f*(CITY[c]?.cn&&k!=='fixed'?opsChinaDemand(c,k==='short_video'?'video':k==='infer'?'office':k,Math.max(0,d)):1);
 }
 // Shifting a batch rotates a whole day's curve, never removes work. For auto

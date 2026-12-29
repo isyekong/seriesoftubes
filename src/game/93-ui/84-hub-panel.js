@@ -11,6 +11,7 @@ function hubCityTools(c){
     items.push(btn(tr('ops.map.design_a_cable'),'sysPlan',{a:c},'sm',!!chFrozen()));
   }
   if(UI.tab==='cust'){
+    if(!isNoTransit(c)&&(hubUnlocked('division')||S.hub.industry.pacts.some(x=>x.a===c)))add('industry',tr('ops.industry.title'));
     if(hubUnlocked('clients'))add('clients',tr('ops.map.key_accounts'));
     if(hubUnlocked('china')&&OCN_AT.has(c)){
       add('china',tr('ops.map.local_handoffs'));
@@ -23,6 +24,7 @@ function hubCityTools(c){
   if(!items.length)return '';
   let form='';
   if(UI.tab==='cust'){
+    if(here==='industry')form=industryPanel(c);
     if(here==='clients'&&hubUnlocked('clients'))form=opsMarketPanel('clients');
     if(OCN_AT.has(c)&&hubUnlocked('china')){
       if(here==='china')form=ocnAccessPanel(ocnView(),true);
@@ -62,7 +64,7 @@ Object.assign(ACT,{
     if(!opsOn()||!UI.started||S.lost)return;
     const l=id&&S.links.find(l=>l.id===id),c=isCity(city)&&S.pops[city]?city:'';
     if(!l&&!c)return;
-    if(!['compare','priority','trade','buy','build','clients','china','cnPath','cnTrade','group'].includes(part))return;
+    if(!['compare','priority','trade','buy','build','clients','industry','china','cnPath','cnTrade','group'].includes(part))return;
     if(!$('modal').hidden){
       if(!$('modal').classList.contains('hub'))return;
       hubTravel('focus',{id,city:c});

@@ -15,6 +15,7 @@ function hubClean(raw,s){
     cn:opsChinaClean(raw.cn,s),cnPath:ocnPathClean(raw.cnPath,s),
     cnAwards:ocnAwardClean(raw.cnAwards,s),cnTrade:ocnTradeClean(raw.cnTrade,s),
     marine:hubCableClean(raw.marine,s),
+    ocean:oceanClean(raw.ocean,s),industry:industryClean(raw.industry,s),tech:techClean(raw.tech,s),
     ma:maClean(raw.ma,s),group:hubGroupClean(raw.group,s)};
 }
 function opsStart(strict=false){
@@ -48,6 +49,7 @@ function hubCircuits(r,clients){
   add(ocnTradeFlows());
   add(hubGroupFlows());
   add(maFlows());
+  add(industryFlows());
   add(opsMarketFlows());
   if(clients)add(omRoutedCircuits(clients));
   return list;
@@ -67,6 +69,9 @@ function hubMoney(r,V,C){
   book('plant',hubCableFinance(r));
   book('group',hubGroupFinance(r));
   book('merger',maFinance(r));
+  book('ocean',oceanFinance(r));
+  book('industry',industryFinance(r));
+  book('tech',techFinance(r));
   hubTransition(r,C);
 }
 function hubDay(r){
@@ -82,4 +87,7 @@ function hubDay(r){
   hubCableDay(r);
   hubGroupDay(r);
   maDay(r);
+  oceanDay(r);
+  industryDay(r);
+  techDay(r);
 }

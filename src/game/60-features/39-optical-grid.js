@@ -80,7 +80,7 @@ const lpLat=k=>{let t=0;for(const f of k.fs)t+=linkLat(f);return t;};
 // Its cut units: every span's (shared array kept on the link).
 const lpUnits=k=>k.u||(k.u=[...new Set(k.fs.flatMap(f=>linkUnits(f)))]);
 // Router ports at one end: a pluggable is one, a transponder hands over its running rate. A sold wave takes none.
-const lpPorts=(k,c,g)=>{const p=S.pops[c];if(!p||k.x.sold)return 0;return OPT[k.x.o].sys!=='roadm'?1:Math.max(1,Math.ceil(lpRate(k)/portG(g===undefined?(p.rgen||0):g)-1e-9));};
+const lpPorts=(k,c,g)=>{const p=S.pops[c];if(!p||k.x.sold)return 0;return OPT[k.x.o].sys!=='roadm'?1:Math.max(1,Math.ceil(lpRate(k)/techPortG(c,g===undefined?(p.rgen||0):g)-1e-9));};
 const lpPortsAt=(c,g)=>{let u=0;for(const k of lpIx().ends.get(c)||[])u+=lpPorts(k,c,g)*(k.a===k.b?2:1);return u;};
 // The ROADM's degrees in use at c: every fiber an express wave passes through there on.
 const rdmUsed=c=>lpOn()?(lpIx().thru.get(c)||new Map()).size:0;
@@ -123,7 +123,7 @@ function lpWhy(o,fs,cs,g,sold){const O=OPT[o],w=O.ghz,a=cs[0],b=cs[cs.length-1];
   // Sold or routed, it is handed over in a POP at each end: an optical site has no router and no customer.
   for(const c of [a,b])if(!S.pops[c])return sold?tr('optical_grid.sold_end_needs_pop',{city:cityName(c)}):tr('optical_grid.end_needs_pop',{city:cityName(c)});
   if(!sold){for(const c of [a,b])if(RG[S.pops[c].rgen||0].cls<O.rg)return tr('action_helpers.needs_routers_with_pn_ports_or',{pn:RG[mainRG(O.rg)].pn,city:cityName(c)});
-    const need=k=>OPT[o].sys!=='roadm'?1:Math.max(1,Math.ceil(g/portG(S.pops[k].rgen||0)-1e-9));for(const c of [a,b])if(portsUsed(c)+need(c)>portsMax(c))return tr('optical_grid.no_ports_in',{city:cityName(c)});}
+    const need=k=>OPT[o].sys!=='roadm'?1:Math.max(1,Math.ceil(g/techPortG(k,S.pops[k].rgen||0)-1e-9));for(const c of [a,b])if(portsUsed(c)+need(c)>portsMax(c))return tr('optical_grid.no_ports_in',{city:cityName(c)});}
   return '';}
 // Optics an express wave could use: unlocked, and of the vendors and widths this game sells.
 const lpOpts=()=>Object.keys(OPT).filter(o=>optOk(o)&&techOk('opt',o,OPT[o].lvl));

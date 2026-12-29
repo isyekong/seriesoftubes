@@ -5,15 +5,16 @@ function hubDraft(){
   return HUB_DRAFT.get(S);
 }
 function hubTerms(){
-  const d=hubDraft(),eligible=[...omRoutes().values()].filter(v=>v.base>0&&hubCanRun(v.a,v.b,d.unit));
+  const d=hubDraft(),eligible=[...omRoutes().values()].filter(v=>v.base>0&&hubCanRun(v.a,v.b,d.unit)&&divisionRule(d.unit,v.a,v.b));
   if(d.unit==='glass')for(const v of eligible)v.spare=Math.min(v.spare,hubGlass(v.a,v.b,true));
   eligible.sort((a,b)=>b.spare-a.spare);
   const v=eligible.find(v=>v.k===d.pair)||eligible[0];
-  if(!v)return {eligible};
+  if(!v)return {eligible,ok:false};
   const {a,b}=v,g=d.g,k=d.unit;
   const {setup,cost,price}=hubUnitQuote(k,a,b,g);
   const existing=hubG().units.find(x=>x.k===k);
-  const ok=hubReady()&&g<=v.spare&&S.cash>=setup&&!existing&&!chFrozen();
+  const room=k!=='compute'||!hyper()||hsSlotsUsed(a)<hsSlots(a);
+  const ok=room&&hubReady()&&(hubUnlocked('division')||k===hubMainUnit())&&g<=v.spare&&S.cash>=setup&&!existing&&!chFrozen();
   return {eligible,v,a,b,g,k,setup,cost,price,existing,ok};
 }
 function hubJointDraft(){
@@ -59,16 +60,23 @@ function hubGroupAct(a,d){
   if(a==='atlas'&&own(hubLayers(),d.v)){u.layer=d.v;u.period=-1;return;}
   if(a==='period'&&Number.isInteger(+d.v)&&+d.v>=-1&&+d.v<g.history.length){u.period=+d.v;return;}
   if(a==='region'){u.region=d.v;return;}
-  if(a==='stress'&&['single','pair','metro','region'].includes(d.k)){u.trial=hubStress(d.k);return;}
+  if(a==='stress'&&LAB_KINDS.includes(d.k)){
+    if(u.trial?.k===d.k&&u.trial.target===d.target)u.previous=u.trial;
+    else u.previous=null;
+    u.trial=hubStress(d.k,d.target);return;
+  }
+  if(a==='labMap'&&u.trial){labShow(u.trial);return 'map';}
   if(a==='cablePlan'&&cabOpen()&&!chFrozen()){closeModal();ACT.sysPlan({});return 'map';}
   if(a==='lobby'){ACT.fuOpen({});return 'map';}
   if(a==='league'){ACT.worldLeague({});return 'map';}
   if(chFrozen())return;
   if(a.startsWith('cable'))return hubCableAct(a,d);
+  if(a==='unitLimit'&&hubUnlocked('division')&&UNIT_FUNDS.includes(+d.v)){g.plan.limit=+d.v;return true;}
+  if(a==='unitFirst'&&hubUnlocked('division')&&own(HUB_UNITS,d.v)){g.plan.priority=d.v;return true;}
   if(a==='openUnit'){
     const q=hubTerms();
     if(!q.ok||q.v.k!==d.pair||d.k!==q.k||q.g!==d.g||!spend(q.setup))return;
-    g.units.push({k:q.k,a:q.a,b:q.b,g:q.g,since:day,cash:-q.setup,run:0});hubEvent('unit',q.a);return true;
+    g.units.push({local:true,k:q.k,a:q.a,b:q.b,g:q.g,since:day,cash:-q.setup,run:0});hubEvent('unit',q.a);return true;
   }
   if(a==='closeUnit'&&g.units.some(x=>x.k===d.k&&day-x.since>=90)){
     g.units=g.units.filter(x=>x.k!==d.k);return true;
@@ -95,30 +103,10 @@ function hubGroupAct(a,d){
     g.tech[d.k]=day+days;return true;
   }
   if(a==='maintain'){
-    const sites=Object.keys(S.pops).map(hubPlant).filter(x=>d.c===x.c?x.stage>0:!d.c&&x.stage>=2);
+    const sites=Object.keys(S.pops).map(hubPlant).filter(x=>d.c===x.c?x.age>=3*365:!d.c&&x.age>=5*365);
     const total=sites.reduce((s,x)=>s+x.price,0);if(!total||total!==d.total||!spend(total))return;
     for(const x of sites)g.renew[x.c]=day;return true;
   }
   if(a==='maintAuto'){g.auto=!g.auto;return true;}
   if(a==='maintBudget'&&[1e5,5e5,2e6].includes(+d.v)){g.limit=+d.v;return true;}
-}
-// Stress a copy. No clock advance, random incidents, money settlement or save writes.
-// Restore derived UI and routing generations even if a test has no surviving path.
-function hubStress(k){
-  const live=S,old=R,hot=UI.hotMap,gen=RW.gen,links=S.links.filter(l=>!linkDown(l)).sort((a,b)=>(R.load[b.id]||0)-(R.load[a.id]||0));
-  if(!links.length)return null;
-  const city=Object.keys(S.pops).sort((a,b)=>(R.nodeLoad[b]||0)-(R.nodeLoad[a]||0))[0];
-  const down=k==='region'?Object.keys(S.pops).filter(c=>CITY[c].reg===CITY[city].reg):k==='metro'?[city]:[];
-  const cut=down.length?[]:links.slice(0,k==='pair'?2:1);
-  try{
-    S=JSON.parse(JSON.stringify(live));
-    for(const l of S.links)if(cut.some(x=>x.id===l.id))l.cut=S.day+1;
-    for(const c of down)S.pops[c].down=S.day+1;
-    compute();
-    const delivered=r=>(r.hubFlows||[]).reduce((v,x)=>v+x.used,0);
-    const total=old.served+delivered(old),actual=R.served+delivered(R);
-    const scores=Object.keys(live.pops).map(c=>[c,(old.citySrv[c]||0)-(R.citySrv[c]||0)]).filter(x=>x[1]>.01).sort((a,b)=>b[1]-a[1]);
-    return {k,d:S.day,down,cut:cut.map(l=>edgeKey(l)),retained:total?Math.min(1,actual/total):1,missing:Math.max(0,total-actual),scores:scores.slice(0,4),
-      lost:(old.revMo-old.costMo)-(R.revMo-R.costMo)};
-  }finally{S=live;R=old;UI.hotMap=hot;RW.gen=gen;}
 }

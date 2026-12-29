@@ -47,7 +47,7 @@ function omSpot(v,d){
   const stress=1+Math.min(.55,v.cut*.22)+.19*clamp(v.use-.65,0,.8);
   const index=clamp((pool/supply)**.47*stress,.35,2.4)*(1+1.5*crisis);
   const ref=Math.max(6,waveMo(km,sub,2)/400*1.45),unit=Math.round(ref*.17*100)/100;
-  const spot=Math.max(2,Math.round(ref*index*(1-(war?.cut||0))));
+  const spot=Math.max(2,Math.round(ref*index*(1-(war?.cut||0))*(1-oceanSupply(k,d))));
   const drivers=(v.base?1:0)|(cloud?2:0)|(v.cut||crisis?4:0)|(growth>1.05||homes>0?8:0)|
     (war||rivals>1?16:0)|(season>1?32:0)|(listed?64:0)|(shock!==1?128:0);
   const stock=Math.min(1600,Math.floor(Math.min(supply*.45*(1-crisis),v.wave?LT[v.wave.tier].g*.5:0)));

@@ -1,0 +1,11 @@
+.ocean-plan{border:2px solid var(--line);border-radius:13px;background:var(--soft);padding:12px;margin:8px 0}
+.ocean-plan .hub-select,.ocean-plan .hub-actions,#oceanDesk .hub-actions{margin:8px 0}
+.ocean-plan input,.ocean-plan select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+.ocean-plan input{border:2px solid var(--edge);color:var(--ink);background:var(--paper);padding:7px 9px;font:inherit;border-radius:9px}
+.ocean-colors{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:8px 0;gap:5px}
+.ocean-colors .b{min-width:0;padding:6px 1px;font-size:17px}
+.ocean-emblem,.ocean-colors i{display:inline-flex;justify-content:center;align-items:center;border:2px solid var(--edge);border-radius:50%;width:20px;height:20px}
+.ocean-emblem{color:#fff;text-shadow:0 1px 2px #122344;padding:3px}
+.ocean-option{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;margin:8px 0}
+.ocean-option b{font-size:13px}
+.ocean-plan .b,#oceanDesk .b{white-space:normal;overflow-wrap:anywhere;max-width:100%}

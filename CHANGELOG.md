@@ -6,6 +6,11 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-29
+
+- Name a submarine cable and choose landings, branches and a backup route on the map. Bring in partners or pre-sell capacity to fund construction. Watch prices move when the cable lights up.
+- Set priorities for five divisions, upgrade equipment in stages and rehearse cable cuts and video surges. See which cities your investments turn into hubs.
+
 ## [1.9.0] — 2026-12-29
 
 - Inspect networks, customers and debt on the map. Compare the cost of taking over a whole network, buying the backbone or keeping only the customers. You can also let rivals bid.

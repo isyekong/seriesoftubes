@@ -1,8 +1,8 @@
 // Navigation is deliberately transient. No HTML, translated labels or open tabs in a save.
 const HUB_CHANGES=new Set(['maBuy','maPass','maPause','maCut','maUndo','maMerge','maRent','maRemove','maSell','cnTradeSign','cnPathSave','cnPathClear','cnPathLease','cnPathEnd','majorBid','majorCancel','marketCombat','marketStandby','marketPin','start','tideBand','tidePriority','tideWindow','tideScopeRule','tideProtect','marketReserve','marketBid','marketSign','marketRule',
-  'marketPolicy','marketDelegate','marketAuto','marketPause','marketWithdraw','marketRemove','openUnit','closeUnit','acquire','release','cutover','joint','research','maintain','maintAuto',
+  'marketPolicy','marketDelegate','marketAuto','marketPause','marketWithdraw','marketRemove','unitLimit','unitFirst','openUnit','closeUnit','acquire','release','cutover','joint','research','maintain','maintAuto',
   'maintBudget','cablePlan','cableOrder','cableExit','cableShip','cablePrep']);
-const hubFrozen=action=>HUB_CHANGES.has(action)&&!!chFrozen();
+const hubFrozen=action=>(/^(tech|industry|ocean)[A-Z]/.test(action)||HUB_CHANGES.has(action))&&!!chFrozen();
 function hubRuleNote(){
   const z=chFrozen();
   return z?`<p class="why">${esc(tr('change_freeze.frozen_why',{show:z.show,date:dateStr(z.until)}))}</p>`:'';
@@ -19,6 +19,7 @@ const hubTabs=()=>({
 // Keep deep links to older sections without putting ten destinations in the main navigation.
 const HUB_SECTIONS={home:['home','report','atlas'],market:['market','clients','alliance'],capital:['group','plant']};
 const hubSections=()=>({...hubTabs(),market:opsT('带宽市场','Bandwidth'),home:tr('ops.map.briefing'),
+  tech:tr('ops.tech.title'),industry:tr('ops.industry.title'),ocean:tr('ops.ocean.title'),
   merger:tr('ops.map.divisions_m_a'),major:tr('ops.major.call'),cnTrade:tr('ops.trade.local'),cnPath:'IPLC / IEPL',clients:tr('ops.map.key_accounts'),group:tr('ops.map.divisions_m_a'),
   plant:opsT('工程与设备','Engineering'),atlas:opsT('战略地图','Atlas'),alliance:opsT('联合投标','Joint bids'),report:opsT('季度报告','Reports')
 });
@@ -60,6 +61,7 @@ function hubHome(){
   <div class="hub-actions">${opsBtn(tr('ops.map.tide_map'),'tideMap')} ${opsBtn('NOC','noc')} ${opsBtn(tr('proc.title'),'purchase',{city:pick?.city||hot?.l.a||S.home})} ${opsBtn(tr('title.lobby'),'lobby')}</div></section>
   <div class="hub-grid">${hubDeadlines()}${hubModeControls()}</div>
   ${opsPolicyControls()}
+  ${h.group.units.length?divisionBudget():''}
   <div class="hub-grid"><section class="hub-card"><h3>${t('项目月结余','Project margin')}</h3>${records.map(([k,v])=>hubKv(hubSections()[k],fmt$(v.income-v.cost))).join('')}<p class="hub-meta">${t('全网账单另计线路与节点的共享成本。','Shared links and sites are billed network-wide.')}</p>${hubGo('report')}</section>
   ${card('china',t('区域发展','Regional growth'),t('检查本地接入、跨网体验与东西部算力布局。','Inspect carrier mix, local access and compute placement.'))}
   ${card('group',t('资本配置','Capital allocation'),t('接管旧网、安排割接并投资区域业务。','Take over an installed base, migrate traffic and fund expansion.'))}

@@ -107,3 +107,44 @@ const PREP_STEP=30,prepMin=l=>leadDays(Math.round(60+layKm(l)*0.012))+prepGeo(l)
   prepFloor=l=>Math.max(S.day+1,(l.day||0)+prepMin(l))+layLen(l),
   prepSteps=l=>layOwn(l)&&l.ready>S.day&&S.day<layStart(l)?Math.max(0,Math.ceil((l.ready-prepFloor(l))/PREP_STEP)):0;
 const layDone=(l,T)=>l.lay?l.lay.q+(1-l.lay.q)*clamp((T-l.lay.t)/Math.max(1,l.ready-l.lay.t),0,1):clamp((T-layStart(l))/layLen(l),0,1);
+
+// Payment and weather gates run before the day's capacity allocator. One
+// timetable per cable, including its branches, follows setCableReady().
+function oceanConstructionDay(){
+  const o=S.hub?.ocean;
+  if(!o||o.work>=S.day)return;
+  o.work=S.day;
+  for(const p of o.projects){
+    if(p.rfs!==null)continue;
+    const lines=oceanLinks(p);if(!lines.length)continue;
+    const fleet=p.systems.map(id=>lines.find(l=>l.cs===id)).filter(Boolean);
+    while(p.stage<3&&(p.waiting||oceanPaymentDate(p,lines)<=S.day)){
+      if(oceanPay(p,lines))continue;
+      p.waiting=true;p.hold++;
+      for(const l of fleet)if(l.ready>=S.day)setCableReady(l,l.ready+1,S.day-1);
+      break;
+    }
+    if(p.waiting||!p.storm||p.delay)continue;
+    const lead=fleet.find(l=>S.day>=layStart(l)&&l.ready>S.day&&layDone(l,S.day)>=.22);
+    if(!lead)continue;
+    p.delay=p.storm;setCableReady(lead,lead.ready+p.delay);
+    ntc('world',p.emblem+' '+esc(p.name)+' · '+tr('ops.ocean.storm')+' +'+p.delay+tr('ops.map.days'),'bad',
+      [{l:tr('ops.ocean.title'),act:'oceanOpen',args:{id:p.id}}]);
+  }
+}
+// A survey ship moves along its actual quote geometry. During laying, use
+// exactly the fraction painted by the native ship renderer, including holds.
+function oceanMap(T=S.day){
+  const out=[];
+  for(const p of oceanProjects()){
+    const lines=oceanLinks(p);
+    const l=lines.find(z=>z.ready>T&&T>=layStart(z))||lines.find(z=>z.ready>T)||lines[0];
+    if(!l)continue;
+    const stage=layStart(l),phase=p.rfs!==null?'live':T<stage?'survey':'lay';
+    const g=linkGeom(l),progress=phase==='survey'?clamp((T-p.start)/Math.max(1,stage-p.start),0,1):
+      phase==='live'?1:layDone(l,T);
+    const [x,y]=polyAt(g.pts,g.cum,progress);
+    out.push({p,l,x,y,phase,progress});
+  }
+  return out;
+}

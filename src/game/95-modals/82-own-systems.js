@@ -212,7 +212,7 @@ function sysQuote(p){const P=sysPlan(p),{lands,routes}=P,n=lands.length,o={plan:
   // amp huts by the segment, powered once however many routes cross it (sysAmpMo)
   o.mo=Math.round(G.km*OWNCAB_OM)+G.segs.reduce((c,g,i)=>c+(o.routes.some(r=>r.cg.includes(i))?ampCount(g.km)*AMP_MO:0),0);return o;}
 // Lay a quoted system (the caller has checked and paid): POPs, the system, its routes. Returns the system.
-function sysLay(q,name){const P=q.plan,id=uid(),s={id,name:String(name||sysName()).slice(0,60),tr:'own:'+id,lands:[],kinds:[],bus:q.bus.map(b=>({p:b.p.slice(),c:b.c})),
+function sysLay(q,name){const P=q.plan,id=uid(),s={id,name:oceanName(name)||sysName(),tr:'own:'+id,lands:[],kinds:[],bus:q.bus.map(b=>({p:b.p.slice(),c:b.c})),
     segs:q.segs.map(({used,...g})=>({...g,pts:g.pts.map(p=>p.slice())})),bk:q.km,bs:q.segs.map((g,i)=>i),paid:0,design:P.design};
   sysLands(s);if(!S.cabsys)S.cabsys={};S.cabsys[id]=s;SYS_V++;
   for(const c of P.lands)if(!S.pops[c]){S.pops[c]={day:S.day,bb:null,boost:0,down:0,routers:1,gen:false,rgen:0};popStdApply(c);}
@@ -377,7 +377,7 @@ function sysClean(o,k){if(!o||typeof o!=='object'||!sysIdOk(k))return null;
   if([...tdeg.values()].filter(d=>d===1).length!==2)return null;
   s.lands=Array.isArray(o.lands)?o.lands.slice(0,1):[];sysLands(s);
   const tot=segs.reduce((a,g)=>a+g.km,0);
-  Object.assign(s,{name:typeof o.name==='string'?o.name.slice(0,60):'',tr:typeof o.tr==='string'&&o.tr&&o.tr.length<=60?o.tr:'own:'+k,
+  Object.assign(s,{name:oceanName(o.name),tr:typeof o.tr==='string'&&o.tr&&o.tr.length<=60?o.tr:'own:'+k,
     bk:Number.isFinite(o.bk)&&o.bk>0&&o.bk<1e5?Math.round(o.bk):tot,bs:Array.isArray(o.bs)?[...new Set(o.bs.filter(i=>Number.isInteger(i)&&i>=0&&i<segs.length))]:[],
     paid:Number.isFinite(o.paid)&&o.paid>=0?Math.round(o.paid):0,design:own(SEA_DESIGNS,o.design)?o.design:'standard'});
   // a branch under way: what it cost and the pairs it took (sysBrOff); sysSanitize drops them once nothing is being built

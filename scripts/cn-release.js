@@ -10,9 +10,10 @@ const json = file => JSON.parse(read(file));
 const run = (cmd,args,opts={}) => execFileSync(cmd,args,{cwd:root,encoding:'utf8',...opts});
 const git = (...args) => run('git',args).trim();
 const logs = ['CHANGELOG.md','CHANGELOG.zh-CN.md'];
-function next(version) {
+function next(version, options={}) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected major.minor.patch');
   const [major,minor] = version.split('.');
+  if(options.major===true)return `${Number(major)+1}.0.0`;
   return `${major}.${Number(minor)+1}.0`;
 }
 function section(log,version) {
@@ -66,9 +67,9 @@ function body(version) {
 function branchCheck() {
   if (git('branch','--show-current')!==branch)throw Error('Run on cn_test only');
 }
-function prepare() {
+function prepare(options) {
   branchCheck();
-  const pkg=json('package.json'),lock=json('package-lock.json'),version=next(pkg.version);
+  const pkg=json('package.json'),lock=json('package-lock.json'),version=next(pkg.version,options);
   if (pkg.version!==JSON.parse(git('show',`origin/${branch}:package.json`)).version)throw Error('A release is already in progress. Check origin/cn_test.');
   body('Unreleased');
   const date = new Date().toISOString().slice(0,10);
@@ -85,10 +86,10 @@ function prepare() {
   for(const [file,data] of [['package.json',pkg],['package-lock.json',lock]])fs.writeFileSync(path.join(root,file),JSON.stringify(data,null,2)+'\n');
   console.log(`v${version}`);
 }
-function validate(version,base) {
+function validate(version,base,options) {
   if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Invalid release version');
   body(version);
-  if(base&&version!==next(JSON.parse(git('show',`${base}:package.json`)).version))throw Error('Bump the minor version for each release.');
+  if(base&&version!==next(JSON.parse(git('show',`${base}:package.json`)).version,options))throw Error(options?.major?'Bump the major version for this release.':'Bump the minor version for each release.');
   const lock=json('package-lock.json');
   if(lock.version!==version||lock.packages[''].version!==version)throw Error('Version mismatch');
   playerNotes(version);
@@ -135,8 +136,9 @@ async function publish(version,sha,verifyOnly=false) {
   console.log(r.url);
 }
 async function main() {
-  const [cmd,base]=process.argv.slice(2),version=json('package.json').version;
-  if(cmd==='prepare')return prepare();
+  const args=process.argv.slice(2),options={major:args.includes('--major')};
+  const [cmd,base]=args.filter(a=>a!=='--major'),version=json('package.json').version;
+  if(cmd==='prepare')return prepare(options);
   if(cmd==='notes')return process.stdout.write(body(version));
   if(cmd==='ship'){
     branchCheck();
@@ -145,7 +147,7 @@ async function main() {
     const sha=git('rev-parse','HEAD'),before=git('rev-parse',`origin/${branch}`);
     if(sha!==before){
       if (git('ls-remote','origin',`refs/tags/v${version}`))throw Error('Release tag already exists. Check the remote tag before shipping.');
-      git('merge-base','--is-ancestor',before,sha);validate(version,before);
+      git('merge-base','--is-ancestor',before,sha);validate(version,before,options);
       git('push','origin',`${sha}:refs/heads/${branch}`);
     }
     validate(version);
@@ -153,7 +155,7 @@ async function main() {
     return publish(version,sha,true);
   }
   if(!['check','publish'].includes(cmd))throw Error('Use prepare, check, notes, ship or publish');
-  validate(version,base);
+  validate(version,base,options);
   if(cmd==='publish')return publish(version,git('rev-parse','HEAD'));
 }
 module.exports={next,section,playerNotes,locales,body,archive,waitForRelease};

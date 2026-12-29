@@ -7,7 +7,9 @@ function hubSubmit({action,d={},v}={},inline=false){
   if(action==='go')return hubOpen({...d,tab:d.tab||d.v});
   if(['focus','purchase','noc','lobby'].includes(action))return hubTravel(action,d);
   if(action==='atlasMap')return hubAtlasShow(d);
-  const fn=action.startsWith("ma")&&!action.startsWith("market")&&!action.startsWith("major")&&!action.startsWith("maint")?maAct:action.startsWith('major')?omMajorAct:action==='marketCombat'?omWarAct:action==='marketStandby'||action==='marketPin'||action==='marketPick'?omStandbyAct:
+  const fn=action.startsWith('tech')?techAct:action.startsWith('industry')?industryAct:
+    action.startsWith('ocean')?oceanAct:/^ma[A-Z]/.test(action)?maAct:
+    action.startsWith('major')?omMajorAct:action==='marketCombat'?omWarAct:action==='marketStandby'||action==='marketPin'||action==='marketPick'?omStandbyAct:
     action.startsWith('cnPath')?ocnPathAct:action.startsWith('cnTrade')?ocnTradeAct:
     action.startsWith('cn')?opsChinaAct:action.startsWith('tide')?opsTideAct:action.startsWith('market')?opsMarketAct:hubGroupAct;
   const card=$('modalCard'),orders=!$('modal').hidden&&$('modal').classList.contains('ops');

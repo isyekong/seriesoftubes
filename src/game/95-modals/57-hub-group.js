@@ -10,17 +10,19 @@ function hubGroupPanel(tab){
   if(tab==='alliance')return hubJointPanel();
   const g=hubG(),q=hubTerms(),u=hubDraft(),b=R.hubMoney?.group;
   const tips={
+    core:tr('ops.unit.international'),
     access:t('面向家庭晚高峰，周末需要额外余量。','Home traffic peaks in the evening and needs weekend headroom.'),
-    edge:t('任一端部署缓存，合同收入增加 18%。','A cache at either end adds 18% to the contract.'),
+    edge:tr('ops.unit.cache'),
     glass:t('需要同路由的已点亮光纤，云服务商仅能使用自有光纤。','Requires lit fibre on the span. Cloud providers must own it.'),
-    compute:t('选择夜间或自动错峰，可获得 10% 调度溢价。','Night or automatic scheduling earns a 10% premium.'),
+    compute:tr('ops.unit.resident'),
     fast:t('超过低延迟预算的业务只能收到四成费用。','Traffic over the latency target earns only 40%.')
   };
-  const options=Object.keys(HUB_UNITS).map(k=>[k,hubUnit(k)+(k===hubMainUnit()?' ★':'')]);
+  const options=Object.keys(HUB_UNITS).filter(k=>k===hubMainUnit()||hubUnlocked('division')).map(k=>[k,hubUnit(k)+(k===hubMainUnit()?' ★':'')]);
   return `<div class="hub-stats">${hubStat(t('集团业务月结余','Group margin'),hubMo((b?.income||0)-(b?.cost||0)))}
-    ${hubStat(tr('ops.map.divisions'),g.units.length+'/5')} ${hubStat(t('成功整合','Integrations'),g.wins)}</div>
+    ${hubStat(tr('ops.map.divisions'),g.units.length+'/6')} ${hubStat(t('成功整合','Integrations'),g.wins)}</div>
     ${hubMaturity()}
     ${hubTakeoverPanel()}
+    ${divisionBudget()||'<p class=hub-meta>'+esc(hubUnlockNote('division'))+'</p>'}
     <section class="hub-card"><h3>${tr('ops.map.open_a_division')}</h3>
     <p class="hub-meta">${tr('ops.map.one_division_per_sector_your_special')}</p>
     <div class="hub-actions">${opsSelect(t('部门','Sector'),'unitKind',{},options,u.unit)}

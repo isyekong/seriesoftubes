@@ -46,7 +46,7 @@ Object.assign(ACT,{
  spStub:({v})=>{const P=UI.sp;if(!P||!isCity(v)||P.lands.includes(v)||P.stubs.includes(v)||P.stubs.length>=OWNSYS_MAX-P.lands.length)return;P.stubs.push(v);renderPanel();},
  spStubDel:({i})=>{const P=UI.sp;if(!P||!Number.isInteger(i))return;P.stubs.splice(i,1);renderPanel();},
  spDesign:({v})=>{const P=UI.sp;if(!P||!own(SEA_DESIGNS,v))return;P.design=v;renderPanel();},
- spBuild:()=>{const P=UI.sp;if(!P)return;const n=Object.keys(S.cabsys||{}).length;ACT.buildSys({lands:P.lands,br:P.br,routes:P.routes,stubs:P.stubs,design:P.design});if(Object.keys(S.cabsys||{}).length>n){UI.sp=null;spEnd();}},
+ spBuild:()=>{const P=UI.sp;if(!P)return;if(P.ocean){oceanBuild(P);return;}const n=Object.keys(S.cabsys||{}).length;ACT.buildSys({lands:P.lands,br:P.br,routes:P.routes,stubs:P.stubs,design:P.design});if(Object.keys(S.cabsys||{}).length>n){UI.sp=null;spEnd();}},
  // The plan put aside (its panel closed), from the toast.
  spOpen:()=>{if(!pzOn()&&spDraft())spShow();},
  spBack:()=>{const P=UI.sp,f=P&&P.from;if(!f)return;spEnd();UI.sel=null;renderPanel();renderLeft();UI.seaDesign=P.design;UI.lmode='df';UI.dfSrc='cable';openLinkModal(f[0],f[1]);},

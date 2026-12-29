@@ -26,6 +26,14 @@ function opsRivalName(id){
 }
 // Read-only. The market never advances a competitor during a preview.
 function opsCompetitors(a=S.home,b=a){
+  const entries=opsCompetitorRoster(a,b);
+  if(S.hub?.ocean?.projects?.length){
+    const campaign=oceanResponse(rvEk(a,b)),entry=campaign&&entries.find(x=>x.id===campaign.counter);
+    if(entry&&!entry.down){entry.cut=Math.max(entry.cut||0,.12);entry.fit+=.15;}
+  }
+  return entries;
+}
+function opsCompetitorRoster(a=S.home,b=a){
   const m=S.hub.market,reg=CITY[a].reg,other=CITY[b].reg;
   const edge=rvEk(a,b),order=[];
   for(const id of [...Object.values(OM_PARTNER),...m.regional]){

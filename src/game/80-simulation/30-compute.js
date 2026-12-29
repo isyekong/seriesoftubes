@@ -123,11 +123,13 @@ function compute(){RW.gen++;fedNetsSync();
   // Customer demand per city, added up in S.biz order (what filtering S.biz for each city would give).
   const bizBw={};for(const b of S.biz){const T=BIZ_T[b.type];if(!T.l2&&!T.fiber&&!T.cloud&&(!T.event||eventLive(b))){if(T.orbit){const g=PX&&PX.gs[b.id],gx=g&&PX.gx[b.id];if(gx)for(const [c,v] of gx)bizBw[c]=(bizBw[c]||0)+v;else if(g)bizBw[g]=(bizBw[g]||0)+PX.term[b.id];continue;}const v=bizBw[b.city];bizBw[b.city]=(v===undefined?0:v)+b.bw;}}
   if(opsOn())opsTideBegin(R2);
+  const firms=R2.tide?industryDemand(R2):null;
   // Traffic shares by network index, and their sums, for each share table (and with Russia's throttle).
   const shArr=new Map(),shSum=new Map(),DEMTO=new Float64Array(NN),loc=scnRule('local');
   const XBORDER_HUBS=new Set(['hkg','sin','tok','icn','lax','nyc','lon','fra','ams','syd']);
   (()=>{for(const c of Object.keys(S.pops)){
     const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const baseEye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);let eye=baseEye,biz=bizBw[c]??0;
+    if(firms)biz+=firms[ci];
     if(R2.tide)[eye,biz]=opsTideLoad(R2.tide,c,baseEye,biz);
     const d0=eye+biz;
     // Goggle video is throttled in Russia (#70): people there get half of it, so they ask for half. It is not

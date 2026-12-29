@@ -25,7 +25,7 @@ function spShow(){closeModal();UI.sel={type:'plan'};UI.confirm=null;UI.spAt='';i
 function spEnd(){cpShut();spSet(null);UI.hover=null;}
 // The planner: landings in trunk order, how each middle one lands, the routes to light, spare BUs, the design, and the
 // quote as it stands, which the map shows too.
-function sysPlanPanel(){const P=UI.sp,L=P.lands,n=L.length,q=sysQuote(P),nm=c=>esc(cityName(c));spSet(spModel(q));
+function sysPlanPanel(){const P=UI.sp,L=P.lands,n=L.length,q=sysQuote(P),ocean=oceanQuote(P),nm=c=>esc(cityName(c));spSet(spModel(q,ocean));
   let h=`<div class="ph lph"><div><h2>${tr('own_sys.plan_a_cable_system')}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll" data-plan="1">${qlWorkLink()}<p class="lead">${tr('own_sys.plan_lead_pairs',{n:OWNSYS_MAX})}</p><p class="note">${tr('own_sys.pick_cities_on_the_map')}</p>`;
   h+=`<section><h3>${tr('own_sys.landings_in_trunk_order')}</h3>`+L.map((c,i)=>{const mid=i>0&&i<n-1,br=mid&&P.br.includes(c);
     return `<div class="row${c===UI.spAt?' sp-at':''}"><div class="grow"><div class="nm">${i+1}. ${nm(c)}${S.pops[c]?'':` <span class="tag">${tr('common.new_pop')}</span>`}</div><div class="btns">${mid?segB(tr('own_sys.in_line'),'spKind',{i,k:'in'},!br)+segB(tr('own_sys.on_a_branch'),'spKind',{i,k:'br'},br):`<span class="meta">${tr('own_sys.trunk_end')}</span>`}
@@ -47,8 +47,10 @@ function sysPlanPanel(){const P=UI.sp,L=P.lands,n=L.length,q=sysQuote(P),nm=c=>e
   if(q.why)h+=`<p class="why">${esc(q.why)}</p>`;
   else{const ups=Object.keys(SUB_UPGRADES).filter(k=>q.up[k]).map(k=>tr(SUB_UPGRADES[k].n));
     h+=`<div class="kv"><span>${tr('common.route')}</span><b>${tr('own_cable.km_km_of_seabed',{km:q.km.toLocaleString()})}</b></div>${ups.length?`<div class="kv"><span>${tr('common.submarine_transmission')}</span><b>${ups.join(', ')}</b></div>`:''}
-    <div class="kv"><span>${tr('common.build_time')}</span><b>${tr('own_cable.about_n_days',{n:q.days})}</b></div><div class="kv"><span>${tr('common.due_now')}</span><b>${fmt$(q.cost+q.pop)}</b></div><div class="kv"><span>${tr('common.monthly')}</span><b>${tr('common.price_mo',{price:fmt$(q.mo)})}</b></div>`;}
-  return h+`</div><div class="btns spfoot">${btn(tr('own_sys.lay_the_system_price',{price:fmt$(q.cost+q.pop)}),'spBuild',{},'pink big',!!q.why||S.cash<q.cost+q.pop)}${P.from?btn(tr('common.back'),'spBack',{},'ghost'):''}</div>`;}
+    <div class="kv"><span>${tr('common.build_time')}</span><b>${tr('own_cable.about_n_days',{n:q.days})}</b></div><div class="kv"><span>${P.ocean?tr('ops.ocean.direct'):tr('common.due_now')}</span><b>${fmt$(q.cost+q.pop)}</b></div><div class="kv"><span>${tr('common.monthly')}</span><b>${tr('common.price_mo',{price:fmt$(q.mo)})}</b></div>`;}
+  const due=ocean?.due??q.cost+q.pop;
+  h+=oceanPlanner(P,ocean);
+  return h+`</div><div class="btns spfoot">${btn(tr('own_sys.lay_the_system_price',{price:fmt$(due)}),'spBuild',{},'pink big',!!q.why||!!ocean?.why||S.cash<due)}${P.from?btn(tr('common.back'),'spBack',{},'ghost'):''}</div>`;}
 // Where a new landing goes: at the end, or between the two it lengthens the trunk least.
 function spInsertAt(L,c){if(L.length<2)return L.length;let bi=L.length,bd=kmBetween(L[L.length-1],c);if(kmBetween(c,L[0])<bd){bi=0;bd=kmBetween(c,L[0]);}
   for(let i=1;i<L.length;i++){const d=kmBetween(L[i-1],c)+kmBetween(c,L[i])-kmBetween(L[i-1],L[i]);if(d<bd){bd=d;bi=i;}}return bi;}

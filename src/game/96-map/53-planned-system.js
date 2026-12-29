@@ -14,11 +14,16 @@ function spTurn(){if(!spOn()||UI.sel&&UI.sel.type!=='plan')return false;const wa
 const spStop=c=>spOn()&&SPM.n.has(c);
 // q: the plan's quote. {s: the game it belongs to, n: landing -> {i: its number, br}, add: the cities that can join, G:
 // [{pts, br: a leg, est: no survey yet}], bus: [{x,y,stub}], xs: the lines' x span, A: the lines for the card}.
-function spModel(q){const P=UI.sp,L=P.lands,n=new Map(L.map((c,i)=>[c,{i:i+1,br:i>0&&i<L.length-1&&P.br.includes(c)}]));
+function spModel(q,ocean){const P=UI.sp,L=P.lands,n=new Map(L.map((c,i)=>[c,{i:i+1,br:i>0&&i<L.length-1&&P.br.includes(c)}]));
   const add=new Set(L.length<OWNSYS_MAX?CITIES.filter(c=>!n.has(c.id)&&spOk(c.id)).map(c=>c.id):[]);let G=[],bus=[];
   if(L.length>1){const g=q.segs.length?q:sysGeom(sysPlan(P));
     if(g.segs&&g.segs.length){G=g.segs.map(s=>({pts:seaMapPoints(s.pts,s.a,s.b),br:!!s.l,est:false}));bus=g.bus.map(b=>{const p=proj(b.p[0],b.p[1]);return {x:p[0],y:p[1],stub:!b.c};});}
     else ({G,bus}=spGuess(P));}
+  if(P.ocean){
+    for(const g of G)g.color=oceanColor(P.ocean.color);
+    if(P.ocean.shield&&ocean?.alternate)for(const z of ocean.alternate.segs)
+      G.push({pts:seaMapPoints(z.pts,z.a,z.b),br:true,est:false,color:'#143556',protect:true});
+  }
   let a=0,b=W;for(const g of G)for(const p of g.pts){if(p[0]<a)a=p[0];if(p[0]>b)b=p[0];}
   return {s:S,n,add,G,bus,xs:[a,b],A:null};}
 // Without the whole survey (still out, or a plan that cannot be laid as it is): each stretch along the survey it has,
@@ -34,7 +39,7 @@ const SPM_PINK='#FF4F9A',spDash=g=>g.br?4:3,spW=g=>g.br?3.2:4.5;
 // The lines under the cities, on the card (G) or the 2D canvas, then the branching units (hollow: a spare one).
 function spDrawLines(G){if(!spOn())return;const ks=spanKs(SPM.xs);
   if(SPM.G.length){if(G)try{spGl(ks);}catch(e){throw glErr(e);}
-    else{ctx.lineCap='round';ctx.lineJoin='round';for(const bed of [true,false])for(const g of SPM.G){ctx.globalAlpha=g.est?0.5:1;ctx.strokeStyle=bed?'#FFFFFF':SPM_PINK;ctx.lineWidth=spW(g)+(bed?5:0);ctx.setLineDash(bed?[]:LDASH[spDash(g)]);
+    else{ctx.lineCap='round';ctx.lineJoin='round';for(const bed of [true,false])for(const g of SPM.G){ctx.globalAlpha=g.est?0.5:1;ctx.strokeStyle=bed?'#FFFFFF':g.color||SPM_PINK;ctx.lineWidth=spW(g)+(bed?5:0);ctx.setLineDash(bed?[]:LDASH[spDash(g)]);
       for(const k of ks){ctx.beginPath();for(let i=0;i<g.pts.length;i++){const q=toS(g.pts[i][0],g.pts[i][1],k);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);}ctx.stroke();}}
       ctx.setLineDash([]);ctx.globalAlpha=1;}}
   for(const u of SPM.bus)for(const k of ks){const [x,y]=toS(u.x,u.y,k);if(x<-10||x>CW+10||y<-10||y>CH+10)continue;
@@ -44,7 +49,7 @@ function spDrawLines(G){if(!spOn())return;const ks=spanKs(SPM.xs);
 function spGl(ks){const gl=GLX.gl,v=GLX.dv,pink=glColor(SPM_PINK),bed=glColor('#FFFFFF');
   if(!SPM.A){let i=0;SPM.A=new Float32Array(SPM.G.reduce((k,g)=>k+g.pts.length-1,0)*2*LINE_STRIDE);
     for(const top of [false,true])for(const g of SPM.G){const s0=i;let cum=0;for(let j=0;j+1<g.pts.length;j++){const p=g.pts[j],q=g.pts[j+1];
-      glSegAt(SPM.A,i++,p[0],p[1],q[0],q[1],cum,spW(g)+(top?0:5),top?spDash(g):0,LINE_ROUND,g.est?0.5:1,top?pink:bed);cum+=Math.hypot(q[0]-p[0],q[1]-p[1]);}if(top||g.est)glJoin(SPM.A,s0,i,false);}}
+      glSegAt(SPM.A,i++,p[0],p[1],q[0],q[1],cum,spW(g)+(top?0:5),top?spDash(g):0,LINE_ROUND,g.est?0.5:1,top?g.color?glColor(g.color):pink:bed);cum+=Math.hypot(q[0]-p[0],q[1]-p[1]);}if(top||g.est)glJoin(SPM.A,s0,i,false);}}
   if(v.sp!==SPM.A){gl.bindBuffer(gl.ARRAY_BUFFER,v.b);gl.bufferData(gl.ARRAY_BUFFER,SPM.A,gl.DYNAMIC_DRAW);v.sp=SPM.A;}
   gl.disable(gl.DEPTH_TEST);glLines(gl,v.v,SPM.A.length/LINE_STRIDE,ks);gl.bindVertexArray(null);}
 // Where a city can still join: a pad under it. Far out only the bigger cities have one, and a city that is only a dot

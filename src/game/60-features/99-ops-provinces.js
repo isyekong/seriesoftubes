@@ -27,7 +27,7 @@ function ocnProfile(c,d=S.day){
 function ocnProvinceRoom(c){
   const p=ocnProfile(c);
   const held=S.hub.cn.deals.reduce((n,x)=>n+(ocnKey(x.a)===p.id?x.g:0),0);
-  return Math.max(0,p.pool-held-ocnTradeHeld(c));
+  return Math.max(0,p.pool-held-ocnTradeHeld(c)-industryHeld(c));
 }
 // A local metro can serve inference from its own racks. The other POP
 // is still the far endpoint of the SLA. Western workloads occupy western racks.

@@ -93,6 +93,7 @@ function endPtr(e){
   if(d.mode==='link'){if(UI.snap&&UI.snap.id!==d.from){if(pzOn())pzLinkModal(d.from,UI.snap.id);else openLinkModal(d.from,UI.snap.id);sfx('click');}}
   // While the cable planner is open, a tap on the map is its pick (85-plan-picks.js).
   else if(!d.moved&&spPick())tapRun(()=>spTap(e.clientX,e.clientY));
+  else if(!d.moved&&oceanTap(e.clientX,e.clientY))sfx('click');
   else if(!d.moved&&MA_FOCUS&&maMapTap(e.clientX,e.clientY))sfx('click');
   else if(!d.moved&&S&&shipHit(e.clientX,e.clientY)&&!cityCore(e.clientX,e.clientY))tapRun(()=>shipTap(shipHit(e.clientX,e.clientY)));
   else if(!d.moved&&S&&mkOn()&&mkHit(e.clientX,e.clientY)){sfx('click');tapRun(()=>toast(modeOn('perseverance')?tr('chaos_monkey.tap_ride_out'):tr('chaos_monkey.tap_visit'),'',mkBananaActs()));}

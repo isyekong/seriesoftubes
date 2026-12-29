@@ -35,6 +35,7 @@ function drawFrame(now){
   }
   }
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(LAB_MAP&&(!S||LAB_MAP.s!==S||HUB_ATLAS||TIDE_MAP||MA_FOCUS))labEnd();
   if(MA_FOCUS&&!maMapOn())maMapEnd();
   if(HUB_ATLAS&&(!opsOn()||S!==HUB_ATLAS.s||!UI.started||S.lost||SPM))hubAtlasEnd();
   if(HUB_ATLAS?.h){hubMapSignals();hubAtlasDraw(ks);return;}
@@ -127,6 +128,7 @@ function drawFrame(now){
   }
   if(HUB_ATLAS)hubAtlasDraw(ks);
   if(MA_FOCUS)maMapDraw(lk);
+  if(LAB_MAP)labDraw(lk);
   // cities
   UI.feed=null;UI.dest=null;if(UI.sel&&UI.sel.type==='link'){const sl=S.links.find(x=>x.id===UI.sel.id);const rec=sl&&R.ef[edgeKey(sl)];if(rec){const egKeys=Object.keys(rec.eg).filter(k=>sl.l2Only?k.startsWith('l2:'):sl.noL2?!k.startsWith('l2:'):true);UI.feed=new Set(egKeys.map(k=>R.egDesc[k]&&R.egDesc[k].city).filter(Boolean));if(sl.l2Only){const ld=new Set();for(const k of egKeys){const b=S.biz.find(x=>x.id===k.slice(3));if(b)for(const c of bCities(b))ld.add(c);}UI.dest=ld;}else UI.dest=new Set(Object.keys(rec.dst));}}
   // Place labels: your POPs and the selected city first, then others; a label that would overlap moves above its city or hides.
@@ -180,6 +182,7 @@ function drawFrame(now){
   if(S.roadm)lpDrawSites(ks);
   // cable ships at sea (88-cable-ships.js), over the city labels so a ship leaving port stays in sight
   drawShips(wideKs(),now);
+  oceanDraw(wideKs(),now);
   // Architect runs: what the tubes between two cities are (one trench, or separate paths), above the cities.
   for(const [x,y,t,one] of AR_PILLS){ctx.font='800 11px "Baloo 2", sans-serif';const tw=ctx.measureText(t).width+12;ctx.fillStyle=one?'#FFE3C2':'#DDF7E7';ctx.strokeStyle=one?'#FF8A3D':'#16A866';ctx.lineWidth=2;rr(x-tw/2,y-9,tw,17,8);ctx.fill();ctx.stroke();ctx.fillStyle='#1E2640';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+1);}
   // the chaos monkey (woken here after a reload, wherever it last snipped)

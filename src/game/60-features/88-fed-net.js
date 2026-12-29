@@ -77,7 +77,7 @@ const fedLive=c=>{if(fedMine(c.M)&&c.M.conns.get(c.url)===c)return true;if(FED.l
 // Closes a socket without its handlers firing back, and answers every pending request with null.
 function fedHang(c){c.bindingCheck=null;FED.clear(c.t);FED.clear(c.tick);c.t=c.tick=null;const ws=c.ws;c.ws=null;c.phase='';
   if(ws){ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;try{ws.close();}catch(e){}}
-  for(const r of c.rq.values()){FED.clear(r.t);r.res(null);}c.rq.clear();c.sub=c.vsub=c.rsub=0;c.op=c.me=c.exBuf=c.impl=c.feats=c.stTxt=null;c.stAt=0;FED.clear(c.subT);c.subT=null;c.subQ=null;c.subN=0;c.gosN=0;}
+  for(const r of c.rq.values()){FED.clear(r.t);r.res(null);}c.rq.clear();c.sub=c.vsub=c.rsub=0;c.op=c.me=c.exBuf=c.impl=c.feats=c.stBusy=c.stTxt=null;c.stAt=0;FED.clear(c.subT);c.subT=null;c.subQ=null;c.subN=0;c.gosN=0;}
 /* Built-in site Cloudflare Durable Object relay (same-origin /fed, authenticated via site session cookie). */
 const FED_SITE={info:null,at:0,p:null};
 function fedSiteOriginUrl(){try{if(typeof location==='undefined'||!/^https?:$/.test(location.protocol))return '';
@@ -358,10 +358,31 @@ const fedFeat=(c,x)=>!!c&&Array.isArray(c.feats)&&c.feats.includes(x);
 async function fedStateTick(M){if(!fedMine(M))return;FED.clear(M.stateT);M.stateT=FED.set(()=>fedStateTick(M),FED.T.state);
   if(!FED.visible())return;const now=fedNow(),cs=[...M.conns.values()].filter(c=>c.phase==='ready'&&fedFeat(c,'state'));if(!cs.length)return;
   const t0=fedPerf();let body;try{body=fedStatsBody();}catch(e){return;}const txt=fedCanon(body);
-  const need=cs.filter(c=>now-(c.stAt||0)>=FED.T.stateMin&&(c.stTxt!==txt||now-(c.stAt||0)>=FED.T.stateKeep/1000));
+  const need=cs.filter(c=>!c.stBusy&&now-(c.stAt||0)>=FED.T.stateMin&&(c.stTxt!==txt||now-(c.stAt||0)>=FED.T.stateKeep/1000));
   if(!need.length){FED.stCost.idle+=fedPerf()-t0;return;}
-  const r=await fedSignRec(M.fed.key.priv,'state',body,now);FED.stCost.n++;FED.stCost.ms+=fedPerf()-t0;if(!fedMine(M))return;
-  await Promise.all(need.map(async c=>{const a=await fedAsk(c,{m:'state',rec:r});if(a&&a.m==='ack'){c.stTxt=txt;c.stAt=now;}}));}
+  // Signing and the acknowledgement may span another tick. The connection
+  // owns its pending send until ack, timeout or reset. A stale completion
+  // must never update a new session's clock.
+  const token={};
+  for(const c of need)c.stBusy=token;
+  let r;
+  try{
+    r=await fedSignRec(M.fed.key.priv,'state',body,now);
+    FED.stCost.n++;FED.stCost.ms+=fedPerf()-t0;
+  }finally{
+    if(!r)for(const c of need)if(c.stBusy===token)c.stBusy=null;
+  }
+  if(!r)return;
+  await Promise.all(need.map(async c=>{
+    try{
+      if(c.stBusy!==token||!fedMine(M)||!FED.visible())return;
+      const msg={m:'state',rec:r};
+      const a=await fedAsk(c,msg);
+      if(c.stBusy!==token||!fedMine(M)||a?.m!=='ack')return;
+      c.stTxt=txt;c.stAt=now;
+    }finally{if(c.stBusy===token)c.stBusy=null;}
+  }));
+}
 const fedPerf=()=>{try{return performance.now();}catch(e){return Date.now();}};
 FED.stCost={n:0,ms:0,idle:0};
 

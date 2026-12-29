@@ -10,7 +10,7 @@ const OPS_PLANS={
 };
 const OPS_SWITCHES=['shift','priority','buy','sell','renew'];
 const OPS_DIALS={load:[75,80,85,90,95],margin:[10,20,30,40,60],max:[1000,5000,25000,1e5,5e5,2e6],
-  share:[1,2,3,5],budget:[1e4,5e4,25e4,1e6,5e6,25e6],reserve:[10,20,35],floor:OPS_FLOORS};
+  share:[1,2,3,5],budget:[1e4,5e4,25e4,1e6,5e6,25e6,100e6,500e6],reserve:[10,20,35],floor:OPS_FLOORS};
 const OPS_CAUSES=['ok','budget','cash','offline','freeze','price','margin','full','active','room','idle','held','invalid'];
 const opsPolicyNew=()=>({mode:'custom',paused:false,load:85,margin:20,max:1e5,share:5,budget:1e6,
   buy:false,sell:false,shift:false,priority:false,renew:false,mon:-1,spent:0,rent:0,rules:[],log:[]});

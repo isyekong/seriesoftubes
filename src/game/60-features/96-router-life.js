@@ -44,14 +44,14 @@ const rgUnsupY=g=>rgSup(g)?0:(S.day-rgEnd(g,1))/365;
 // How much likelier this POP's routers crash than supported new ones: a supported model is fine whatever its age.
 // Second-hand routers count in every game, by their share of the POP's routers.
 function rRisk(c){const p=S.pops[c],rt=p.routers||1,g=p.rgen||0;let r=1+USED_RISK*Math.min(p.ru||0,rt)/rt;
-  if(!rgSup(g))r+=RLC_UNSUP+RLC_STEP*rgUnsupY(g);return Math.min(RLC_MAX+USED_RISK,r);}
+  if(!rgSup(g)&&!techSupport(c))r+=RLC_UNSUP+RLC_STEP*rgUnsupY(g);return Math.min(RLC_MAX+USED_RISK,r);}
 const rRiskAvg=()=>{const cs=Object.keys(S.pops);return cs.length?cs.reduce((a,c)=>a+rRisk(c),0)/cs.length:1;};
 // A crash may be the hardware: always when it hit one of the POP's second-hand routers (the chance is their share), and
 // now and then out of support (more each year since). The part comes from the shelf (a day), else
 // from eBuy (dearer, and days longer; USED_DAYS more for a used router). The new part
 // joins the POP's routers. Draws no random number at a POP of supported, new routers, so those play as before.
 function rHwFault(c){const p=S.pops[c],g=p.rgen||0,rt=p.routers||1,ru=Math.min(p.ru||0,rt),used=ru>0&&Math.random()<ru/rt;
-  if(!used&&(rgSup(g)||Math.random()>=Math.min(0.7,0.3+0.1*rgUnsupY(g))))return null;
+  if(!used&&(rgSup(g)||techSupport(c)||Math.random()>=Math.min(0.7,0.3+0.1*rgUnsupY(g))))return null;
   const t=shelfTake(g,1);if(t){rMix(p,rt-1,1,t.d);p.ru=ru-(used?1:0)+t.u;return {k:'shelf',msg:tr('router_life.hw_shelf',{model:esc(RG[g].n)})};}
   const cost=Math.round(RG[g].cost*USED_X*hwMul('rt')),n=3+Math.floor(Math.random()*3)+(used?USED_DAYS:0);S.cash-=cost;rMix(p,rt-1,1,S.day-USED_AGE);p.ru=ru+(used?0:1);
   return {k:'ebuy',n,msg:used?tr('router_life.hw_used_ebuy',{price:fmt$(cost),n}):tr('router_life.hw_ebuy',{model:esc(RG[g].n),price:fmt$(cost),n})};}

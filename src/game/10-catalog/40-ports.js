@@ -4,7 +4,7 @@ const PORT_SLOT=i=>i===0?0.25:1;
 // Cache boxes sit behind an aggregation switch: one router port carries as many 100G boxes as its speed holds
 // (a 3.2T port takes 32), per site (#252).
 const portG=g=>{const s=RG[g].pn;return parseFloat(s)*(s.endsWith('T')?1000:1);};
-const cachePerPort=(c,g)=>{const p=S.pops[c];return p?Math.max(1,Math.floor(portG(g===undefined?(p.rgen||0):g)/CACHE_CAP)):1;};
+const cachePerPort=(c,g)=>{const p=S.pops[c];return p?Math.max(1,Math.floor(techPortG(c,g===undefined?(p.rgen||0):g)/CACHE_CAP)):1;};
 // Boxes come in 100G and, behind 400G or faster router ports, 400G: cheaper per Gbps.
 const cacheG=x=>x.g===CACHE_BIG?CACHE_BIG:CACHE_CAP,cacheMo=x=>x.g===CACHE_BIG?CACHE_BIG_MO:CACHE_MO,cachesMo=()=>S.caches.reduce((a,x)=>a+cacheMo(x),0);
 const cacheBox=c=>{const p=S.pops[c];return p&&portG(p.rgen||0)>=CACHE_BIG?{g:CACHE_BIG}:{};};
@@ -18,13 +18,13 @@ function cachesAt(c){const A=S.caches;if(CBY.a!==A||CBY.n!==A.length){const m=ne
 function cachePorts(c,extra=[],g){const n={a:0,b:0,c:0,d:0};for(const x of cachesAt(c))n[x.site||'a']+=cacheG(x);for(const x of extra)n[x.site||'a']+=cacheG(x);
   return cachePortsOf(c,n,g);}
 // n: the Gbps of boxes per site.
-function cachePortsOf(c,n,g){const p=S.pops[c],k=p?portG(g===undefined?(p.rgen||0):g):CACHE_CAP;return Math.ceil(n.a/k-1e-9)+Math.ceil(n.b/k-1e-9)+Math.ceil(n.c/k-1e-9)+Math.ceil(n.d/k-1e-9);}
+function cachePortsOf(c,n,g){const p=S.pops[c],k=p?techPortG(c,g===undefined?(p.rgen||0):g):CACHE_CAP;return Math.ceil(n.a/k-1e-9)+Math.ceil(n.b/k-1e-9)+Math.ceil(n.c/k-1e-9)+Math.ceil(n.d/k-1e-9);}
 const cachePortsAdd=(c,adds)=>cachePorts(c,adds)-cachePorts(c);
 /* A dark fiber channel takes as many router ports at each end as the optic's speed needs (#256): a pluggable sits
    in one port, but a 1.6T transponder shelf hands off to an 800G router as two 800G clients.
    Real optics (optRw(), given the fiber l): a pluggable is the port, and a transponder hands over what it runs at,
    less sold: the Gbps of its channel sold as managed waves (on rented spectrum, a noisy neighbour's slower mode). */
-const chPorts=(o,c,g,l,sold=0)=>{const p=S.pops[c];if(!p||!OPT[o])return 1;const k=portG(g===undefined?(p.rgen||0):g);
+const chPorts=(o,c,g,l,sold=0)=>{const p=S.pops[c];if(!p||!OPT[o])return 1;const k=techPortG(c,g===undefined?(p.rgen||0):g);
   if(l&&optRw())return OPT[o].sys!=='roadm'?1:Math.max(sold?0:1,Math.ceil(((l.kind==='spec'?rsOptG(o,l):optG(o,l))-sold)/k-1e-9));return Math.max(1,Math.ceil(OPT[o].g/k-1e-9));};
 /* Managed waves sold on a fiber (mwG()) hand off to the buyer at the transponder, not on your router (#519): the channels
    they fill whole, biggest first, take no router ports. A channel only partly sold still feeds your router.

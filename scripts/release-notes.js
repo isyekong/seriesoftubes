@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // Prints the CHANGELOG.md bullets for one version as a JSON array of strings.
-// Usage: node scripts/release-notes.js 1.2.0
+// The legacy CLI serves the upstream archive. Where both projects have
+// a release with this number, --fork selects this edition. The player UI
+// uses cn-release.playerNotes directly, independent of this selector.
+// Usage: node scripts/release-notes.js 2.0.0 --fork
+//        node scripts/release-notes.js 1.2.0
 //        node scripts/release-notes.js 2.0.0 --story   the release's story instead: the paragraphs of prose between
 //                                                      its heading and its first bullet or ### heading (often none)
 const fs = require('node:fs');
@@ -8,7 +12,10 @@ const path = require('node:path');
 
 const version = process.argv[2], story = process.argv.includes('--story');
 const text = fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8');
-const lines = text.split('\n');
+const [fork, upstream = ''] = text.split('<!-- Upstream changelog from fjaeckel/seriesoftubes below -->');
+const heading = '## [' + version + ']';
+const lines = (process.argv.includes('--fork') ? fork :
+  process.argv.includes('--upstream') || upstream.split('\n').some(l => l.startsWith(heading)) ? upstream : fork).split('\n');
 const start = lines.findIndex((l) => l.startsWith(`## [${version}]`));
 const notes = [];
 if (start >= 0) {

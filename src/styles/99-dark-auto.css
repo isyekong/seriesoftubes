@@ -868,6 +868,9 @@
 :where(:root.dark) .ma-red{background:#FE3658;color:var(--on)}
 :where(:root.dark) .ma-blue{background:#3382FE;color:var(--on)}
 :where(:root.dark) #maMapBar{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .ocean-plan{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .ocean-plan input{color:var(--ink);background:var(--paper)}
+:where(:root.dark) .ocean-emblem{color:#fff}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

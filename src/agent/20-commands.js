@@ -836,6 +836,8 @@ const API_CMD={
 
 const API_VIEW={
  maBar:{args:[['id','string'],['exit','boolean',false]],doc:'Inspect an active acquisition on the integration map, or leave that map.'},
+ labReturn:{args:[['repeat','boolean',false]],doc:'Leave the network stress overlay or return to its simulation panel.'},
+ oceanOpen:{args:[['id','string']],doc:'Inspect an ocean project in the engineering panel.'},
  hubOpen:{args:[['tab','string',false],['city','string',false],['id','string',false],['contract','string',false]],doc:'Inspect Operations for this network. Tabs are home, tide, market, china and capital. Before activation this shows a preview.'},
  openTideSpan:{args:[['id','entityId']],doc:'View the 24-hour forecast for a link when Operations is enabled.'},
  tideLive:{args:[],doc:'Toggle current time on the open traffic map.'},
@@ -1195,6 +1197,7 @@ const API_WHY={
   cloud:'cloud accounts and cloud saves are the player\'s choice',
 };
 const API_DENY={
+  oceanDraft:'desk',
   hubDo:'desk',hubMode:'desk',hubJump:'desk',hubInline:'desk',hubBack:'desk',hubPanel:'desk',hubSignal:'desk',hubAtlasView:'desk',tideDisplay:'desk',tideReplay:'browser',
   titleRanked:'start',worldRealm:'fed',titleCopy:'start',titleSoloStart:'start',titleRetryServers:'fed',
   fuEntry:'fed',fuUseSlot:'fed',fuBlockedBack:'fed',fuPauseGo:'fed',fuResume:'fed',fuRetry:'fed',

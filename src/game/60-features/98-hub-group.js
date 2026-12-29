@@ -1,14 +1,23 @@
+const HUB_UNIT_NAMES={
+  access:N_('ops.unit.access'),
+  compute:N_('ops.unit.compute'),
+  core:N_('ops.unit.core'),
+  edge:N_('ops.unit.edge'),
+  fast:N_('ops.unit.fast'),
+  glass:N_('ops.unit.glass'),
+};
 /* A holding company can run a smaller line of business outside its original
    charter. Each operating unit signs a separate job on an actual span. Upfront
    investment never counts twice as a monthly expense. */
 const HUB_UNITS={
+  core:['国际骨干','International backbone','office',1.24],
   access:['区域宽带','Regional access','home',1.1],
   edge:['边缘分发','Edge delivery','video',1.3],
   glass:['光网批发','Optical wholesale','office',1.05],
   compute:['算力调度','Batch compute','ai',1.45],
   fast:['金融专线','Trading links','finance',1.95]
 };
-const hubUnit=k=>opsT(...HUB_UNITS[k]);
+const hubUnit=k=>tr(HUB_UNIT_NAMES[k]);
 const hubMainUnit=()=>({broker:'glass',boutique:'fast',hyper:'compute',global:'access'}[charter()]);
 const hubSizes=[10,40,100,400,800,1600];
 const hubReady=()=>S.lvl>=8||Object.keys(S.pops).length>=10||S.mode==='sandbox';
@@ -16,12 +25,12 @@ const hubList=(x,n)=>Array.isArray(x)?x.slice(0,n):[];
 const hubCities=(a,n)=>[...new Set(hubList(a,n).filter(isCity))];
 const hubPair=(a,b)=>isCity(a)&&isCity(b)&&a!==b;
 function hubGroupClean(raw,s){
-  const g=raw||{},d=s.day,day=x=>int(x,0,d,0),o={units:[],job:null,bid:null,
+  const g=raw||{},d=s.day,day=x=>int(x,0,d,0),o={plan:divisionClean(g,s),units:[],job:null,bid:null,
     history:[],last:null,clout:{},renew:{},wins:int(g.wins,0,1e5,0),bids:int(g.bids,0,1e5,0),
     auto:g.auto===true,limit:[1e5,5e5,2e6].includes(g.limit)?g.limit:1e5,spent:Math.max(0,num(g.spent)),mon:int(g.mon,0,monthIdx(d),0),
     tech:{},events:[],lastBid:null};
-  const lot=x=>({a:x.a,b:x.b,g:x.g,k:x.k,since:day(x.since),cash:clamp(num(x.cash),-1e12,1e12),run:int(x.run,0,365,0)});
-  for(const x of hubList(g.units,5))if(x&&hubPair(x.a,x.b)&&own(HUB_UNITS,x.k)&&hubSizes.includes(x.g)&&!o.units.some(y=>y.k===x.k))o.units.push(lot(x));
+  const lot=x=>({local:x.local===true,a:x.a,b:x.b,g:x.g,k:x.k,since:day(x.since),cash:clamp(num(x.cash),-1e12,1e12),run:int(x.run,0,365,0)});
+  for(const x of hubList(g.units,6))if(x&&hubPair(x.a,x.b)&&own(HUB_UNITS,x.k)&&hubSizes.includes(x.g)&&!o.units.some(y=>y.k===x.k))o.units.push(lot(x));
   const j=g.job;
   if(j&&typeof j==='object'&&d-day(j.start)<455&&isCity(j.home)&&own(HUB_UNITS,j.k)){
     const rows=[];
@@ -49,7 +58,8 @@ const hubG=()=>S.hub.group;
 function hubEvent(k,c=null){journalEvent(k,c);const a=hubG().events;a.unshift({k,c,d:S.day});a.length=Math.min(a.length,24);}
 const hubActive=k=>hubG().tech[k]&&hubG().tech[k]<=S.day;
 const hubAttract=c=>hubG().clout[c]||0;
-const hubPool=(a,b)=>1+.25*(hubAttract(a)+hubAttract(b));
+const hubPool=(a,b)=>1+.25*(hubAttract(a)+hubAttract(b))+
+  .12*((S.hub.industry?.sites[a]?.score||0)+(S.hub.industry?.sites[b]?.score||0));
 const hubMature=c=>hubAttract(c)>=.65;
 const hubTier=(n,ceiling=1600)=>hubSizes.filter(x=>x<=Math.min(ceiling,n)).at(-1)||0;
 const hubUnitPrice=(a,b,k)=>Math.max(60,Math.round((85+Math.sqrt(kmBetween(a,b))*6)*HUB_UNITS[k][3]));
@@ -79,7 +89,7 @@ function hubUnitQuote(k,a,b,g){
 }
 function hubUnitLedger(x,r){
   const {price,setup,cost}=hubUnitQuote(x.k,x.a,x.b,x.g),id='division'+x.k;
-  const sf=hubCanRun(x.a,x.b,x.k)?hubProductDelivery(x.k,r,id):0;
+  const sf=divisionService(x)&&hubCanRun(x.a,x.b,x.k)?hubProductDelivery(x.k,r,id):0;
   const service=x.k==='fast'&&!latOk(r.l2lat[id]??Infinity,latMaxOf(x.a,x.b))?sf*.4:sf;
   const bonus=x.k==='edge'&&S.caches.some(c=>c.city===x.a||c.city===x.b)?.18:
     x.k==='compute'&&opsTideDeferred(x.a,'ai')?.1:0;
@@ -147,17 +157,16 @@ function hubGroupFlows(){
   function add(id,k,a,b,bw,name){
     if(hubCanRun(a,b,k))out.push({id,kind:HUB_UNITS[k][2],a,b,bw,name,fast:k==='fast'});
   }
-  for(const x of g.units)add('division'+x.k,x.k,x.a,x.b,x.g,hubUnit(x.k));
+  for(const x of g.units)if(divisionService(x))add('division'+x.k,x.k,x.a,x.b,x.g,hubUnit(x.k));
   if(g.job)for(const x of g.job.rows)if(x.at!==null)add('take'+x.c,g.job.k,g.job.home,x.c,x.g,opsT('割接','Migration'));
   if(g.bid)for(let i=0;i<2;i++)add('joint'+i,'fast',g.bid.p[i],g.bid.p[i+1],g.bid.g,opsT('联合投标','Joint bid'));
   return out;
 }
 const HUB_TECH={cool:[2800000,60],optics:[6400000,90],relay:[3200000,45]};
 function hubPlant(c){
-  const p=S.pops[c],g=hubG(),age=Math.max(0,S.day-Math.max(rBorn(p),g.renew[c]||0));
-  const value=Math.max(10000,RG[p.rgen||0].cost)*(p.routers||1),stage=age<3*365?0:age<5*365?1:age<8*365?2:3;
-  const transition=hubGrace()?0:clamp((S.day-S.hub.start)/90,0,1);
-  return {c,age,value,stage,fee:Math.round(value*[0,.003,.007,.012][stage]*transition),price:Math.round(value*.19)};
+  const p=S.pops[c],age=Math.max(0,S.day-Math.max(rBorn(p),hubG().renew[c]??-Infinity));
+  const value=Math.max(10000,RG[p.rgen||0].cost)*(p.routers||1),stage=techStage(c,age);
+  return {c,age,value,stage,fee:techPlantFee(value,stage,techSupport(c)),price:Math.round(value*.19)};
 }
 function hubGroupFinance(r){
   const g=hubG(),all=g.units.map(x=>hubUnitLedger(x,r));
@@ -188,6 +197,7 @@ function hubGroupDay(r){
     const a=hubUnitLedger(x,r);x.cash+=(a.income-a.cost)/monLen(d);
     x.run=a.service>=.985?Math.min(365,x.run+1):0;
   }
+  divisionDay(r);
   if(g.job){
     const j=g.job,book=hubJobLedger(j,r);
     j.cash+=(book.income-book.cost)/monLen(d);
@@ -221,8 +231,8 @@ function hubGroupDay(r){
       g.clout[c]=clamp(old+(good?.035:-.013),0,1);
       if(old<.65&&hubMature(c))hubEvent('hub',c);
     }
-    if(g.auto&&!chFrozen())for(const c of Object.keys(S.pops)){
-      const a=hubPlant(c);if(a.stage<2||g.spent+a.price>g.limit||S.cash-a.price<Math.max(100000,S.ops?.floor||0))continue;
+    if(g.auto&&!chFrozen()&&!S.hub.tech?.batch)for(const c of Object.keys(S.pops)){
+      const a=hubPlant(c);if(a.age<5*365||g.spent+a.price>g.limit||S.cash-a.price<Math.max(100000,S.ops?.floor||0))continue;
       if(opsPolicyRoom(a.price)<0){opsPolicyLog('plant','','budget');break;}
       S.cash-=a.price;g.spent+=a.price;g.renew[c]=d;opsPolicySpend(a.price);opsPolicyLog('plant','','ok',0,a.price);
     }

@@ -23,7 +23,7 @@ const coreTeReach=()=>coreOn()?CORE_TE[S.core.run]:2;
 // Share of a router's capacity left after the core's own protocols take their CPU.
 const coreCpu=c=>coreOn()&&inCore(c)?1-CORE_CPU[S.core.run]:1;
 // What traffic passing through (not starting or ending here) costs this POP's router: less once labels switch it.
-const corePass=c=>coreOn()&&S.core.run>=1&&inCore(c)?CORE_PASS[S.core.run]:1;
+const corePass=c=>coreOn()&&S.core.run>=1&&inCore(c)?CORE_PASS[S.core.run]*(techSmart(c)?.75:1):1;
 // Vendors in the core, and whether it runs at the very top of any of its routers: then vendors trip over each other.
 function coreVendors(){const v=new Set();for(const c in S.pops)if(inCore(c))v.add(RG[S.pops[c].rgen||0].v);return v;}
 function coreEdge(){if(!coreOn()||S.core.run<1)return false;for(const c in S.pops)if(inCore(c)&&RG[S.pops[c].rgen||0].cr===S.core.run)return true;return false;}

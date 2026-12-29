@@ -56,12 +56,13 @@ function omCampaign(routes,d){
   if(m.war&&m.war.end<=d)m.war=null;
   if(omStart(q+1)-d!==30||m.war||!routes.size||!hubUnlocked('market'))return;
   const held=new Set(m.book.map(x=>x.k).concat(Object.values(m.bids).map(x=>x.k)));
-  const rank=v=>(held.has(v.k)?3:0)+v.use+cmU(v.k,'war'+q);
+  const rank=v=>(held.has(v.k)?3:0)+v.use+cmU(v.k,'war'+q)+oceanSupply(v.k,d)*24;
   const target=[...routes.values()].filter(v=>v.base>0).sort((a,b)=>rank(b)-rank(a)).slice(0,3);
   if(!target.length)return;
   const rivals=opsCompetitors(target[0].a,target[0].b);
   m.fatigue=rivals.map(c=>(m.fatigue[c.i]||0)*.65);
-  const eligible=rivals.filter(c=>!c.down&&c.balance.cash>0);
+  const eligible=rivals.filter(c=>!c.down&&c.balance.cash>0&&
+    !(c.id.startsWith('net:')&&industryPartner(c.id.slice(4))));
   for(let j=0;j<eligible.length;j++){
     const c=eligible[(q+hstr(S.asn+'|war')+j)%eligible.length],i=c.i,zones=[];
     let daily=0;

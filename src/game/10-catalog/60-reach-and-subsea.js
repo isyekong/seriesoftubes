@@ -73,7 +73,7 @@ const SUBR=[],subReach=(t,e)=>SUBR[(t?1:0)+(e?2:0)+(optRw()?4:0)]??(SUBR[(t?1:0)
    and 20%. Only your own glass (cables, system routes, seats): a seller's power is not modelled. O(1): dfLit() asks. */
 const subPwrKm=km=>km<=3000?28000:km<=6000?28000-(km-3000)*4/3:km<10000?24000-(km-6000)*1.5:18000,
   subPairCap=l=>Math.round(subPwrKm(l.km)*(1+(subUpgradeReady(l,'terminal')?0.1:0)+(subUpgradeReady(l,'engineering')?0.2:0))),
-  pwrOn=l=>!!(l.sub&&l.own&&l.kind==='df'&&optRw()),pwrMax=l=>subPairCap(l)*Math.max(1,l.pairs|0);
+  pwrOn=l=>!!(l.sub&&l.own&&l.kind==='df'&&optRw()),pwrMax=l=>subPairCap(l)*(techSdm(l)?1.5:1)*Math.max(1,l.pairs|0);
 // Upgrades a cable of this length still needs on top of the chosen ones; ['design'] when nothing can light it.
 const seaLack=(km,up)=>{const n=subNeed(km);return n?n.filter(k=>!up[k]):['design'];};
 const submarineRate=l=>Math.max(0,...Object.keys(OPT).filter(o=>OPT[o].lvl<=glassLvl()&&(OPT[o].sys!=='roadm'||isRdm(l.sys||'roadm'))).map(o=>optG(o,l)));

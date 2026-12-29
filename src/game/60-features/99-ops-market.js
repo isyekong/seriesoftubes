@@ -115,8 +115,9 @@ const omKind=x=>x.side==='client'?x.t:OM_PRODUCTS[x.t][2];
 function opsMarketSupply(l){
   const book=S?.hub?.market?.book;
   if(!book||l.kind!=='wave'||l.noL2||l.fwv)return 0;
-  for(const x of book)if(x.side==='buy'&&x.link===l.id&&omLive(x)&&x.k===edgeKey(l))return x.g;
-  return 0;
+  const exchange=S.hub.industry?.pacts.length?industrySupply(l):0;
+  for(const x of book)if(x.side==='buy'&&x.link===l.id&&omLive(x)&&x.k===edgeKey(l))return x.g+exchange;
+  return exchange;
 }
 function opsMarketFlows(){
   const L=[];
@@ -230,7 +231,7 @@ function omRoutes(r=R,closing=false){
     v.rent+=Math.max(0,l.mo||0);v.base+=Math.max(0,unit);v.cap+=c;v.load+=r.load[l.id]||0;v.lease+=extra;v.lat=Math.min(v.lat,linkLat(l));
     if(l.kind==='wave'&&!(l.deg>S.day)&&!(l.loss?.until>S.day)&&(!v.wave||LT[l.tier].g>LT[v.wave.tier].g))v.wave=l;
   }
-  for(const x of m.book.concat(omMajorHeld(),omMajorClients())){
+  for(const x of m.book.concat(omMajorHeld(),omMajorClients(),industryBook())){
     if(x.side==='buy'||!omLive(x))continue;
     const [a,b]=x.k.split('|'),v=routes.get(x.k),out=closing&&!x.major&&x.until===S.day+1;
     const {used,onEdge}=omAllocation(r,x),n=out?0:omCommit(x);

@@ -87,9 +87,9 @@ const hsOverLbl=(c,l)=>UI.confirm==='hsnew'+c?tr('hyper.over_sure',{p:hsOverNext
 // A region that failed or is drained by a drill is not live (38-hyper-failover.js).
 const hsLive=c=>!!S.hs&&siteLive(S.hs.rg,c)&&popUp(c)&&!hsOff(c);
 const hsRgs=()=>S.hs?Object.keys(S.hs.rg).filter(hsLive).sort():[];
-const hsSlots=c=>HS_T[S.hs.rg[c].t].slots+hsAzSlots(c);
+const hsSlots=c=>Math.ceil((HS_T[S.hs.rg[c].t].slots+hsAzSlots(c))*(techLiquid(c)?1.3:1));
 const hsTen=()=>S.biz.filter(b=>b.type==='cloud');
-const hsSlotsUsed=c=>hsTen().filter(b=>b.rg===c).length+hsTrainSlotsAt(c)+(S.hub?opsChinaSlots(c)+maCloudSlots(c):0);
+const hsSlotsUsed=c=>hsTen().filter(b=>b.rg===c).length+hsTrainSlotsAt(c)+(S.hub?opsChinaSlots(c)+maCloudSlots(c)+divisionSlots(c):0);
 const hsSlotFree=()=>hsRgs().some(r=>hsSlotsUsed(r)<hsSlots(r));
 // The grid a metro has for everyone, town included (seeded, 40 to 600 MW; power itself comes later).
 const hsGridP=c=>Math.round(clamp(40+CITY[c].P*0.25+hstr('grid|'+c)%120,40,600));

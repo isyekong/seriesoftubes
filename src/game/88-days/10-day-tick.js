@@ -28,6 +28,7 @@ function* dayPreRun(){
   wrHandAll(); // a day forced past an open War Room: the night shift takes over first
   if(opsOn())hubCloseHours();
   S.day++;
+  if(opsOn())oceanConstructionDay();
   if(S.dynamic&&!S.hub)hubProgress();
   const d=S.day;
   // Each part of the day says what its notices are about (NCAT, 30-settings.js): the settings decide what pops up.
