@@ -1,0 +1,54 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {load}=require('./harness');
+function start(t){
+  const g=load({seed:160});
+  t.after(()=>{g.dom.window.close();assert.deepEqual(g.errors,[]);});
+  g.ev(`beginNetwork('Orchid','hkg',{mode:'sandbox'});closeModal();S.cash=1e10;S.lvl=21;
+    S.rules.chaos='none';S.nextFail=S.nextEvent=1e9;
+    ACT.buildPop({city:'tok'});closeModal();
+    for(const c of ['hkg','tok'])S.pops[c].rgen=RG_TOP;
+    S.day=28;S.links=[{id:'east',a:'hkg',b:'tok',tier:3,kind:'wave',km:2950,cut:0,mo:10000,trench:'alternate'}];
+    opsStart(true);compute();window.pair='hkg|tok';window.route=()=>omRoutes().get(pair);`);
+  return g.ev;
+}
+test('surveying unbuilt corridors is free, pinned monthly closes survive reload, and lit supply lowers both sides of the quote',t=>{
+  const ev=start(t);
+  const before=ev('JSON.stringify(S)');
+  assert.ok(ev('omResearchPanel().includes(omCorridor("lon|nyc"))'));
+  assert.equal(ev('JSON.stringify(S)'),before);
+  ev(`omStandbyAct('marketPin',{k:'ams|fra'});S.day=30;compute();hubDay(R);hubDay(R);
+    S=migrate(JSON.parse(JSON.stringify(S)));compute();`);
+  assert.equal(ev('S.hub.market.monthly["ams|fra"].length'),1);
+  assert.ok(ev('OM_WATCH.every(k=>!omSurveyOk(k)||S.hub.market.monthly[k].length===1)'));
+  const ask=ev('omQuote(route()).spot');
+  const bid=ev('omFill(route(),{t:"firm",g:5},"buy").rate');
+  ev(`for(let n=0;n<5;n++)S.links.push({...S.links[0],id:'new'+n,trench:'t'+n});compute()`);
+  assert.ok(ev('omQuote(route()).spot')<ask);
+  assert.ok(ev('omFill(route(),{t:"firm",g:5},"buy").rate')<bid);
+  const lower=ev('omQuote(route()).spot');
+  ev('S.links.at(-1).cut=S.day+4;compute()');
+  assert.ok(ev('omQuote(route()).spot')>lower);
+  assert.equal(ev('S.links.at(-1).cut=0;compute();omQuote(route()).spot'),lower);
+});
+test('standby capacity is sold once, converts to a real rescue flow, and earns trust on delivery only',t=>{
+  const ev=start(t);
+  ev(`window.offer=omStandbyOffer(route());window.args={k:pair,stamp:omStandbyStamp(offer)}`);
+  const room=ev('route().sale');
+  assert.ok(ev('omStandbyAct("marketStandby",args)'));
+  assert.equal(ev('omStandbyAct("marketStandby",args)'),false);
+  ev('compute()');
+  assert.equal(room-ev('route().sale'),ev('offer.g'));
+  assert.ok(ev('R.hubMoney.market.income>0'));
+  ev('omCrisisStart("luzon");compute()');
+  assert.ok(ev('omRescueAvailable(route())>0'));
+  ev('omStandbyMorning(S.day);compute();omStandbyMorning(S.day);compute()');
+  assert.equal(ev('omBook().filter(x=>x.standby).length'),1);
+  assert.ok(ev('R.hubFlows.some(x=>x.id==="mktR"+pair&&x.used>0)'));
+  assert.equal(ev('omStandbyHold(pair)+omBook()[0].g'),ev('offer.g'));
+  ev('S=migrate(JSON.parse(JSON.stringify(S)));compute()');
+  assert.equal(ev('omBook()[0].id'),'mktRhkg|tok');
+  ev('for(let i=0;i<8;i++)dayTick()');
+  assert.ok(ev('S.tx.m[OM_PARTNER.live]?.service.periods>=1'));
+  assert.ok(ev('S.journal.marks.some(e=>e.k==="crisis")'));
+});

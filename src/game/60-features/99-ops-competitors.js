@@ -27,22 +27,28 @@ function opsRivalName(id){
 // Read-only. The market never advances a competitor during a preview.
 function opsCompetitors(a=S.home,b=a){
   const m=S.hub.market,reg=CITY[a].reg,other=CITY[b].reg;
+  const edge=rvEk(a,b),order=[];
+  for(const id of [...Object.values(OM_PARTNER),...m.regional]){
+    const z=S.tx?.m?.[id]?.service?.detour;
+    if(z?.k===edge&&z.ready<=S.day&&z.until>S.day)order.push(z.id);
+  }
+  const bypass=id=>order.includes(id)?.3:0;
   if(hyper()&&S.hs?.rv)return HS_RIVALS.map((r,i)=>{
     const id='cloud:'+i,war=hsRvWar(reg)||hsRvWar(other),down=hsRvDown(i)&&[reg,other].includes(S.hs.rv.dn.reg);
     const jobs=Object.values(S.hs.rv.jo||{}).filter(j=>j.w===i).length;
-    return {id,i,name:r.n,balance:m.funds[id],down,fit:(hsRvAt(i,reg)+hsRvAt(i,other))*.5+Math.min(.12,jobs*.03),
+    return {id,i,name:r.n,balance:m.funds[id],down:down||m.funds[id].refit>S.day,fit:bypass(id)+(hsRvAt(i,reg)+hsRvAt(i,other))*.5+Math.min(.12,jobs*.03),
       cut:war?.w===i?war.f:0};
   });
   if(rvOn())return S.rv.r.map((x,i)=>{
     const id='isp:'+x.k,P=rvWar(reg)||rvWar(other),D=rvD(i),down=!!x.out||rvDown(i,reg)||rvDown(i,other);
     const lit=x.l.some(l=>l.d<=S.day&&samePair(l,a,b));
-    return {id,i,name:D.n,balance:x,down,fit:D.str*.6+(rvHere(i,a)+rvHere(i,b))+(lit?.2:0)+x.mood/500,
+    return {id,i,name:D.n,balance:x,down,fit:bypass(id)+D.str*.6+(rvHere(i,a)+rvHere(i,b))+(lit?.2:0)+x.mood/500,
       cut:P?.w===i?P.f:0};
   });
   return m.regional.map((k,i)=>{
     const id='net:'+k,n=NET[k],balance=m.funds[id];
     return {id,i,name:netName(k),balance,down:merged(k)||balance.refit>S.day,cut:0,
-      fit:.52+.13*n.pops.includes(a)+.13*n.pops.includes(b)+.1*clamp(n.share*10,0,1)};
+      fit:bypass(id)+.52+.13*n.pops.includes(a)+.13*n.pops.includes(b)+.1*clamp(n.share*10,0,1)};
   });
 }
 // ISPs with no failure mechanism in the original roster still have a finite
@@ -55,17 +61,10 @@ function opsCompetitorDay(m,d){
   if(!rvOn()&&!hyper())for(const id of m.regional){
     const f=m.funds['net:'+id];
     if(f.refit&&d>=f.refit)f.refit=0;
-    // The reference operator funds promotions from sales at its home POPs.
-    if(!f.refit&&d%30===0)f.cash=Math.min(3e6,f.cash+Math.min(1e5,NET[id].pops.length*2000));
     if(!m.divest&&!f.refit&&(d-f.last>=730||f.cash<1000)){
       f.refit=d+60;f.last=d;m.divest={id,from:d,until:f.refit};
     }
   }
-  const w=m.war;
-  if(!w||d>=w.end)return;
-  const c=opsCompetitors(...w.k.split('|'))[w.i];
-  if(!c||c.down||w.id&&c.id!==w.id||c.balance.cash<=0){m.war=null;return;}
-  const spend=Math.min(c.balance.cash,w.daily);
-  c.balance.cash-=spend;
-  if(spend<w.daily)m.war=null;
+  omWarDay(m,d);
+  omRivalReceipts(m,d);
 }

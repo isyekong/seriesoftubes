@@ -2,7 +2,7 @@
 // Reproduce the seasonal comparison in one process, with the same seed and
 // original pre-Operations save each time. No random faults in this control.
 const {load}=require('../tests/harness');
-const huge=require('../tests/fixtures/huge-network.json');
+const huge=require('./lib/ops-fixture');
 const old=require('../tests/fixtures/operations-14.json');
 const assert=require('node:assert/strict');
 function run(mode,speed,large){

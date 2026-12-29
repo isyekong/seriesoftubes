@@ -62,6 +62,7 @@ function* dayPreRun(){
   // Real optics: line-system migrations booked a week ago (39-line-systems.js, #537).
   mntDay(d);
   careerSeaMorning(d);
+  if(opsOn()){omCrisisMorning(d);omStandbyMorning(d);}
   // Express waves whose buyer left (39-optical-grid.js): their optics go back on the shelf.
   if(optRw())lpPrune();
   yield DAY_REST;

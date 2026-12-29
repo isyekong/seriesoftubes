@@ -1,7 +1,7 @@
 // Only executed orders belong in a save. Drafts and sort choices live with the open network.
 const OM_VIEW=new WeakMap();
 function omView(){
-  if(!OM_VIEW.has(S))OM_VIEW.set(S,{k:'',sort:'room',side:'sell',prod:'firm',g:100,mark:100,bid:100,request:400,account:'video',report:-1});
+  if(!OM_VIEW.has(S))OM_VIEW.set(S,{k:'',sort:'room',side:'sell',prod:'firm',g:100,mark:100,bid:100,request:400,account:'video',report:-1,lowLat:false,diverse:false,custom:0});
   return OM_VIEW.get(S);
 }
 const omQLabel=q=>opsT('第 '+(Math.floor(q/4)+1)+' 年','Y'+(Math.floor(q/4)+1))+' · Q'+(1+q%4);
@@ -11,13 +11,8 @@ const OM_SIZES=[5,10,25,50,100,200,400,800,1600,3200,6400,12800];
 const omSizeOptions=()=>OM_SIZES.map(g=>[g,fmtG(g)]);
 const omPolicy=()=>[[75,opsT('抢份额','Undercut')+' −25%'],[85,'−15%'],[95,'−5%'],[100,opsT('跟随市价','Market')],[105,'+5%'],[115,opsT('利润优先','Margin')+' +15%'],[125,'+25%'],[140,'+40%']];
 const omFocus=v=>opsBtn('⌖ '+esc(cityName(v.a)),'focus',{city:v.a},'ghost sm')+' '+opsBtn('⌖ '+esc(cityName(v.b)),'focus',{city:v.b},'ghost sm');
-function omPreview(v,ui){
-  const rate=Math.max(1,Math.round(omQuote(v).spot*OM_PRODUCTS[ui.prod][4]*ui.mark/100));
-  return omFill(v,{rate,g:ui.g,t:ui.prod},ui.side);
-}
-const omStamp=q=>[q.k,q.side,q.t,q.rate,q.g,S.day].join('/');
 const omFail=t=>({
-  locked:hubUnlockNote('long'),
+  locked:hubUnlockNote('long'),crisis:tr('ops.sale.no_crisis'),
   active:t('本方向已有合同。到期后可重新报价。','Already under contract. Quote again after expiry.'),
   down:t('这条线路当前中断。','The route is down.'),
   wave:t('短租仅支持已开通的正常波长。','Temporary capacity requires a working leased wave.'),
@@ -28,66 +23,27 @@ const omFail=t=>({
   price:t('报价超过买方预算，尝试降价。','Over budget. Try a lower quote.'),
   room:t('当前没有可用余量，请检查预留比例和端点路由器。','No headroom. Check your reserve and endpoint routers.')
 });
-function omTradeForm(v,ui){
-  const t=opsT,q=omPreview(v,ui),buy=q.buy,m=S.hub.market,g=q.g,why=omFail(t)[q.reason];
-  const rule=opsPolicy().rules.find(x=>x.side===ui.side&&x.k===v.k),list=buy?['burst','meter','firm']:Object.keys(OM_PRODUCTS);
-  const desc=buy?t('叠加到现有波长。中断、拆除或闲置时仍需付费，租入容量不能转售。','Adds capacity to a wave. Cuts, removal and idling do not cancel rent. Leases cannot be resold.'):
-    hyper()?t('转售只按自有光纤直达的流量结算。请检查线路优先级，备用光纤未承载的部分没有收入。','Only delivery over your own direct fiber earns resale revenue. Check route priority, especially on standby spans.'):
-    t('报价锁定至到期，按交付结算。网络扩容和线路租金另计。','Fixed until expiry. Paid on delivery. Build costs and existing line rent are separate.');
-  const detail={diverse:t('失去独立备用路径时收入减半。','Half pay without independent backup.'),
-    meter:t('每 3 小时采样一次，按近 30 天交付带宽的第 95 百分位计费。','Billed at the 95th percentile of three-hour delivery samples over the last 30 days.'),
-    flex:t('可根据前一日的空闲容量回收带宽。','Recall capacity based on yesterday’s headroom.'),
-    night:t('夜间备份可复用日间空闲时段。','Night batches can share capacity with daytime work.'),
-    premium:t('超出单程延迟上限时收入减半。','Half pay above the one-way latency budget.')};
-  return `<section class="hub-card"><div class="hub-actions">${[['sell',t('出售带宽','Sell')],['buy',t('临时增容','Lease')]].map(([v,l])=>opsBtn(l,'marketSide',{v},'sm '+(ui.side===v?'pink':'ghost'))).join('')}</div>
-    ${omOpt('prod',t('合约','Product'),list.map(k=>[k,(buy?'':omProd(k)+' · ')+OM_PRODUCTS[k][3]+tr('ops.map.days')]),ui)}
-    ${omOpt('g',t('上限','Limit'),omSizeOptions(),ui)}
-    ${buy?'':omOpt('mark',t('报价策略','Ask'),omPolicy(),ui)}
-    ${hubKv(t('单价','Price'),omRate(q.rate))}
-    ${why?`<p class="hub-meta">${why}</p>`:hubKv(t('成交量','Fill'),fmtG(g))+hubKv(buy?t('租金','Rent'):t('满额月毛利','At full delivery'),hubMo(Math.round(g*(buy?q.rate:q.rate-q.unit))))}
-    <p class="hub-meta">${desc} ${!buy&&detail[q.t]?detail[q.t]:''} ${q.lat&&Number.isFinite(q.lat)?q.lat+' ms':''}</p>
-    ${rule?'':`<label class="hub-meta"><input type="checkbox" data-act="hubDo" data-args="${esc(JSON.stringify({action:'marketAuto',d:{k:v.k,side:ui.side}}))}"${ui.delegate===v.k+'/'+ui.side?' checked':''}${chFrozen()||opsPolicy().rules.length>=20?' disabled':''}> ${tr('ops.policy.auto')}</label>`}
-    <div class="hub-actions">${opsBtn(buy?t('确认租用','Confirm lease'):t('确认出售','Confirm sale'),'marketSign',{k:v.k,stamp:omStamp(q)},'pink sm',!!why||m.book.length>=56)}
-    ${rule?opsBtn(t('停用自动交易','Stop rule'),'marketRemove',{k:v.k,side:ui.side}):opsBtn(buy?t('按此上限自动采购','Set auto-buy cap'):t('按此底价自动出售','Set auto-sale floor'),'marketRule',{k:v.k,stamp:omStamp(q)},'sm',opsPolicy().rules.length>=20||q.reason==='locked'||!v.base||buy&&!v.wave)}</div>
-    <p class="hub-meta">${rule?fmtG(rule.g)+' · '+omRate(rule.rate)+' · ':''}${buy?tr('ops.policy.load')+' '+opsPolicy().load+'% · '+tr('ops.policy.percentage')+' '+opsPolicy().share+'%':tr('ops.policy.ask_floor')+' '+opsPolicy().margin+'%'}</p>
-  </section>`;
-}
 function omContracts(){
   const t=opsT,m=S.hub.market,book=m.book.filter(omLive);
-  if(!book.length&&!opsPolicy().rules.length)return '';
+  if(!book.length&&!opsPolicy().rules.length&&!m.closed.length)return '';
   return `<section class="hub-card"><h3>${t('在手合约','Commitments')} · ${book.length}</h3>
+   ${m.closed.map(x=>hubKv(dateStr(x.d)+' · '+esc(omCorridor(x.k))+' · '+(x.failed?tr('ops.sale.default'):tr('ops.sale.expired')),fmt$(-x.refund))).join('')}
    ${book.map(x=>hubKv((x.side==='client'?omName(x.t):x.side==='buy'?t('租入','Lease'):omProd(x.t))+' · '+esc(omCorridor(x.k)),
-      fmtG(x.g)+' · '+omRate(x.rate))+`<small class="hub-meta">${t('最后服务日','Last day')} ${dateStr(x.until-1)} · ${x.side==='buy'?hubMo(-x.g*x.rate):t('交付率','Delivery')+' '+pct(omDelivered(x,R))}${x.side==='sell'&&x.t==='meter'?' · P95 '+fmtG(omMeter(x,R).units):''}</small>`).join('')}
+      fmtG(x.g)+' · '+omRate(x.rate))+
+        (x.lowLat?hubKv(tr('ops.sale.low'),x.lat+' ms'):'')+(x.diverse?hubKv(tr('ops.sale.dual'),pct(omGuardShare(x,R,new Map(S.links.map(l=>[l.id,l]))))):'')+
+        (x.t==='iru'?hubKv(tr('ops.sale.owed'),fmt$(omIruReturn(x))):'')+`<small class="hub-meta">${t('最后服务日','Last day')} ${dateStr(x.until-1)} · ${x.side==='buy'?hubMo(-x.g*x.rate):t('交付率','Delivery')+' '+pct(omDelivered(x,R))}${x.side==='sell'&&x.t==='meter'?' · P95 '+fmtG(omMeter(x,R).units):''}</small>`).join('')}
    ${opsPolicy().rules.filter(x=>x.side==='buy'||x.side==='sell').map(x=>hubKv((x.side==='buy'?t('自动采购','Auto buy'):t('自动出售','Auto sell'))+' · '+esc(omCorridor(x.k))+' · '+fmtG(x.g)+' · '+omRate(x.rate),opsBtn(t('停用','Stop'),'marketRemove',{k:x.k,side:x.side}))).join('')}</section>`;
 }
 const omEmpty=()=>`<section class="hub-card"><h3>${opsT('连接两座城市','Connect two cities')}</h3><p>${opsT('在两个运营中的节点之间开通可承载专线的波长或光纤，随后即可交易。','Light a wave or fiber carrying circuits between two live POPs to trade.')}</p></section>`;
-function omWatch(routes){
-  const t=opsT,offers=[];
-  const pairs=[['sha','hkg'],['tok','lax'],['sin','bom'],['fra','lon'],['mrs','sin'],['hkg','tok'],['nyc','lon'],['pek','sha'],['syd','per']];
-  for(const [a,b] of pairs){
-    if(!isCity(a)||!isCity(b)||!cityOn(a)||!cityOn(b)||hyper()&&cnCity(a)!==cnCity(b))continue;
-    const k=edgeKey({a,b}),v=routes.get(k)||{a,b,k,km:linkKm(a,b),sub:isSub(a,b),base:0,use:0,cut:0};
-    const z=omQuote(v);
-    offers.push({v,z});
-  }
-  if(!offers.length)return '';
-  const head=t('全球行情','Global watchlist');
-  return `<section class="hub-card"><h3>${head}</h3><p class="hub-meta">${t('按需求强度排序。连接两地后可按实际可用容量交易。','By demand pressure. Connect both ends to trade against live capacity.')}</p>
-    ${offers.sort((a,b)=>b.z.index-a.z.index).map(({v,z})=>hubKv(esc(omCorridor(v.k))+' · '+omRate(z.spot),routes.has(v.k)?opsBtn(t('报价','Quote'),'marketDraft',{key:'k',v:v.k}):opsBtn(t('定位','Locate'),'focus',{city:v.a},'ghost sm'))).join('')}</section>`;
-}
 function omExchange(ui){
-  const t=opsT,m=S.hub.market,routes=omRoutes(),L=omLedger(R),war=m.war;
-  if(!routes.size)return omEmpty()+omWatch(routes)+omContracts();
+  const t=opsT,m=S.hub.market,routes=omRoutes(),L=omLedger(R),research=omResearchPanel();
+  if(!routes.size)return research+omEmpty()+omContracts();
   const list=Array.from(routes.values(),v=>({v,z:omQuote(v)})),keys=ui.sort==='load'?x=>x.v.use:ui.sort==='price'?x=>x.z.spot:x=>x.v.spare;
   list.sort((a,b)=>keys(b)-keys(a));
   const v=routes.get(ui.k)||list[0].v,z=omQuote(v),h=m.tape[v.k]||[],delta=h[0]?z.spot/h[0]-1:null;
   const sort=[['room',t('空闲最多','Most spare')],['load',t('负载最高','Busiest')],['price',t('单价最高','Highest rate')]];
-  const lead=war&&war.end>S.day?`<section class="hub-card"><h3>${t('价格战','Price war')} · ${esc(opsRivalName(war.id||opsCompetitors()[war.i]?.id))}</h3>
-    <p>${esc(omCorridor(war.k))} · −${pct(war.cut)} · ${t('截至','through')} ${dateStr(war.end-1)}</p>
-    <p class="hub-meta">${t('现有合同价格不变。新订单与季度投标按折后行情竞争。','Existing rates stay fixed. Spot orders and tenders compete against the discount.')}</p>
-    ${routes.has(war.k)?opsBtn(t('查看战区','See offer'),'marketDraft',{key:'k',v:war.k}):''}</section>`:'';
   return `<div class="hub-stats">${hubStat(t('市场收入','Revenue'),hubMo(L.income))}${hubStat(t('合约成本','Expenses'),hubMo(L.cost))}${hubStat(t('交易线路','Corridors'),list.length)}${hubStat(t('自动交易','Rules'),opsPolicy().rules.length)}</div>
-    ${lead}
+    ${research}
     <div class="hub-grid"><section class="hub-card">
       ${omOpt('sort',t('排序','Sort'),sort,ui)}
       ${opsSelect(t('线路','Route'),'marketDraft',{key:'k'},list.map(({v,z})=>[v.k,omCorridor(v.k)+' · '+(ui.sort==='price'?omRate(z.spot):ui.sort==='load'?pct(v.use):fmtG(v.spare))]),v.k)}
@@ -99,7 +55,7 @@ function omExchange(ui){
       ${opsSelect(t('全网安全预留','Reserve'),'marketReserve',{},[10,20,35].map(n=>[n,n+'%']),m.reserve)}
       <p class="hub-meta">${t('按端点、已签峰值和自有余量限售。现有合同不会被取消。','Sales respect endpoints, signed peaks and own capacity. Existing orders stand.')}</p>
       <div class="hub-actions">${omFocus(v)}</div>
-    </section>${omTradeForm(v,ui)}</div>${omContracts()}${omWatch(routes)}`;
+    </section>${omTradeForm(v,ui)}</div>${omContracts()}`;
 }
 function omBidDraft(o,ui){
   return {q:omTarget(S.day,S.hub.market),k:o.k,g:ui.request,rate:Math.max(1,Math.round(o.street*ui.bid/100)),auto:!!ui.renew};
@@ -171,7 +127,9 @@ function opsMarketAct(action,d={}){
     if(k==='k'&&omRouteOk(v))ui.k=v;
     if(k==='sort'&&['room','load','price'].includes(v)){ui.sort=v;ui.k='';}
     if(k==='account'&&own(OM_SITES,v))ui.account=v;
-    if(k==='prod'&&own(OM_PRODUCTS,v)&&(ui.side==='sell'||['meter','burst','firm'].includes(v)))ui.prod=v;
+    if(k==='prod'&&(ui.side==='sell'?OM_SELL:OM_BUY).includes(v))ui.prod=v;
+    if(k==='lowLat'||k==='diverse')ui[k]=v===true;
+    if(k==='mark'&&Number(v)===0&&ui.side==='sell')ui.mark=0;
     if(k==='renew')ui.renew=+v===1;
     if(['request','g'].includes(k)&&OM_SIZES.includes(+v))ui[k]=+v;
     if(['mark','bid'].includes(k)&&omPolicy().some(x=>x[0]===+v))ui[k]=+v;
@@ -202,7 +160,7 @@ function opsMarketAct(action,d={}){
   const v=omRoutes().get(d.k);if(!v?.base)return false;
   const q=omPreview(v,ui);
   if(omStamp(q)!==d.stamp)return false;
-  const delegate=()=>opsDelegate({k:v.k,side:q.side,t:q.t,g:ui.g,rate:q.rate});
+  const delegate=()=>opsDelegate({k:v.k,side:q.side,t:q.t,g:ui.g,rate:q.rate,lowLat:q.lowLat,diverse:q.diverse});
   if(action==='marketSign'){
     if(!omPlace(v,q))return false;
     ui.k=v.k;

@@ -53,6 +53,13 @@ function fireEvent(){
   if(e==='landban'){const lc=[...new Set(CABLE_PAIRS.flatMap(c=>[c.a,c.b]))];const c=pick(lc);S.ev.landban={city:c,until:S.day+45};toast(tr('events.landing_permit_dispute_in_city_two',{city:cityName(c)}),'bad');return;}
   if(e==='shutdown'){const ps=Object.keys(S.pops).filter(c=>c!==S.home);if(!ps.length)return;const c=pick(ps);S.pops[c].down=Math.max(S.pops[c].down||0,S.day+1);addInc({type:'shutdown',ref:c,until:S.day+1,msg:tr('events.regulators_ordered_every_network_in',{city:cityName(c)}),cost:0});hsSoloSoft(S.inc[S.inc.length-1]);toast(tr('events.ordered_offline_in_city_a_government',{city:cityName(c)}),'bad');sfx('alert');return;}
   if(e==='geoshut'){geoShutdown();return;}
+  if(opsOn()&&(e==='redsea'||e==='strait')&&omCrisisStart(e==='redsea'?'red':'taiwan')){
+    const c=S.hub.market.crisis,n=c.cuts.filter(x=>x.mine).length;
+    const msg=tr('ops.sea.damage',{zone:omSeaName(c.zone)});
+    ntc('world',msg,n?'bad':'goal',[{l:tr('ops.exchange.watch'),act:'hubOpen',args:{tab:'market'}}]);
+    if(n)sfx('alert');
+    evRoute();return;
+  }
   if(e==='strait'){geoStrait();return;}
   if(e==='hormuz'){geoHormuz();return;}
   if(e==='typhoon'){const c=pick(['mnl','ceb','hkg','tok','icn','sha','jkt'].filter(x=>S.pops[x])),p=S.pops[c],nm=pick([tr('common.typhoon_bandwidth'),tr('common.typhoon_latency'),tr('common.typhoon_jitter'),tr('events.typhoon_packet_loss')]);

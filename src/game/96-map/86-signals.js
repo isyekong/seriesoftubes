@@ -1,4 +1,4 @@
-// At most one marker per decision type. Group parallel spans at the same
+// Group parallel spans and customer alerts at the same
 // location and reuse markers on camera movement, so a tap stays on its button.
 let HUB_SIGNALS=null;
 function hubAlertList(){
@@ -18,9 +18,11 @@ function hubAlertList(){
     if(target)add(target.c,'group',tr('ops.map.migrate'));
   }
   const war=market.war;
-  if(war&&war.end>S.day){
-    const l=S.links.find(l=>edgeKey(l)===war.k);
-    if(l)add(l.a,'trade',tr('ops.map.price_cut')+' −'+pct(war.cut),l);
+  if(war&&war.end>S.day)for(const z of war.zones||[war]){
+    const live=omWar(z.k);
+    if(!live||live.choice)continue;
+    const l=S.links.find(l=>edgeKey(l)===z.k&&!linkDown(l));
+    if(l)add(l.a,'trade',tr('ops.map.price_cut')+' −'+pct(live.cut),l);
   }
   if(hubUnlocked('clients')&&omStart(omTarget(S.day,market))-S.day<=7){
     const p=omLots(omRoutes(R,true)).find(o=>!o.b&&o.v&&o.v.spare>0);

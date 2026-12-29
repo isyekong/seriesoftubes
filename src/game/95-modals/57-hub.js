@@ -1,5 +1,5 @@
 // Navigation is deliberately transient. No HTML, translated labels or open tabs in a save.
-const HUB_CHANGES=new Set(['start','tideBand','tidePriority','tideWindow','tideScopeRule','tideProtect','marketReserve','marketBid','marketSign','marketRule',
+const HUB_CHANGES=new Set(['marketCombat','marketStandby','marketPin','start','tideBand','tidePriority','tideWindow','tideScopeRule','tideProtect','marketReserve','marketBid','marketSign','marketRule',
   'marketPolicy','marketDelegate','marketAuto','marketPause','marketWithdraw','marketRemove','openUnit','closeUnit','acquire','release','cutover','joint','research','maintain','maintAuto',
   'maintBudget','cablePlan','cableOrder','cableExit','cableShip','cablePrep']);
 const hubFrozen=action=>HUB_CHANGES.has(action)&&!!chFrozen();

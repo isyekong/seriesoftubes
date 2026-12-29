@@ -215,12 +215,13 @@ function opsTideActive(h){
 }
 function opsTidePools(list){
   const keyed=new Map(),out=[],first=TIDE_SERVICE[S.hub.tide.priority];
+  const urgent=new Set(S.hub.market.book.filter(x=>x.t==='rescue'&&omLive(x)).map(x=>x.id));
   for(const b of list){
     if(!b.hubJob){out.push(b);continue;}
-    const key=[b.city,b.city2,b.hubLocal,b.route].join('/');
+    const emergency=urgent.has(b.id),key=[b.city,b.city2,b.hubLocal,b.route,emergency].join('/');
     let circuit=keyed.get(key);
     if(!circuit){
-      circuit={...b,parts:[],hour:opsTideHours(),priority:null};
+      circuit={...b,parts:[],hour:opsTideHours(),priority:null,emergency};
       keyed.set(key,circuit);
     }
     circuit.parts.push(b);
@@ -231,7 +232,7 @@ function opsTidePools(list){
   }
   for(const b of keyed.values())if(b.parts.length>1)b.name+=' + '+(b.parts.length-1);
   // Legacy reservation order stays intact. Only projects compete here.
-  return out.concat([...keyed.values()].sort((a,b)=>Number(!!b.priority)-Number(!!a.priority)));
+  return out.concat([...keyed.values()].sort((a,b)=>Number(b.emergency)-Number(a.emergency)||Number(!!b.priority)-Number(!!a.priority)));
 }
 function opsTideDeliver(r,circuits){
   const first=TIDE_SERVICE[S.hub.tide.priority];

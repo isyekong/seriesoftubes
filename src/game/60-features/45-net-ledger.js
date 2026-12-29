@@ -126,7 +126,7 @@ function txDeliveryClean(s,old,ledger,valid){
     const x=e?.service;if(!x||typeof x!=='object')continue;
     put(k,{trust:omNum(x.trust,1,.75),quality:omNum(x.quality,1,.75),periods:int(x.periods,0,1e5,0),
       rate:omNum(x.rate,1e6),breach:int(x.breach,0,s.day+365,0),partner:int(x.partner,0,s.day+3650,0),
-      cut:omNum(x.cut,1)});
+      cut:omNum(x.cut,1),...omWarMemory(x,s)});
   }
   // beta.1 used an industry-keyed trust table. Preserve earned history once.
   for(const [t,k] of Object.entries(OM_PARTNER)){

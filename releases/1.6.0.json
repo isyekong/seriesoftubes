@@ -1,0 +1,48 @@
+{
+  "announce": false,
+  "zh": [
+    "关注还没建站的走廊，查看月度价格和涨跌原因。新海缆投产既会降低采购成本，也会压低你的批发报价。",
+    "选择保底、95 计费、可中断、长期使用权或应急救援。签约前可以比较报价与毛利，查看可售容量和双路保护的独立性。",
+    "价格战可能延续两个季度。你可以重点保护老客户，或在平时预留灾备容量，区域断缆后按缺口承接救援。"
+  ],
+  "en": [
+    "Watch monthly prices and their drivers before you open a site. A new cable can cut both your buying costs and your wholesale prices.",
+    "Choose fixed, 95th percentile, interruptible, long-term IRU or rescue service. Compare margins and check capacity and backup routes before signing.",
+    "Price wars can last two quarters. Defend key accounts or reserve standby capacity to cover real shortages after regional outages."
+  ],
+  "de": [
+    "Beobachte Monatspreise und ihre Ursachen vor dem Ausbau. Neue Kabel senken Einkaufskosten und Verkaufspreise.",
+    "Wähle Festmenge, 95. Perzentil, unterbrechbaren Dienst, langfristiges Nutzungsrecht oder Nothilfe. Prüfe Gewinn, Kapazität und getrennte Wege.",
+    "Preiskämpfe können zwei Quartale dauern. Halte wichtige Kunden oder reserviere Kapazität für regionale Ausfälle."
+  ],
+  "es": [
+    "Consulta los precios mensuales y sus causas antes de abrir un nodo. Un cable nuevo abarata tanto las compras como las ventas.",
+    "Compara márgenes, capacidad y rutas protegidas en contratos fijos, de percentil 95, interrumpibles, de uso a largo plazo o de rescate.",
+    "Las guerras de precios pueden durar dos trimestres. Protege a los clientes clave o reserva capacidad para averías regionales."
+  ],
+  "fr": [
+    "Suivez les cours mensuels avant d’ouvrir un site. Un nouveau câble fait baisser les prix d’achat et de vente.",
+    "Comparez marges, capacités et protection avant de signer au forfait, au 95ᵉ centile, en service interruptible, en droit d’usage ou en secours.",
+    "Une guerre des prix peut durer deux trimestres. Fidélisez les grands comptes ou réservez de la capacité en prévision des pannes régionales."
+  ],
+  "it": [
+    "Segui i prezzi mensili prima di aprire una sede. Un nuovo cavo riduce i prezzi sia di acquisto sia di vendita.",
+    "Confronta margini, capacità e percorsi indipendenti per i contratti fissi, al 95º percentile, interrompibili, a lungo termine o di soccorso.",
+    "Le guerre di prezzo possono durare due trimestri. Proteggi i clienti principali o riserva capacità per le emergenze regionali."
+  ],
+  "ja": [
+    "開設前の区間でも月末価格と変動要因を確認できます。新しいケーブルは仕入れと卸売の両方を安くします。",
+    "定額、95パーセンタイル、中断可能、長期使用権、緊急救援から選び、利益率や予備経路を契約前に比較できます。",
+    "価格競争は2四半期続くこともあります。重要顧客を守ったり、地域障害に備えて容量を確保したりしましょう。"
+  ],
+  "ko": [
+    "거점을 열기 전에 월별 시세와 변동 원인을 확인하세요. 새 케이블이 개통되면 구매가와 도매가가 함께 내려갑니다.",
+    "정액, 95백분위, 중단 가능, 장기 사용권, 긴급 구조 중에서 선택하고 마진과 용량, 예비 경로를 확인하세요.",
+    "가격 경쟁은 두 분기까지 이어집니다. 주요 고객을 지키거나 지역 장애에 대비해 용량을 예약하세요."
+  ],
+  "pt": [
+    "Consulte preços mensais e causas antes de abrir um ponto. Um novo cabo reduz os preços de compra e de venda.",
+    "Compare margens, capacidade e rotas protegidas em contratos fixos, de percentil 95, interrompíveis, de uso prolongado ou de socorro.",
+    "As guerras de preços podem durar dois trimestres. Proteja clientes importantes ou reserve capacidade para falhas regionais."
+  ]
+}

@@ -19,7 +19,8 @@ function opsPolicyRule(x){
   const {side,k}=x;
   if(side==='shift'||side==='priority')return {k,side};
   if(typeof x.t!=='string'||!own(OM_PRODUCTS,x.t)||!(omNum(x.g)&&omNum(x.rate)))return null;
-  return {k,side,t:x.t,g:omNum(x.g,1e5),rate:omNum(x.rate,1e5)};
+  return {k,side,t:x.t,g:omNum(x.g,1e5),rate:omNum(x.rate,1e5),
+    lowLat:x.lowLat===true,diverse:x.diverse===true};
 }
 function opsPolicyClean(s,raw){
   const p=opsPolicyNew(),a=txObj(raw);
@@ -86,19 +87,19 @@ function opsPolicySet(k,v){
   return true;
 }
 // Capture the player's price at delegation, never a moving market price.
-function opsDelegate({k,side,t,g=100,rate}={}){
+function opsDelegate({k,side,t,g=100,rate,lowLat=false,diverse=false}={}){
   if(!opsOn()||chFrozen()||!hubUnlocked('market')||!omRouteOk(k))return false;
   const p=opsPolicy(),v=omRoutes().get(k);
   if(!v?.base||p.rules.length>=20||p.rules.some(x=>x.k===k&&x.side===side))return false;
   if(side==='buy'||side==='sell'){
     if(side==='buy'&&!v.wave)return false;
     t=t??(side==='buy'?'burst':'firm');
-    if(typeof t!=='string'||!own(OM_PRODUCTS,t)||t==='long'&&!hubUnlocked('long'))return false;
+    if(typeof t!=='string'||!own(OM_PRODUCTS,t)||omLong(t)&&!hubUnlocked('long'))return false;
     if(rate==null){
-      const z=omQuote(v);rate=side==='buy'?omFill(v,{t,g},side).rate:Math.round(z.spot*OM_PRODUCTS[t][4]);
+      const z=omQuote(v);rate=side==='buy'?omFill(v,{t,g},side).rate:Math.round(z.spot*omMultiplier({t,lowLat,diverse}));
     }
   }
-  const rule=opsPolicyRule({k,side,t,g,rate});
+  const rule=opsPolicyRule({k,side,t,g,rate,lowLat,diverse});
   if(!rule)return false;
   p.rules.push(rule);return true;
 }
@@ -109,8 +110,9 @@ function opsPolicyRenew(o,b,room){
   const skip=why=>{opsPolicyLog('renew',o.k,why);return null;};
   if(p.paused||chFrozen())return skip('freeze');
   if(!v?.base)return skip('offline');
+  if(omWarExit(o.k))return skip('held');
   const rate=Math.round(o.street*(p.mode==='growth'?.95:p.mode==='margin'?1.15:1));
-  if(rate<o.z.unit*(1+p.margin/100))return skip('margin');
+  if(rate<omCostRate(o.z,v)*(1+p.margin/100))return skip('margin');
   const factor=['video','game','live'].includes(o.t)?1.12:1;
   const space=Math.floor(Math.min(b.g,(room??v.spare)/factor));
   if(!(space>0))return skip('room');
@@ -152,15 +154,16 @@ function opsPolicyOrders(routes){
     }
     const buy=side==='buy';
     if(omTrade(k,side))return skip('active');
-    if(!buy&&sold)return skip('held');
+    if(!buy&&(sold||omWarExit(k)))return skip('held');
     if(buy&&shifted)return skip('held');
-    const z=omQuote(v),rate=Math.round(z.spot*OM_PRODUCTS[t][4]*(rule.mark||1));
+    const z=omQuote(v),rate=Math.round(z.spot*omMultiplier(rule)*(rule.mark||1));
     const q=omFill(v,{...rule,rate},side);
     // For an automatic purchase the manual all-or-nothing cash check can
     // fail. Reduce the order to the affordable part before submitting it.
     if(q.reason&&q.reason!=='cash')return skip(q.reason==='price'?q.reason:'room');
     if(buy?q.rate>rule.rate:rate<rule.rate)return skip('price');
-    if(!buy&&rate<q.unit*(1+p.margin/100))return skip('margin');
+    const old=m.last[k],loss=old?.t===t&&old.loss>0&&rate<=old.rate+old.loss;
+    if(!buy&&(loss||rate<omCostRate(q,v)*(1+p.margin/100)))return skip('margin');
     const unit=buy?q.rate:q.unit;
     const budget=Math.min(opsPolicyRoom(),p.max,buy?S.cash*p.share/100:Infinity);
     if(unit>0)q.g=Math.min(q.g,Math.floor(budget/unit));
@@ -174,7 +177,7 @@ function opsPolicyOrders(routes){
   let hot,spare;
   for(const v of routes.values()){
     if(v.base&&v.use*100>=p.load&&(!hot||hot.use<v.use))hot=v;
-    if(v.sale>=5&&(!spare||v.sale>spare.sale)&&!omTrade(v.k,'sell'))spare=v;
+    if(p.sell&&v.sale>=5&&(!spare||v.sale>spare.sale)&&!omTrade(v.k,'sell')&&!omWarExit(v.k))spare=v;
   }
   if(hot){
     const {k}=hot;
@@ -187,7 +190,7 @@ function opsPolicyOrders(routes){
   }
   if(p.sell&&spare){
     const {k}=spare;
-    attempt({k,side:'sell',t:p.mode==='margin'?'night':'firm',g:Math.min(400,spare.sale),
+    attempt({k,side:'sell',t:p.mode==='margin'?'offpeak':'firm',g:Math.min(400,spare.sale),
       rate:omQuote(spare).unit*(1+p.margin/100),mark:p.mode==='growth'?.95:1.1});
   }
 }

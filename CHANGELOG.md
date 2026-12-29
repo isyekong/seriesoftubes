@@ -6,6 +6,12 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-29
+
+- Watch monthly prices and their drivers before you open a site. A new cable can cut both your buying costs and your wholesale prices.
+- Choose fixed, 95th percentile, interruptible, long-term IRU or rescue service. Compare margins and check capacity and backup routes before signing.
+- Price wars can last two quarters. Defend key accounts or reserve standby capacity to cover real shortages after regional outages.
+
 ## [1.5.0] — 2026-12-29
 
 - Select a link on the map to see its day and night traffic. Compare shifting jobs, leasing capacity, prioritizing live traffic and upgrading the link.

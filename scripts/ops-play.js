@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const {assemble}=require('./lib/page');
 const fs=require('node:fs');
-const huge=require('../tests/fixtures/huge-network.json');
+const huge=require('./lib/ops-fixture');
 const html=assemble({dev:false}).html;
 async function inspect(browser){
   const errors=[];
