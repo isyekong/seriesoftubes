@@ -1152,12 +1152,16 @@ const API_WHY={
   slots:'saved networks in browser storage are not part of this game',prefs:'device and player settings are not part of the game',
   browser:'it needs the browser itself (a share sheet, the clipboard, an install prompt or a reload)',
   fed:'joining relay servers and Multimode settings are the player\'s choice (an agent only declares itself, with apiFedDeclare)',
+  cloud:'cloud accounts and cloud saves are the player\'s choice',
 };
 const API_DENY={
   speed:'time',phonePlay:'time',phoneSpeed:'time',wrPause:'wrclock',wrSpeed:'wrclock',
   start:'start',newgame:'start',cont:'start',toTitle:'start',resetAsk:'start',
   exportSave:'files',importGo:'files',importPick:'files',slotExport:'files',xfer:'files',xferFile:'files',xferPaste:'files',xferRecv:'files',
   slotBack:'slots',slotDel:'slots',slotDelGo:'slots',slotMenu:'slots',slotRetry:'slots',slotSpace:'slots',slotSwitch:'slots',slotTake:'slots',
+  cloudOpen:'cloud',cloudClose:'cloud',cloudAuthTab:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',
+  cloudSyncSlot:'cloud',cloudSyncAll:'cloud',cloudPullOpen:'cloud',cloudConflictOpen:'cloud',cloudConflictSlot:'cloud',cloudResolve:'cloud',
+  cloudSnaps:'cloud',cloudSnapRestore:'cloud',cloudDelAsk:'cloud',cloudDelGo:'cloud',
   animSet:'prefs',compactSet:'prefs',themeSet:'prefs',kbSet:'prefs',langSet:'prefs',mapSet:'prefs',menu:'prefs',mute:'prefs',installHide:'prefs',prefSet:'prefs',ncSet:'prefs',settings:'prefs',settingsClose:'prefs',soundSet:'prefs',vpSet:'prefs',
   fedJoin:'fed',fedLeave:'fed',fedQuit:'fed',fedMute:'fed',fedShare:'fed',fedMoveExport:'files',
   fuOpen:'fed',fuClose:'fed',fuJoin:'fed',fuJoinTyped:'fed',fuLeave:'fed',fuQuit:'fed',fuShare:'fed',fuMute:'fed',fuMoveGo:'files',fuOpKeyGo:'fed',fuOpKeyDel:'fed',fuQ:'fed',fuFilt:'fed',fuBoards:'fed',fuNote:'fed',fuFold:'fed',fuOpSign:'fed',fuOpHide:'fed',fuOpShun:'fed',fnmZoom:'fed',fnmPeers:'fed',

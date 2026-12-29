@@ -90,7 +90,7 @@ function slotWrite(j,data){const id=j.id;if(SLOT.no.has(id))return false;
   if(id===SLOT_MAIN&&k!==SLOT_OLD)lsDel(SLOT_OLD);// the new key has a newer save now: the old one is no longer needed
   SLOT.sq[id]=Math.max(SLOT.sq[id]||0,j.seq);SLOT.txt[id]=j.txt;SLOT.day[id]=j.day;
   const e=ent||{id};if(!ent)list.push(e);Object.assign(e,slotClean({...e,...j.meta,tier:j.meta.tier||e.tier,seq:j.seq,at:Date.now(),size:data.length,gz:data.startsWith(GZ),broken:false}));
-  slotIdxPut(list);return true;}
+  slotIdxPut(list);if(typeof cloudOnLocalWrite==='function')cloudOnLocalWrite(id,j.day);return true;}
 function slotPut(j,data){try{if(slotWrite(j,data))UI.saveFail=null;}catch(e){saveErr(e,j.s);}}
 // ---------- opening, leaving, losing ----------
 function slotIn(id,sv){const e=slotIdx().find(x=>x.id===id);UI.slot=id;ssSet(SLOT_SS,id);SLOT.no.delete(id);SLOT.top[id]=0;delete SLOT.txt[id];
@@ -99,7 +99,7 @@ function slotIn(id,sv){const e=slotIdx().find(x=>x.id===id);UI.slot=id;ssSet(SLO
   SLOT.sq[id]=Math.max(sv&&isFinite(sv.seq)?+sv.seq:0,e?e.seq:0);}
 function slotNew(){const id=slotRid();UI.slot=id;ssSet(SLOT_SS,id);SLOT.sq[id]=0;SLOT.no.delete(id);slotClaim(id,true,()=>{});return id;}
 // Leave this window's network (saved first); the slot is free for other windows once its last save has landed.
-function slotLeave(){const id=UI.slot;if(!id)return;save(true);UI.slot=null;UI.pzKeep=null;ssSet(SLOT_SS,null);whenIdle(()=>slotFree(id));}
+function slotLeave(){const id=UI.slot;if(!id)return;save(true);if(typeof cloudFlush==='function')cloudFlush(id,false);UI.slot=null;UI.pzKeep=null;ssSet(SLOT_SS,null);whenIdle(()=>slotFree(id));}
 // Read a slot and play it. A save that cannot be read or loaded is marked damaged and kept, so it can still be exported.
 function slotOpen(id,steal,done){if(!slotIdx(true).some(e=>e.id===id)){showTitle();toast(tr('slots.that_network_is_gone'),'bad');return;}
   slotClaim(id,!!steal,ok=>{if(!ok){slotBusyModal(id);return;}

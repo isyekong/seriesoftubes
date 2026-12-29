@@ -21,11 +21,11 @@ const asnSuggest=()=>{for(;;){const a=200000+Math.floor(Math.random()*15000);if(
    "What are you building?" (the company and the home city), then "How real?" (a level, or Customise). Choices toggle in
    place; a step is drawn only when it is entered. The last new game's company, home and level come back as defaults. */
 function showTitle(){
-  const list=slotIdx(true),top=slotTop(list),many=list.length>1||(list.length===1&&list[0]!==top);
+  const list=slotIdx(true),top=slotTop(list),many=list.length>1||(list.length===1&&list[0]!==top)||(typeof cloudHasSlots==='function'&&cloudHasSlots());
   if(UI.nm==null)UI.nm=randomNetworkName();if(UI.asnSug==null)UI.asnSug=asnSuggest();UI.tstep='home';const back=!$('modal').hidden&&!!$('modalCard').querySelector('.tstep');
   openModal(`<div class="tlang"><label class="sr-only" for="langTitle">${tr('common.language')}</label>${langPick('langTitle')}</div><div class="title-art"><svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><path d="M10 60V40c0-14 10-24 24-24h18" fill="none" stroke="#1E2640" stroke-width="16" stroke-linecap="round"/><path d="M10 60V40c0-14 10-24 24-24h18" fill="none" stroke="#FFD23F" stroke-width="9" stroke-linecap="round"/><circle cx="58" cy="16" r="11" fill="#FF4F9A" stroke="#1E2640" stroke-width="4"/><circle cx="21" cy="44" r="3" fill="#fff"/><circle cx="30" cy="27" r="3" fill="#fff"/></svg>
   <h1>Series <br>of <span>Tubes</span></h1></div>
-  <p class="tagline">${tr('title.build_an_internet_lay_fiber_between')}</p>${fuInviteNote()}${isPhone()?installRow(true):''}
+  <p class="tagline">${tr('title.build_an_internet_lay_fiber_between')}</p>${typeof cloudTitleBar==='function'?cloudTitleBar():''}${fuInviteNote()}${isPhone()?installRow(true):''}
   ${top?`<div class="btns tcont" style="margin-bottom:6px">${btn(tr('title.continue_name_date',{name:esc(top.name||tr('common.unnamed_network')),date:dateStr(top.day)}),'cont',{id:top.id},'pink big')}</div>`:''}
   ${many?slotsHtml():''}
   <label class="f" for="nmIn">${tr('title.name_your_network')}</label><div class="network-name"><div class="nmwrap"><input class="t" id="nmIn" maxlength="24" value="${esc(UI.nm)}" autocomplete="off"><button class="reroll" data-act="randomName" aria-label="${tr('common.another_one')}" title="${tr('common.another_one')}">↻</button></div><div class="asnwrap"><span aria-hidden="true">AS</span><input class="t" id="asnIn" inputmode="numeric" maxlength="10" value="${esc(UI.asnTxt==null?'':UI.asnTxt)}" placeholder="${UI.asnSug}" aria-label="${tr('title.as_number')}" autocomplete="off"></div></div>

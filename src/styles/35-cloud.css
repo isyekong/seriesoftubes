@@ -1,0 +1,28 @@
+/* Cloud saves & account bar, status badges, auth form, conflict compare cards */
+.cloud-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:var(--soft);border:2.5px solid var(--edge);border-radius:13px;padding:7px 10px;margin:8px 0 10px}
+.cbar-txt{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:800;color:var(--ink);min-width:0}
+.cbar-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:none}
+.ctag{display:inline-flex;align-items:center;gap:3px;font:900 10.5px/1.2 var(--body);border-radius:999px;padding:2px 7px;border:1.5px solid currentColor;white-space:nowrap;vertical-align:middle}
+.ctag.ok{background:#E2F8EE;color:#0B7A4B;border-color:#22C47A}
+.ctag.warn{background:#FFF4DC;color:#9C5A00;border-color:#FFAA1F}
+.ctag.info{background:#E3F3FC;color:#176691;border-color:#3AA6CF}
+.ctag.bad{background:#FFE4E8;color:#B81D33;border-color:#FF4D5E}
+.ctag.muted{background:#EEF2F8;color:#55608A;border-color:#C2CBE0}
+.slot.cloud-only{border-style:dashed;border-color:#3AA6CF;background:#F2FAFF}
+.slot .sn .ctag{align-self:flex-start;margin-bottom:2px}
+.cform{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.cform label.f{margin:8px 0 4px}
+.cform input.t{font-family:var(--body);font-size:16px;font-weight:700;padding:8px 11px}
+.cslot{border:2.5px solid var(--edge);border-radius:13px;padding:9px 11px;margin-top:8px;background:var(--soft);box-shadow:0 2px 0 var(--edge)}
+.cslot-hd{display:flex;align-items:flex-start;gap:8px}
+.cslot .nm{font-weight:900;font-size:14.5px;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.cslot .meta{font-size:12px;color:var(--ink2);margin-top:2px}
+.ccmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.ccard{border:2.5px solid var(--edge);border-radius:13px;padding:10px 12px;background:var(--soft);box-shadow:0 3px 0 var(--edge);min-width:0}
+.ccard b{display:block;font-family:var(--display);font-size:16px;margin:3px 0;overflow-wrap:anywhere}
+.eyebrow .nocase{text-transform:none}
+@media (max-width:520px){
+  .ccmp{grid-template-columns:1fr}
+  .cloud-bar{flex-direction:column;align-items:stretch}
+  .cbar-acts{justify-content:flex-end}
+}

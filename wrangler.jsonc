@@ -1,0 +1,13 @@
+{
+  "name": "seriesoftubes",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./_site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+  // Once you create your D1 database and R2 bucket (see docs/CLOUD-SAVES.md),
+  // paste the d1_databases and r2_buckets blocks from wrangler.cloud.example.jsonc here
+  // so Cloudflare Workers Builds binds DB and SAVES_BUCKET on every deploy.
+}

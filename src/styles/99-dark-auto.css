@@ -112,6 +112,17 @@
 :where(:root.dark) .tnext{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .toast.undo{background:var(--on);color:var(--paper)}
 :where(:root.dark) .toast.undo .b{background:var(--sun);color:var(--on)}
+:where(:root.dark) .cloud-bar{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .cbar-txt{color:var(--ink)}
+:where(:root.dark) .ctag.ok{background:#273931;color:#A2F2D0;border-color:#22C47A}
+:where(:root.dark) .ctag.warn{background:#3E3522;color:#EFC892;border-color:#FFAA1F}
+:where(:root.dark) .ctag.info{background:#23323A;color:#8BCAED;border-color:#3AA6CF}
+:where(:root.dark) .ctag.bad{background:#3B2024;color:#E97283;border-color:#FF4D5E}
+:where(:root.dark) .ctag.muted{background:#272C32;color:var(--ink2);border-color:#C2CBE0}
+:where(:root.dark) .slot.cloud-only{border-color:#3AA6CF;background:#1D2D36;color:var(--ink)}
+:where(:root.dark) .cslot{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .cslot .meta{color:var(--ink2)}
+:where(:root.dark) .ccard{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .osum{color:var(--ink2)}
 :where(:root.dark) .dl-d{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .dl-d.soon{background:var(--bad);color:#fff}

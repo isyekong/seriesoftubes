@@ -66,8 +66,8 @@ const saveFull=e=>!!e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QU
 const saveFailing=()=>!!(UI.saveFail&&UI.saveFail.s===S);
 const saveFailMsg=()=>UI.saveFail&&UI.saveFail.full?tr('save.your_network_is_too_big_to'):tr('save.this_browser_is_not_letting_the');
 // Save whenever the player might be leaving: tab hidden, page closing or reloading.
-addEventListener('pagehide',()=>save(true));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save(true);else checkUpdate();});
+addEventListener('pagehide',()=>{save(true);if(typeof cloudOnPageHide==='function')cloudOnPageHide();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){save(true);if(typeof cloudOnPageHide==='function')cloudOnPageHide();}else checkUpdate();});
 /* Export / import: move a network to another device or keep a backup. The file is the same
    object the autosave writes, wrapped with a little metadata. Players attach these files to bug reports, so every
    export here leaves out what could act as the network in multiplayer (fedPublic: the private key and the queued
