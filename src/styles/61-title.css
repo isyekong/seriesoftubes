@@ -30,7 +30,7 @@
 #titleSlots{padding:0 12px;border-radius:13px;background:var(--soft);border:2px solid var(--line)}
 #titleSlots summary{display:flex;align-items:center;gap:9px;cursor:pointer;min-height:44px;font:850 15px var(--body);list-style:none}
 #titleSlots summary::-webkit-details-marker{display:none}
-#titleSlots summary:after{content:"›";margin-left:auto;font:900 22px/1 var(--body)}
+#titleSlots summary:after{content:"›";width:22px;height:22px;text-align:center;margin-left:auto;margin-right:6px;font:900 22px/1 var(--body)}
 #titleSlots[open] summary:after{transform:rotate(90deg)}
 #titleSlotCount{background:var(--paper);border:1.5px solid var(--line);padding:1px 8px;border-radius:12px;font-size:13px}
 #titleSlots>.b{width:100%;margin:0 0 10px;min-height:44px}

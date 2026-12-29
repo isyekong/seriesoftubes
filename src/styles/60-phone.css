@@ -220,7 +220,7 @@ button,.chip,.b,a{touch-action:manipulation;-webkit-tap-highlight-color:transpar
   .doors{margin-top:5px}.doors .door .pznew{top:-15px}
   .presets .preset{flex-direction:row;justify-content:center;gap:5px;padding:5px 4px 4px}
   .btns.tcta{grid-template-columns:repeat(4,minmax(0,auto));gap:6px}.btns.tcta .b{font-size:12px;min-height:38px;padding:3px 3px 2px;border-width:2.5px}.btns.tcta .b.big{font-size:18px}
-  .mtile{min-height:60px;padding:6px 4px 5px}.menu-links{line-height:1.7;margin-top:8px}.menu-plugs{margin-top:8px}
+  .menu-plugs{margin-top:8px}
 }
 /* Short landscape screens: How to play keeps its title, search box and close button on one sticky line. */
 @media (orientation:landscape) and (max-height:500px){

@@ -1,5 +1,13 @@
 const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
 Object.assign(ACT,{
+ cloudCurrentOpen:()=>{
+   const id=UI.slot;
+   if(!CLOUD.user||!CLOUD.configured||CLOUD.offline||!slotIdx().some(s=>s.id===id))return ACT.cloudOpen();
+   const error=CLOUD.uploadErrors.get(id);
+   CLOUD.lastErr=error?cloudErrText(error):'';
+   ACT.cloudDetailOpen({id});
+   if(!CLOUD.loading&&!CLOUD.syncing)cloudFetchSlots();
+ },
  cloudOpen:({afterAuth}={})=>{CLOUD.afterAuth=afterAuth||null;CLOUD.authTab='login';CLOUD.authErr='';CLOUD.lastErr='';cloudModal();if(!CLOUD.ready||CLOUD.offline)cloudBoot(true);else if(CLOUD.user)cloudFetchSlots();},
  cloudAdmin:()=>{if(CLOUD.user&&CLOUD.user.isAdmin)window.open('/admin','_blank','noopener');},
  cloudClose:()=>{const intent=CLOUD.afterAuth;CLOUD.afterAuth=null;CLOUD.view=null;CLOUD.authErr='';if(titleReturnToPicker(intent))return;if(S&&UI.started)closeModal();else showTitle();},

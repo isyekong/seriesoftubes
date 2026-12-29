@@ -19,6 +19,7 @@
 :where(:root.dark) .speed button.on{background:var(--sun);color:var(--on)}
 :where(:root.dark) .hotk{border:2px solid var(--edge,#1E2640);color:#fff;background:#FF4D5E}
 :where(:root.dark) .hotk.hk-ix{color:var(--on);background:#FFD23F}
+:where(:root.dark) .noc.warn,:where(:root.dark) .noc.warn .lbl{background:var(--sun);color:var(--on)}
 :where(:root.dark) .noc.hot{background:var(--bad);color:#fff}
 :where(:root.dark) .noc.hot .lbl{color:#FFE1E4}
 :where(:root.dark) #hCust .cnt{background:var(--bad);color:#fff}
@@ -354,11 +355,6 @@
 :where(:root.dark) .tchips em{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .tcust{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .tstep .btns.tgo{background:var(--paper);color:var(--ink)}
-:where(:root.dark) .mtile{background:var(--paper);color:var(--ink)}
-:where(:root.dark) .mtile .mst{color:#ACF3D3}
-:where(:root.dark) .mtile.off .mst{color:var(--ink2)}
-:where(:root.dark) .menu-links{color:var(--ink2)}
-:where(:root.dark) .menu-links .lnk{color:var(--ink2)}
 :where(:root.dark) .mplug{color:var(--ink);background:var(--soft)}
 :where(:root.dark) .findtop{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .findh{color:var(--ink)}
@@ -725,6 +721,27 @@
 :where(:root.dark) .title-lobby .lobby-create.door span{color:var(--ink)}
 :where(:root.dark) .lobby-network{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .lobby-network:disabled{background:var(--soft);color:var(--ink2)}
+:where(:root.dark) .gm-brand{color:var(--on)}
+:where(:root.dark) .gm-id button{color:var(--ink2)}
+:where(:root.dark) .gm-meta{color:var(--ink2)}
+:where(:root.dark) .gm-state{background:var(--soft);color:var(--ink2)}
+:where(:root.dark) .gm-state button{color:var(--ink)}
+:where(:root.dark) #menuCloudAccount{color:var(--ink2)}
+:where(:root.dark) #menuCloudState[data-state="synced"]{color:#ACF3D3}
+:where(:root.dark) #menuCloudState:is([data-state="error"],:where(:root.dark) [data-state="conflict"]){color:#E67589}
+:where(:root.dark) #menuCloudState:is([data-state="paused"],:where(:root.dark) [data-state="pending"],:where(:root.dark) [data-state="cloud_newer"]){color:#F1C8A0}
+:where(:root.dark) .gm-warning .mtile{background:var(--sun);color:var(--on)}
+:where(:root.dark) .gm-actions .b{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .gm-actions .b.pink{background:var(--me);color:var(--on)}
+:where(:root.dark) .gm-actions [data-act="newgame"].b{background:var(--sun);color:var(--on)}
+:where(:root.dark) .menu-tiles h3{color:var(--ink2)}
+:where(:root.dark) .mtile svg{color:var(--ink2)}
+:where(:root.dark) .gm-prefs{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .mtile[aria-pressed="true"] .mst{color:#ACF3D3}
+:where(:root.dark) .gm-more summary{color:var(--ink2)}
+@media (hover:hover){
+:where(:root.dark) .game-menu :is(.mtile,:where(:root.dark) .gm-state button,:where(:root.dark) .gm-id button,:where(:root.dark) .gm-more summary):hover{background:var(--line);color:var(--ink)}
+}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

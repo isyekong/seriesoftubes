@@ -1,0 +1,47 @@
+/* The mark inside the cloud also shows the state when there is no room for a caption. */
+#hud #hCloud{flex:none;align-items:center;gap:1px;min-width:68px;padding:3px 8px;cursor:pointer}
+#hCloud .cloud-shape{fill:var(--soft)}
+#hCloudText{font:900 12px/1.2 var(--body);white-space:nowrap}
+#hCloud:is([data-state="pending"],[data-state="paused"],[data-state="cloud_newer"]) .cloud-shape{fill:var(--sun)}
+#hCloud:is([data-state="loading"],[data-state="syncing"]) .cloud-shape{fill:var(--wave)}
+#hCloud[data-state="synced"] .cloud-shape{fill:var(--ok)}
+#hCloud:is([data-state="conflict"],[data-state="error"]) .cloud-shape{fill:var(--bad)}
+#hCloud:not(:is([data-state="guest"],[data-state="local_only"],[data-state="unlinked"],[data-state="offline"])) #hCloudMark{stroke:var(--on)}
+#hCloud:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#hud.fit4 #hCloud{min-width:40px;padding-inline:4px}
+#hud.fit4 #hCloudText{display:none}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  #hud #hCloud{width:36px;min-width:36px;padding-inline:0}
+  #hCloudText{display:none}
+  #hCloud svg{width:25px;height:20px}
+}
+/* Keep the amount, menu and search controls intact. A long date can wrap between
+   year and month on a narrow phone or when all multiplayer indicators are on. */
+@media (max-width:480px){
+  #hud .menubtn .caret{display:none}
+  #hud .chip.find{width:34px;min-width:34px;font-size:15px}
+  #hud{gap:4px}
+  #hud .chip:not(:has(#hDate)){flex:none}
+  #hud .chip:has(#hDate){min-width:54px}
+  #hud #hDate{font-size:12px;white-space:normal;text-wrap:balance}
+  #hud.fit6 .chip:has(#hReach){display:none}
+  #hud .chip:not(.find):not(.fu-hud):not(#hCloud){padding-inline:3px!important}
+}
+@media (max-width:360px){
+  #hud #hCloud{width:32px;min-width:32px}
+  #hud #hCloud svg{width:22px}
+  #hud .chip .val{font-size:12px}
+  #hud .chip .sub{font-size:10px}
+}
+@media (max-width:960px){
+  #hud .brand{position:relative}
+  #hud #hFed{position:absolute;top:-4px;right:0}
+}
+html[lang^="zh"] #hud #hDate{word-break:keep-all}
+@media (min-width:761px){
+  #hud.fit5{gap:4px}
+  #hud.fit5>.chip{padding-inline:4px}
+  #hud.fit5 .chip:has(#hDate){max-width:68px}
+  #hud.fit5 #hDate{font-size:12px;white-space:normal;text-wrap:balance}
+  #hud.fit5 #hNocVal{max-width:80px;white-space:normal;font-size:13px}
+}

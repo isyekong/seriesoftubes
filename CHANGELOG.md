@@ -4,6 +4,12 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+- Start a second network without deleting the first. Switch saves from the menu, or stay in your game and export a backup if this device cannot save it.
+- Check the current network’s cloud status at the top of the map and open its save with one tap.
+- Find game controls and play modes in the new network menu, with backups and transfers together.
+- See congestion in the top bar and find active problems before the event log and hiring offers in the NOC.
+- Choose Inspect in the NOC to jump straight to the overloaded port, cache or router and its controls.
+
 - Resume your latest network on a new device as soon as your cloud saves load. The home screen now puts building a network and playing online side by side.
 - Pick the network and server in the multiplayer lobby, then confirm before joining the official server. Canceling sign-in or changing games clears the invitation to join.
 - A save stays linked to its account when you switch accounts. Import guest saves explicitly, and choose when a deleted cloud copy should sync again.

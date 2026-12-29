@@ -323,11 +323,13 @@ test('#176 a save that does not fit tells the player once, with Export, and the 
   ev('ACT.menu()');
   const card = ev("document.getElementById('modalCard').innerHTML");
   assert.match(card, /not being saved/);
-  assert.doesNotMatch(card, /saves itself every few seconds/, 'the menu no longer claims it saves');
+  assert.ok(!card.includes(ev("tr('menu.autosave')")), 'the menu no longer claims it saves');
+  assert.ok(dom.window.document.querySelector('.gm-warning [data-act="exportSave"]'), 'export stays visible without opening the file tools');
   // Once a save works again, the menu goes back to normal.
   ev("__err=null;save(true);ACT.menu()");
   assert.equal(ev('saveFailing()'), false);
-  assert.match(ev("document.getElementById('modalCard').innerHTML"), /saves itself every few seconds/);
+  assert.ok(dom.window.document.querySelector('.gm-state').textContent.includes(ev("tr('menu.autosave')")));
+  assert.equal(dom.window.document.querySelector('.gm-warning'), null);
   assert.deepEqual(errors, []);
 });
 
@@ -394,10 +396,25 @@ test('#176 a newer save is never overwritten by an older one still compressing',
   ev("gunzip(slotRaw(UI.slot)).then(t=>window.__t=JSON.parse(t).name)");
   await settle(ev, "!!window.__t");
   assert.equal(ev('__t'), 'Newest');
-  // A new game started while a big save compresses: the old network does not come back.
-  ev("save(true);ACT.newgame();ACT.start({});window.__new=S.name");
-  await settle(ev, '!UI.gzBusy');
+  // Leaving while a big save compresses keeps the newest changes in their own slot.
+  const kept = ev('UI.slot');
+  ev("save(true);S.name='Latest before leaving';ACT.newgame()");
+  assert.equal(ev('UI.slot'), kept);
+  assert.ok(ev("!!$('slotSaving')"));
+  await settle(ev, "!UI.gzBusy&&UI.slot===null&&UI.tstep==='co'");
+  assert.equal(JSON.parse(await ev(`gunzip(slotRaw(${JSON.stringify(kept)}))`)).name, 'Latest before leaving');
+  ev('ACT.start({});window.__new=S.name');
+  assert.notEqual(ev('UI.slot'), kept);
   assert.equal(ev("JSON.parse(slotRaw(UI.slot)).name"), ev('__new'), 'the new game stays saved');
+  // A scenario also waits when a previous network is still compressing.
+  const second = ev('UI.slot');
+  ev("S.extra='x'.repeat(GZ_MIN);save(true);UI.nm='Scenario Net';ACT.startScn({id:SCN[0].id})");
+  assert.ok(ev('UI.gzBusy'));
+  assert.equal(ev('UI.slot'), second);
+  await settle(ev, '!UI.gzBusy');
+  assert.notEqual(ev('UI.slot'), second);
+  assert.equal(ev('JSON.parse(slotRaw(UI.slot)).name'), 'Scenario Net');
+  assert.equal(JSON.parse(await ev(`gunzip(slotRaw(${JSON.stringify(second)}))`)).name, ev('__new'));
   assert.deepEqual(errors, []);
 });
 
@@ -732,6 +749,176 @@ test('saves are written slot first, then the index, every write moves the sequen
   a.ev("document.getElementById('rnIn').value='  After   Rename ';ACT.renameGo()");
   assert.equal(a.ev('S.name'), 'After Rename');
   assert.equal(idx(a.ev)[0].name, 'After Rename');
+});
+
+test('new network saves the current game before setup, lets Back resume it, and allocates a fresh slot on start', async () => {
+  const b = browser();
+  const { ev, errors } = load({ browser: b });
+  play(ev, 'First Net', 'fra', 4);
+  const first = ev('UI.slot');
+  ev("S.name='Fresh <old>';UI.asnTxt='201917';ACT.menu();document.querySelector('#modalCard [data-act=newgame]').click()");
+  assert.ok(ev("!UI.started&&!S&&!UI.slot&&!ssGet(SLOT_SS)&&UI.tstep==='co'"));
+  assert.equal(ev("$('asnIn').value"), '', 'the last custom AS number is not reused');
+  assert.ok(ev("!!$('nmIn').value&&$('nmIn').value!=='null'"));
+  assert.match(ev("document.querySelector('#modalCard [role=status]').textContent"), /Fresh <old>/);
+  assert.equal(JSON.parse(b.ls.get('sot-save-v1:' + first)).name, 'Fresh <old>');
+  assert.equal(idx(ev).length, 1, 'setup does not create an empty slot');
+  await flush();
+  assert.equal(b.ls.has('sot-open:' + first), false, 'the lock is released even on an immediate return');
+  ev("document.querySelector('#modalCard .tback').click();document.querySelector('#titleResume [data-act=cont]').click()");
+  await settle(ev, 'UI.started===true');
+  assert.equal(ev('UI.slot'), first);
+  assert.equal(ev('S.day'), 4);
+  assert.equal(ev('S.name'), 'Fresh <old>');
+  ev("CLOUD.auto=false;CLOUD.configured=true;cloudSetUser({id:'viewer',username:'viewer'});ACT.newgame()");
+  ev("$('nmIn').value='Second';$('nmIn').dispatchEvent(new Event('input'));document.querySelector('.tgo [data-act=titleStep]').click();document.querySelector('.tgo [data-act=start]').click()");
+  const second = ev('UI.slot');
+  assert.ok(second && second !== first);
+  assert.equal(ev('S.name'), 'Second');
+  assert.equal(ev(`cloudSlotOwner(${lit(first)})`), 'guest', 'sign-in did not claim the old game');
+  assert.equal(ev('cloudSlotOwner(UI.slot)'), 'mine');
+  ev("ACT.menu();document.querySelector('#modalCard [data-act=toTitle]').click()");
+  assert.ok(ev("$('titleSlots').open"));
+  assert.deepEqual(idx(ev).map(e => e.name).sort(), ['Fresh <old>', 'Second']);
+  assert.deepEqual(errors, []);
+});
+
+test('a failed exit save keeps the game playable and retry preserves the intended destination', () => {
+  const b = browser();
+  const { ev, errors } = load({ browser: b });
+  play(ev, 'Original');
+  const id = ev('UI.slot'), raw = b.ls.get('sot-save-v1:' + id);
+  b.quota = 10;
+  ev("S.name='Unsaved';ACT.newgame()");
+  assert.equal(ev('UI.slot'), id);
+  assert.ok(ev("UI.started&&S.name==='Unsaved'&&saveFailing()"));
+  assert.equal(b.ls.get('sot-save-v1:' + id), raw);
+  assert.ok(ev("!!document.querySelector('#modalCard [data-act=exportSave]')&&!!document.querySelector('#modalCard [data-act=slotExitRetry]')"));
+  ev("document.querySelector('#modalCard [data-act=closeModal]').click()");
+  assert.ok(ev("$('modal').hidden&&UI.started"));
+  ev('ACT.toTitle({slots:1})');
+  assert.equal(ev('UI.slot'), id);
+  b.quota = 0;
+  ev("document.querySelector('#modalCard [data-act=slotExitRetry]').click()");
+  assert.ok(ev("!UI.started&&$('titleSlots').open"));
+  assert.equal(JSON.parse(b.ls.get('sot-save-v1:' + id)).name, 'Unsaved');
+  assert.deepEqual(errors, []);
+});
+
+test('cancelling an exit during compression or failing to store it leaves the active network intact', async () => {
+  const b = browser();
+  const { ev, errors } = load({ browser: b, gzip: true });
+  play(ev, 'Large');
+  const id = ev('UI.slot');
+  ev("S.extra='x'.repeat(GZ_MIN);ACT.newgame();document.querySelector('#modalCard [data-act=closeModal]').click()");
+  await settle(ev, '!UI.gzBusy');
+  assert.ok(ev("UI.started&&$('modal').hidden"));
+  assert.equal(ev('UI.slot'), id);
+  b.quota = 10;
+  ev("S.name='Unwritten';ACT.newgame()");
+  await settle(ev, '!UI.gzBusy');
+  assert.equal(ev('UI.slot'), id);
+  assert.ok(ev("S.name==='Unwritten'&&!!document.querySelector('#modalCard [data-act=exportSave]')"));
+  b.quota = 0;
+  ev("document.querySelector('#modalCard [data-act=slotExitRetry]').click()");
+  await settle(ev, "!UI.gzBusy&&UI.tstep==='co'");
+  assert.equal(JSON.parse(await ev(`gunzip(slotRaw(${lit(id)}))`)).name, 'Unwritten');
+  assert.deepEqual(errors, []);
+});
+
+test('scenarios, weekly challenges, imports and switching slots cannot displace unsaved changes', async () => {
+  const b = browser();
+  const { ev, errors } = load({ browser: b });
+  play(ev, 'Other');
+  const other = ev('UI.slot');
+  ev('ACT.toTitle()');
+  play(ev, 'Live');
+  const id = ev('UI.slot');
+  ev("S.name='Unsaved';UI.speed=4;cam.x=70;window.__active=S");
+  b.quota = 10;
+  for (const action of ["ACT.startScn({id:SCN[0].id})", "ACT.startWeekly()", `ACT.cont({id:${lit(other)}})`]) {
+    ev(action);
+    assert.equal(ev('UI.slot'), id, action);
+    assert.ok(ev("S===__active&&S.name==='Unsaved'&&!!document.querySelector('#modalCard [data-act=slotExitRetry]')"));
+    assert.ok(ev('wsNew()'), 'a failed launch does not mark the weekly as played');
+    ev("document.querySelector('#modalCard [data-act=closeModal]').click();ACT.slotExitRetry()");
+    assert.equal(idx(ev).length, 2);
+  }
+  ev("UI.importing={...packSave(S),name:'Imported',uiSpeed:1,cam:{x:120,y:130,z:1}};ACT.importGo()");
+  assert.equal(ev('UI.slot'), id);
+  assert.ok(ev('S===__active&&UI.speed===4&&cam.x===70'));
+  b.quota = 0;
+  ev("document.querySelector('#modalCard [data-act=slotExitRetry]').click()");
+  assert.ok(ev("S.name==='Imported'&&UI.speed===1&&cam.x===120"));
+  assert.notEqual(ev('UI.slot'), id);
+  const live = JSON.parse(b.ls.get('sot-save-v1:' + id));
+  assert.equal(live.name, 'Unsaved');
+  assert.equal(live.uiSpeed, 4);
+  assert.equal(live.cam.x, 70);
+  ev(`ACT.cont({id:${lit(other)}})`);
+  await settle(ev, "UI.started&&S.name==='Other'");
+  assert.equal(ev('UI.slot'), other);
+  assert.deepEqual(errors, []);
+});
+
+test('an imported file that does not fit leaves the old game in place until the import can be saved', () => {
+  const b = browser();
+  const { ev, errors } = load({ browser: b });
+  play(ev, 'Original');
+  const id = ev('UI.slot');
+  b.quota = ev('slotRaw(UI.slot).length + 10000');
+  ev("UI.importing={...packSave(S),name:'Larger',extra:'x'.repeat(100000)};ACT.importGo()");
+  assert.ok(ev("S.name==='Original'&&UI.started&&!saveFailing()&&!!document.querySelector('#modalCard [role=alert]')"));
+  assert.equal(ev('UI.slot'), id);
+  assert.equal(idx(ev).length, 1);
+  b.quota = 0;
+  ev("document.querySelector('#modalCard [data-act=importGo]').click()");
+  assert.notEqual(ev('UI.slot'), id);
+  assert.ok(ev("S.name==='Larger'&&JSON.parse(slotRaw(UI.slot)).name===S.name"));
+  assert.equal(idx(ev).length, 2);
+  assert.deepEqual(errors, []);
+});
+
+test('confirmed deletion goes to the title, and bankruptcy retry starts setup without recreating the lost game', async () => {
+  const b = browser();
+  const { ev, errors } = load({ browser: b, gzip: true });
+  play(ev, 'Keeper');
+  ev('ACT.toTitle()');
+  play(ev, 'Delete me');
+  const gone = ev('UI.slot');
+  ev("S.extra='x'.repeat(GZ_MIN);save(true);save(true);ACT.slotDel({id:UI.slot})");
+  assert.ok(ev('!!slotRaw(UI.slot)'));
+  ev("document.querySelector('#modalCard [data-act=slotDelGo]').click()");
+  assert.ok(ev("!S&&!UI.slot&&!ssGet(SLOT_SS)&&!!$('titleResume')&&!$('nmIn')"));
+  await settle(ev, '!UI.gzBusy&&!SLOT.gzQ.size');
+  await flush();
+  assert.equal(b.ls.has('sot-open:' + gone), false);
+  assert.equal(ev(`SLOT.locks.has(${lit(gone)})`), false);
+  assert.equal(ev(`slotRaw(${lit(gone)})`), null);
+  play(ev, 'Bankrupt');
+  ev("S.lost=true;showLose();document.querySelector('#modalCard [data-act=newgame]').click()");
+  assert.ok(ev("!S&&!UI.slot&&!!$('nmIn')&&!document.querySelector('#modalCard [role=status]')"));
+  assert.deepEqual(idx(ev).map(e => e.name), ['Keeper']);
+  assert.deepEqual(errors, []);
+});
+
+test('the puzzle menu returns to its origin and cannot start or switch networks mid-puzzle', () => {
+  const { ev, errors } = load({ browser: browser() });
+  const leavePuzzle = () => {
+    ev("ACT.pzStart({id:'hello'});ACT.toTitle({slots:1});ACT.newgame();ACT.menu()");
+    assert.ok(ev("pzOn()&&!document.querySelector('#modalCard [data-act=toTitle],#modalCard [data-act=newgame]')"));
+    ev("document.querySelector('#modalCard [data-act=pzLeave]').click()");
+  };
+  leavePuzzle();
+  assert.ok(ev("!S&&!UI.slot&&!UI.started&&!!$('titleResume')"));
+  play(ev, 'Puzzled');
+  const first = ev('UI.slot');
+  leavePuzzle();
+  assert.ok(ev("UI.started&&S.name==='Puzzled'&&!pzOn()"));
+  assert.equal(ev('UI.slot'), first);
+  assert.equal(ev('ssGet(SLOT_SS)'), first);
+  assert.equal(idx(ev).length, 1);
+  assert.deepEqual(errors, []);
 });
 
 test('deleting a network removes its save and its line, after a confirmation', async () => {

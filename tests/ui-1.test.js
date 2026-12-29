@@ -111,7 +111,7 @@ test('every window is a dialog with a name: its own title', () => {
 // ─── help-search ───────────────────────────────────────────────────────────────────────────────────────────────────
 (() => {
 // How to play (95-modals/60-help.js): the glossary is an index of closed topics under a search box that filters them
-// by heading or text as you type; the network menu keeps How to play and Export save one tap away as tiles.
+// by heading or text as you type; the network menu keeps help visible and groups file actions together.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { lit } = require('../scripts/lib/js-literal');
@@ -173,11 +173,15 @@ test('How to play in German: the search finds translated headings', () => {
   assert.deepEqual(p.errors, []);
 });
 
-test('network menu: How to play and Export save are tiles, nothing was dropped', () => {
+test('network menu: separate saves, live cloud status and tools are reachable without a delete shortcut', () => {
   const p = load();
   p.ev('ACT.start({});closeModal();ACT.menu()');
   const acts = JSON.parse(p.ev("JSON.stringify([...document.querySelectorAll('#modalCard [data-act]')].map(b=>b.dataset.act))"));
-  for (const a of ['closeModal', 'toTitle', 'puzzleMenu', 'scenarios', 'opsOpen', 'share', 'settings', 'help', 'exportSave', 'importPick', 'xfer', 'resetAsk', 'rename']) assert.ok(acts.includes(a), a);
+  for (const a of ['closeModal', 'toTitle', 'puzzleMenu', 'scenarios', 'opsOpen', 'share', 'settings', 'help', 'exportSave', 'importPick', 'xfer', 'newgame', 'rename', 'cloudCurrentOpen', 'cloudOpen']) assert.ok(acts.includes(a), a);
+  assert.ok(!acts.some(a => ['resetAsk', 'slotDel', 'slotDelGo'].includes(a)));
+  assert.equal(p.ev(`document.querySelector('#modalCard [data-act="toTitle"]').dataset.args`), '{"slots":1}');
+  assert.equal(p.ev(`document.querySelector('#modalCard [data-act="newgame"] small').textContent`), p.ev("tr('menu.keep')"));
+  assert.equal(p.ev(`$('menuCloudState').dataset.state`), p.ev('cloudCurrentSave().state'));
   const tiles = JSON.parse(p.ev("JSON.stringify([...document.querySelectorAll('#modalCard .mtile')].map(b=>b.dataset.act))"));
   assert.ok(tiles.includes('help') && tiles.includes('exportSave') && tiles.includes('settings') && tiles.includes('mute'));
   assert.equal(acts.filter(a => a === 'exportSave').length, 1);

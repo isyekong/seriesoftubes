@@ -1,0 +1,80 @@
+/* Keep returning to the map and changing networks above the less frequent file operations. */
+#modal.game-menu .card{box-sizing:border-box;width:min(626px,100%);overflow-wrap:anywhere;overscroll-behavior:contain}
+.game-menu svg{flex:none}
+.gm-head,.gm-id>div,.gm-state,.gm-state>span,.gm-state button,.mtile,.gm-actions .b,.gm-prefs,.gm-more summary{display:flex;align-items:center}
+.gm-head{gap:12px}
+.gm-brand{color:var(--on)}
+.gm-id{min-width:0;flex:1}
+.gm-id h2{font-size:26px;line-height:1.15;text-wrap:pretty}
+.gm-id button,.gm-state button,.mtile{border:0;background:transparent;cursor:pointer;border-radius:10px;min-height:44px;padding:6px 10px}
+.gm-id button{color:var(--ink2);flex:none;width:44px;display:grid;place-items:center}
+.gm-id svg{width:17px}
+.gm-head .x{height:44px;width:44px;flex:none;font-size:22px}
+.gm-meta{color:var(--ink2);font-size:13px;font-weight:800;line-height:1.35}
+.gm-state{background:var(--soft);border-radius:12px;margin:14px 0 12px;justify-content:space-between;gap:4px;font-size:13px;color:var(--ink2);font-weight:800}
+.gm-state>span{gap:7px;padding-left:12px}
+.gm-state button{gap:7px;text-align:start;min-width:0;font-weight:900;color:var(--ink);margin-left:auto}
+.gm-state svg{width:18px}
+#menuCloudAccount{max-width:9em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink2)}
+#menuCloudAccount:empty{display:none}
+.gm-state button svg:last-child{width:15px}
+#menuCloudState[data-state="synced"]{color:#0B6B40}
+#menuCloudState:is([data-state="error"],[data-state="conflict"]){color:#AE2039}
+#menuCloudState:is([data-state="paused"],[data-state="pending"],[data-state="cloud_newer"]){color:#884300}
+.gm-warning{padding:10px 12px;border-radius:12px;border:2px solid var(--bad);margin-top:12px;display:flex;flex-wrap:wrap;gap:6px}
+.gm-warning p{margin:0;width:100%;font-weight:800}
+.gm-warning .mtile{background:var(--sun);color:var(--on)}
+.gm-actions{display:grid;grid-template-columns:1.2fr 1fr 1.2fr;gap:10px}
+.gm-actions .b{gap:7px;justify-content:center;min-height:56px;padding:7px;min-width:0;white-space:normal;font-size:15px;background:var(--paper);line-height:1.25}
+.gm-actions .b.pink{background:var(--me);font-size:17px;color:var(--on)}
+.gm-actions .pink svg{fill:currentColor}
+.gm-actions [data-act="newgame"].b{background:var(--sun);color:var(--on)}
+.gm-actions .b small{display:block;font-size:12px;margin:2px 0 0;opacity:1}
+.menu-tiles,.gm-files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.menu-tiles{margin:20px 0 12px}
+.menu-tiles section{padding:0;border:0}
+.menu-tiles section+section{border-left:1px solid var(--line);padding-left:14px}
+.menu-tiles h3{font-size:13px;color:var(--ink2);margin:4px 10px 5px}
+.mtile{width:100%;gap:10px;line-height:1.28;text-align:start;font-weight:800;font-size:14px}
+.mtile svg{color:var(--ink2)}
+.gm-prefs{border-radius:12px;background:var(--soft);margin-bottom:10px}
+.gm-prefs .mtile{flex:1;justify-content:center;min-width:0;text-align:center}
+.mtile[aria-pressed="true"] .mst{color:#0B6B40}
+.gm-more{border-top:1px solid var(--line)}
+.gm-more summary{cursor:pointer;padding:0 10px;min-height:44px;gap:10px;color:var(--ink2);font-weight:800;list-style:none}
+.gm-more summary::-webkit-details-marker{display:none}
+.gm-more summary:before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:4px}
+.gm-more[open] summary:before{transform:rotate(45deg)}
+.gm-more summary span{margin-left:auto;font-size:13px}
+.gm-more .menu-plugs{margin:0}
+.gm-more .mplug{min-height:44px;box-sizing:border-box;font-size:13px;justify-content:center;text-align:center;cursor:pointer}
+.gm-files{margin-bottom:8px}
+.game-menu :is(button,a,summary):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (hover:hover){
+  .game-menu :is(.mtile,.gm-state button,.gm-id button,.gm-more summary):hover{background:var(--line);color:var(--ink)}
+}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  #modal.game-menu .card{width:100%}
+}
+@media (max-width:550px){
+  #menuCloudAccount{display:none}
+  .gm-head{gap:8px}
+  .gm-brand{width:43px;height:43px}
+  .gm-id h2{font-size:22px}
+  .gm-meta{font-size:12px}
+  .gm-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+  .gm-actions .b.pink{grid-column:1/-1;min-height:44px}
+  .gm-actions .b{font-size:14px;min-height:52px}
+  .gm-state{margin:12px 0;font-size:12px}
+  .gm-state button,.gm-state>span{padding-inline:7px;gap:4px}
+  .menu-tiles,.gm-files{column-gap:6px}
+  .menu-tiles section+section{padding-left:6px}
+  .mtile{gap:7px;padding:6px;font-size:13px}
+  .gm-prefs .mtile{gap:4px;padding:6px 2px}
+  .menu-tiles h3{margin-left:6px}
+  .gm-more summary{font-size:13px}
+}
+@media (max-width:359px){
+  .gm-brand,.gm-state>span svg{display:none}
+  .gm-prefs .mtile{flex-direction:column;gap:2px}
+}

@@ -55,12 +55,15 @@ function titleResumeHtml(){
     <button class="b big pink" data-act="${act}" data-args='{"id":"${id}"}' aria-label="${remote||review?label+' · '+name:tr('title.continue_name_date',{name,date})}"${remote&&CLOUD.syncing?' disabled':''}>${label} <span aria-hidden="true">→</span></button>
   </div>`;
 }
-function showTitle(){
+function titlePrepare(){
   slotIdx(true);
   if(UI.nm==null)UI.nm=randomNetworkName();
   if(UI.asnSug==null)UI.asnSug=asnSuggest();
   if(UI.onlineSetup)Object.assign(UI,UI.onlineSetup);
   UI.tstep='home';UI.onlineSetup=null;
+}
+function showTitle(){
+  titlePrepare();
   SLOT.recent=titleResumeHtml();
   openModal(`<div class="title-head"><div class="title-art"><svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><path d="M10 60V40c0-14 10-24 24-24h18" fill="none" stroke="#1E2640" stroke-width="16" stroke-linecap="round"/><path d="M10 60V40c0-14 10-24 24-24h18" fill="none" stroke="#FFD23F" stroke-width="9" stroke-linecap="round"/><circle cx="58" cy="16" r="11" fill="#FF4F9A" stroke="#1E2640" stroke-width="4"/><circle cx="21" cy="44" r="3" fill="#fff"/><circle cx="30" cy="27" r="3" fill="#fff"/></svg>
   <h1>Series <br>of <span>Tubes</span></h1></div>
@@ -128,7 +131,9 @@ const tCustom=()=>{UI.tlv='custom';if(!own(DIFF,UI.tbase))UI.tbase=TPACE_LV[UI.p
 const tBack=s=>`<div class="thead"><button class="tback" data-act="titleStep" data-args='{"s":"${s}"}' aria-label="${tr('common.back')}">‹</button><span class="meta">${s==='home'&&UI.tstep==='sb'?'':tr('title.step_n_of_3',{n:UI.tstep==='co'?2:3})}</span></div>`;
 // Step 2: the company and the home city.
 const CO_ORDER=['global','boutique','broker','hyper'],CO_D={global:N_('title.company_global_d'),boutique:N_('title.company_boutique_d'),broker:N_('title.company_broker_d'),hyper:N_('title.company_hyper_d')};
-function tCoHtml(){return `<div class="tstep">${tBack('home')}<h2>${tr('specialist.what_are_you_building')}</h2>${titleNameHtml()}<div class="tcos" role="radiogroup">${CO_ORDER.map(k=>{const C=CHARTERS[k],on=k===UI.tco;
+function tCoHtml(savedName){return `<div class="tstep">${tBack('home')}<h2>${tr('specialist.what_are_you_building')}</h2>
+  ${savedName?`<p class="note" role="status">${tr('slots.saved_on_exit',{name:esc(savedName)})}</p>`:''}
+  ${titleNameHtml()}<div class="tcos" role="radiogroup">${CO_ORDER.map(k=>{const C=CHARTERS[k],on=k===UI.tco;
   return `<button class="chopt tco${on?' on':''}" role="radio" aria-checked="${on}" data-co="${k}" data-act="titleCo" data-args='{"k":"${k}"}'><span class="chi" aria-hidden="true">${C.i}</span><span class="cht"><b>${tr(C.n)}</b><span>${tr(CO_D[k])}</span></span></button>`;}).join('')}</div>
   <label class="f" id="homeLbl" for="homeSel">${tr('title.pick_your_home_city')}</label>${homePick()}<p class="note" id="homeWhat">${homeWhat()}</p>
   <div class="btns cta tgo">${btn(UI.onlineSetup?tr('title.server_next'):tr('title.next_how_real'),'titleStep',{s:UI.onlineSetup?'server':'lvl'},'pink big')}</div></div>`;}
@@ -153,7 +158,7 @@ function tSbHtml(){const ch=own(CHAOS,UI.sbChaos)?UI.sbChaos:'none';
   <div style="margin-top:10px">${modeSwitchHtml('compact')}</div>
   <label class="f" id="homeLbl" for="homeSel">${tr('title.pick_your_home_city')}</label>${homePick()}<p class="note" id="homeWhat">${homeWhat()}</p>
   <div class="btns cta tgo">${btn(tr('common.start_building'),'start',{},'pink big')}</div></div>`;}
-function titleStep(s){if(s==='home'){
+function titleStep(s,savedName){if(s==='home'){
     if(UI.onlineSetup&&UI.tstep==='co'){
       Object.assign(UI,UI.onlineSetup);UI.onlineSetup=null;titleLobby();
     }else showTitle();
@@ -161,7 +166,7 @@ function titleStep(s){if(s==='home'){
   }if(s!=='sb')tDefaults();else UI.mode='sandbox';
   if(s==='lvl'){if(own(DIFF,UI.tlv))tLvl(UI.tlv);else tCustom();homeRefresh();}
   UI.tstep=s;
-  const html=s==='co'?tCoHtml():s==='lvl'?tLvlHtml():s==='server'?titleServerHtml():tSbHtml();
+  const html=s==='co'?tCoHtml(savedName):s==='lvl'?tLvlHtml():s==='server'?titleServerHtml():tSbHtml();
   openModal(html);$('modalCard').scrollTop=0;
   if(s==='co'||s==='sb')titleNameBind();
   else fsBind();

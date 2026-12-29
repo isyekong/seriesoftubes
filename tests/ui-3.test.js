@@ -363,6 +363,13 @@ test('NOC: long lists show the worst five with a button for the rest, and the in
   ev("UI.left='noc';renderLeft()");
   const hot = ev('S.links.filter(l=>!linkDown(l)&&capOf(l)>0&&(R.load[l.id]||0)/capOf(l)>=0.85).length'), ports = ev('hotPorts().length');
   assert.ok(hot > 5 && ports > 5, 'the fixture runs hot');
+  ev('S.inc=[];renderHUD()');
+  assert.equal(ev("$('hNocVal').textContent"), ev("tr('common.congested_links')"));
+  assert.ok(ev("$('hNoc').classList.contains('warn')"));
+  assert.ok(ev(`$('leftBody').querySelector('[data-act="selLink"],.ops-card').dataset.act==='selLink'`));
+  ev("S.inc=[{type:'power'}];renderHUD()");
+  assert.ok(ev("$('hNoc').classList.contains('hot') && !$('hNoc').classList.contains('warn')"));
+  ev('S.inc=[]');
   const acts = a => q(g, `button[data-act="${a}"]`).length;
   assert.equal(acts('selLink'), 5, 'five congested links');
   assert.equal(q(g, '.hrow').length, 5, 'five hot ports');

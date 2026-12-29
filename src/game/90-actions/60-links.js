@@ -65,5 +65,22 @@ Object.assign(ACT,{
  metricAll:({id})=>{const l=S.links.find(x=>x.id===id);if(!l)return;const m=linkMet(l);for(const x of pairLinks(l.a,l.b))delete x.met;putPairMet(edgeKey(l),m);metBlur();sfx('click');after();},
  setCarry:({id,on})=>{const t=S.transit.find(x=>x.id===id);if(!t)return;if(on)t.carry=true;else delete t.carry;sfx('click');after();},
  setStandby:({id,on})=>{const l=S.links.find(x=>x.id===id);if(!l)return;if(on)l.standby=true;else delete l.standby;sfx('click');after();},
+ // A NOC inspection opens just this port for this visit, without saving a fold preference for every POP.
+ inspectHot:({city,k,id})=>{
+   if(!S||!S.pops[city])return;
+   const sec={ix:'ix',p:'pni',c:'cache',r:'rt'}[k],port=(k==='ix'?'x':k)+':'+id;
+   if(k!=='r'&&netFiltered())ACT.netClear();
+   if(k==='p')UI.pniF='all';
+   UI.tab=k==='t'?'up':k==='r'?'links':'peer';
+   ACT.focusCity({city});
+   const open=pnState().open;
+   if(k==='r')open.rtc=true;
+   else{if(sec)open['s:'+sec]=true;if(k!=='c')open[port]=true;}
+   renderPanel();
+   const sc=$('panelBody').querySelector('.scroll');if(!sc)return;
+   const row=Array.from(sc.querySelectorAll('[data-port]')).find(el=>el.dataset.port===port);
+   const target=row||(sec&&sc.querySelector('[data-sec="'+sec+'"]')),bar=sc.querySelector('.pnjump');
+   sc.scrollTop=target?Math.max(0,sc.scrollTop+target.getBoundingClientRect().top-sc.getBoundingClientRect().top-(bar?bar.offsetHeight:0)):0;
+ },
  goEgress:({city,k})=>{ACT.focusCity({city});UI.tab=k==='t'?'up':k==='l2'?'cust':k==='nni'?'links':'peer';renderPanel();},
 });

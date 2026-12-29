@@ -27,10 +27,6 @@ function cloudOnlyRowsHtml(){
   }).join('');
 }
 function cloudHasSlots(){return !!CLOUD.user&&CLOUD.slots.length>0;}
-function cloudMenuTile(){
-  const lbl=CLOUD.user?`${tr('cloud.menu_title')} · ${esc(CLOUD.user.displayName.slice(0,10))}`:tr('cloud.menu_title');
-  return `<button class="mtile" data-act="cloudOpen"><i aria-hidden="true">☁️</i><span>${lbl}</span></button>`;
-}
 function cloudRenderView(){
   if(!$('modal').classList.contains('cloud-dialog'))return;
   const top=$('modalCard').scrollTop;

@@ -3,10 +3,17 @@ const HUD_UPRIGHT='(min-width:600px) and (max-width:760px) and (orientation:port
 function fitHud(){const h=$('hud');if(!h)return;h.classList.remove('fit1','fit2','fit3','fit4','fit5','fit6');
   // Upright tablets keep the HUD on one row that does not wrap: drop chips while it is wider than the screen.
   if(window.matchMedia&&matchMedia(HUD_UPRIGHT).matches){for(const c of ['fit1','fit5','fit6']){if(h.scrollWidth<=h.clientWidth)break;h.classList.add(c);}return;}
-  if(innerWidth<=760)return;
+  // On the narrowest phones the date and bank amount need room before the reach chip.
+  if(innerWidth<=760){if(innerWidth<=480&&h.scrollWidth>h.clientWidth)h.classList.add('fit6');return;}
   const row=()=>{let m=0;for(const c of h.children)if(c.offsetParent)m=Math.max(m,c.offsetHeight);return m;};
   for(const c of ['fit1','fit2','fit3','fit4','fit5']){if(h.offsetHeight<=row()*1.5)break;h.classList.add(c);}}
+// Share the NOC cutoff. The HUD only needs to know whether a link is hot, never the full sorted list.
+function nocCongested(l){
+  const load=R.load[l.id];if(!load||linkDown(l))return false;
+  const cap=capOf(l);return cap>0&&load/cap>=0.85&&!cktFull(l,0.85);
+}
 function renderHUD(){
+  cloudRenderHud();
   // No clock (puzzles): there is no time to speed up, so the speed buttons go.
   // A locked clock has no buttons: whoever locked it shows what it runs at (HOOKS.hud).
   {const ck=!S||rule('clock'),lk=UI.clockLocked;for(const v of [0,0.5,1,2,4,8]){const b=$('sp'+v);if(b){b.classList.toggle('on',!lk&&UI.speed===v);b.hidden=lk||!ck;}}HOOKS.hud?.();}
@@ -30,7 +37,11 @@ function renderHUD(){
   $('hDate').textContent=dateStr(S.day);
   {const bo=(S.loanOffers||[]).length,hb=$('hBank');hb.hidden=!bo;hb.textContent=bo;}
   {const st=custStats(),hc=$('hCust');hc.hidden=!st.n;if(st.n){$('hCustVal').innerHTML=`${st.avg>=80?'😀':st.avg>=60?'🙂':st.avg>=30?'😟':'😡'} ${Math.round(st.avg)}%${st.unhappy?` <span class="cnt red">${st.unhappy}</span>`:''}`;hc.classList.toggle('hot',st.furious>0);}}
-  const n=S.inc.filter(incBroke).length;$('hNoc').classList.toggle('hot',n>0);{const b=$('hNocNew');if(b)b.hidden=true;}$('hNocVal').textContent=n?trn('hud_and_panels.n_incident',n):tr('common.all_quiet');
+  // Zero incidents says nothing about overload or reachability.
+  const n=S.inc.filter(incBroke).length,hot=!n&&S.links.some(nocCongested),ic=R.icIssues?.length||0;
+  $('hNoc').classList.toggle('hot',n>0);$('hNoc').classList.toggle('warn',!n&&(hot||ic>0));
+  {const b=$('hNocNew');if(b)b.hidden=true;}
+  $('hNocVal').textContent=hot?tr('common.congested_links'):!n&&ic?trn('noc.n_warnings',ic):trn('hud_and_panels.n_incident',n);
   if(!window.__TUBES_TEST__)fitHud();
   renderTabbar();
 }
@@ -67,14 +78,12 @@ function renderLeft(){checkLayer();
     h+=`<div class="btns" style="margin-bottom:8px">${btn(tr('hud_and_panels.open_noc_dashboard'),'dash',{},'pink')}${pieNocBtn()}${bazNocBtn()}${btn(`⚙️ ${tr('routing.routing_and_ddos')}${S.te&&!coreTE()?'<span class="cnt red dot" aria-hidden="true"></span>':''}`,'routingOpen',{},'')}${btn(`🤝 ${tr('pm.title')}`,'pmOpen',{},'')}${btn(`🧰 ${tr('utilities.title')}`,'utilities',{},'')}</div>`;
     // The introduction is for newcomers: once the network has grown or a few things have broken, it only costs a scroll.
     if(Object.keys(S.pops).length<6&&(S.stats.incidents||0)<3)h+=`<p class="lead">${tr('hud_and_panels.your_network_operations_center_every')}</p>`;
-    h+=opsCard()+optxCard()+pstCard()+caiCard()+pieSpatCard()+mkCard()+ddosPanel();
+    h+=ddosPanel();
     // Incidents come first, the ones you can fix with one click at the top (#63): no scrolling past hot ports to replace an optic.
     for(const i of S.inc.filter(i=>i.type!=='ddos').sort((a,b)=>(b.cost?1:0)-(a.cost?1:0)||(b.impact||0)-(a.impact||0))){h+=`<div class="inc"><div class="nm">${incTitle(i.type)}</div><div class="meta">${esc(i.msg)}</div><div class="meta">${shipSea(i)?'🚢 '+esc(shipStatus(i)):trn('hud_and_panels.auto_fix_in_n_day',i.until-S.day)}${i.impact?` · ${tr('hud_and_panels.g_lost',{g:fmtG(i.impact)})}`:''}</div>${i.cost?`<div class="btns">${btn(`${esc(i.fix||tr('common.rush_repair'))} ${fmt$(i.cost)}`,'fixInc',{id:i.id},'red sm',S.cash<i.cost)}</div>`:''}</div>`;}
-    h+=logSection();UI.logSeen=Date.now();
     if(S.grace&&S.grace.until>S.day&&R.graceNets)h+=`<div class="kv"><span>${tr('common.courtesy_route')}</span><b>${tr('hud_and_panels.n_networks_d_days_left',{n:R.graceNets,d:S.grace.until-S.day})}</b></div><p class="meta" style="margin:0 0 6px">${tr('hud_and_panels.reaches_networks_from_the_last')}</p>`;
-    const hot=S.links.filter(l=>!linkDown(l)&&capOf(l)>0&&(R.load[l.id]||0)/capOf(l)>=0.85&&!cktFull(l,0.85)).sort((a,b)=>(R.load[b.id]/capOf(b))-(R.load[a.id]/capOf(a)));
+    const hot=S.links.filter(nocCongested).sort((a,b)=>(R.load[b.id]/capOf(b))-(R.load[a.id]/capOf(a)));
     if(hot.length){h+=`<h3 style="font-size:15px;margin:4px 0">${tr('common.congested_links')}${nocCnt(hot)}</h3>${S.te&&S.te.on?'':'<p class="meta" style="margin:0 0 4px">'+tr('hud_and_panels.raise_a_full_link_s_metric')+'</p>'}`+nocList('hot',hot,l=>`<div class="row"><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)}</div><div class="meta">${capName(l)} · ${tr('hud_and_panels.p_full',{p:pct((R.load[l.id]||0)/capOf(l))})}</div></div>${btn(tr('common.inspect'),'selLink',{id:l.id},'pink sm')}</div>`);}
-    h+=hwCard();
     const slow=Object.keys(S.pops).filter(latSlow).sort((a,b)=>R.latF[a]-R.latF[b]);
     if(slow.length)h+=`<h3 style="font-size:15px;margin:4px 0">🐢 ${tr('common.slow_cities')}${nocCnt(slow)}</h3><p class="meta" style="margin:0 0 4px">${[slow.some(c=>!R.latFar[c].ho)&&tr('hud_and_panels.their_users_go_out_through_transit'),slow.some(c=>R.latFar[c].ho)&&tr('hud_and_panels.content_comes_from_a_far_hub')].filter(Boolean).join(' ')}</p>`+nocList('slow',slow,c=>{const f=R.latFar[c];return `<div class="row"><div class="grow"><div class="nm">${cityName(c)} → ${cityName(f.to)}</div><div class="meta">${tr('hud_and_panels.p_of_its_traffic_ms_ms',{p:pct(Math.min(1,f.share)),ms:Math.round(f.ms),sf:pct(R.latF[c])})}</div></div>${btn(tr('common.inspect'),'focusCity',{city:c},'ghost sm')}</div>`;});
     const starve=Object.keys(S.pops).map(c=>[c,txStarved(c)]).filter(x=>x[1].length);
@@ -83,6 +92,9 @@ function renderLeft(){checkLayer();
     if(icIss.length)h+=qoeNocIssuesHtml();
     if(hotR.length)h+=`<h3 style="font-size:15px;margin:4px 0">${tr('hud_and_panels.ports_caches_and_routers_running_hot')}${nocCnt(hotR)}</h3>`+nocList('ports',hotR,null,nocHot);
     if(!S.inc.length&&!hot.length&&!hotR.length&&!slow.length&&!starve.length&&!icIss.length)h+=`<p class="empty">${tr('hud_and_panels.all_systems_green_enjoy_it_while')}</p>`;
+    // Put current problems before the event history and staffing offers, especially on a phone.
+    h+=logSection();UI.logSeen=Date.now();
+    h+=opsCard()+optxCard()+pstCard()+caiCard()+pieSpatCard()+mkCard()+hwCard();
     h+=`<div class="kv" style="margin-top:8px"><span>${tr('qoe.title')}</span><b style="color:${R.qoe?qoeCol(R.qoe.score):'var(--eye)'}">${R.qoe?`${R.qoe.score}/100 (${R.qoe.grade})`:'—'}</b></div>`;
     h+=`<div class="kv"><span>${tr('hud_and_panels.incidents_so_far')}</span><b>${S.stats.incidents}</b></div><div class="kv"><span>${tr('hud_and_panels.survived_with_no_impact')}</span><b>${S.stats.survived}</b></div>`;
   }else{

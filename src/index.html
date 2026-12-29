@@ -114,6 +114,13 @@
     <svg class="tube" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22c0-7 5-12 12-12h6" fill="none" stroke="#1E2640" stroke-width="7" stroke-linecap="round"/><path d="M4 22c0-7 5-12 12-12h6" fill="none" stroke="#FFD23F" stroke-width="3.5" stroke-linecap="round"/><circle cx="25" cy="10" r="5" fill="#fff" stroke="#1E2640" stroke-width="2.5"/></svg>
     <div><div class="val" id="hName">Series of Tubes</div><div class="lbl" id="hAsn">AS —</div></div><span class="fed-dot" id="hFed" role="img" hidden></span><span class="caret" aria-hidden="true">▾</span>
   </button>
+  <button class="chip" id="hCloud" data-act="cloudCurrentOpen" aria-haspopup="dialog" hidden>
+    <svg viewBox="0 0 32 24" width="28" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path class="cloud-shape" d="M8 22a6 6 0 0 1-.7-12A9 9 0 0 1 25 9a6.5 6.5 0 0 1-1 13Z"/>
+      <path id="hCloudMark"/>
+    </svg>
+    <span id="hCloudText"></span>
+  </button>
   <button class="chip cashbtn" data-act="bank"><span class="lbl" data-i18n="common.cash_bank">Cash · Bank</span><span class="val num" id="hCash">$0</span><span class="sub num" id="hRate">—</span><span class="badge" id="hBank" hidden></span></button>
   <div class="chip hide-sm hide-md2"><div class="lbl" data-i18n="common.traffic_served">Traffic served</div><div class="val num" id="hTraffic">0</div><div class="minibar"><i id="hTrafBar" style="width:0"></i></div></div>
   <div class="chip"><div class="lbl" data-i18n="common.reach">Reach</div><div class="val num" id="hReach">0%</div><div class="sub num" id="hReachX" hidden></div></div>

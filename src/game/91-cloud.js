@@ -9,6 +9,7 @@ const CLOUD={
   ready:false,loading:false,offline:false,configured:true,user:null,quota:null,slots:[],
   epoch:0,abort:null,boot:null,listRev:0,removing:new Set(),copying:new Set(),batch:false,
   syncing:false,syncSlot:null,lastErr:'',authErr:'',authTab:'login',authBusy:false,
+  uploadErrors:new Map(),
   auto:(()=>{try{return localStorage.getItem(CLOUD_AUTO_K)!=='0';}catch(e){return true;}})(),
   conflict:null,snaps:null,snapsFor:null,snapsLoading:false,
   lastAutoAt:Date.now(),lastAutoDay:{},inFlight:new Map(),queued:new Map(),view:null,
@@ -42,11 +43,12 @@ function cloudSetUser(user,quota,boot=false,notify=true){
     CLOUD.abort=typeof AbortController==='function'?new AbortController():null;
     CLOUD.slots=[];CLOUD.listRev++;CLOUD.syncing=false;CLOUD.syncSlot=null;CLOUD.batch=false;
     CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.snapsFor=null;CLOUD.snapsLoading=false;
-    CLOUD.inFlight.clear();CLOUD.queued.clear();CLOUD.removing.clear();CLOUD.copying.clear();
+    CLOUD.inFlight.clear();CLOUD.queued.clear();CLOUD.removing.clear();CLOUD.copying.clear();CLOUD.uploadErrors.clear();
     CLOUD.lastAutoDay={};CLOUD.lastAutoAt=Date.now();CLOUD.lastErr='';
   }
   CLOUD.user=user||null;CLOUD.quota=quota||null;CLOUD.offline=false;
   if(notify)try{localStorage.setItem(CLOUD_ACCOUNT_K,user?user.id:'');}catch(e){}
+  cloudRenderHud(true);
 }
 const cloudScope=()=>({epoch:CLOUD.epoch,uid:CLOUD.user?.id,signal:CLOUD.abort?.signal});
 function cloudCurrent(ctx){
@@ -61,7 +63,7 @@ function cloudFailure(code,manual){
   if(manual)toast(CLOUD.lastErr,'bad');
   return {ok:false,error:code};
 }
-function cloudSetAuto(on){CLOUD.auto=!!on;try{localStorage.setItem(CLOUD_AUTO_K,on?'1':'0');}catch(e){}}
+function cloudSetAuto(on){CLOUD.auto=!!on;try{localStorage.setItem(CLOUD_AUTO_K,on?'1':'0');}catch(e){}cloudRenderHud(true);}
 const cloudErrText=code=>({
   cloud_not_configured:tr('cloud.err_not_configured'),
   invalid_username:tr('cloud.err_invalid_username'),
@@ -189,6 +191,7 @@ async function cloudApi(path,opts={}){
   }catch(e){return {ok:false,status:0,data:{error:'network'}};}
 }
 function cloudRefreshUi(accountChanged=false){
+  cloudRenderHud(true);
   slotRefresh();
   if($('titleServerNext'))fsPaint();
   const bar=$('cloudTitleBar');
@@ -222,6 +225,7 @@ function cloudBoot(retry=false){
   return job;
 }
 addEventListener('storage',e=>{
+  if(e.key===CLOUD_META_K){cloudRenderHud(true);return;}
   if(e.key!==CLOUD_ACCOUNT_K||e.newValue===String(CLOUD.user?.id??''))return;
   // Suspend until the backend confirms the new account. Do not overwrite the other tab's marker.
   cloudSetUser(null,null,false,false);
@@ -312,15 +316,20 @@ async function cloudUpload(id,opts={}){
     return qPromise;
   }
   const run=(async()=>{
-    CLOUD.lastErr='';cloudBusy(id);
+    // Keep a rejected upload tied to its own save, even if bulk sync continues with another one.
+    const fail=code=>{
+      if(code!=='unauthorized'&&code!=='network')CLOUD.uploadErrors.set(id,code);
+      return cloudFailure(code,opts.manual);
+    };
+    CLOUD.lastErr='';CLOUD.uploadErrors.delete(id);cloudBusy(id);
     try{
       const seq=slotIdx().find(e=>e.id===id)?.seq;
       const loc=await cloudReadLocalJson(id);
       if(!cloudCurrent(ctx))return cloudCancelled();
-      if(!loc)return cloudFailure('not_found',opts.manual);
+      if(!loc)return fail('not_found');
       const packed=await cloudGzipBytes(loc.txt);
       if(!cloudCurrent(ctx)||CLOUD.removing.has(id)||cloudSlotOwner(id)!==owner||(!opts.manual&&!cloudCanAuto(id)))return cloudCancelled();
-      if(!packed)return cloudFailure('error',opts.manual);
+      if(!packed)return fail('error');
       const meta=cloudSlotMeta(id),rem=cloudSlotFind(id);
       const remember=sl=>{
         CLOUD.lastAutoAt=Date.now();CLOUD.lastAutoDay[id]=loc.meta.day;CLOUD.offline=false;
@@ -358,7 +367,7 @@ async function cloudUpload(id,opts={}){
         else if(!CLOUD.batch)toast(tr('cloud.conflict_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'bad',[{l:tr('cloud.resolve_conflict'),act:'cloudConflictOpen',args:{}}]);
         return {ok:false,conflict:true,cloud:remote};
       }
-      if(!r.ok||r.data?.slot?.slotId!==id)return cloudFailure(r.status===401?'unauthorized':r.data?.error||'network',opts.manual);
+      if(!r.ok||r.data?.slot?.slotId!==id)return fail(r.status===401?'unauthorized':r.data?.error||'network');
       const sl=r.data.slot;
       if(r.data.quota)CLOUD.quota=r.data.quota;
       cloudUpsertSlot(sl);remember(sl);
@@ -375,6 +384,7 @@ async function cloudUpload(id,opts={}){
   return run;
 }
 function cloudOnLocalWrite(id,day){
+  if(id===UI.slot)cloudRenderHud(true);
   if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id||CLOUD.inFlight.has(id))return;
   const now=Date.now(),meta=cloudSlotMeta(id),lastDay=CLOUD.lastAutoDay[id];
   const due=!meta?.rev?(now-CLOUD.lastAutoAt>=15000):(now-CLOUD.lastAutoAt>=CLOUD_AUTO_MS||(lastDay!==undefined&&Math.abs((day||0)-lastDay)>=CLOUD_AUTO_DAYS));
@@ -440,6 +450,7 @@ async function cloudDownload(slotId,opts={}){
     if(typeof fuRememberRestore==='function')fuRememberRestore(localId,servers);
     if(opts.asNew)cloudSlotCreated(localId);
     else{
+      CLOUD.uploadErrors.delete(localId);
       // Only a deliberate rollback to a historical snapshot should be pending for the next upload.
       const latest=opts.rev&&(rem?.rev||respRev)>respRev?rem.rev:respRev;
       const restore=latest>respRev;
@@ -519,6 +530,7 @@ async function cloudLoadSnapshots(slotId){
   return CLOUD.snaps||[];
 }
 function cloudPauseSlot(slotId){
+  CLOUD.uploadErrors.delete(slotId);
   CLOUD.listRev++;CLOUD.slots=CLOUD.slots.filter(x=>x.slotId!==slotId);
   if(cloudSlotMeta(slotId))cloudSlotMetaSet(slotId,{userId:CLOUD.user.id,rev:0,paused:true});
   if(CLOUD.conflict?.slotId===slotId)CLOUD.conflict=null;
