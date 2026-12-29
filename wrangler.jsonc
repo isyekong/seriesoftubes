@@ -5,7 +5,7 @@
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
   "d1_databases": [
     {
@@ -20,5 +20,8 @@
       "binding": "SAVES_BUCKET",
       "bucket_name": "seriesoftubes-saves"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 4 * * *"]
+  }
 }

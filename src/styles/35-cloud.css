@@ -21,6 +21,12 @@
 .ccard{border:2.5px solid var(--edge);border-radius:13px;padding:10px 12px;background:var(--soft);box-shadow:0 3px 0 var(--edge);min-width:0}
 .ccard b{display:block;font-family:var(--display);font-size:16px;margin:3px 0;overflow-wrap:anywhere}
 .eyebrow .nocase{text-transform:none}
+.cquota{margin:8px 0;padding:8px 10px;border:2px solid var(--line);border-radius:11px;background:var(--soft)}
+.cquota-hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:800;color:var(--ink2)}
+.cquota-bar{height:8px;margin-top:5px;border:1.5px solid var(--edge);border-radius:999px;background:var(--paper);overflow:hidden}
+.cquota-bar i{display:block;height:100%;background:#2F8CFF}
+.cquota-bar.warn i{background:#FFAA1F}
+.cquota-bar.bad i{background:#FF4D5E}
 @media (max-width:520px){
   .ccmp{grid-template-columns:1fr}
   .cloud-bar{flex-direction:column;align-items:stretch}

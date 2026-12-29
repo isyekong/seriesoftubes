@@ -1,16 +1,23 @@
-// Series of Tubes — Cloudflare Worker backend for Phase 1 (Auth + Cloud Saves)
-// Uses WebCrypto (PBKDF2-SHA256 100k iterations, SHA-256 session hashes), Cloudflare D1 (DB),
+// Series of Tubes — Cloudflare Worker backend for Phase 1 + 1.1 (Auth, PoW, Quotas, Cloud Saves & Admin Console)
+// Uses WebCrypto (PBKDF2-SHA256 100k iterations, SHA-256 PoW & session hashes), Cloudflare D1 (DB),
 // Cloudflare R2 (SAVES_BUCKET), and Static Assets (ASSETS) for the game site.
+
+import { ADMIN_HTML, ADMIN_JS } from './admin-page.js';
 
 const SESSION_COOKIE = 'sot_session';
 const SESSION_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
 const PBKDF2_ITERS = 100000;               // Cloudflare Workers WebCrypto upper bound
 const MAX_SLOTS_PER_USER = 32;
 const MAX_SNAPSHOTS_PER_SLOT = 5;
-const MAX_SAVE_BYTES = 24 * 1024 * 1024;   // 24 MB compressed ceiling
-const RATE_WINDOW_MS = 15 * 60 * 1000;     // 15 minutes
+const MAX_SAVE_BYTES = 8 * 1024 * 1024;        // 8 MB compressed per upload
+const MAX_USER_TOTAL_BYTES = 64 * 1024 * 1024; // 64 MB total across all snapshots per user
+const RATE_WINDOW_MS = 15 * 60 * 1000;         // 15 minutes
+const DEFAULT_POW_BITS = 18;                   // ~262k SHA-256 hashes (~0.3–1s in browser)
+const POW_TTL_MS = 5 * 60 * 1000;              // 5 minutes
 const USERNAME_RE = /^[a-z0-9][a-z0-9_.-]{2,23}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SLOT_ID_RE = /^[a-z0-9]{1,24}$/;
+const USER_ID_RE = /^u_[A-Za-z0-9_-]{8,40}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
 const TE = new TextEncoder();
@@ -45,10 +52,46 @@ function randomToken(bytes = 32) {
   return toB64Url(buf);
 }
 
-async function sha256Hex(data) {
+async function sha256Bytes(data) {
   const bytes = typeof data === 'string' ? TE.encode(data) : data;
   const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return toHex(new Uint8Array(digest));
+  return new Uint8Array(digest);
+}
+
+async function sha256Hex(data) {
+  return toHex(await sha256Bytes(data));
+}
+
+function hasLeadingZeroBits(u8, bits) {
+  let rem = bits;
+  for (let i = 0; i < u8.length && rem > 0; i++) {
+    if (rem >= 8) {
+      if (u8[i] !== 0) return false;
+      rem -= 8;
+    } else {
+      const mask = (0xff << (8 - rem)) & 0xff;
+      if ((u8[i] & mask) !== 0) return false;
+      rem = 0;
+    }
+  }
+  return rem === 0;
+}
+
+function powBitsFromEnv(env) {
+  const n = Number(env && env.POW_BITS);
+  if (Number.isInteger(n) && n >= 4 && n <= 24) return n;
+  return DEFAULT_POW_BITS;
+}
+
+function adminAllowSet(env) {
+  const raw = env && typeof env.ADMIN_USERS === 'string' ? env.ADMIN_USERS : '';
+  return new Set(raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+}
+
+function isAdminUser(row, env) {
+  if (!row) return false;
+  if (row.role === 'admin') return true;
+  return adminAllowSet(env).has(String(row.username || '').toLowerCase());
 }
 
 function timingSafeEqual(a, b) {
@@ -143,11 +186,27 @@ async function checkRateLimit(db, key, maxCount, now) {
   return { ok: true, retryAfter: 0 };
 }
 
-function normalizeUser(row) {
+async function cleanupExpired(db, now) {
+  const s = await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
+  const r = await db.prepare('DELETE FROM rate_limits WHERE reset_at <= ?').bind(now).run();
+  const p = await db.prepare('DELETE FROM pow_challenges WHERE expires_at <= ? OR used = 1').bind(now).run();
+  return {
+    sessions: Number(s && s.meta ? s.meta.changes : 0),
+    rateLimits: Number(r && r.meta ? r.meta.changes : 0),
+    pow: Number(p && p.meta ? p.meta.changes : 0),
+  };
+}
+
+function normalizeUser(row, env) {
+  const isAdmin = isAdminUser(row, env);
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
+    email: row.email || '',
+    role: isAdmin ? 'admin' : 'user',
+    isAdmin,
+    disabled: Boolean(row.disabled),
     createdAt: row.created_at,
   };
 }
@@ -187,6 +246,16 @@ function normalizeSnapshot(row) {
   };
 }
 
+async function getUserQuota(db, uid) {
+  const row = await db.prepare('SELECT COALESCE(SUM(size_bytes), 0) AS total FROM cloud_snapshots WHERE user_id = ?')
+    .bind(uid).first();
+  return {
+    usedBytes: Number(row && row.total ? row.total : 0),
+    maxBytes: MAX_USER_TOTAL_BYTES,
+    maxSaveBytes: MAX_SAVE_BYTES,
+  };
+}
+
 function cleanMeta(raw) {
   const m = raw && typeof raw === 'object' ? raw : {};
   const mode = ['normal', 'sandbox', 'scenario'].includes(m.mode) ? m.mode : 'normal';
@@ -213,16 +282,22 @@ function cleanMeta(raw) {
   };
 }
 
-async function readSession(req, db, now) {
+function cleanEmail(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (s.length < 5 || s.length > 120 || !EMAIL_RE.test(s)) return null;
+  return s;
+}
+
+async function readSession(req, db, env, now) {
   const token = parseCookies(req)[SESSION_COOKIE];
   if (!token || token.length < 20 || token.length > 128) return null;
   const tokenHash = await sha256Hex(token);
   const row = await db.prepare(
-    'SELECT s.token_hash, s.expires_at, s.last_seen, u.id, u.username, u.display_name, u.created_at ' +
+    'SELECT s.token_hash, s.expires_at, s.last_seen, u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at ' +
     'FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
   ).bind(tokenHash).first();
   if (!row) return null;
-  if (row.expires_at <= now) {
+  if (row.expires_at <= now || row.disabled) {
     await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     return null;
   }
@@ -231,7 +306,7 @@ async function readSession(req, db, now) {
     await db.prepare('UPDATE sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?')
       .bind(now, now + SESSION_TTL_SEC * 1000, tokenHash).run();
   }
-  return { tokenHash, user: normalizeUser(row) };
+  return { tokenHash, user: normalizeUser(row, env) };
 }
 
 async function createSession(db, userId, req, now) {
@@ -240,7 +315,6 @@ async function createSession(db, userId, req, now) {
   const ua = (req.headers.get('user-agent') || '').slice(0, 160);
   await db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, user_agent) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(tokenHash, userId, now, now + SESSION_TTL_SEC * 1000, now, ua).run();
-  // Opportunistic expired session cleanup for this user
   await db.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?').bind(userId, now).run();
   return token;
 }
@@ -257,6 +331,263 @@ async function readJsonBody(req, maxBytes = 65536) {
   } catch {
     return { err: 'invalid_json' };
   }
+}
+
+async function deleteSlotForUser(db, bucket, uid, slotId) {
+  const { results: snaps } = await db.prepare('SELECT r2_key FROM cloud_snapshots WHERE user_id = ? AND slot_id = ?')
+    .bind(uid, slotId).all();
+  const cur = await db.prepare('SELECT r2_key FROM cloud_slots WHERE user_id = ? AND slot_id = ?')
+    .bind(uid, slotId).first();
+  const keys = new Set((snaps || []).map((x) => x.r2_key).filter(Boolean));
+  if (cur && cur.r2_key) keys.add(cur.r2_key);
+  await db.prepare('DELETE FROM cloud_snapshots WHERE user_id = ? AND slot_id = ?').bind(uid, slotId).run();
+  await db.prepare('DELETE FROM cloud_slots WHERE user_id = ? AND slot_id = ?').bind(uid, slotId).run();
+  for (const k of keys) {
+    try { await bucket.delete(k); } catch {}
+  }
+  return keys.size;
+}
+
+async function handleAdminApi(req, db, bucket, env, url, sess, now) {
+  if (!sess.user.isAdmin) return jsonResp({ error: 'forbidden' }, 403);
+  const path = url.pathname;
+  const method = req.method.toUpperCase();
+
+  if (method !== 'GET') {
+    const rl = await checkRateLimit(db, 'adm:' + sess.user.id, 60, now);
+    if (!rl.ok) return jsonResp({ error: 'rate_limited', retryAfter: rl.retryAfter }, 429);
+  }
+
+  // Overview stats
+  if (path === '/api/admin/overview' && method === 'GET') {
+    const dayAgo = now - 24 * 60 * 60 * 1000;
+    const uRow = await db.prepare(
+      "SELECT COUNT(*) AS total, SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END) AS admins, " +
+      'SUM(CASE WHEN disabled != 0 THEN 1 ELSE 0 END) AS disabled, ' +
+      'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new24h FROM users'
+    ).bind(dayAgo).first();
+    const sRow = await db.prepare('SELECT COUNT(*) AS active FROM sessions WHERE expires_at > ?').bind(now).first();
+    const slRow = await db.prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN updated_at >= ? THEN 1 ELSE 0 END) AS active24h FROM cloud_slots').bind(dayAgo).first();
+    const snRow = await db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(size_bytes), 0) AS bytes FROM cloud_snapshots').first();
+    const rlCnt = await db.prepare('SELECT COUNT(*) AS active FROM rate_limits WHERE reset_at > ?').bind(now).first();
+    const { results: topRows } = await db.prepare(
+      'SELECT u.id, u.username, u.email, ' +
+      '(SELECT COUNT(*) FROM cloud_slots c WHERE c.user_id = u.id) AS slot_count, ' +
+      '(SELECT COALESCE(SUM(s.size_bytes), 0) FROM cloud_snapshots s WHERE s.user_id = u.id) AS used_bytes ' +
+      'FROM users u ORDER BY used_bytes DESC, u.created_at DESC LIMIT 10'
+    ).all();
+    const { results: rlRows } = await db.prepare(
+      'SELECT k, count, reset_at FROM rate_limits WHERE reset_at > ? ORDER BY count DESC, reset_at DESC LIMIT 25'
+    ).bind(now).all();
+    return jsonResp({
+      usersCount: Number(uRow && uRow.total || 0),
+      adminCount: Number(uRow && uRow.admins || 0),
+      disabledCount: Number(uRow && uRow.disabled || 0),
+      newUsers24h: Number(uRow && uRow.new24h || 0),
+      activeSessionsCount: Number(sRow && sRow.active || 0),
+      slotsCount: Number(slRow && slRow.total || 0),
+      activeSaves24h: Number(slRow && slRow.active24h || 0),
+      snapshotsCount: Number(snRow && snRow.total || 0),
+      totalBytes: Number(snRow && snRow.bytes || 0),
+      activeRateLimits: Number(rlCnt && rlCnt.active || 0),
+      limits: {
+        maxSaveBytes: MAX_SAVE_BYTES,
+        maxUserBytes: MAX_USER_TOTAL_BYTES,
+        maxSlots: MAX_SLOTS_PER_USER,
+        maxSnapshots: MAX_SNAPSHOTS_PER_SLOT,
+        powBits: powBitsFromEnv(env),
+      },
+      topUsers: (topRows || []).filter((x) => Number(x.used_bytes || 0) > 0).map((x) => ({
+        id: x.id,
+        username: x.username,
+        email: x.email || '',
+        slotCount: Number(x.slot_count || 0),
+        usedBytes: Number(x.used_bytes || 0),
+      })),
+      rateLimits: (rlRows || []).map((x) => ({ k: x.k, count: Number(x.count || 0), resetAt: Number(x.reset_at || 0) })),
+    });
+  }
+
+  // Cleanup expired sessions, PoW challenges, rate limits
+  if (path === '/api/admin/cleanup' && method === 'POST') {
+    const res = await cleanupExpired(db, now);
+    return jsonResp({ ok: true, ...res });
+  }
+
+  // List users with search & pagination
+  if (path === '/api/admin/users' && method === 'GET') {
+    const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 64);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+    const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+    const where = q ? 'WHERE u.username LIKE ? OR LOWER(u.display_name) LIKE ? OR LOWER(COALESCE(u.email, \'\')) LIKE ?' : '';
+    const like = `%${q}%`;
+    const cntStmt = db.prepare(`SELECT COUNT(*) AS c FROM users u ${where}`);
+    const cntRow = q ? await cntStmt.bind(like, like, like).first() : await cntStmt.first();
+    const listSql =
+      'SELECT u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.updated_at, ' +
+      '(SELECT COUNT(*) FROM cloud_slots c WHERE c.user_id = u.id) AS slot_count, ' +
+      '(SELECT COUNT(*) FROM cloud_snapshots s WHERE s.user_id = u.id) AS snap_count, ' +
+      '(SELECT COALESCE(SUM(s.size_bytes), 0) FROM cloud_snapshots s WHERE s.user_id = u.id) AS used_bytes, ' +
+      '(SELECT MAX(se.last_seen) FROM sessions se WHERE se.user_id = u.id AND se.expires_at > ?) AS last_seen ' +
+      `FROM users u ${where} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`;
+    const stmt = db.prepare(listSql);
+    const { results } = q
+      ? await stmt.bind(now, like, like, like, limit, offset).all()
+      : await stmt.bind(now, limit, offset).all();
+    return jsonResp({
+      total: Number(cntRow && cntRow.c || 0),
+      users: (results || []).map((row) => ({
+        ...normalizeUser(row, env),
+        updatedAt: Number(row.updated_at || 0),
+        slotCount: Number(row.slot_count || 0),
+        snapCount: Number(row.snap_count || 0),
+        usedBytes: Number(row.used_bytes || 0),
+        lastSeen: Number(row.last_seen || 0),
+      })),
+    });
+  }
+
+  // Inspect user's saves & snapshots: GET /api/admin/users/:id/saves
+  const savesMatch = /^\/api\/admin\/users\/([A-Za-z0-9_-]{8,44})\/saves$/.exec(path);
+  if (savesMatch && method === 'GET') {
+    const targetId = savesMatch[1];
+    if (!USER_ID_RE.test(targetId)) return jsonResp({ error: 'invalid_user' }, 400);
+    const u = await db.prepare('SELECT id, username, display_name, email, role, disabled, created_at FROM users WHERE id = ?').bind(targetId).first();
+    if (!u) return jsonResp({ error: 'not_found' }, 404);
+    const { results: slots } = await db.prepare(
+      'SELECT c.*, (SELECT COUNT(*) FROM cloud_snapshots s WHERE s.user_id = c.user_id AND s.slot_id = c.slot_id) AS snap_count ' +
+      'FROM cloud_slots c WHERE c.user_id = ? ORDER BY c.updated_at DESC'
+    ).bind(targetId).all();
+    const { results: snaps } = await db.prepare(
+      'SELECT slot_id, rev, name, day, cash, game_version, branch_version, sha256, size_bytes, created_at ' +
+      'FROM cloud_snapshots WHERE user_id = ? ORDER BY rev DESC'
+    ).bind(targetId).all();
+    const bySlot = new Map();
+    for (const sn of snaps || []) {
+      if (!bySlot.has(sn.slot_id)) bySlot.set(sn.slot_id, []);
+      bySlot.get(sn.slot_id).push(normalizeSnapshot(sn));
+    }
+    return jsonResp({
+      user: normalizeUser(u, env),
+      slots: (slots || []).map((s) => ({ ...normalizeSlot(s), snapshots: bySlot.get(s.slot_id) || [] })),
+    });
+  }
+
+  // Delete specific slot of a user: DELETE /api/admin/users/:id/saves/:slotId
+  const delSlotMatch = /^\/api\/admin\/users\/([A-Za-z0-9_-]{8,44})\/saves\/([a-z0-9]{1,24})$/.exec(path);
+  if (delSlotMatch && method === 'DELETE') {
+    const [, targetId, slotId] = delSlotMatch;
+    if (!USER_ID_RE.test(targetId) || !SLOT_ID_RE.test(slotId)) return jsonResp({ error: 'invalid_request' }, 400);
+    const removed = await deleteSlotForUser(db, bucket, targetId, slotId);
+    return jsonResp({ ok: true, removedObjects: removed });
+  }
+
+  // Update user metadata/role/disabled: POST /api/admin/users/:id/update
+  const updMatch = /^\/api\/admin\/users\/([A-Za-z0-9_-]{8,44})\/update$/.exec(path);
+  if (updMatch && method === 'POST') {
+    const targetId = updMatch[1];
+    if (!USER_ID_RE.test(targetId)) return jsonResp({ error: 'invalid_user' }, 400);
+    const target = await db.prepare('SELECT * FROM users WHERE id = ?').bind(targetId).first();
+    if (!target) return jsonResp({ error: 'not_found' }, 404);
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+
+    let nextRole = target.role || 'user';
+    let nextDisabled = target.disabled ? 1 : 0;
+    let nextDisp = target.display_name;
+    let nextEmail = target.email;
+
+    if (body.data.role !== undefined) {
+      if (body.data.role !== 'admin' && body.data.role !== 'user') return jsonResp({ error: 'invalid_role' }, 400);
+      if (targetId === sess.user.id && body.data.role !== 'admin') return jsonResp({ error: 'cannot_demote_self' }, 400);
+      if (target.role === 'admin' && body.data.role !== 'admin') {
+        const admCnt = await db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND disabled = 0").first();
+        if (Number(admCnt && admCnt.c || 0) <= 1) return jsonResp({ error: 'last_admin' }, 400);
+      }
+      nextRole = body.data.role;
+    }
+
+    if (body.data.disabled !== undefined) {
+      const dis = body.data.disabled ? 1 : 0;
+      if (targetId === sess.user.id && dis) return jsonResp({ error: 'cannot_disable_self' }, 400);
+      if (target.role === 'admin' && dis) {
+        const admCnt = await db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND disabled = 0").first();
+        if (Number(admCnt && admCnt.c || 0) <= 1) return jsonResp({ error: 'last_admin' }, 400);
+      }
+      nextDisabled = dis;
+    }
+
+    if (body.data.displayName !== undefined) {
+      const d = String(body.data.displayName || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+      if (!d) return jsonResp({ error: 'invalid_display_name' }, 400);
+      nextDisp = d;
+    }
+
+    if (body.data.email !== undefined) {
+      const rawE = String(body.data.email || '').trim();
+      if (!rawE) {
+        nextEmail = null;
+      } else {
+        const e = cleanEmail(rawE);
+        if (!e) return jsonResp({ error: 'invalid_email' }, 400);
+        const dup = await db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').bind(e, targetId).first();
+        if (dup) return jsonResp({ error: 'email_taken' }, 409);
+        nextEmail = e;
+      }
+    }
+
+    await db.prepare('UPDATE users SET display_name = ?, email = ?, role = ?, disabled = ?, updated_at = ? WHERE id = ?')
+      .bind(nextDisp, nextEmail, nextRole, nextDisabled, now, targetId).run();
+    if (nextDisabled) {
+      await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
+    }
+    const updated = await db.prepare('SELECT * FROM users WHERE id = ?').bind(targetId).first();
+    return jsonResp({ ok: true, user: normalizeUser(updated, env) });
+  }
+
+  // Admin reset user password: POST /api/admin/users/:id/reset-password
+  const pwMatch = /^\/api\/admin\/users\/([A-Za-z0-9_-]{8,44})\/reset-password$/.exec(path);
+  if (pwMatch && method === 'POST') {
+    const targetId = pwMatch[1];
+    if (!USER_ID_RE.test(targetId)) return jsonResp({ error: 'invalid_user' }, 400);
+    const target = await db.prepare('SELECT id FROM users WHERE id = ?').bind(targetId).first();
+    if (!target) return jsonResp({ error: 'not_found' }, 404);
+    const body = await readJsonBody(req);
+    if (body.err) return jsonResp({ error: body.err }, 400);
+    const nw = String(body.data.newPassword || '');
+    if (nw.length < 8 || nw.length > 128) return jsonResp({ error: 'invalid_password' }, 400);
+    const pwHash = await hashPassword(nw);
+    await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(pwHash, now, targetId).run();
+    await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
+    return jsonResp({ ok: true });
+  }
+
+  // Delete user completely (D1 + R2): DELETE /api/admin/users/:id
+  const delUserMatch = /^\/api\/admin\/users\/([A-Za-z0-9_-]{8,44})$/.exec(path);
+  if (delUserMatch && method === 'DELETE') {
+    const targetId = delUserMatch[1];
+    if (!USER_ID_RE.test(targetId)) return jsonResp({ error: 'invalid_user' }, 400);
+    if (targetId === sess.user.id) return jsonResp({ error: 'cannot_delete_self' }, 400);
+    const target = await db.prepare('SELECT id, role FROM users WHERE id = ?').bind(targetId).first();
+    if (!target) return jsonResp({ error: 'not_found' }, 404);
+    if (target.role === 'admin') {
+      const admCnt = await db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND disabled = 0").first();
+      if (Number(admCnt && admCnt.c || 0) <= 1) return jsonResp({ error: 'last_admin' }, 400);
+    }
+    const { results: snaps } = await db.prepare('SELECT r2_key FROM cloud_snapshots WHERE user_id = ?').bind(targetId).all();
+    const { results: slots } = await db.prepare('SELECT r2_key FROM cloud_slots WHERE user_id = ?').bind(targetId).all();
+    const keys = new Set([...(snaps || []), ...(slots || [])].map((x) => x.r2_key).filter(Boolean));
+    await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId).run();
+    await db.prepare('DELETE FROM cloud_snapshots WHERE user_id = ?').bind(targetId).run();
+    await db.prepare('DELETE FROM cloud_slots WHERE user_id = ?').bind(targetId).run();
+    await db.prepare('DELETE FROM users WHERE id = ?').bind(targetId).run();
+    for (const k of keys) {
+      try { await bucket.delete(k); } catch {}
+    }
+    return jsonResp({ ok: true, removedObjects: keys.size });
+  }
+
+  return jsonResp({ error: 'not_found' }, 404);
 }
 
 async function handleApi(req, env, url) {
@@ -286,34 +617,73 @@ async function handleApi(req, env, url) {
 
   // ---------- Auth ----------
   if (path === '/api/auth/me' && method === 'GET') {
-    const sess = await readSession(req, db, now);
-    return jsonResp({ configured: true, user: sess ? sess.user : null });
+    const sess = await readSession(req, db, env, now);
+    const quota = sess ? await getUserQuota(db, sess.user.id) : null;
+    return jsonResp({ configured: true, user: sess ? sess.user : null, quota });
+  }
+
+  if (path === '/api/auth/challenge' && method === 'GET') {
+    const ip = clientIp(req);
+    const rl = await checkRateLimit(db, 'pow:' + ip, 30, now);
+    if (!rl.ok) return jsonResp({ error: 'rate_limited', retryAfter: rl.retryAfter }, 429);
+    const id = randomToken(16);
+    const salt = randomToken(16);
+    const bits = powBitsFromEnv(env);
+    const expiresAt = now + POW_TTL_MS;
+    await db.prepare('INSERT INTO pow_challenges (id, salt, bits, ip, expires_at, used) VALUES (?, ?, ?, ?, ?, 0)')
+      .bind(id, salt, bits, ip, expiresAt).run();
+    await db.prepare('DELETE FROM pow_challenges WHERE expires_at <= ?').bind(now).run();
+    return jsonResp({ id, salt, bits, expiresAt });
   }
 
   if (path === '/api/auth/register' && method === 'POST') {
-    const rl = await checkRateLimit(db, 'reg:' + clientIp(req), 12, now);
+    const ip = clientIp(req);
+    const rl = await checkRateLimit(db, 'reg:' + ip, 12, now);
     if (!rl.ok) return jsonResp({ error: 'rate_limited', retryAfter: rl.retryAfter }, 429);
     const body = await readJsonBody(req);
     if (body.err) return jsonResp({ error: body.err }, 400);
+
+    // Verify single-use Proof-of-Work challenge first
+    const pow = body.data.pow && typeof body.data.pow === 'object' ? body.data.pow : null;
+    const powId = pow && typeof pow.id === 'string' ? pow.id.slice(0, 64) : '';
+    const powNonce = pow && (typeof pow.nonce === 'string' || typeof pow.nonce === 'number') ? String(pow.nonce).slice(0, 32) : '';
+    if (!powId || !powNonce) return jsonResp({ error: 'invalid_pow' }, 400);
+    const ch = await db.prepare('SELECT id, salt, bits, expires_at, used FROM pow_challenges WHERE id = ?').bind(powId).first();
+    if (!ch || ch.used || ch.expires_at <= now) return jsonResp({ error: 'invalid_pow' }, 400);
+    const claim = await db.prepare('UPDATE pow_challenges SET used = 1 WHERE id = ? AND used = 0 AND expires_at > ?').bind(powId, now).run();
+    if (!claim || !claim.meta || Number(claim.meta.changes || 0) !== 1) return jsonResp({ error: 'invalid_pow' }, 400);
+    const digest = await sha256Bytes(`${ch.salt}:${powNonce}`);
+    if (!hasLeadingZeroBits(digest, Number(ch.bits))) return jsonResp({ error: 'invalid_pow' }, 400);
+
     const rawUser = String(body.data.username || '').trim();
     const username = rawUser.toLowerCase();
+    const email = cleanEmail(body.data.email);
     const password = String(body.data.password || '');
     const displayName = String(body.data.displayName || rawUser).replace(/\s+/g, ' ').trim().slice(0, 24) || username;
     if (!USERNAME_RE.test(username)) return jsonResp({ error: 'invalid_username' }, 400);
+    if (!email) return jsonResp({ error: 'invalid_email' }, 400);
     if (password.length < 8 || password.length > 128) return jsonResp({ error: 'invalid_password' }, 400);
+
     const exists = await db.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
     if (exists) return jsonResp({ error: 'username_taken' }, 409);
+    const emailExists = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+    if (emailExists) return jsonResp({ error: 'email_taken' }, 409);
+
     const userId = 'u_' + randomToken(12);
     const pwHash = await hashPassword(password);
+    const role = adminAllowSet(env).has(username) ? 'admin' : 'user';
     try {
-      await db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(userId, username, displayName, pwHash, now, now).run();
+      await db.prepare('INSERT INTO users (id, username, display_name, email, role, disabled, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)')
+        .bind(userId, username, displayName, email, role, pwHash, now, now).run();
     } catch {
-      return jsonResp({ error: 'username_taken' }, 409);
+      const dupE = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+      return jsonResp({ error: dupE ? 'email_taken' : 'username_taken' }, 409);
     }
     const token = await createSession(db, userId, req, now);
+    const user = normalizeUser({ id: userId, username, display_name: displayName, email, role, disabled: 0, created_at: now }, env);
+    const quota = { usedBytes: 0, maxBytes: MAX_USER_TOTAL_BYTES, maxSaveBytes: MAX_SAVE_BYTES };
     return jsonResp(
-      { user: { id: userId, username, displayName, createdAt: now } },
+      { user, quota },
       201,
       { 'Set-Cookie': sessionCookieHeader(token, isHttps) }
     );
@@ -332,21 +702,23 @@ async function handleApi(req, env, url) {
     }
     const rlUser = await checkRateLimit(db, 'logu:' + username, 20, now);
     if (!rlUser.ok) return jsonResp({ error: 'rate_limited', retryAfter: rlUser.retryAfter }, 429);
-    const row = await db.prepare('SELECT id, username, display_name, password_hash, created_at FROM users WHERE username = ?')
+    const row = await db.prepare('SELECT id, username, display_name, email, role, disabled, password_hash, created_at FROM users WHERE username = ?')
       .bind(username).first();
     if (!row || !(await verifyPassword(password, row.password_hash))) {
       return jsonResp({ error: 'invalid_credentials' }, 401);
     }
+    if (row.disabled) return jsonResp({ error: 'account_disabled' }, 403);
     const token = await createSession(db, row.id, req, now);
+    const quota = await getUserQuota(db, row.id);
     return jsonResp(
-      { user: normalizeUser(row) },
+      { user: normalizeUser(row, env), quota },
       200,
       { 'Set-Cookie': sessionCookieHeader(token, isHttps) }
     );
   }
 
   if (path === '/api/auth/logout' && method === 'POST') {
-    const sess = await readSession(req, db, now);
+    const sess = await readSession(req, db, env, now);
     if (sess) {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(sess.tokenHash).run();
     }
@@ -354,8 +726,10 @@ async function handleApi(req, env, url) {
   }
 
   if (path === '/api/auth/password' && method === 'POST') {
-    const sess = await readSession(req, db, now);
+    const sess = await readSession(req, db, env, now);
     if (!sess) return jsonResp({ error: 'unauthorized' }, 401);
+    const rlPw = await checkRateLimit(db, 'pw:' + sess.user.id, 10, now);
+    if (!rlPw.ok) return jsonResp({ error: 'rate_limited', retryAfter: rlPw.retryAfter }, 429);
     const body = await readJsonBody(req);
     if (body.err) return jsonResp({ error: body.err }, 400);
     const cur = String(body.data.currentPassword || '');
@@ -367,15 +741,18 @@ async function handleApi(req, env, url) {
     }
     const pwHash = await hashPassword(nxt);
     await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(pwHash, now, sess.user.id).run();
-    // Revoke other sessions so stolen sessions stop working immediately
     await db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(sess.user.id, sess.tokenHash).run();
     return jsonResp({ ok: true });
   }
 
-  // ---------- Cloud Saves (authenticated) ----------
-  const sess = await readSession(req, db, now);
+  // ---------- Authenticated Routes (Admin & Cloud Saves) ----------
+  const sess = await readSession(req, db, env, now);
   if (!sess) return jsonResp({ error: 'unauthorized' }, 401);
   const uid = sess.user.id;
+
+  if (path.startsWith('/api/admin/')) {
+    return handleAdminApi(req, db, bucket, env, url, sess, now);
+  }
 
   // List all cloud slots for this user
   if (path === '/api/saves' && method === 'GET') {
@@ -383,7 +760,8 @@ async function handleApi(req, env, url) {
       'SELECT c.*, (SELECT COUNT(*) FROM cloud_snapshots s WHERE s.user_id = c.user_id AND s.slot_id = c.slot_id) AS snap_count ' +
       'FROM cloud_slots c WHERE c.user_id = ? ORDER BY c.updated_at DESC'
     ).bind(uid).all();
-    return jsonResp({ slots: (results || []).map(normalizeSlot) });
+    const quota = await getUserQuota(db, uid);
+    return jsonResp({ slots: (results || []).map(normalizeSlot), quota });
   }
 
   // Snapshots list: GET /api/saves/:slotId/snapshots
@@ -434,6 +812,9 @@ async function handleApi(req, env, url) {
     }
 
     if (method === 'PUT') {
+      const rlPut = await checkRateLimit(db, 'put:' + uid, 60, now);
+      if (!rlPut.ok) return jsonResp({ error: 'rate_limited', retryAfter: rlPut.retryAfter }, 429);
+
       const metaHeader = req.headers.get('x-sot-meta');
       if (!metaHeader || metaHeader.length > 4096) return jsonResp({ error: 'missing_meta' }, 400);
       const metaBytes = fromB64Url(metaHeader);
@@ -443,11 +824,10 @@ async function handleApi(req, env, url) {
       const meta = cleanMeta(rawMeta);
 
       const cl = Number(req.headers.get('content-length') || 0);
-      if (cl > MAX_SAVE_BYTES) return jsonResp({ error: 'save_too_large' }, 413);
+      if (cl > MAX_SAVE_BYTES) return jsonResp({ error: 'save_too_large', maxSaveBytes: MAX_SAVE_BYTES }, 413);
       const payload = new Uint8Array(await req.arrayBuffer());
       if (payload.byteLength < 20) return jsonResp({ error: 'empty_save' }, 400);
-      if (payload.byteLength > MAX_SAVE_BYTES) return jsonResp({ error: 'save_too_large' }, 413);
-      // Verify gzip magic header (0x1f 0x8b) so only gzipped saves enter R2
+      if (payload.byteLength > MAX_SAVE_BYTES) return jsonResp({ error: 'save_too_large', maxSaveBytes: MAX_SAVE_BYTES }, 413);
       if (payload[0] !== 0x1f || payload[1] !== 0x8b) return jsonResp({ error: 'expected_gzip' }, 400);
 
       const sha = meta.contentSha256 || (await sha256Hex(payload));
@@ -461,19 +841,33 @@ async function handleApi(req, env, url) {
           return jsonResp({ error: 'slot_limit_reached', max: MAX_SLOTS_PER_USER }, 400);
         }
       } else {
-        // Identical content already stored on server: idempotent no-op
         if (!meta.force && existing.sha256 === sha && (meta.expectedRev === null || meta.expectedRev === Number(existing.rev))) {
           const snapRow = await db.prepare('SELECT COUNT(*) AS c FROM cloud_snapshots WHERE user_id = ? AND slot_id = ?')
             .bind(uid, slotId).first();
+          const quota = await getUserQuota(db, uid);
           return jsonResp({
             slot: normalizeSlot({ ...existing, snap_count: snapRow ? snapRow.c : 1 }),
             unchanged: true,
+            quota,
           });
         }
-        // Optimistic lock check
         if (!meta.force && meta.expectedRev !== Number(existing.rev)) {
           return jsonResp({ error: 'conflict', cloud: normalizeSlot(existing) }, 409);
         }
+      }
+
+      // Enforce 64 MB total per-user quota (accounting for oldest snapshot(s) that will be pruned on this write)
+      const qBefore = await getUserQuota(db, uid);
+      const { results: willPrune } = await db.prepare(
+        'SELECT size_bytes FROM cloud_snapshots WHERE user_id = ? AND slot_id = ? ORDER BY rev DESC LIMIT -1 OFFSET ?'
+      ).bind(uid, slotId, MAX_SNAPSHOTS_PER_SLOT - 1).all();
+      const reclaimBytes = (willPrune || []).reduce((a, r) => a + Number(r.size_bytes || 0), 0);
+      if (qBefore.usedBytes - reclaimBytes + payload.byteLength > MAX_USER_TOTAL_BYTES) {
+        return jsonResp({
+          error: 'quota_exceeded',
+          usedBytes: qBefore.usedBytes,
+          maxBytes: MAX_USER_TOTAL_BYTES,
+        }, 413);
       }
 
       const nextRev = existing ? Number(existing.rev) + 1 : 1;
@@ -524,7 +918,6 @@ async function handleApi(req, env, url) {
         sha, payload.byteLength, r2Key, now
       ).run();
 
-      // Retain at most MAX_SNAPSHOTS_PER_SLOT (5) newest snapshots per slot
       const { results: stale } = await db.prepare(
         'SELECT id, r2_key FROM cloud_snapshots WHERE user_id = ? AND slot_id = ? ORDER BY rev DESC LIMIT -1 OFFSET ?'
       ).bind(uid, slotId, MAX_SNAPSHOTS_PER_SLOT).all();
@@ -538,33 +931,59 @@ async function handleApi(req, env, url) {
       const snapRow = await db.prepare('SELECT COUNT(*) AS c FROM cloud_snapshots WHERE user_id = ? AND slot_id = ?')
         .bind(uid, slotId).first();
       const updated = await db.prepare('SELECT * FROM cloud_slots WHERE user_id = ? AND slot_id = ?').bind(uid, slotId).first();
+      const quota = await getUserQuota(db, uid);
       return jsonResp({
         slot: normalizeSlot({ ...updated, snap_count: snapRow ? snapRow.c : 1 }),
         unchanged: false,
+        quota,
       });
     }
 
     if (method === 'DELETE') {
-      const { results: snaps } = await db.prepare('SELECT r2_key FROM cloud_snapshots WHERE user_id = ? AND slot_id = ?')
-        .bind(uid, slotId).all();
-      const cur = await db.prepare('SELECT r2_key FROM cloud_slots WHERE user_id = ? AND slot_id = ?')
-        .bind(uid, slotId).first();
-      const keys = new Set((snaps || []).map(x => x.r2_key).filter(Boolean));
-      if (cur && cur.r2_key) keys.add(cur.r2_key);
-      await db.prepare('DELETE FROM cloud_snapshots WHERE user_id = ? AND slot_id = ?').bind(uid, slotId).run();
-      await db.prepare('DELETE FROM cloud_slots WHERE user_id = ? AND slot_id = ?').bind(uid, slotId).run();
-      for (const k of keys) {
-        try { await bucket.delete(k); } catch {}
-      }
-      return jsonResp({ ok: true });
+      const rlDel = await checkRateLimit(db, 'del:' + uid, 30, now);
+      if (!rlDel.ok) return jsonResp({ error: 'rate_limited', retryAfter: rlDel.retryAfter }, 429);
+      await deleteSlotForUser(db, bucket, uid, slotId);
+      const quota = await getUserQuota(db, uid);
+      return jsonResp({ ok: true, quota });
     }
   }
 
   return jsonResp({ error: 'not_found' }, 404);
 }
 
+const ADMIN_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+
 export async function handleRequest(request, env) {
   const url = new URL(request.url);
+  const method = request.method.toUpperCase();
+
+  if (url.pathname === '/admin' || url.pathname === '/admin/') {
+    if (method !== 'GET' && method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 });
+    return new Response(ADMIN_HTML, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'same-origin',
+        'Content-Security-Policy': ADMIN_CSP,
+      },
+    });
+  }
+
+  if (url.pathname === '/admin/app.js') {
+    if (method !== 'GET' && method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 });
+    return new Response(ADMIN_JS, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
   if (url.pathname.startsWith('/api/')) {
     try {
       return await handleApi(request, env, url);
@@ -582,5 +1001,10 @@ export async function handleRequest(request, env) {
 export default {
   async fetch(request, env) {
     return handleRequest(request, env);
+  },
+  async scheduled(_controller, env) {
+    if (env && env.DB) {
+      try { await cleanupExpired(env.DB, Date.now()); } catch (err) { console.error('[sot-worker] scheduled cleanup error', err); }
+    }
   },
 };

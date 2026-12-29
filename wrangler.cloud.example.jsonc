@@ -1,3 +1,5 @@
+// Copy the d1_databases, r2_buckets, and triggers blocks into wrangler.jsonc
+// after creating your D1 database and R2 bucket (see docs/CLOUD-SAVES.md).
 {
   "name": "seriesoftubes",
   "main": "worker/index.js",
@@ -5,13 +7,13 @@
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "seriesoftubes-db",
-      "database_id": "<YOUR_D1_DATABASE_ID>",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ],
@@ -20,5 +22,8 @@
       "binding": "SAVES_BUCKET",
       "bucket_name": "seriesoftubes-saves"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 4 * * *"]
+  }
 }

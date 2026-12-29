@@ -1,25 +1,43 @@
-const CLOUD_NOS=['cloudOpen','cloudClose','cloudAuthTab','cloudAuthSubmit','cloudLogout','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo'];
+const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudAuthSubmit','cloudLogout','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo'];
 Object.assign(ACT,{
  cloudOpen:()=>{CLOUD.authErr='';CLOUD.lastErr='';if(!CLOUD.ready)cloudBoot().then(()=>cloudModal());else{cloudModal();if(CLOUD.user)cloudFetchSlots();}},
+ cloudAdmin:()=>{if(CLOUD.user&&CLOUD.user.isAdmin)window.open('/admin','_blank','noopener');},
  cloudClose:()=>{CLOUD.view=null;CLOUD.authErr='';if(S&&UI.started)closeModal();else showTitle();},
  cloudAuthTab:({t})=>{CLOUD.authTab=t==='register'?'register':'login';CLOUD.authErr='';cloudModal();},
  cloudAuthSubmit:async()=>{
+   if(CLOUD.authBusy)return;
    const tab=CLOUD.authTab==='register'?'register':'login';
    const u=($('clUser')?$('clUser').value:'').trim(),p=$('clPass')?$('clPass').value:'';
+   const e=($('clEmail')?$('clEmail').value:'').trim();
    const d=($('clDisp')?$('clDisp').value:'').trim(),p2=$('clPass2')?$('clPass2').value:'';
-   if(tab==='register'&&p!==p2){CLOUD.authErr=tr('cloud.err_password_mismatch');cloudModal(true);return;}
-   CLOUD.authErr='';
-   const body=tab==='register'?{username:u,password:p,displayName:d||u}:{username:u,password:p};
-   const r=await cloudApi(tab==='register'?'/api/auth/register':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-   if(!r.ok){CLOUD.authErr=cloudErrText(r.data&&r.data.error);cloudModal(true);sfx('err');return;}
-   CLOUD.user=r.data.user;CLOUD.authErr='';
-   await cloudFetchSlots();
-   toast(tr('cloud.welcome_user',{name:esc(CLOUD.user.displayName)}),'good');sfx('coin');
-   cloudModal();
+   if(tab==='register'&&(!e||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))){CLOUD.authErr=tr('cloud.err_invalid_email');cloudModal(true);sfx('err');return;}
+   if(tab==='register'&&p!==p2){CLOUD.authErr=tr('cloud.err_password_mismatch');cloudModal(true);sfx('err');return;}
+   CLOUD.authErr='';CLOUD.authBusy=true;
+   const sb=$('clSubmit');
+   try{
+     let body;
+     if(tab==='register'){
+       if(sb){sb.disabled=true;sb.textContent=tr('cloud.pow_solving');}
+       const ch=await cloudApi('/api/auth/challenge');
+       if(!ch.ok||!ch.data||!ch.data.id){CLOUD.authErr=cloudErrText(ch.data&&ch.data.error);CLOUD.authBusy=false;cloudModal(true);sfx('err');return;}
+       const nonce=await cloudSolvePow(ch.data.salt,Number(ch.data.bits||18));
+       if(!nonce){CLOUD.authErr=tr('cloud.err_invalid_pow');CLOUD.authBusy=false;cloudModal(true);sfx('err');return;}
+       body={username:u,email:e,password:p,displayName:d||u,pow:{id:ch.data.id,nonce}};
+     }else{
+       if(sb)sb.disabled=true;
+       body={username:u,password:p};
+     }
+     const r=await cloudApi(tab==='register'?'/api/auth/register':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+     if(!r.ok){CLOUD.authErr=cloudErrText(r.data&&r.data.error);CLOUD.authBusy=false;cloudModal(true);sfx('err');return;}
+     CLOUD.user=r.data.user;CLOUD.quota=r.data.quota||null;CLOUD.authErr='';CLOUD.authBusy=false;
+     await cloudFetchSlots();
+     toast(tr('cloud.welcome_user',{name:esc(CLOUD.user.displayName)}),'good');sfx('coin');
+     cloudModal();
+   }finally{CLOUD.authBusy=false;}
  },
  cloudLogout:async()=>{
    await cloudApi('/api/auth/logout',{method:'POST'});
-   CLOUD.user=null;CLOUD.slots=[];CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.authErr='';
+   CLOUD.user=null;CLOUD.quota=null;CLOUD.slots=[];CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.authErr='';
    toast(tr('cloud.logged_out'),'');sfx('click');
    cloudRefreshUi();
    if(!UI.started)showTitle();else cloudModal();

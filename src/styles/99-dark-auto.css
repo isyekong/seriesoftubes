@@ -123,6 +123,12 @@
 :where(:root.dark) .cslot{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .cslot .meta{color:var(--ink2)}
 :where(:root.dark) .ccard{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .cquota{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .cquota-hd{color:var(--ink2)}
+:where(:root.dark) .cquota-bar{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .cquota-bar i{background:#2F8CFF;color:var(--on)}
+:where(:root.dark) .cquota-bar.warn i{background:#FFAA1F;color:var(--on)}
+:where(:root.dark) .cquota-bar.bad i{background:#FF4D5E;color:var(--on)}
 :where(:root.dark) .osum{color:var(--ink2)}
 :where(:root.dark) .dl-d{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .dl-d.soon{background:var(--bad);color:#fff}

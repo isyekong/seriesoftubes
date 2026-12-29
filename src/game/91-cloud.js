@@ -6,8 +6,8 @@
 const CLOUD_META_K='sot-cloud-meta',CLOUD_AUTO_K='sot-cloud-auto';
 const CLOUD_AUTO_MS=90000,CLOUD_AUTO_DAYS=15;
 const CLOUD={
-  ready:false,configured:true,user:null,slots:[],
-  syncing:false,syncSlot:null,lastErr:'',authErr:'',authTab:'login',
+  ready:false,configured:true,user:null,quota:null,slots:[],
+  syncing:false,syncSlot:null,lastErr:'',authErr:'',authTab:'login',authBusy:false,
   auto:(()=>{try{return localStorage.getItem(CLOUD_AUTO_K)!=='0';}catch(e){return true;}})(),
   conflict:null,snaps:null,snapsFor:null,snapsLoading:false,
   lastAutoAt:Date.now(),lastAutoDay:{},inFlight:new Map(),queued:new Map(),view:null,
@@ -20,17 +20,89 @@ function cloudSetAuto(on){CLOUD.auto=!!on;try{localStorage.setItem(CLOUD_AUTO_K,
 const cloudErrText=code=>({
   cloud_not_configured:tr('cloud.err_not_configured'),
   invalid_username:tr('cloud.err_invalid_username'),
+  invalid_email:tr('cloud.err_invalid_email'),
+  email_taken:tr('cloud.err_email_taken'),
   invalid_password:tr('cloud.err_invalid_password'),
+  invalid_pow:tr('cloud.err_invalid_pow'),
   username_taken:tr('cloud.err_username_taken'),
   invalid_credentials:tr('cloud.err_invalid_credentials'),
+  account_disabled:tr('cloud.err_account_disabled'),
   unauthorized:tr('cloud.err_unauthorized'),
+  forbidden:tr('cloud.err_forbidden'),
   rate_limited:tr('cloud.err_rate_limited'),
   save_too_large:tr('cloud.err_save_too_large'),
+  quota_exceeded:tr('cloud.err_quota_exceeded'),
   slot_limit_reached:tr('cloud.err_slot_limit'),
   conflict:tr('cloud.err_conflict'),
   not_found:tr('cloud.err_not_found'),
   network:tr('cloud.err_network'),
 }[code]||tr('cloud.err_generic'));
+
+const CLOUD_K256=new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+]);
+const CLOUD_W256=new Uint32Array(64);
+function cloudSha256Sync(bytes){
+  const len=bytes.length,bitLen=len*8,padLen=((len+9+63)&~63);
+  const buf=new Uint8Array(padLen);buf.set(bytes);buf[len]=0x80;
+  const dv=new DataView(buf.buffer);
+  dv.setUint32(padLen-8,Math.floor(bitLen/0x100000000),false);
+  dv.setUint32(padLen-4,bitLen>>>0,false);
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const W=CLOUD_W256,K=CLOUD_K256;
+  for(let off=0;off<padLen;off+=64){
+    for(let i=0;i<16;i++)W[i]=dv.getUint32(off+i*4,false);
+    for(let i=16;i<64;i++){
+      const w15=W[i-15],w2=W[i-2];
+      const s0=((w15>>>7)|(w15<<25))^((w15>>>18)|(w15<<14))^(w15>>>3);
+      const s1=((w2>>>17)|(w2<<15))^((w2>>>19)|(w2<<13))^(w2>>>10);
+      W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for(let i=0;i<64;i++){
+      const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));
+      const ch=(e&f)^((~e)&g);
+      const t1=(h+S1+ch+K[i]+W[i])>>>0;
+      const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));
+      const maj=(a&b)^(a&c)^(b&c);
+      const t2=(S0+maj)>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    h0=(h0+a)>>>0;h1=(h1+b)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;h4=(h4+e)>>>0;h5=(h5+f)>>>0;h6=(h6+g)>>>0;h7=(h7+h)>>>0;
+  }
+  const out=new Uint8Array(32),odv=new DataView(out.buffer);
+  odv.setUint32(0,h0,false);odv.setUint32(4,h1,false);odv.setUint32(8,h2,false);odv.setUint32(12,h3,false);
+  odv.setUint32(16,h4,false);odv.setUint32(20,h5,false);odv.setUint32(24,h6,false);odv.setUint32(28,h7,false);
+  return out;
+}
+function cloudHasZeroBits(u8,bits){
+  let rem=bits;
+  for(let i=0;i<u8.length&&rem>0;i++){
+    if(rem>=8){if(u8[i]!==0)return false;rem-=8;}
+    else{if((u8[i]&((0xff<<(8-rem))&0xff))!==0)return false;rem=0;}
+  }
+  return rem===0;
+}
+async function cloudSolvePow(salt,bits){
+  const te=new TextEncoder();
+  let n=0;
+  while(n<20000000){
+    const end=n+4096;
+    for(;n<end;n++){
+      const nonce=n.toString(36);
+      if(cloudHasZeroBits(cloudSha256Sync(te.encode(`${salt}:${nonce}`)),bits))return nonce;
+    }
+    await new Promise(r=>setTimeout(r,0));
+  }
+  return null;
+}
 
 function cloudB64Url(str){
   const u=new TextEncoder().encode(str);let s='';
@@ -42,7 +114,7 @@ async function cloudSha256(bytes){
     const d=await crypto.subtle.digest('SHA-256',bytes);
     return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,'0')).join('');
   }
-  return null;
+  return Array.from(cloudSha256Sync(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function cloudGzipBytes(txt){
   const bytes=new TextEncoder().encode(txt);
@@ -81,6 +153,7 @@ function cloudBoot(){
     if(!r.ok){CLOUD.configured=r.status!==503&&r.status!==404;cloudRefreshUi();return;}
     CLOUD.configured=r.data.configured!==false;
     CLOUD.user=r.data.user||null;
+    CLOUD.quota=r.data.quota||null;
     cloudRefreshUi();
     if(CLOUD.user)return cloudFetchSlots();
   });
@@ -88,9 +161,10 @@ function cloudBoot(){
 async function cloudFetchSlots(){
   if(!CLOUD.user)return [];
   const r=await cloudApi('/api/saves');
-  if(r.status===401){CLOUD.user=null;CLOUD.slots=[];cloudRefreshUi();return [];}
+  if(r.status===401){CLOUD.user=null;CLOUD.quota=null;CLOUD.slots=[];cloudRefreshUi();return [];}
   if(!r.ok)return CLOUD.slots;
   CLOUD.slots=Array.isArray(r.data.slots)?r.data.slots:[];
+  if(r.data.quota)CLOUD.quota=r.data.quota;
   cloudRefreshUi();
   return CLOUD.slots;
 }
@@ -182,6 +256,7 @@ async function cloudUpload(id,opts={}){
         return {ok:false,error:r.data&&r.data.error||'error'};
       }
       const sl=r.data.slot;
+      if(r.data.quota)CLOUD.quota=r.data.quota;
       if(sl){
         cloudUpsertSlot(sl);
         cloudSlotMetaSet(id,{rev:sl.rev,sha256:sl.sha256,syncedAt:Date.now(),userId:CLOUD.user.id});
@@ -287,6 +362,7 @@ async function cloudDeleteRemote(slotId){
   if(!CLOUD.user||!slotOkId(slotId))return {ok:false};
   const r=await cloudApi(`/api/saves/${encodeURIComponent(slotId)}`,{method:'DELETE'});
   if(!r.ok){toast(cloudErrText(r.data&&r.data.error),'bad');return {ok:false};}
+  if(r.data&&r.data.quota)CLOUD.quota=r.data.quota;
   CLOUD.slots=CLOUD.slots.filter(x=>x.slotId!==slotId);
   cloudSlotMetaSet(slotId,null);
   if(CLOUD.conflict&&CLOUD.conflict.slotId===slotId)CLOUD.conflict=null;

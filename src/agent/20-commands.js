@@ -1159,7 +1159,7 @@ const API_DENY={
   start:'start',newgame:'start',cont:'start',toTitle:'start',resetAsk:'start',
   exportSave:'files',importGo:'files',importPick:'files',slotExport:'files',xfer:'files',xferFile:'files',xferPaste:'files',xferRecv:'files',
   slotBack:'slots',slotDel:'slots',slotDelGo:'slots',slotMenu:'slots',slotRetry:'slots',slotSpace:'slots',slotSwitch:'slots',slotTake:'slots',
-  cloudOpen:'cloud',cloudClose:'cloud',cloudAuthTab:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',
+  cloudOpen:'cloud',cloudClose:'cloud',cloudAdmin:'cloud',cloudAuthTab:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',
   cloudSyncSlot:'cloud',cloudSyncAll:'cloud',cloudPullOpen:'cloud',cloudConflictOpen:'cloud',cloudConflictSlot:'cloud',cloudResolve:'cloud',
   cloudSnaps:'cloud',cloudSnapRestore:'cloud',cloudDelAsk:'cloud',cloudDelGo:'cloud',
   animSet:'prefs',compactSet:'prefs',themeSet:'prefs',kbSet:'prefs',langSet:'prefs',mapSet:'prefs',menu:'prefs',mute:'prefs',installHide:'prefs',prefSet:'prefs',ncSet:'prefs',settings:'prefs',settingsClose:'prefs',soundSet:'prefs',vpSet:'prefs',

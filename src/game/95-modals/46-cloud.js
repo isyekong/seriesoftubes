@@ -54,7 +54,7 @@ function cloudModal(refresh){
   }
   if(!CLOUD.user){
     const tab=CLOUD.authTab==='register'?'register':'login';
-    const prevU=$('clUser')?$('clUser').value:'',prevD=$('clDisp')?$('clDisp').value:'';
+    const prevU=$('clUser')?$('clUser').value:'',prevE=$('clEmail')?$('clEmail').value:'',prevD=$('clDisp')?$('clDisp').value:'';
     openModal(`<div style="display:flex;align-items:center"><div class="grow"><div class="eyebrow">☁️ ${tr('cloud.eyebrow')}</div><h2 style="font-size:26px">${tr('cloud.auth_title')}</h2></div><button class="x" data-act="${closeAct}" aria-label="${tr('common.close')}">×</button></div>
     <p class="tagline">${tr('cloud.auth_desc')}</p>
     <div class="seg" style="margin:8px 0 12px">${segB(tr('cloud.tab_login'),'cloudAuthTab',{t:'login'},tab==='login')}${segB(tr('cloud.tab_register'),'cloudAuthTab',{t:'register'},tab==='register')}</div>
@@ -62,14 +62,15 @@ function cloudModal(refresh){
     <div class="cform">
       <label class="f" for="clUser">${tr('cloud.username')}</label>
       <input class="t" id="clUser" maxlength="24" autocomplete="username" placeholder="${tr('cloud.username_ph')}" value="${esc(prevU)}">
-      ${tab==='register'?`<label class="f" for="clDisp">${tr('cloud.display_name')}</label><input class="t" id="clDisp" maxlength="24" autocomplete="nickname" placeholder="${tr('cloud.display_name_ph')}" value="${esc(prevD)}">`:''}
+      ${tab==='register'?`<label class="f" for="clEmail">${tr('cloud.email')}</label><input class="t" id="clEmail" type="email" maxlength="120" autocomplete="email" placeholder="${tr('cloud.email_ph')}" value="${esc(prevE)}"><label class="f" for="clDisp">${tr('cloud.display_name')}</label><input class="t" id="clDisp" maxlength="24" autocomplete="nickname" placeholder="${tr('cloud.display_name_ph')}" value="${esc(prevD)}">`:''}
       <label class="f" for="clPass">${tr('cloud.password')}</label>
       <input class="t" id="clPass" type="password" maxlength="128" autocomplete="${tab==='register'?'new-password':'current-password'}" placeholder="${tr('cloud.password_ph')}">
       ${tab==='register'?`<label class="f" for="clPass2">${tr('cloud.password_confirm')}</label><input class="t" id="clPass2" type="password" maxlength="128" autocomplete="new-password" placeholder="${tr('cloud.password_confirm_ph')}">`:''}
     </div>
-    <div class="btns" style="margin-top:12px">${btn(tab==='register'?tr('cloud.register_submit'):tr('cloud.login_submit'),'cloudAuthSubmit',{},'pink big')}${btn(tr('common.cancel'),closeAct,{},'ghost big')}</div>`);
+    ${tab==='register'?`<p class="note" style="margin-top:8px">🛡️ ${tr('cloud.pow_hint')}</p>`:''}
+    <div class="btns" style="margin-top:12px"><button class="b pink big" id="clSubmit" data-act="cloudAuthSubmit" data-args="{}"${CLOUD.authBusy?' disabled':''}>${CLOUD.authBusy?tr('cloud.pow_solving'):tab==='register'?tr('cloud.register_submit'):tr('cloud.login_submit')}</button>${btn(tr('common.cancel'),closeAct,{},'ghost big')}</div>`);
     if(!refresh){const u=$('clUser');if(u)u.focus();}
-    for(const fid of ['clUser','clDisp','clPass','clPass2']){const el=$(fid);if(el)el.addEventListener('keydown',e=>{if(e.key==='Enter')ACT.cloudAuthSubmit({});});}
+    for(const fid of ['clUser','clEmail','clDisp','clPass','clPass2']){const el=$(fid);if(el)el.addEventListener('keydown',e=>{if(e.key==='Enter')ACT.cloudAuthSubmit({});});}
     return;
   }
   const locals=slotByAt(slotIdx()),remMap=new Map(CLOUD.slots.map(s=>[s.slotId,s]));
@@ -87,10 +88,16 @@ function cloudModal(refresh){
     if(rem)acts.push(btn(tr('cloud.delete_cloud'),'cloudDelAsk',{id},'ghost sm'));
     return `<div class="cslot"><div class="cslot-hd"><div class="grow"><div class="nm">${slotIcon(src)} ${nm}${cur} ${cloudBadgeHtml(st)}</div><div class="meta">${metaBits}</div></div></div><div class="btns" style="margin-top:6px">${acts.join('')}</div></div>`;
   }).join('');
-  openModal(`<div style="display:flex;align-items:center"><div class="grow"><div class="eyebrow">☁️ ${tr('cloud.eyebrow')} · <span class="nocase">@${esc(CLOUD.user.username)}</span></div><h2 style="font-size:26px">${esc(CLOUD.user.displayName)}</h2></div><button class="x" data-act="${closeAct}" aria-label="${tr('common.close')}">×</button></div>
+  const cfSz=n=>{const b=Number(n||0);return b<=0?'0 B':b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b%1048576===0?(b/1048576):+(b/1048576).toFixed(1))+' MB';};
+  const q=CLOUD.quota||{usedBytes:0,maxBytes:64*1024*1024,maxSaveBytes:8*1024*1024};
+  const qPct=Math.min(100,Math.round(((q.usedBytes||0)/(q.maxBytes||64*1024*1024))*100));
+  const qCls=qPct>=90?'bad':qPct>=70?'warn':'';
+  const admBtn=CLOUD.user.isAdmin?btn(`🛡️ ${tr('cloud.admin_btn')}`,'cloudAdmin',{},'sm'):'';
+  openModal(`<div style="display:flex;align-items:center"><div class="grow"><div class="eyebrow">☁️ ${tr('cloud.eyebrow')} · <span class="nocase">@${esc(CLOUD.user.username)}${CLOUD.user.email?' · '+esc(CLOUD.user.email):''}</span></div><h2 style="font-size:26px">${esc(CLOUD.user.displayName)}</h2></div><button class="x" data-act="${closeAct}" aria-label="${tr('common.close')}">×</button></div>
   ${CLOUD.lastErr?`<p class="why">${esc(CLOUD.lastErr)}</p>`:''}
+  <div class="cquota"><div class="cquota-hd"><span>${tr('cloud.quota_label')}</span><span class="num">${cfSz(q.usedBytes||0)} / ${cfSz(q.maxBytes||64*1024*1024)} · ${tr('cloud.max_file_label',{size:cfSz(q.maxSaveBytes||8*1024*1024)})}</span></div><div class="cquota-bar ${qCls}"><i style="width:${qPct}%"></i></div></div>
   <div class="setline" style="margin:8px 0"><div class="setl"><span>${tr('cloud.auto_sync_label')}</span><small>${tr('cloud.auto_sync_desc')}</small></div><div class="seg">${segB(tr('common.on'),'cloudAuto',{v:1},CLOUD.auto)}${segB(tr('common.off'),'cloudAuto',{v:0},!CLOUD.auto)}</div></div>
-  <div class="btns" style="margin:8px 0">${UI.slot&&S&&!S.lost&&!pzOn()?btn(tr('cloud.sync_current'),'cloudSyncSlot',{id:UI.slot},'pink sm',CLOUD.syncing):''}${btn(tr('cloud.sync_all'),'cloudSyncAll',{},'sm',CLOUD.syncing)}${btn(tr('cloud.change_pw'),'cloudPwOpen',{},'ghost sm')}${btn(tr('cloud.logout'),'cloudLogout',{},'ghost sm')}</div>
+  <div class="btns" style="margin:8px 0">${UI.slot&&S&&!S.lost&&!pzOn()?btn(tr('cloud.sync_current'),'cloudSyncSlot',{id:UI.slot},'pink sm',CLOUD.syncing):''}${btn(tr('cloud.sync_all'),'cloudSyncAll',{},'sm',CLOUD.syncing)}${admBtn}${btn(tr('cloud.change_pw'),'cloudPwOpen',{},'ghost sm')}${btn(tr('cloud.logout'),'cloudLogout',{},'ghost sm')}</div>
   <h3 style="margin-top:12px">${tr('cloud.slots_heading',{n:ids.length})}</h3>
   ${rows||`<p class="note">${tr('cloud.no_slots')}</p>`}
   <div class="btns" style="margin-top:12px">${btn(tr('common.close'),closeAct,{},'ghost big')}</div>`);

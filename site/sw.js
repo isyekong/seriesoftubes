@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // The update check, authority bans, and cloud auth/save APIs must always hit the network directly.
-  if (url.origin === location.origin && (url.pathname === '/version.json' || /^\/federation\/authority\.json$/.test(url.pathname) || /^\/api\//.test(url.pathname))) return;
+  if (url.origin === location.origin && (url.pathname === '/version.json' || /^\/federation\/authority\.json$/.test(url.pathname) || /^\/api\//.test(url.pathname) || /^\/admin(\/|$)/.test(url.pathname))) return;
   if (req.mode === 'navigate') {
     // Only the game page itself, when it came back fine, becomes the offline copy: a 404 page, a text file or an
     // outage page opened by mistake must never replace it.

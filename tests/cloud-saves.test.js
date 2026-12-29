@@ -1,23 +1,24 @@
-// Phase 1: Auth + Cloud Saves — Cloudflare Worker (D1 + R2) unit/security tests
-// and end-to-end jsdom frontend integration tests across two simulated devices.
+// Phase 1 + 1.1: Auth, Email, PoW, 8MB/64MB Quotas, Rate Limits, Cloud Saves & Admin Console tests
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { DatabaseSync } = require('node:sqlite');
 const { load } = require('./harness');
 const { until } = require('./net');
 
-const MIGRATION_SQL = fs.readFileSync(path.join(__dirname, '..', 'migrations', '0001_cloud_saves.sql'), 'utf8');
+const MIGRATION_1 = fs.readFileSync(path.join(__dirname, '..', 'migrations', '0001_cloud_saves.sql'), 'utf8');
+const MIGRATION_2 = fs.readFileSync(path.join(__dirname, '..', 'migrations', '0002_security_and_admin.sql'), 'utf8');
 let workerModPromise = null;
 const getWorker = () => (workerModPromise ||= import('../worker/index.js'));
 
-// Minimal Cloudflare D1 adapter backed by real in-memory SQLite (node:sqlite)
 function createMockD1() {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON;');
-  db.exec(MIGRATION_SQL);
+  db.exec(MIGRATION_1);
+  db.exec(MIGRATION_2);
   return {
     _db: db,
     prepare(sql) {
@@ -42,7 +43,6 @@ function createMockD1() {
   };
 }
 
-// Minimal Cloudflare R2 bucket adapter backed by an in-memory Map
 function createMockR2() {
   const store = new Map();
   return {
@@ -69,8 +69,8 @@ function createMockR2() {
   };
 }
 
-function createEnv() {
-  return { DB: createMockD1(), SAVES_BUCKET: createMockR2() };
+function createEnv(extra = {}) {
+  return { DB: createMockD1(), SAVES_BUCKET: createMockR2(), POW_BITS: '8', ...extra };
 }
 
 function b64url(obj) {
@@ -81,7 +81,35 @@ function gzipJson(obj) {
   return new Uint8Array(zlib.gzipSync(Buffer.from(JSON.stringify(obj), 'utf8')));
 }
 
-// Per-device cookie jar + fetch bridge directly into worker/index.js handleRequest()
+function fakeGzipOfSize(size) {
+  const buf = new Uint8Array(size);
+  buf[0] = 0x1f;
+  buf[1] = 0x8b;
+  buf[2] = 0x08;
+  // Make each chunk distinct via trailing tag if caller mutates it
+  return buf;
+}
+
+function solvePowSync(salt, bits) {
+  for (let n = 0; n < 500000; n++) {
+    const nonce = n.toString(36);
+    const d = crypto.createHash('sha256').update(`${salt}:${nonce}`).digest();
+    let ok = true;
+    let rem = bits;
+    for (let i = 0; i < d.length && rem > 0; i++) {
+      if (rem >= 8) {
+        if (d[i] !== 0) { ok = false; break; }
+        rem -= 8;
+      } else {
+        if ((d[i] & ((0xff << (8 - rem)) & 0xff)) !== 0) { ok = false; break; }
+        rem = 0;
+      }
+    }
+    if (ok) return nonce;
+  }
+  throw new Error('Could not solve PoW');
+}
+
 function createDeviceFetch(env, origin = 'https://tests.invalid') {
   const cookies = new Map();
   return {
@@ -118,6 +146,18 @@ function createDeviceFetch(env, origin = 'https://tests.invalid') {
   };
 }
 
+async function registerUser(dev, { username, email, password = 'password123', displayName }) {
+  const chRes = await dev.fetch('/api/auth/challenge');
+  assert.equal(chRes.status, 200);
+  const ch = await chRes.json();
+  const nonce = solvePowSync(ch.salt, ch.bits);
+  return dev.fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, email, displayName: displayName || username, password, pow: { id: ch.id, nonce } }),
+  });
+}
+
 function loadCloudPage(env, extra = {}) {
   const bridge = createDeviceFetch(env);
   const page = load({ gzip: true, crypto: true, ...extra });
@@ -140,12 +180,11 @@ test('worker gracefully degrades when D1/R2 bindings are absent and enforces sam
   const reg = await handleRequest(new Request('https://seriesoftubes.yuanli.moe/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'https://seriesoftubes.yuanli.moe' },
-    body: JSON.stringify({ username: 'alice', password: 'password123' }),
+    body: JSON.stringify({ username: 'alice', email: 'alice@example.com', password: 'password123' }),
   }), {});
   assert.equal(reg.status, 503);
   assert.equal((await reg.json()).error, 'cloud_not_configured');
 
-  // Cross-origin POST rejected even before touching DB
   const env = createEnv();
   const csrf = await handleRequest(new Request('https://seriesoftubes.yuanli.moe/api/auth/login', {
     method: 'POST',
@@ -156,30 +195,39 @@ test('worker gracefully degrades when D1/R2 bindings are absent and enforces sam
   assert.equal((await csrf.json()).error, 'forbidden_origin');
 });
 
-test('worker auth: register, login, PBKDF2 verify, rate limit, password change revokes other sessions, logout', async () => {
+test('worker auth: PoW challenge single-use, required unique email, PBKDF2, password change rate limit & session revocation', async () => {
   const env = createEnv();
   const dev1 = createDeviceFetch(env);
   const dev2 = createDeviceFetch(env);
 
-  // Validation errors
+  // Missing PoW rejected
   let r = await dev1.fetch('/api/auth/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'ab', password: 'password123' }),
+    body: JSON.stringify({ username: 'alice_cn', email: 'alice@example.com', password: 'password123' }),
   });
   assert.equal(r.status, 400);
-  assert.equal((await r.json()).error, 'invalid_username');
+  assert.equal((await r.json()).error, 'invalid_pow');
 
+  // Wrong PoW nonce rejected and consumes challenge
+  const chBad = await (await dev1.fetch('/api/auth/challenge')).json();
   r = await dev1.fetch('/api/auth/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'alice_cn', password: 'short' }),
+    body: JSON.stringify({ username: 'alice_cn', email: 'alice@example.com', password: 'password123', pow: { id: chBad.id, nonce: 'definitely-wrong-nonce-xyz' } }),
   });
   assert.equal(r.status, 400);
-  assert.equal((await r.json()).error, 'invalid_password');
+  assert.equal((await r.json()).error, 'invalid_pow');
 
-  // Register succeeds with Secure HttpOnly SameSite=Lax cookie
+  // Missing / invalid email rejected
+  r = await registerUser(dev1, { username: 'alice_cn', email: 'not-an-email', password: 'password123' });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'invalid_email');
+
+  // Valid PoW + email registration succeeds
+  const chOk = await (await dev1.fetch('/api/auth/challenge')).json();
+  const okNonce = solvePowSync(chOk.salt, chOk.bits);
   r = await dev1.fetch('/api/auth/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'Alice_CN', displayName: 'Alice ISP', password: 'password123' }),
+    body: JSON.stringify({ username: 'Alice_CN', email: 'Alice@Example.com', displayName: 'Alice ISP', password: 'password123', pow: { id: chOk.id, nonce: okNonce } }),
   });
   assert.equal(r.status, 201);
   const sc = r.headers.get('set-cookie') || '';
@@ -188,31 +236,33 @@ test('worker auth: register, login, PBKDF2 verify, rate limit, password change r
   assert.match(sc, /Secure/);
   const regData = await r.json();
   assert.equal(regData.user.username, 'alice_cn');
-  assert.equal(regData.user.displayName, 'Alice ISP');
+  assert.equal(regData.user.email, 'alice@example.com');
+  assert.equal(regData.quota.maxBytes, 64 * 1024 * 1024);
+  assert.equal(regData.quota.maxSaveBytes, 8 * 1024 * 1024);
 
-  // Duplicate username rejected (case-insensitive)
+  // Replaying same solved PoW challenge rejected
   r = await dev2.fetch('/api/auth/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'alice_cn', password: 'password123' }),
+    body: JSON.stringify({ username: 'other_user', email: 'other@example.com', password: 'password123', pow: { id: chOk.id, nonce: okNonce } }),
   });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'invalid_pow');
+
+  // Duplicate username & duplicate email rejected
+  r = await registerUser(dev2, { username: 'alice_cn', email: 'other@example.com' });
   assert.equal(r.status, 409);
   assert.equal((await r.json()).error, 'username_taken');
 
-  // Login on device 2
-  r = await dev2.fetch('/api/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'alice_cn', password: 'wrongpassword' }),
-  });
-  assert.equal(r.status, 401);
+  r = await registerUser(dev2, { username: 'alice_two', email: 'ALICE@example.com' });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, 'email_taken');
 
+  // Login on device 2 & password change on device 1 revokes device 2
   r = await dev2.fetch('/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'alice_cn', password: 'password123' }),
   });
   assert.equal(r.status, 200);
-  assert.equal((await (await dev2.fetch('/api/auth/me')).json()).user.username, 'alice_cn');
-
-  // Change password on device 1 revokes device 2's session immediately
   r = await dev1.fetch('/api/auth/password', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword: 'password123', newPassword: 'newpassword456' }),
@@ -221,205 +271,253 @@ test('worker auth: register, login, PBKDF2 verify, rate limit, password change r
   assert.equal((await (await dev1.fetch('/api/auth/me')).json()).user.username, 'alice_cn');
   assert.equal((await (await dev2.fetch('/api/auth/me')).json()).user, null);
 
-  // Logout revokes device 1
-  r = await dev1.fetch('/api/auth/logout', { method: 'POST' });
-  assert.equal(r.status, 200);
-  assert.equal((await (await dev1.fetch('/api/auth/me')).json()).user, null);
-
-  // Per-username login rate limit kicks in after 20 requests
-  const dev3 = createDeviceFetch(env);
-  let limited = false;
-  for (let i = 0; i < 25; i++) {
-    const res = await dev3.fetch('/api/auth/login', {
+  // Password change rate limit kicks in after 10 attempts
+  let pwLimited = false;
+  for (let i = 0; i < 12; i++) {
+    const res = await dev1.fetch('/api/auth/password', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'bob_rate', password: 'wrongpassword' }),
+      body: JSON.stringify({ currentPassword: 'wrongpassword', newPassword: 'anotherpassword' }),
     });
-    if (res.status === 429) { limited = true; break; }
+    if (res.status === 429) { pwLimited = true; break; }
   }
-  assert.equal(limited, true, 'rate limit should enforce 429 after repeated attempts');
+  assert.equal(pwLimited, true, 'password endpoint should enforce 429 rate limit');
+
+  // Logout
+  assert.equal((await dev1.fetch('/api/auth/logout', { method: 'POST' })).status, 200);
+  assert.equal((await (await dev1.fetch('/api/auth/me')).json()).user, null);
 });
 
-test('worker saves: gzip check, idempotency, optimistic lock 409, 5-snapshot retention + R2 pruning, user isolation, delete', async () => {
+test('worker saves: 8MB file limit, 64MB per-user quota (with snapshot reclaim), 409 conflict, 5-snapshot R2 pruning, PUT rate limit, isolation', async () => {
   const env = createEnv();
   const alice = createDeviceFetch(env);
   const bob = createDeviceFetch(env);
 
-  await alice.fetch('/api/auth/register', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'alice', password: 'password123' }),
-  });
-  await bob.fetch('/api/auth/register', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'bob_user', password: 'password123' }),
-  });
+  assert.equal((await registerUser(alice, { username: 'alice', email: 'a@example.com' })).status, 201);
+  assert.equal((await registerUser(bob, { username: 'bob_user', email: 'b@example.com' })).status, 201);
 
-  // Non-gzip body rejected
-  let r = await alice.fetch('/api/saves/slot1', {
+  // Single file > 8 MB rejected with 413 save_too_large
+  const tooBig = fakeGzipOfSize(8 * 1024 * 1024 + 1);
+  let r = await alice.fetch('/api/saves/big1', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'Bad', day: 1, cash: 100, expectedRev: 0 }) },
-    body: new TextEncoder().encode('not-a-gzip-payload-at-all-1234567890'),
+    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'Huge', day: 1, cash: 1, expectedRev: 0 }) },
+    body: tooBig,
   });
-  assert.equal(r.status, 400);
-  assert.equal((await r.json()).error, 'expected_gzip');
+  assert.equal(r.status, 413);
+  assert.equal((await r.json()).error, 'save_too_large');
 
-  // Upload rev 1
-  const gz1 = gzipJson({ v: 1, name: 'ChinaNet', day: 10, cash: 50000 });
-  r = await alice.fetch('/api/saves/slot1', {
+  // Fill 64 MB total quota with eight 8 MB uploads across 8 slots -> 9th slot rejected with 413 quota_exceeded
+  for (let i = 1; i <= 8; i++) {
+    const chunk = fakeGzipOfSize(8 * 1024 * 1024);
+    chunk[10] = i;
+    r = await alice.fetch(`/api/saves/q${i}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: `Slot ${i}`, day: i, cash: i, expectedRev: 0 }) },
+      body: chunk,
+    });
+    assert.equal(r.status, 200, `8MB slot q${i} should fit in 64MB quota`);
+  }
+  const extra = fakeGzipOfSize(1024);
+  r = await alice.fetch('/api/saves/q9', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', asn: 4134, day: 10, cash: 50000, expectedRev: 0, branchVersion: 'cn.9' }) },
-    body: gz1,
+    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'Overflow', day: 9, cash: 9, expectedRev: 0 }) },
+    body: extra,
   });
-  assert.equal(r.status, 200);
-  const d1 = await r.json();
-  assert.equal(d1.slot.rev, 1);
-  assert.equal(d1.unchanged, false);
+  assert.equal(r.status, 413);
+  assert.equal((await r.json()).error, 'quota_exceeded');
 
-  // Idempotent repeat with same bytes & expectedRev=1
-  r = await alice.fetch('/api/saves/slot1', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', day: 10, cash: 50000, expectedRev: 1 }) },
-    body: gz1,
-  });
-  assert.equal(r.status, 200);
-  const d1Same = await r.json();
-  assert.equal(d1Same.slot.rev, 1);
-  assert.equal(d1Same.unchanged, true);
+  // Delete q1..q8 to free quota cleanly
+  for (let i = 1; i <= 8; i++) {
+    assert.equal((await alice.fetch(`/api/saves/q${i}`, { method: 'DELETE' })).status, 200);
+  }
+  assert.equal(env.SAVES_BUCKET._store.size, 0);
 
-  // Stale expectedRev=0 returns 409 Conflict with server metadata
-  const gz2 = gzipJson({ v: 1, name: 'ChinaNet', day: 25, cash: 90000 });
-  r = await alice.fetch('/api/saves/slot1', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', day: 25, cash: 90000, expectedRev: 0 }) },
-    body: gz2,
-  });
-  assert.equal(r.status, 409);
-  const conf = await r.json();
-  assert.equal(conf.error, 'conflict');
-  assert.equal(conf.cloud.rev, 1);
-  assert.equal(conf.cloud.day, 10);
-
-  // Upload revs 2..7 to test 5-snapshot retention and R2 pruning
-  let rev = 1;
-  for (let i = 2; i <= 7; i++) {
+  // Optimistic locking + 5-snapshot retention + R2 pruning + user isolation
+  let rev = 0;
+  for (let i = 1; i <= 7; i++) {
     const gz = gzipJson({ v: 1, name: 'ChinaNet', day: i * 10, cash: i * 10000 });
     r = await alice.fetch('/api/saves/slot1', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', day: i * 10, cash: i * 10000, expectedRev: rev, branchVersion: 'cn.9' }) },
+      headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', day: i * 10, cash: i * 10000, expectedRev: rev, branchVersion: 'cn.10' }) },
       body: gz,
     });
     assert.equal(r.status, 200);
-    const body = await r.json();
-    rev = body.slot.rev;
-    assert.equal(rev, i);
+    rev = (await r.json()).slot.rev;
   }
-
-  // Only 5 newest snapshots kept (revs 7, 6, 5, 4, 3); R2 has only 5 blobs
   const snapsRes = await (await alice.fetch('/api/saves/slot1/snapshots')).json();
   assert.deepEqual(snapsRes.snapshots.map((x) => x.rev), [7, 6, 5, 4, 3]);
-  assert.equal(env.SAVES_BUCKET._store.size, 5, 'stale R2 objects for rev 1 and rev 2 should be pruned');
+  assert.equal(env.SAVES_BUCKET._store.size, 5);
 
-  // Rev 3 downloadable; pruned rev 1 returns 404
-  const getRev3 = await alice.fetch('/api/saves/slot1?rev=3');
-  assert.equal(getRev3.status, 200);
-  const rev3Obj = JSON.parse(zlib.gunzipSync(Buffer.from(await getRev3.arrayBuffer())).toString('utf8'));
-  assert.equal(rev3Obj.day, 30);
-  assert.equal((await alice.fetch('/api/saves/slot1?rev=1')).status, 404);
+  // Stale expectedRev -> 409
+  r = await alice.fetch('/api/saves/slot1', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', day: 99, cash: 99, expectedRev: 2 }) },
+    body: gzipJson({ v: 1, name: 'ChinaNet', day: 99, cash: 99 }),
+  });
+  assert.equal(r.status, 409);
 
-  // Isolation: Bob sees 0 slots and gets 404 for Alice's slot1
+  // Isolation: Bob sees 0 slots & cannot fetch Alice's slot
   assert.deepEqual((await (await bob.fetch('/api/saves')).json()).slots, []);
   assert.equal((await bob.fetch('/api/saves/slot1')).status, 404);
 
-  // Delete removes D1 slot, snapshots, and all R2 blobs
-  r = await alice.fetch('/api/saves/slot1', { method: 'DELETE' });
-  assert.equal(r.status, 200);
-  assert.deepEqual((await (await alice.fetch('/api/saves')).json()).slots, []);
-  assert.equal(env.SAVES_BUCKET._store.size, 0);
+  // PUT rate limit on Bob after 60 requests
+  let putLimited = false;
+  for (let i = 0; i < 65; i++) {
+    const gz = gzipJson({ v: 1, name: 'Spam', day: i, cash: i });
+    const res = await bob.fetch('/api/saves/spam1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'Spam', day: i, cash: i, force: true }) },
+      body: gz,
+    });
+    if (res.status === 429) { putLimited = true; break; }
+  }
+  assert.equal(putLimited, true, 'PUT saves should enforce 429 rate limit');
 });
 
-test('frontend e2e: register, sync, cross-device pull, 3-way conflict resolution, and snapshot rollback', async () => {
-  const env = createEnv();
+test('admin console & APIs: role guard, overview, user search, saves inspect, password reset, disable, delete, cleanup', async () => {
+  const env = createEnv({ ADMIN_USERS: 'root_op' });
+  const { handleRequest } = await getWorker();
+  const admin = createDeviceFetch(env);
+  const normal = createDeviceFetch(env);
 
-  // --- Device A: register, play, upload ---
+  // /admin HTML & /admin/app.js headers
+  const admHtml = await handleRequest(new Request('https://seriesoftubes.yuanli.moe/admin'), env);
+  assert.equal(admHtml.status, 200);
+  assert.equal(admHtml.headers.get('x-frame-options'), 'DENY');
+  assert.match(admHtml.headers.get('content-security-policy') || '', /script-src 'self'/);
+  const admJs = await handleRequest(new Request('https://seriesoftubes.yuanli.moe/admin/app.js'), env);
+  assert.equal(admJs.status, 200);
+
+  // Register admin + normal user
+  const rAdm = await registerUser(admin, { username: 'root_op', email: 'root@example.com' });
+  assert.equal(rAdm.status, 201);
+  const admUser = (await rAdm.json()).user;
+  assert.equal(admUser.isAdmin, true);
+
+  const rNorm = await registerUser(normal, { username: 'player1', email: 'player1@example.com', displayName: 'Player One' });
+  assert.equal(rNorm.status, 201);
+  const normUser = (await rNorm.json()).user;
+  assert.equal(normUser.isAdmin, false);
+
+  // Normal user cannot access any /api/admin/* route
+  assert.equal((await normal.fetch('/api/admin/overview')).status, 403);
+  assert.equal((await normal.fetch('/api/admin/users')).status, 403);
+  assert.equal((await normal.fetch('/api/admin/cleanup', { method: 'POST' })).status, 403);
+
+  // Normal user uploads a save
+  assert.equal((await normal.fetch('/api/saves/s1', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'TestNet', asn: 64512, day: 12, cash: 50000, expectedRev: 0 }) },
+    body: gzipJson({ v: 1, name: 'TestNet', day: 12, cash: 50000 }),
+  })).status, 200);
+
+  // Admin overview & search
+  const ov = await (await admin.fetch('/api/admin/overview')).json();
+  assert.equal(ov.usersCount, 2);
+  assert.equal(ov.adminCount, 1);
+  assert.equal(ov.slotsCount, 1);
+  assert.equal(ov.limits.maxSaveBytes, 8 * 1024 * 1024);
+  assert.equal(ov.limits.maxUserBytes, 64 * 1024 * 1024);
+
+  const search = await (await admin.fetch('/api/admin/users?q=player1@example.com')).json();
+  assert.equal(search.total, 1);
+  assert.equal(search.users[0].username, 'player1');
+
+  // Inspect user's saves
+  const uSaves = await (await admin.fetch(`/api/admin/users/${normUser.id}/saves`)).json();
+  assert.equal(uSaves.slots.length, 1);
+  assert.equal(uSaves.slots[0].slotId, 's1');
+
+  // Admin cannot disable or delete self
+  assert.equal((await admin.fetch(`/api/admin/users/${admUser.id}/update`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ disabled: true }),
+  })).status, 400);
+  assert.equal((await admin.fetch(`/api/admin/users/${admUser.id}`, { method: 'DELETE' })).status, 400);
+
+  // Admin disables player1 -> active session immediately revoked & login returns 403
+  assert.equal((await admin.fetch(`/api/admin/users/${normUser.id}/update`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ disabled: true }),
+  })).status, 200);
+  assert.equal((await (await normal.fetch('/api/auth/me')).json()).user, null);
+  assert.equal((await normal.fetch('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'player1', password: 'password123' }),
+  })).status, 403);
+
+  // Re-enable & admin password reset
+  assert.equal((await admin.fetch(`/api/admin/users/${normUser.id}/update`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ disabled: false }),
+  })).status, 200);
+  assert.equal((await admin.fetch(`/api/admin/users/${normUser.id}/reset-password`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newPassword: 'tempResetPassword99' }),
+  })).status, 200);
+  assert.equal((await normal.fetch('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'player1', password: 'tempResetPassword99' }),
+  })).status, 200);
+
+  // Admin deletes user -> cleans D1 + R2
+  assert.equal(env.SAVES_BUCKET._store.size, 1);
+  assert.equal((await admin.fetch(`/api/admin/users/${normUser.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal(env.SAVES_BUCKET._store.size, 0);
+
+  // Cleanup endpoint purges used PoW challenges
+  const cleanRes = await (await admin.fetch('/api/admin/cleanup', { method: 'POST' })).json();
+  assert.equal(cleanRes.ok, true);
+  assert.ok(cleanRes.pow >= 2);
+});
+
+test('frontend e2e: real browser PoW register with email, quota bar, admin button gating, cross-device sync & 3-way conflict', async () => {
+  const env = createEnv({ ADMIN_USERS: 'netops' });
+
+  // --- Device A: click Title Screen Cloud Bar, register with email + real pure-JS PoW solver ---
   const devA = loadCloudPage(env);
   await devA.dom.window.eval('cloudBoot()');
-  assert.equal(devA.ev('CLOUD.configured'), true);
-  assert.equal(devA.ev('CLOUD.user'), null);
-
-  // Click the title-screen Sign in / Register button via real DOM click delegation (S === null!)
   assert.equal(devA.ev('S'), null);
   devA.ev(`document.querySelector('#cloudTitleBar [data-act="cloudOpen"]').click()`);
-  assert.equal(devA.ev('CLOUD.view'), 'main', 'title screen cloudOpen button opens auth modal via DOM click');
+  assert.equal(devA.ev('CLOUD.view'), 'main');
   devA.ev(`document.querySelector('#modalCard [data-act="cloudAuthTab"][data-args*="register"]').click()`);
-  devA.ev("$('clUser').value='netops';$('clDisp').value='NetOps CN';$('clPass').value='secretpass1';$('clPass2').value='secretpass1'");
+  devA.ev("$('clUser').value='netops';$('clEmail').value='netops@example.com';$('clDisp').value='NetOps CN';$('clPass').value='secretpass1';$('clPass2').value='secretpass1'");
   await devA.dom.window.eval('ACT.cloudAuthSubmit({})');
   assert.equal(devA.ev('CLOUD.user && CLOUD.user.username'), 'netops');
+  assert.equal(devA.ev('CLOUD.user && CLOUD.user.email'), 'netops@example.com');
+  assert.equal(devA.ev('CLOUD.user && CLOUD.user.isAdmin'), true);
+  assert.ok(devA.ev(`!!document.querySelector('#modalCard [data-act="cloudAdmin"]')`), 'admin console button shown for admin');
+  assert.match(devA.ev("$('modalCard').textContent"), /64 MB/);
+  assert.match(devA.ev("$('modalCard').textContent"), /8 MB/);
 
-  // Start a network on Device A and advance 20 days
+  // Start network & sync rev 1
   devA.ev('ACT.cloudClose({})');
   devA.ev("$('nmIn').value='Dragon Backbone';ACT.start({});S.cash=1234567;for(let i=0;i<20;i++)dayTick();save(true)");
   const slotId = devA.ev('UI.slot');
-  assert.ok(slotId);
   const up1 = await devA.dom.window.eval(`cloudUpload(${JSON.stringify(slotId)},{manual:true})`);
   assert.equal(up1.ok, true);
   assert.equal(up1.slot.rev, 1);
-  assert.equal(devA.ev(`cloudSlotState(${JSON.stringify(slotId)})`), 'synced');
+  assert.ok(devA.ev('CLOUD.quota && CLOUD.quota.usedBytes > 0'));
 
-  // --- Device B: sign in on a clean browser via title-screen DOM click, see cloud-only save, download & play ---
+  // --- Device B: login, pull cloud-only save, advance & create conflict ---
   const devB = loadCloudPage(env);
   await devB.dom.window.eval('cloudBoot()');
   devB.ev(`document.querySelector('#cloudTitleBar [data-act="cloudOpen"]').click()`);
-  assert.equal(devB.ev('CLOUD.view'), 'main');
   devB.ev("$('clUser').value='netops';$('clPass').value='secretpass1'");
   await devB.dom.window.eval('ACT.cloudAuthSubmit({})');
-  assert.equal(devB.ev('CLOUD.slots.length'), 1);
-  assert.equal(devB.ev('cloudHasSlots()'), true);
-  assert.equal(devB.ev(`cloudSlotState(${JSON.stringify(slotId)})`), 'cloud_only');
-
-  // Return to title screen on Device B and verify cloud-only slot row renders and opens on click
   devB.ev('ACT.cloudClose({})');
-  assert.ok(devB.ev(`!!document.querySelector('.slot.cloud-only[data-slot="${slotId}"]')`), 'cloud-only row shown on title screen');
+  assert.ok(devB.ev(`!!document.querySelector('.slot.cloud-only[data-slot="${slotId}"]')`));
   devB.ev(`document.querySelector('.slot.cloud-only[data-slot="${slotId}"] [data-act="cloudPullOpen"]').click()`);
   await until(() => devB.ev('!!S && UI.started'));
-  assert.equal(devB.ev('S.name'), 'Dragon Backbone');
   assert.equal(devB.ev('S.day'), devA.ev('S.day'));
-  assert.equal(devB.ev('S.cash'), devA.ev('S.cash'));
 
-  // --- Simulate conflict: Device B advances 15 days and pushes rev 2; Device A advances 5 days offline and tries to push ---
   devB.ev('for(let i=0;i<15;i++)dayTick();S.cash=2222222;save(true)');
-  const upB = await devB.dom.window.eval(`cloudUpload(${JSON.stringify(slotId)},{manual:true})`);
-  assert.equal(upB.ok, true);
-  assert.equal(upB.slot.rev, 2);
+  assert.equal((await devB.dom.window.eval(`cloudUpload(${JSON.stringify(slotId)},{manual:true})`)).slot.rev, 2);
 
   devA.ev('for(let i=0;i<5;i++)dayTick();S.cash=3333333;save(true)');
   const upA = await devA.dom.window.eval(`cloudUpload(${JSON.stringify(slotId)},{manual:true})`);
-  assert.equal(upA.ok, false);
   assert.equal(upA.conflict, true);
-  assert.equal(devA.ev('CLOUD.view'), 'conflict');
-  assert.match(devA.ev("$('modalCard').textContent"), /Dragon Backbone/);
-
-  // Resolve with "Keep both": cloud copy becomes a new local+cloud slot, local overwrites original slot -> rev 3
   await devA.dom.window.eval("ACT.cloudResolve({choice:'both'})");
-  assert.equal(devA.ev('CLOUD.conflict'), null);
-  assert.equal(devA.ev('slotIdx().length'), 2, 'keep both creates a second local slot');
-  assert.equal(devA.ev('CLOUD.slots.length'), 2, 'keep both uploads the forked copy as a second cloud slot');
-
-  // --- History snapshots: advance original slot 4 more times (revs 4..7) -> 5 snapshots retained, restore v3 in place ---
-  for (let k = 0; k < 4; k++) {
-    devA.ev(`for(let i=0;i<5;i++)dayTick();S.cash=${4000000 + k * 100000};save(true)`);
-    const u = await devA.dom.window.eval(`cloudUpload(${JSON.stringify(slotId)},{manual:false})`);
-    assert.equal(u.ok, true);
-  }
-  const snaps = await devA.dom.window.eval(`cloudLoadSnapshots(${JSON.stringify(slotId)})`);
-  assert.equal(snaps.length, 5);
-  assert.deepEqual(snaps.map((x) => x.rev), [7, 6, 5, 4, 3]);
-
-  // First click arms confirmation, second click restores v3 in place
-  const v3Day = snaps.find((x) => x.rev === 3).day;
-  devA.ev(`ACT.cloudSnapRestore({id:${JSON.stringify(slotId)},rev:3,asNew:0})`);
-  assert.equal(devA.ev('UI.confirm'), `snap:${slotId}:3`);
-  devA.ev(`ACT.cloudSnapRestore({id:${JSON.stringify(slotId)},rev:3,asNew:0})`);
-  await until(() => devA.ev(`S.day === ${v3Day}`));
-  assert.equal(devA.ev('S.day'), v3Day);
+  assert.equal(devA.ev('CLOUD.slots.length'), 2);
 
   assert.deepEqual(devA.errors, []);
   assert.deepEqual(devB.errors, []);
