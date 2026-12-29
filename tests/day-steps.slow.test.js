@@ -258,10 +258,11 @@ test('the cache planner plans what the old formula planned, city by city', (t) =
   const h = open(t, 777);
   h.ev(SETUP);
   // The formula as it was: the total share summed again for every network, the boxes filtered again for each.
+  // Keep the current placement rules: a regional stream can have viewers outside its cache footprint.
   h.ev(`window.oldDem=(c,id)=>{const T=cityShTab(c);let t=0;for(const k in T)t+=cityNetSh(c,k);return t>0?((R.cityDem&&R.cityDem[c])||0)*cityNetSh(c,id)/t:0;};
     window.oldPlan=city=>{const p=S.pops[city],sites=p.site2?['a','b']:['a'],add=[],have={};
       for(const c of S.caches)if(c.city===city){const k=c.net+'@'+(c.site==='b'?'b':'a');have[k]=(have[k]||0)+1;}
-      for(const n of NETS)if(n.cache&&(R.demTo[n.id]||0)>=n.cache.min&&oldDem(city,n.id)>1e-6){const box=sites.map(st=>have[n.id+'@'+st]||0);
+      for(const n of NETS)if(cacheOkAt(n,city)&&(R.demTo[n.id]||0)>=n.cache.min&&oldDem(city,n.id)>1e-6){const box=sites.map(st=>have[n.id+'@'+st]||0);
         sites.forEach((site,i)=>{if(!box[i]){add.push({net:n.id,site,...cacheBox(city)});box[i]=1;}});
         const dem=oldDem(city,n.id),nb=cacheBox(city);
         let cap=S.caches.filter(c=>c.city===city&&c.net===n.id).reduce((a,c)=>a+cacheG(c),0)+add.filter(x=>x.net===n.id).length*cacheG(nb);
@@ -269,6 +270,9 @@ test('the cache planner plans what the old formula planned, city by city', (t) =
       return add;};`);
   // Some boxes gone, so there is something to plan; Russia, China and Korea's exit rule have tables of their own.
   h.ev("S.caches=S.caches.filter((c,i)=>i%3);S.krExit=true;for(const c of ['mos','pek','icn'])if(!S.pops[c])S.pops[c]={day:0,bb:{d:1},boost:0,down:0,routers:2,gen:true,rgen:0,site2:true};compute();");
+  assert.ok(h.ev("oldDem('fra','abm')>1e-6 && R.demTo.abm>=NET.abm.cache.min"), 'ABEMA has viewers in Frankfurt and meets its traffic minimum');
+  assert.equal(h.ev("utilityCaches('fra').add.some(x=>x.net==='abm')"), false, 'ABEMA cannot put a box in Frankfurt');
+  assert.equal(h.ev("utilityCaches('tok').add.some(x=>x.net==='abm')"), true, 'ABEMA can put a box in Tokyo');
   const cities = JSON.parse(h.ev('JSON.stringify(Object.keys(S.pops))'));
   let boxes = 0;
   for (const c of cities) {

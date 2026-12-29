@@ -113,6 +113,9 @@ function renderLeft(){checkLayer();
   if(h!==UI._lh){UI._lh=h;morph($('leftBody'),h);}
   if(S.tut!=null||hsGuideOn())coachGlow();
 }
+// Include the state badge and the active work order in panel templates before
+// morphing. Appending either afterwards would leave the cached tree incomplete.
+const panelClock=()=>` <span id="clockLabel">${clockLabel()}</span>`;
 function renderPanel(){UI.previewLink=null;checkLayer();
   const P=$('panel');
   // a system of yours (85-sys-panel.js) given up or gone with a load, or another game's cable plan: nothing left to show
@@ -125,8 +128,6 @@ function renderPanel(){UI.previewLink=null;checkLayer();
   const fe=document.activeElement;if(fe&&fe.id==='metIn'&&UI.sel.type!=='city'&&fe.dataset.id===UI.sel.id)return;
   const scrollEl=$('panelBody').querySelector('.scroll');const st=scrollEl?scrollEl.scrollTop:0;
   const content=pzOn()?pzPanel(UI.sel):UI.sel.type==='city'?cityPanel(UI.sel.id):UI.sel.type==='sys'?sysSelPanel(UI.sel.id):UI.sel.type==='plan'?sysPlanPanel():UI.sel.type==='lp'?lpPanel(UI.sel.id):linkPanel(UI.sel.id);const html=content&&deskReturnButton()+content;if(!html){P.hidden=true;return;}if(html===UI._ph&&!P.hidden&&$('panelBody').firstChild)return;UI._ph=html;morph($('panelBody'),html);
-  const eyebrow=$('panelBody').querySelector('.ph .eyebrow');
-  if(eyebrow&&!pzOn())eyebrow.insertAdjacentHTML('beforeend',` <span id="clockLabel">${clockLabel()}</span>`);
-  const ns=$('panelBody').querySelector('.scroll');if(ns){const work=qlWorkLink();if(work)ns.insertAdjacentHTML('afterbegin',work);ns.scrollTop=st;}
+  const ns=$('panelBody').querySelector('.scroll');if(ns)ns.scrollTop=st;
   if(S.tut!=null||hsGuideOn())coachGlow();
 }

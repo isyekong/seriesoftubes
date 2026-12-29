@@ -1,0 +1,44 @@
+{
+  "de": [
+    "Lies frühere Updates und wechsle die Version oder Sprache der Hinweise unabhängig vom Spiel.",
+    "Das separate NOC zeigt den Stand der Spieluhr. Beim Aktualisieren bleibt der Tastaturfokus im Stadtfenster erhalten.",
+    "Neue Tipps zeigen, wie du Ports entlastest, Caches verteilst und Verkehr auf dein eigenes Seekabel lenkst.",
+    "Späte Ziele, Szenarien, regionale Caches und das Teilen des Wochenrätsels wurden überprüft."
+  ],
+  "es": [
+    "Consulta novedades anteriores y cambia de versión o idioma sin alterar el idioma del juego.",
+    "El NOC independiente sigue el reloj de la partida. El panel de la ciudad conserva el foco del teclado al actualizarse.",
+    "Nuevas pistas para aliviar la carga de los puertos, instalar cachés y dirigir el tráfico a tu cable submarino.",
+    "Revisamos los objetivos avanzados, los escenarios, las cachés regionales y la función para compartir el reto semanal."
+  ],
+  "fr": [
+    "Consultez les mises à jour précédentes et changez de version ou de langue sans modifier la langue du jeu.",
+    "La fenêtre du NOC suit l’horloge du jeu. Le panneau de la ville conserve le focus du clavier lors des mises à jour.",
+    "De nouveaux conseils pour soulager les ports, déployer des caches et faire passer le trafic par ton câble sous-marin.",
+    "Les objectifs avancés, les scénarios, les caches régionaux et le partage du défi hebdomadaire ont été vérifiés."
+  ],
+  "it": [
+    "Consulta gli aggiornamenti precedenti e cambia la versione o la lingua delle note senza cambiare la lingua di gioco.",
+    "La finestra del NOC segue l’orologio di gioco. Il pannello della città mantiene il focus della tastiera durante gli aggiornamenti.",
+    "Nuovi suggerimenti per alleggerire il carico delle porte, distribuire le cache e instradare il traffico sul tuo cavo sottomarino.",
+    "Abbiamo verificato gli obiettivi avanzati, gli scenari, le cache regionali e la condivisione del rompicapo settimanale."
+  ],
+  "ja": [
+    "過去の更新履歴を閲覧し、ゲームの表示言語とは別にバージョンと言語を切り替えられます。",
+    "別ウィンドウの NOC がゲームの時計と同期します。都市パネルの更新時もキーボードのフォーカスが維持されます。",
+    "ポートの負荷軽減、キャッシュの一括導入、自社の海底ケーブルにトラフィックを流す方法のヒントを追加しました。",
+    "終盤の目標、シナリオ、地域別キャッシュの設置条件、週間パズルの共有を再確認しました。"
+  ],
+  "ko": [
+    "이전 업데이트를 확인하고 게임 언어와 별개로 버전과 기록 언어를 바꿀 수 있습니다.",
+    "별도 NOC 창이 게임 시계와 동기화됩니다. 도시 패널이 갱신되어도 키보드 포커스가 유지됩니다.",
+    "포트 부하를 줄이고 캐시를 일괄 설치하고 내 해저 케이블로 트래픽을 보내는 방법에 대한 힌트를 추가했어요.",
+    "후반 목표, 시나리오, 지역별 캐시 설치 조건과 주간 퍼즐 공유를 다시 확인했습니다."
+  ],
+  "pt": [
+    "Consulte atualizações anteriores e altere a versão ou o idioma das notas sem mudar o idioma do jogo.",
+    "A janela separada do NOC acompanha o relógio do jogo. O painel da cidade mantém o foco do teclado ao atualizar.",
+    "Novas dicas para aliviar a carga das portas, instalar caches e direcionar o tráfego para o seu cabo submarino.",
+    "Revimos os objetivos avançados, os cenários, as caches regionais e a partilha do desafio semanal."
+  ]
+}

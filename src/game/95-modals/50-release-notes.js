@@ -63,25 +63,45 @@ function appStoreCheck(now){
     $('update').innerHTML=`<div class="tx"><b>${tr('release_notes.series_of_tubes_v_is_out',{v:esc(a.v)})}</b>${a.note?`<br>${esc(slimNote(a.note))}`:''}<br><span class="meta">${tr('release_notes.your_game_is_saved_automatically')}</span></div>${btn(tr('release_notes.update_in_the_app_store'),'appStoreOpen',{},'pink sm')}${btn(tr('common.later'),'updateLater',{},'ghost sm')}`;$('update').hidden=false;
   }).catch(()=>{});
 }
-// Each release is independent of the UI language. Missing translations use the
-// English edition and the picker always names the text that is actually shown.
-function releasePicker(){
-  const list=Object.keys(RELEASE_LOCALES).filter(k=>LANGS[k]&&RELEASE_LOCALES[k].length);
-  if(!list.length)return notesHtml(RELEASE_NOTES,APP_VERSION);
-  const lang=list.includes(LANG)?LANG:'en';
-  return `<div class="release-langs"><label for="releaseLanguage">${tr('common.language')}</label>
-    <select class="pick" id="releaseLanguage">${list.map(k=>`<option lang="${k}" value="${k}"${lang===k?' selected':''}>${esc(LANGS[k])}</option>`).join('')}</select></div>
-    <div id="releaseBody" aria-live="polite">${releaseContent(lang)}</div>`;
+// The notes language is local to this window. The version selector only
+// offers releases from this edition and never switches the game itself.
+const releaseLanguages=data=>Object.keys(data).filter(k=>own(LANGS,k)&&data[k].length);
+const releaseEdition=v=>v===APP_VERSION?RELEASE_LOCALES:RELEASE_ARCHIVE[v];
+function releaseOptions(data,preferred){
+  const list=releaseLanguages(data);
+  const lang=list.includes(preferred)?preferred:list.includes('en')?'en':list[0];
+  return list.map(k=>`<option lang="${k}" value="${k}"${lang===k?' selected':''}>${esc(LANGS[k])}</option>`).join('');
 }
-function releaseContent(k){
-  const notes=RELEASE_LOCALES[k],full=k==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md';
-  return `<ul class="notes" lang="${k}">${notes.slice(0,NOTE_MAX).map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+function releasePicker(){
+  const list=releaseLanguages(RELEASE_LOCALES);
+  if(!list.length)return notesHtml(RELEASE_NOTES,APP_VERSION);
+  const lang=list.includes(LANG)?LANG:'en',older=Object.keys(RELEASE_ARCHIVE);
+  return `<div class="release-langs">${older.length?`<label>${tr('release_notes.version_label')}
+    <select class="pick" id="releaseEdition">${[APP_VERSION,...older].map(v=>`<option value="${esc(v)}">v${esc(v)}</option>`).join('')}</select></label>`:''}
+    <label>${tr('common.language')}
+    <select class="pick" id="releaseLanguage">${releaseOptions(RELEASE_LOCALES,lang)}</select></label></div>
+    <div id="releaseBody" aria-live="polite">${releaseContent(lang,APP_VERSION)}</div>`;
+}
+function releaseContent(k,v){
+  const notes=releaseEdition(v)[k],full=k==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md';
+  const items=a=>a.map(n=>`<li>${esc(n.replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g,'$1').replace(/`/g,''))}</li>`).join('');
+  // The original 1.0.0 did not have a GitHub tag. Its notes live in both changelogs.
+  return `<ul class="notes" lang="${k}">${items(notes.slice(0,NOTE_MAX))}</ul>
     ${notes.length>NOTE_MAX?`<details class="gm-more"><summary>${trn('release_notes.and_n_more_change',notes.length-NOTE_MAX)}</summary>
-    <ul class="notes" lang="${k}">${notes.slice(NOTE_MAX).map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}
-    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/v${esc(APP_VERSION)}/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
-    <a class="b ghost sm" href="${APP_REPO}/releases/tag/v${esc(APP_VERSION)}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a></div>`;
+    <ul class="notes" lang="${k}">${items(notes.slice(NOTE_MAX))}</ul></details>`:''}
+    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/cn_test/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
+    ${v==='1.0.0'?'':`<a class="b ghost sm" href="${APP_REPO}/releases/tag/v${esc(v)}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a>`}</div>`;
 }
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='releaseLanguage'&&$('releaseBody')&&own(RELEASE_LOCALES,el.value))$('releaseBody').innerHTML=releaseContent(el.value);
+  if(!['releaseEdition','releaseLanguage'].includes(el.id)||!$('releaseBody'))return;
+  const v=$('releaseEdition')?.value||APP_VERSION,pick=$('releaseLanguage');
+  if(v!==APP_VERSION&&!own(RELEASE_ARCHIVE,v))return;
+  const data=releaseEdition(v);
+  if(el.id==='releaseEdition')pick.innerHTML=releaseOptions(data,pick.dataset.preferred||LANG);
+  else pick.dataset.preferred=pick.value;
+  if(!own(data,pick.value))return;
+  $('releaseHeading').textContent=tr('title.new_in_series_of_tubes_v',{v});
+  $('releaseBody').innerHTML=releaseContent(pick.value,v);
+  nameModal();
 });

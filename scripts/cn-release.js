@@ -29,17 +29,24 @@ function bullets(text) {
   }
   return notes;
 }
+const forkLog=file=>read(file).split('<!-- Upstream changelog')[0];
+function archive(version) {
+  const history=[...forkLog(logs[0]).matchAll(/^## \[([0-9]+\.[0-9]+\.[0-9]+)\]/gm)].map(x=>x[1]);
+  const i=history.indexOf(version);
+  // Bound the offline bundle. The complete history remains available on GitHub.
+  return i<0?{}:Object.fromEntries(history.slice(i+1,i+6).map(v=>[v,locales(v)]));
+}
 function locales(version) {
   const extra = `releases/${version}.json`;
   const all = /^\d+\.\d+\.\d+$/.test(version)&&fs.existsSync(path.join(root,extra))?json(extra):{};
   for (const [i,k] of ['en','zh'].entries()) {
-    const a = bullets(section(read(logs[i]),version));
+    const a = bullets(section(forkLog(logs[i]),version));
     if (a.length)all[k]=a;
   }
   return all;
 }
 function body(version) {
-  const [en,zh]=logs.map(f=>section(read(f),version));
+  const [en,zh]=logs.map(f=>section(forkLog(f),version));
   if (!bullets(en).length||!bullets(zh).length)throw Error('Both Chinese and English notes are required');
   return `## 简体中文\n\n${zh}\n\n## English\n\n${en}\n`;
 }
@@ -56,7 +63,9 @@ function prepare() {
     if(section(read(f).split('<!-- Upstream changelog')[0],version))throw Error('Duplicate version');
   }
   for (const f of logs) {
-    const text=read(f);
+    let text=read(f);
+    const upstream=text.indexOf('<!-- Upstream changelog');
+    if(upstream>=0)text=text.slice(0,upstream)+text.slice(upstream).replace(`## [${version}]`,`## [Upstream ${version}]`);
     fs.writeFileSync(path.join(root,f),text.replace('## [Unreleased]',`## [Unreleased]\n\n## [${version}] — ${date}`));
   }
   pkg.version=lock.version=lock.packages[''].version=version;
@@ -73,7 +82,28 @@ function validate(version,base) {
     if(!Array.isArray(list)||!list.length||list.some(x=>typeof x!=='string'||!x.trim()))throw Error(`Empty release note in ${lang}`);
   }
 }
-async function publish(version,sha) {
+// The push workflow owns publication. Publishing in parallel with a local
+// token would race CI and also trigger the upstream Pages release workflow.
+async function waitForRelease(sha,readRun=releaseRun,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+  let url='';
+  for(let i=0;i<180;i++){
+    const r=readRun(sha);
+    if(r){
+      if(!url){url=r.html_url;console.log(`Checking ${url}`);}
+      if(r.status==='completed'){
+        if(r.conclusion!=='success')throw Error(`Release checks ${r.conclusion}. Review ${url}`);
+        return;
+      }
+    }else if(i>=12)throw Error(`No cn_test release workflow found for ${sha}. Check GitHub Actions.`);
+    await pause(r?15000:5000);
+  }
+  throw Error(`Still waiting for ${url}. Rerun release:cn on this commit to verify.`);
+}
+function releaseRun(sha){
+  const {workflow_runs}=JSON.parse(run('gh',['api',`repos/${repo}/actions/runs?head_sha=${sha}&event=push&branch=${branch}`]));
+  return workflow_runs.find(r=>r.path==='.github/workflows/cn-release.yml'&&r.head_sha===sha&&r.head_branch===branch);
+}
+async function publish(version,sha,verifyOnly=false) {
   const tag=`v${version}`;
   if (!/^[0-9a-f]{40}$/.test(sha)||git('rev-parse','HEAD')!==sha)throw Error('Check out the commit being released');
   const remote=git('ls-remote','origin',`refs/heads/${branch}`).split(/\s/)[0];
@@ -81,6 +111,7 @@ async function publish(version,sha) {
   const gh=(args,opts)=>run('gh',['release',...args,'--repo',repo],opts);
   const exists=()=>JSON.parse(gh(['list','--limit','100','--json','tagName'])).some(x=>x.tagName===tag);
   if (!exists()){
+    if(verifyOnly)throw Error('The workflow completed without publishing '+tag);
     try {
       gh(['create',tag,'--target',sha,'--title',`Series of Tubes ${tag}`,'--notes-file','-'],{input:body(version)});
     } catch(e) {if (!exists())throw e;}
@@ -105,11 +136,13 @@ async function main() {
       git('merge-base','--is-ancestor',before,sha);validate(version,before);
       git('push','origin',`${sha}:refs/heads/${branch}`);
     }
-    validate(version);return publish(version,sha);
+    validate(version);
+    await waitForRelease(sha);
+    return publish(version,sha,true);
   }
   if(!['check','publish'].includes(cmd))throw Error('Use prepare, check, notes, ship or publish');
   validate(version,base);
   if(cmd==='publish')return publish(version,git('rev-parse','HEAD'));
 }
-module.exports={next,section,locales,body};
+module.exports={next,section,locales,body,archive,waitForRelease};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});

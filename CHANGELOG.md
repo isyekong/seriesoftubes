@@ -6,6 +6,14 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-29
+
+- Browse previous updates in the game. Change the version or language without changing the language of your network.
+- The separate NOC window follows the game clock. City panels keep the same controls and keyboard focus when their contents refresh.
+- Late-game goals now show how to check port loads, deploy caches by region and get traffic onto your own subsea cable.
+- Rechecked late-game progression, scenario solutions, regional cache availability, the network planner interface and weekly puzzle sharing.
+- Each cn_test release now waits for the full GitHub test suite before the bilingual release is published.
+
 ## [1.1.0] — 2026-12-29
 
 - Switch between construction, traffic, incident and interconnection maps. Labels adapt to the viewport and overlapping links can be previewed individually.
@@ -1698,7 +1706,7 @@ And in On-call and BGP at 3 a.m., a **chaos monkey** sometimes moves into your n
 - Dark fiber pair leases: fiber you built yourself can be leased out pair by
   pair to others for steady monthly money.
 
-## [1.2.0] — 2026-10-23
+## [Upstream 1.2.0] — 2026-10-23
 
 - A bank: tap your cash to open it. Lenders (Goldman Sacks, Deutsche Bankrupt,
   Spätzle-Sparkasse, the Ministry of Tubes, Crypto Bros Capital, Venture
@@ -1711,7 +1719,7 @@ And in On-call and BGP at 3 a.m., a **chaos monkey** sometimes moves into your n
   a one-click reload when a new version comes out while you are playing.
 - Start a new network any time from the help screen.
 
-## [1.1.0] — 2026-10-23
+## [Upstream 1.1.0] — 2026-10-23
 
 - Stuttgart, home of the Spätzle-IX.
 

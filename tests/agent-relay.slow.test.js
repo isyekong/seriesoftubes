@@ -358,7 +358,7 @@ test('the MCP server answers the handshake at once, waits for the game page, the
     assert.equal(r.charged, 20000);
     assert.equal(a.ev('S.pops.ams && S.pops.ams.day'), 0, "the player's page really changed");
     assert.equal((await m.json('advance', { days: 2 })).daysRun, 2);
-    assert.ok((await m.json('actions')).includes('buildLink(a,b,tier,cable?,route?,premiumCrossing?)'));
+    assert.ok((await m.json('actions')).includes('buildLink(a,b,tier,cable?,route?,premiumCrossing?,l2Only?,cnProv?)'));
     const no = await m.call('act', { action: 'startScn', args: { id: a.ev('SCN[0].id') } });
     assert.equal(no.isError, true);
     assert.match(no.content[0].text, /the player's/);

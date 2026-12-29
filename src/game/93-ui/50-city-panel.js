@@ -21,11 +21,11 @@ function cityPanel(c){pnState(); // another city or tab starts with short lists 
   // Your POP's router model, as a picture left of the name (10-catalog/25-router-art.js).
   const art=p?rgArt(p.rgen||0):'';
   // Picture, name and close on one row; the facts under them across the whole panel, so the header stays short.
-  let h=`<div class="ph cph${p?' hastr':''}">${art?`<span class="rgpic phpic">${art}</span>`:''}<div class="pht" style="min-width:0"><div class="eyebrow">${REG[C.reg]} · ${esc(siteName(c,'a'))}</div><h2>${cityName(c)}</h2></div>
+  let h=`<div class="ph cph${p?' hastr':''}">${art?`<span class="rgpic phpic">${art}</span>`:''}<div class="pht" style="min-width:0"><div class="eyebrow">${REG[C.reg]} · ${esc(siteName(c,'a'))}${panelClock()}</div><h2>${cityName(c)}</h2></div>
   <button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button>
   <div class="facts">${cnFacts(c)}${isNoTransit(c)?`<span class="fact bad">${tr('city_panel.no_transit_fact')}</span>`:''}<span class="fact">${tr('city_panel.g_of_eyeballs',{g:fmtG(eyeP(c))})}</span>${grantFact(c)}${p?qoeFactHtml(c):''}${latSlow(c)?`<span class="fact bad">🐢 ${(v=>R.latFar[c].ho?tr('city_panel.ms_ms_to_content',v):tr('city_panel.ms_ms_to_transit',v))({ms:Math.round(R.latFar[c].ms)})}</span>`:''}${regionMult(c)>1?`<span class="fact">${tr('city_panel.transit_x_pricier',{x:realEco()?Math.round(regionMult(c)/ecoEase(c)*10)/10:regionMult(c)})}</span>`:''}${C.kr&&scnRule('sender')?`<span class="fact">${tr('city_panel.sender_pays_fee_per_gbps',{fee:fmt$(KR_FEE)})}</span>`:''}${colo(c)>1?`<span class="fact">${tr('city_panel.few_data_centers_pops_x',{x:colo(c)})}</span>`:''}${regCont(C.reg)==='AS'&&!C.cn?'<span class="fact ixf">'+tr('city_panel.underserved_users_grow_60_faster')+'</span>':''}${ix?`<span class="fact ixf">${tr('city_panel.ix_ix',{ix:esc(ix)})}</span>`:''}${p?`<span class="fact mine">${tr('common.your_pop')}</span>`:''}${down?`<span class="fact down">${tr('common.down')}</span>`:''}${p?`<button class="fact trb" data-act="trace" data-args='{"city":"${c}"}' aria-label="${esc(tr('common.traceroute'))}" title="${esc(tr('common.traceroute'))}">🔍<span class="trl"> ${tr('common.traceroute')}</span></button>`:''}</div></div>`;
   if(!p){
-    h+=`<div class="scroll">${rvCityFact(c)}${C.note?`<p class="note" style="margin-top:0">${esc(C.note)}</p>`:''}${isNoTransit(c)?`<p class="note" style="margin-top:0">${tr('city_panel.no_transit_note')}</p>`:''}${geoCityNote(c)}${isleNote(c)}
+    h+=`<div class="scroll">${qlWorkLink()}${rvCityFact(c)}${C.note?`<p class="note" style="margin-top:0">${esc(C.note)}</p>`:''}${isNoTransit(c)?`<p class="note" style="margin-top:0">${tr('city_panel.no_transit_note')}</p>`:''}${geoCityNote(c)}${isleNote(c)}
     ${C.cn?chinaSection(c):''}${C.cn&&!cnOk()?'':`<section><h3>${tr('city_panel.open_a_pop_here')}</h3><p class="lead">${tr('city_panel.a_pop_point_of_presence_is')}</p>
     ${C.ru?`<p class="why">${tr('city_panel.includes_the_mandatory_government',{cost:fmt$(RU_BOX),mo:fmt$(RU_BOX_MO)})}</p>`:''}${(q=>btn(tr('city_panel.build_pop_cost_mo_mo',{cost:fmt$(popCost(c)+(q?q.cost:0)),mo:fmt$(popMo(c)+(q?q.mo:0))}),'buildPop',{city:c},'pink big',S.cash<popCost(c))+(q?`<p class="note">${tr('pop_std.includes_the_standard_n_model',{n:q.rt,model:esc(RG[q.g].n),cost:fmt$(q.cost),mo:fmt$(q.mo)})}</p>`:''))(popStdQuote())}
     <p class="note">${tr('city_panel.or_drag_from_one_of_your')}</p></section>${opsTplHtml(c)}${lpCitySec(c)}`}`;
@@ -41,7 +41,7 @@ function cityPanel(c){pnState(); // another city or tab starts with short lists 
     return h;
   }
   const tabs=[['cust',hyper()?tr('hyper.cloud_tab'):tr('common.customers')],['up',tr('common.transit')],['peer',tr('common.peering')],['links',tr('common.infra')]];
-  h+=`<nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="${UI.tab===k?'on':''}" role="tab" aria-selected="${UI.tab===k}" data-act="tab" data-args='{"t":"${k}"}'>${l}</button>`).join('')}</nav><div class="scroll">${rvCityFact(c)}`;
+  h+=`<nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="${UI.tab===k?'on':''}" role="tab" aria-selected="${UI.tab===k}" data-act="tab" data-args='{"t":"${k}"}'>${l}</button>`).join('')}</nav><div class="scroll">${qlWorkLink()}${rvCityFact(c)}`;
   if(C.cn&&UI.tab==='cust')h+=chinaSection(c);
   if(isNoTransit(c)&&UI.tab==='cust')h+=`<section><h3>${tr('city_panel.no_transit_fact')}</h3><p class="note">${tr('city_panel.no_transit_note')}</p></section>`;
   const sf=sfOf(R,c),dem=R.cityDem[c]||0;

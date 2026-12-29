@@ -12,6 +12,8 @@ const NOC={win:false,id:null,ctl:null,st:null,stId:null,peer:false,until:0,dirty
 if(!RW_IN)try{if(typeof BroadcastChannel==='function'){NOC.ctl=new BroadcastChannel('sot-noc');NOC.ctl.onmessage=e=>{const m=e.data;if(!m||typeof m!=='object'||!slotOkId(m.id))return;if(NOC.win)nocWinMsg(m);else nocGameMsg(m);};}}catch(e){}
 const nocPost=m=>{try{if(NOC.ctl)NOC.ctl.postMessage(m);}catch(e){console.error('[tubes] NOC window',e);}};
 const nocHid=()=>document.visibilityState==='hidden';
+// A blocking dialog suspends play without changing the selected speed.
+const nocClockSpeed=()=>modalStops()?0:UI.speed;
 // ---------- in the game window ----------
 // R as plain data: the routing tables are left out (the dashboard does not read them), an attack names its attack in S by id.
 const NOC_SKIP={ef:1,fl:1,efp:1,flc:1,efg:1};
@@ -19,12 +21,12 @@ function nocR(){const o={deskRoutes:deskRouteCopy()};for(const k in R)if(!NOC_SK
 // Half a day (its routing still in the worker) is never sent, like it is never saved: it stays due.
 function nocSend(now){if(!NOC.peer||!S||S.lost||pzOn()||RW.job||!UI.slot)return;
   try{if(NOC.stId!==UI.slot){if(NOC.st)NOC.st.close();NOC.stId=UI.slot;NOC.st=new BroadcastChannel('sot-noc:'+UI.slot);}
-    NOC.st.postMessage({S,R:nocR(),speed:UI.speed,hid:nocHid(),wr:nocWr()});NOC.dirty=false;NOC.sent=now;}
+    NOC.st.postMessage({S,R:nocR(),speed:nocClockSpeed(),hid:nocHid(),wr:nocWr()});NOC.dirty=false;NOC.sent=now;}
   catch(e){console.error('[tubes] NOC window',e);NOC.peer=false;}}
 // Every frame while a window is connected: at most one copy a second, whatever the game's speed.
 function nocPump(now){if(now>NOC.until){NOC.peer=false;return;}if(NOC.dirty&&now-NOC.sent>=NOC_GAP)nocSend(now);}
 function nocGameMsg(m){if(m.id!==UI.slot)return;const now=performance.now();
-  if(m.t==='hello'||m.t==='hi'){const was=NOC.peer;NOC.peer=true;NOC.until=now+NOC_LOST;nocPost({t:'yo',id:m.id,speed:UI.speed,hid:nocHid()});
+  if(m.t==='hello'||m.t==='hi'){const was=NOC.peer;NOC.peer=true;NOC.until=now+NOC_LOST;nocPost({t:'yo',id:m.id,speed:nocClockSpeed(),hid:nocHid()});
     if(m.t==='hello'||!was){NOC.dirty=true;nocSend(now);}}
   else if(m.t==='bye')NOC.peer=false;
   else if(m.t==='act')nocRun(m,now);}
@@ -49,6 +51,8 @@ function nocWinState(d){if(!d||!d.S||!d.R)return;S=d.S;R=Object.assign(emptyR(),
 let nocRT=0;
 function nocRender(){if(pressing){if(!nocRT)nocRT=setTimeout(()=>{nocRT=0;nocRender();},150);return;}document.body.classList.toggle('noc-still',!NOC.speed||NOC.gone||!animOn());try{if(S){if(NOCW.view==='wall')nocWall();else if(NOCW.view==='ic')nocIcRender();else if(NOCW.view==='map')nocBigMapRender();else renderDash();}}catch(e){console.error('[tubes] NOC window render',e);}nocBar();}
 function nocBar(){const b=$('nocBar');if(!b)return;
+  // Heartbeats can update the speed between full dashboard snapshots.
+  if(NOC.win)updateClockLabels();
   const why=NOC.gone?tr('noc.the_game_window_is_closed'):!S?tr('noc.waiting_for_the_game_window'):NOC.hid?tr('noc.the_game_window_is_hidden'):!NOC.speed?tr('noc.the_game_is_paused'):'';
   const {bad,warn}=NOCW.sum,tab=(v,l)=>`<button data-nc="${v}" class="${NOCW.view===v?'on':''}" aria-pressed="${NOCW.view===v}">${esc(l)}</button>`;
   const h=`<div class="nb-id">${S?`<span class="nb-as">AS${S.asn} · ${esc(S.name)} · ${esc(tierText())}</span>`:''}<div class="nb-title">${esc(tr('common.noc_dashboard'))}</div></div>`

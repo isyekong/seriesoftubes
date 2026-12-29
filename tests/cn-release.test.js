@@ -50,3 +50,49 @@ test('release preparation rejects other branches, missing notes, duplicate bumps
   write('package.json',JSON.stringify({version:'2.19.2'}));
   assert.throws(()=>cmd('check','HEAD'),/minor version/);
 });
+
+test('cn_test shipping waits for its full CI run and never publishes locally after a failed run',async()=>{
+  const {waitForRelease}=require('../scripts/cn-release');
+  const job={html_url:'https://example.invalid/run',status:'in_progress'};
+  const states=[undefined,job,{...job,status:'completed',conclusion:'success'}],waits=[];
+  await waitForRelease('head',sha=>{assert.equal(sha,'head');return states.shift();},n=>waits.push(n));
+  assert.deepEqual(waits,[5000,15000]);
+  await assert.rejects(waitForRelease('head',()=>({...job,status:'completed',conclusion:'failure'})),/checks failure/);
+  await assert.rejects(waitForRelease('head',()=>undefined,()=>{}),/No cn_test release workflow/);
+});
+
+test('in-game history follows the fork release order, excluding upstream namesakes and future versions',()=>{
+  const {archive}=require('../scripts/cn-release');
+  const a=archive('1.2.0');
+  assert.deepEqual(Object.keys(a),['1.1.0','1.0.0']);
+  assert.deepEqual(Object.keys(archive('1.1.0')),['1.0.0']);
+  assert.deepEqual(archive('1.0.0'),{});
+  assert.deepEqual(archive('5.21.0'),{});
+  assert.deepEqual(a['1.1.0'],locales('1.1.0'));
+  assert.equal(a['1.0.0'].en.length,a['1.0.0'].zh.length);
+  assert.equal(Object.keys(locales('1.2.0')).length,9);
+});
+
+test('switching release and language preserves the game language and the preferred translation',()=>{
+  const {ev,errors}=require('./harness').load();
+  const initial=ev('LANG');
+  ev(`Object.assign(RELEASE_LOCALES,{en:['Current'],ja:['最新版'],zh:['当前版']});
+    Object.assign(RELEASE_ARCHIVE,{'1.1.0':{en:['Previous'],ja:['旧版'],zh:['上一版']},'1.0.0':{en:['Original'],zh:['初版']}});
+    openModal('<h2 id="releaseHeading"></h2>'+releasePicker());`);
+  const change=(id,value)=>ev(`{const el=$(${JSON.stringify(id)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));}`);
+  const note=()=>ev("$('releaseBody').querySelector('li').textContent");
+  change('releaseLanguage','ja');
+  assert.equal(note(),'最新版');
+  change('releaseEdition','1.1.0');
+  assert.equal(note(),'旧版');
+  assert.match(ev("$('releaseHeading').textContent"),/1\.1\.0/);
+  change('releaseEdition','1.0.0');
+  assert.equal(note(),'Original');
+  assert.equal(ev("$('releaseBody').querySelectorAll('a').length"),1);
+  change('releaseEdition',ev('APP_VERSION'));
+  assert.equal(note(),'最新版');
+  change('releaseLanguage','zh');
+  assert.match(ev("$('releaseBody').querySelector('a').href"),/CHANGELOG\.zh-CN\.md$/);
+  assert.equal(ev('LANG'),initial);
+  assert.deepEqual(errors,[]);
+});

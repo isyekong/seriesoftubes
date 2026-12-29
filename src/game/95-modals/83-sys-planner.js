@@ -26,7 +26,7 @@ function spEnd(){cpShut();spSet(null);UI.hover=null;}
 // The planner: landings in trunk order, how each middle one lands, the routes to light, spare BUs, the design, and the
 // quote as it stands, which the map shows too.
 function sysPlanPanel(){const P=UI.sp,L=P.lands,n=L.length,q=sysQuote(P),nm=c=>esc(cityName(c));spSet(spModel(q));
-  let h=`<div class="ph lph"><div><h2>${tr('own_sys.plan_a_cable_system')}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll" data-plan="1"><p class="lead">${tr('own_sys.plan_lead_pairs',{n:OWNSYS_MAX})}</p><p class="note">${tr('own_sys.pick_cities_on_the_map')}</p>`;
+  let h=`<div class="ph lph"><div><h2>${tr('own_sys.plan_a_cable_system')}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll" data-plan="1">${qlWorkLink()}<p class="lead">${tr('own_sys.plan_lead_pairs',{n:OWNSYS_MAX})}</p><p class="note">${tr('own_sys.pick_cities_on_the_map')}</p>`;
   h+=`<section><h3>${tr('own_sys.landings_in_trunk_order')}</h3>`+L.map((c,i)=>{const mid=i>0&&i<n-1,br=mid&&P.br.includes(c);
     return `<div class="row${c===UI.spAt?' sp-at':''}"><div class="grow"><div class="nm">${i+1}. ${nm(c)}${S.pops[c]?'':` <span class="tag">${tr('common.new_pop')}</span>`}</div><div class="btns">${mid?segB(tr('own_sys.in_line'),'spKind',{i,k:'in'},!br)+segB(tr('own_sys.on_a_branch'),'spKind',{i,k:'br'},br):`<span class="meta">${tr('own_sys.trunk_end')}</span>`}
       ${spIco('↑','spMove',{i,d:-1},i===0,tr('own_sys.move_up'))}${spIco('↓','spMove',{i,d:1},i===n-1,tr('own_sys.move_down'))}${spIco('×','spDel',{i},false,tr('common.remove'))}</div></div></div>`;}).join('');

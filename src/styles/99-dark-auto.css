@@ -770,6 +770,7 @@
 :where(:root.dark) .tierbtn.planned-tier{outline:3px solid #e72a79}
 :where(:root.dark) #lensBar .lens-nav,:where(:root.dark) #lensBar .lens-plan{background:#262626;color:var(--ink)}
 :where(:root.dark) .release-langs{background:var(--soft);color:var(--ink)}
+:where(:root.dark) #releaseBody a.b{color:var(--ink)}
 :where(:root.dark) #hTraffic{color:inherit}
 :where(:root.dark) .play-state{background:var(--sun);color:var(--on)}
 :where(:root.dark) .play-state.live{background:#bdeed6;color:var(--on)}

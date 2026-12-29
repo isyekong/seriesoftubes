@@ -390,13 +390,27 @@ test('remove keeps its Really? step in the window, and a dialog in the game bloc
 test('the bar says when the game is paused, hidden or gone, and clears when the game answers', async (t) => {
   const { G, W } = await pair(t);
   const bar = () => W.ev("document.getElementById('nocBar').textContent");
+  click(W, '[data-nc="details"]');
+  const running = () => W.ev("document.querySelector('#dashClock .play-state').classList.contains('live')");
   assert.match(bar(), /paused/);
   assert.match(bar(), /Y1/);
+  assert.equal(running(), false);
   G.ev('UI.speed=1;NOC.dirty=true'); pump(G); await wait();
   assert.doesNotMatch(bar(), /paused/);
+  assert.equal(running(), true);
+  // A blocking sheet can stop the game without a new snapshot or a change of speed.
+  G.ev("openModal('<p>hi</p>')"); W.ev('nocBeat()');
+  await settle(W.ev, 'NOC.speed===0', 'the heartbeat carries the effective pause');
+  assert.equal(G.ev('UI.speed'), 1);
+  assert.match(bar(), /paused/);
+  assert.equal(running(), false);
+  G.ev('closeModal()'); W.ev('nocBeat()');
+  await settle(W.ev, 'NOC.speed===1', 'closing the sheet restores the clock');
+  assert.equal(running(), true);
   W.ev('NOC.hid=true;nocBar()'); assert.match(bar(), /hidden/); W.ev('NOC.hid=false');
   W.ev('nocBeat(performance.now()+1e6)');
   assert.match(bar(), /closed or not answering/);
+  assert.equal(running(), false);
   G.ev("dispatchEvent(new Event('pagehide'))");
   await wait();
   W.ev('nocBeat()'); await wait();

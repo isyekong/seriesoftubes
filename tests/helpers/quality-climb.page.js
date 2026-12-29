@@ -41,30 +41,26 @@ window.qxTidyUp=(rounds=4,wait=window.qxWait)=>qxQuiet(()=>{for(let i=0;i<rounds
   const idle=live.filter(l=>(R.load[l.id]||0)/capOf(l)<QX_IDLE&&!linkDown(l)&&!(l.ready>S.day)&&!(l.day>S.day-30)).sort((a,b)=>(R.load[a.id]||0)/capOf(a)-(R.load[b.id]||0)/capOf(b));
   const extra=idle.length-Math.floor(live.length*QX_IDLE_N*0.5);for(const l of idle.slice(0,Math.max(0,extra))){UI.confirm=l.id;ACT.rmLink({id:l.id});}
   S.day+=wait;}compute();return qxTidy();});
-// Level 24: peering fills before transit does, so first every exchange port and PNI that runs full gets a size up (or a
-// LAG member) until none does; then transit, which carries what is left, is sized to carry that at about 70%.
-window.qxPortsFit=(rounds=14,wait=window.qxWait)=>qxQuiet(()=>{const big=c=>{if(S.pops[c]&&(S.pops[c].rgen||0)!==12)ACT.upRouter({city:c,g:12});};
-  const size=g=>{const want=g/0.7;for(let t=0;t<PORT.length;t++)for(let m=1;m<=LAG_MAX;m++)if(PORT[t].g*m*0.95>=want)return {t,m};return {t:PORT.length-1,m:LAG_MAX};};
-  for(let i=0;i<rounds;i++){compute();let n=0;
-    for(const c of Object.keys(S.ixp)){const cap=ixCap(c);if(!cap||(R.useIx[c]||0)<=cap*0.85)continue;n++;big(ixCity(c));const m=S.ixn&&S.ixn[c]||1;
-      if(PORT[S.ixp[c]+1]&&PORT[S.ixp[c]+1].g>=cap*1.5)ACT.buyIx({city:c,tier:S.ixp[c]+1,signed:true});else if(m<LAG_MAX)ACT.lagIx({city:c,d:1});else if(PORT[S.ixp[c]+1])ACT.buyIx({city:c,tier:S.ixp[c]+1,signed:true});}
-    for(const p of S.pni)if(pniOn(p)&&(R.usePni[p.id]||0)>lagCap(pniG(p),p.n||1)*0.85){n++;big(p.city);ACT.lagP({id:p.id,d:1});}
-    S.day+=wait;if(!n)break;}
-  compute();for(const t of S.transit.slice()){const g=R.useT[t.id]||0,f=size(Math.max(g,PORT[0].g*0.5));
-    if(f.t>t.tier){big(t.city);ACT.buyTransit({city:t.city,net:t.net,tier:f.t});}for(let k=0;k<6&&t.tier>f.t;k++)ACT.downT({id:t.id});
-    for(let k=0;k<8&&(t.n||1)<f.m;k++)ACT.lagT({id:t.id,d:1});for(let k=0;k<8&&(t.n||1)>f.m;k++)ACT.lagT({id:t.id,d:-1});}
-  // Then, while the ports are under the mark, the emptiest exchange ports and PNIs give back a size or a member, as long as
-  // what they carry still fits under 85%; one that runs full again gets it back and is left alone.
-  const kept=new Set();for(let i=0;i<20;i++){compute();if(qxPortUse(qxPorts())>=QX_PORT_LO+0.03)break;let n=0;
-    for(const c of Object.keys(S.ixp).filter(c=>!kept.has(c)&&ixCap(c)&&(R.useIx[c]||0)<ixCap(c)*0.35).sort((a,b)=>(R.useIx[a]||0)/ixCap(a)-(R.useIx[b]||0)/ixCap(b)).slice(0,10)){
-      const g=R.useIx[c]||0,m=S.ixn&&S.ixn[c]||1,t=S.ixp[c];if(m>1&&g<PORT[t].g*(m-1)*0.8){ACT.lagIx({city:c,d:-1});n++;}else if(t>0&&g<PORT[t-1].g*m*0.8){ACT.downIx({city:c});n++;}else kept.add(c);}
-    for(const p of S.pni.filter(p=>pniOn(p)&&!kept.has(p.id)&&(p.n||1)>1&&(R.usePni[p.id]||0)<lagCap(pniG(p),p.n-1)*0.8)){ACT.lagP({id:p.id,d:-1});n++;}
-    compute();for(const c of Object.keys(S.ixp))if(ixCap(c)&&(R.useIx[c]||0)>ixCap(c)*QX_PORT_HI){kept.add(c);const m=S.ixn&&S.ixn[c]||1;if(m<LAG_MAX)ACT.lagIx({city:c,d:1});else ACT.buyIx({city:c,tier:S.ixp[c]+1,signed:true});}
-    for(const p of S.pni)if(pniOn(p)&&(R.usePni[p.id]||0)>lagCap(pniG(p),p.n||1)*QX_PORT_HI){kept.add(p.id);ACT.lagP({id:p.id,d:1});}
-    S.day+=wait;if(!n)break;}
-  S.day+=wait;compute();const Q=qxPorts(true);return {n:Q.length,use:+qxPortUse(Q).toFixed(3),full:Q.filter(qxPortOut).map(x=>x.nm+'@'+x.c+':'+x.u.toFixed(2)).slice(0,10)};});
-// Level 25: caches with room everywhere.
-window.qxCacheUp=()=>qxQuiet(()=>{for(let i=0;i<2;i++){compute();for(const c in S.pops)for(const N of NETS)if(N.cache){ACT.cache({city:c,net:N.id});const xs=S.caches.filter(x=>x.city===c&&x.net===N.id);if(xs.some(x=>(R.useCache[x.id]||0)>=cacheG(x)*0.9))ACT.cacheUp({city:c,net:N.id});}S.day+=window.qxWait;}compute();return qxCache();});
+// Once local caches take traffic away from the edge, shrink the emptiest ports until overall usage recovers.
+// Drop just one member or one tier at a time, leaving headroom, then recheck the traffic that moved.
+window.qxPortsFit=(rounds=8)=>qxQuiet(()=>{for(let i=0;i<rounds;i++){
+  qxRoomRef(0.83,2,0);
+  if(qxPortOk())break;
+  const candidates=[],offer=(g,t,m,drop)=>{
+    const cap=lagCap(PORT[t].g,m),next=m>1?lagCap(PORT[t].g,m-1):t>0?PORT[t-1].g:0;
+    if(g<next*0.7)candidates.push({drop,freed:cap-next,u:g/cap});
+  };
+  for(const x of S.transit){if(x.down>S.day)continue;const m=x.n||1;
+    offer(R.useT[x.id]||0,x.tier,m,()=>m>1?ACT.lagT({id:x.id,d:-1}):ACT.downT({id:x.id}));}
+  for(const c in S.ixp){const m=S.ixn?.[c]||1;
+    offer(R.useIx[c]||0,S.ixp[c],m,()=>m>1?ACT.lagIx({city:c,d:-1}):ACT.downIx({city:c}));}
+  for(const x of candidates.sort((a,b)=>b.freed-a.freed||a.u-b.u)){
+    if(qxPortUse(qxPorts())>=QX_PORT_LO+0.025)break;
+    x.drop();
+  }
+}return qxPortOk();});
+// Level 25: request caches across the network in one visit to Utilities, within each POP's port budget.
+window.qxCacheUp=()=>qxQuiet(()=>{const q=utilityCachesAll();if(q&&q.n){ACT.utilityCachesAll({city:S.home,quote:q.key});closeModal();}compute();return qxCache();});
 // Level 27: for each hop of the ring still short of two separate paths, two routes that share nothing are planned on
 // the map of everything one could build (diversityPossible()'s graph), and every hop of them is built: a POP where
 // there is none, a 100G wave over land or on a cable that differs from the other route's.
@@ -111,22 +107,30 @@ window.qxBackup=()=>qxQuiet(()=>{for(const k of qxKeys('last')){const t=qxRes(k)
       for(const x of near.slice(0,6)){const n0=S.links.length;for(const y of [h,x])if((S.pops[y].rgen||0)!==12)ACT.upRouter({city:y,g:12});UI.via=null;UI.route=null;openLinkModal(h,x);ACT.buildLink({tier:4});closeModal();
         const l=S.links[S.links.length-1];if(S.links.length===n0)continue;if(u&&linkUnits(l).includes(u)){UI.confirm=l.id;ACT.rmLink({id:l.id});continue;}break;}}
     delete S.qx.m[k];if(!k.includes(':'))delete S.ql.m[k];}compute();});
-// Before the last year: a generator, a second router and a second transit network at every POP.
-window.qxHarden=()=>qxQuiet(()=>{for(const c of Object.keys(S.pops)){const p=S.pops[c];if(!p.gen)ACT.addGen({city:c});if((p.routers||1)<2)ACT.addRouter({city:c});
+// Before drills, protect the tested metros against losing their main provider. Before the last year,
+// give every POP the same redundancy: a generator, two routers and a second transit network at full size.
+window.qxHarden=(cities=Object.keys(S.pops))=>qxQuiet(()=>{for(const c of cities){const p=S.pops[c];if(!p.gen)ACT.addGen({city:c});if((p.routers||1)<2)ACT.addRouter({city:c});
   const have=S.transit.filter(t=>t.city===c);if(have.length<2){const nt=NETS.filter(x=>x.price&&sellsAt(x,c)&&!have.some(t=>t.net===x.id)).sort((x,y)=>x.price*netMult(x,c)-y.price*netMult(y,c)||(x.id<y.id?-1:1))[0];
     if(nt){const t0=have[0];ACT.buyTransit({city:c,net:nt.id,tier:t0?t0.tier:1});const t=S.transit.find(t=>t.city===c&&t.net===nt.id);if(t&&t0)for(let k=1;k<(t0.n||1);k++)ACT.lagT({id:t.id,d:1});}}}
   S.day+=window.qxWait;compute();});
 window.QX_MOVES={
   flood:[null,80],sea:[null,40],land:[null,40],two:[null,40],
-  drill:[()=>{for(const c of qlTop())ACT.addGen({city:c});for(const c of qlTop().slice(0,QX_DRILL)){ACT.mkDrill({city:c,cost:mkDrillCost()});closeModal();for(let i=0;i<12&&S.monkey.dr;i++){dayTick();closeModal();}}return Object.keys(S.qx.dr).length;},10],
-  tidy:[()=>qxTidyUp(),40],watts:[()=>qxRightSize(),10],port:[()=>qxPortsFit(),40],cache:[()=>qxCacheUp(),10],
-  lean:[()=>{for(let i=0;i<4&&!qxLeanNow();i++){qxCacheUp();qxRightSize();qxTidyUp();qxPortsFit();}return qxLeanNow();},150,()=>{if(!qxLeanNow()){qxPortsFit(1,0);qxTidyUp(1,0);}}],
+  drill:[()=>{qxHarden(qlTop().slice(0,QX_DRILL));for(const c of qlTop().slice(0,QX_DRILL)){ACT.mkDrill({city:c,cost:mkDrillCost()});closeModal();for(let i=0;i<12&&S.monkey.dr;i++){dayTick();closeModal();}}return Object.keys(S.qx.dr).length;},10],
+  // Wave upgrades are immediate. Watch how traffic moves and recheck any new bottleneck during the run.
+  tidy:[()=>qxTidyUp(4,0),40,()=>{if(!qxTidy().ok)qxTidyUp(1,0);}],watts:[()=>qxRightSize(),10],
+  // Average utilisation already clears the mark. Add LAG members only where traffic is running hot.
+  port:[()=>qxRoomRef(0.8,8,0),40,()=>{if(!qxPortOk())qxRoomRef(0.85,1,0);}],cache:[()=>qxCacheUp(),10],
+  lean:[()=>{for(let i=0;i<4&&!qxLeanNow();i++){qxCacheUp();qxRightSize();qxTidyUp(4,0);qxPortsFit();}return qxLeanNow();},150,()=>{if(!qxLeanNow()){qxPortsFit(1);qxTidyUp(1,0);}}],
   mesh:[()=>qxMeshUp(),10],reach:[()=>{const r=qxBigUp();qxRoomRef();return qxBig().filter(c=>!qxGood(c));},10],
-  // Level 29: a cable of your own from Lisbon to New York (two years at sea), then two channels lit on it.
-  cable:[()=>{const has=S.links.find(l=>l.cs&&(l.a==='lis'&&l.b==='nyc'||l.a==='nyc'&&l.b==='lis'));if(!has){for(const c of ['lis','nyc'])if(!S.pops[c])ACT.buildPop({city:c});UI.pending={a:'lis',b:'nyc'};UI.seaDesign='standard';ACT.orderCable();closeModal();S.day+=window.qxWait*8;}
-    const l=S.links.find(l=>l.cs&&(l.a==='lis'&&l.b==='nyc'||l.a==='nyc'&&l.b==='lis'));if(l&&!(l.ready>S.day))for(const o of ['tp16','tp32'])if(!(l.ch||[]).includes(o))ACT.addCh({id:l.id,o});compute();return Math.round(qxCable());},760],
+  // Level 29: light two channels on Lisbon–New York and steer peering via Lisbon's expanded exchange port.
+  cable:[()=>{const has=S.links.find(l=>l.cs&&(l.a==='lis'&&l.b==='nyc'||l.a==='nyc'&&l.b==='lis'));if(!has){for(const c of ['lis','nyc'])if(!S.pops[c])ACT.buildPop({city:c});openLinkModal('lis','nyc');ACT.ownCab();ACT.orderCable();closeModal();S.day+=window.qxWait*8;}
+    const l=S.links.find(l=>l.cs&&(l.a==='lis'&&l.b==='nyc'||l.a==='nyc'&&l.b==='lis'));if(l&&!(l.ready>S.day)){
+      for(const o of ['tp16','tp32'])if(!(l.ch||[]).includes(o))ACT.addCh({id:l.id,o});
+      for(let i=0;i<2&&(S.ixn?.lis||1)<3;i++)ACT.lagIx({city:'lis',d:1});
+      ACT.setPref({kind:'ix',id:'lis',v:'high'});
+    }compute();return Math.round(qxCable());},760],
   // Level 30: POPs at the three antenna sites (broadband, transit, room), then two separate paths between each two.
-  dsn:[()=>{for(const c of QX_DSN){if(!S.pops[c])ACT.buildPop({city:c});if(!S.pops[c])continue;if((S.pops[c].rgen||0)!==12)ACT.upRouter({city:c,g:12});if(!S.pops[c].bb)ACT.launchBB({city:c});S.pops[c].bb.d=Math.max(S.pops[c].bb.d,eyeP(c));
+  dsn:[()=>{ACT.setPref({kind:'ix',id:'lis',v:'normal'});for(const c of QX_DSN){if(!S.pops[c])ACT.buildPop({city:c});if(!S.pops[c])continue;if((S.pops[c].rgen||0)!==12)ACT.upRouter({city:c,g:12});if(!S.pops[c].bb)ACT.launchBB({city:c});S.pops[c].bb.d=Math.max(S.pops[c].bb.d,eyeP(c));
       if(!S.transit.some(t=>t.city===c)){const nt=NETS.filter(x=>x.price&&sellsAt(x,c)).sort((x,y)=>x.price*netMult(x,c)-y.price*netMult(y,c)||(x.id<y.id?-1:1))[0];if(nt)ACT.buyTransit({city:c,net:nt.id,tier:3});}}
     S.day+=window.qxWait;qxRoomRef(0.85,2,window.qxWait);return qxBuildPaths(qxDsn);},10],
   tz:[()=>{const r=qxZonesUp();qxRoomRef();return qxZones().size;},10],

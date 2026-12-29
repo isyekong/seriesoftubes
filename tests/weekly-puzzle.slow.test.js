@@ -235,7 +235,7 @@ test('the published puzzle is played when it is good, the seeded one when it is 
   SV.judge(ev, sol.links);
   ev(`pzsApplyRt(${lit(sol.rt)});pzAfter()`);
   assert.equal(ev('pzEval().stars'), 3);
-  assert.match(ev('pzShareText(pzEval())'), new RegExp(`^Series of Tubes puzzle ${key} ⭐⭐⭐ \\$[\\d.]+[kM] · seriesoftub\\.es$`));
+  assert.match(ev('pzShareText(pzEval())'), new RegExp(`^Series of Tubes puzzle ${key} ⭐⭐⭐ \\$[\\d.]+[kM] · seriesoftubes\\.yuanli\\.moe$`));
   const p = JSON.parse(ev("localStorage.getItem('sot-puzzles')"));
   assert.equal(p.wk[key].st, 3);
   assert.equal(p.streak.last, key);

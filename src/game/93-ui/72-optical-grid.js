@@ -15,7 +15,7 @@ function lpCitySec(c){if(!lpGridOn())return '';const p=S.pops[c],site=osOn(c);
   return h+`</section>`;}
 // An express wave's panel: what it runs at, its path span by span (each span opens its fiber), and why it is down.
 function lpPanel(id){const k=lpOn()&&lpIx().by.get(id);if(!k){UI.sel=null;return '';}const x=k.x,g=lpRate(k),ld=R.load[k.id]||0,dn=lpDown(k),rg=new Set(x.regen);
-  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('optical_grid.express_wave')} · ${Math.round(k.km).toLocaleString()} km</div><h2>${cityName(x.a)} ⇄ ${cityName(x.b)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">`;
+  let h=`<div class="ph lph"><div><div class="eyebrow">${tr('optical_grid.express_wave')} · ${Math.round(k.km).toLocaleString()} km${panelClock()}</div><h2>${cityName(x.a)} ⇄ ${cityName(x.b)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${qlWorkLink()}`;
   if(dn){const f=k.fs.find(f=>f.cut>S.day||f.ready>S.day||f.eqDown>S.day||borderShut(f)),c=k.cs.slice(1,-1).find(c=>rdmFail(c)||!rdmNode(c));
     h+=`<section><h3 style="color:var(--bad)">${tr('common.cut_2e50')}</h3><p class="lead">${f?tr('optical_grid.down_span',{a:cityName(f.a),b:cityName(f.b)}):c?tr('optical_grid.down_roadm',{city:cityName(c)}):''}</p></section>`;}
   h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('optical_grid.optic')}</span><b>${esc(OPT[x.o].n)}</b></div><div class="kv"><span>${tr('optical_grid.runs_at')}</span><b>${fmtCap(g)}</b></div>`;

@@ -2,13 +2,15 @@
 // while it is actually visible. The NOC can remain open with the clock running.
 function clockLabel(stopped=modalStops()){
   if(!S||pzOn()||!rule('clock'))return '';
-  const run=!stopped&&!!UI.speed;
+  // The second screen has no simulation clock of its own.
+  const run=NOC.win?!!NOC.speed&&!NOC.gone:!stopped&&!!UI.speed;
   return `<span class="play-state ${run?'live':''}"><span aria-hidden="true">${run?'▶':'Ⅱ'}</span> ${run?tr('core.running'):tr('core.paused')}</span>`;
 }
 function updateClockLabels(){
   const card=$('clockLabel'),dash=$('dashClock');
-  if(card&&!$('panel').hidden)card.innerHTML=clockLabel();
-  if(dash&&!$('dash').hidden)dash.innerHTML=clockLabel();
+  const sync=el=>{const html=clockLabel();if(el.innerHTML!==html)el.innerHTML=html;};
+  if(card&&!$('panel').hidden)sync(card);
+  if(dash&&!$('dash').hidden)sync(dash);
 }
 function announce(text){
   const el=$('operationStatus');if(el&&text&&text!==el.textContent)el.textContent=text;

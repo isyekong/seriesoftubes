@@ -41,8 +41,9 @@ Q.scrub=(c,tier=0)=>{ACT.buildScrub({city:c,tier});return true;};
 Q.loans=()=>{Q.loan=true;return true;};
 Q.df=(a,b)=>S.links.find(l=>l.kind==='df'&&l.own&&(l.a===a&&l.b===b||l.a===b&&l.b===a));
 Q.glass=(a,b,f)=>{Q.pop(a);if(!S.pops[a])return false;if(Q.df(a,b))return true;const m=UI.lmode;UI.via=null;UI.route=null;openLinkModal(a,b);f();closeModal();UI.lmode=m;UI.dfSrc='lease';return !!Q.df(a,b);};
-Q.dig=(a,b,sys='roadm')=>Q.glass(a,b,()=>{UI.lmode='df';UI.dfSrc='build';UI.dfSys=sys;ACT.orderDf();});
-Q.cable=(a,b,design='standard',term=false)=>Q.glass(a,b,()=>{ACT.ownCab();UI.seaDesign=design;UI.seaterminal=!!term;ACT.orderCable();});
+// Refresh the quote through the same controls as a player before ordering the selected glass.
+Q.dig=(a,b,sys='roadm')=>Q.glass(a,b,()=>{ACT.dfMode({m:'df'});ACT.dfSrc({v:'build'});ACT.dfSys({v:sys});ACT.orderDf();});
+Q.cable=(a,b,design='standard',term=false)=>Q.glass(a,b,()=>{ACT.ownCab();if(design!==UI.seaDesign)ACT.seaDesign({v:design});if(term)ACT.seaPackage({k:'terminal'});ACT.orderCable();});
 Q.regen=(a,b,n)=>{const l=Q.df(a,b);if(!l)return false;while((l.regen|0)<n){const r=l.regen|0;if(!Q.can(REGEN_COST))return null;ACT.regen({id:l.id,d:1});if((l.regen|0)===r)return null;}return true;};
 // Room for need more ports at c: a 1.6T router first, then more of them.
 Q.room=(c,need)=>{const p=S.pops[c],g=mainRG(3);if(!p)return false;

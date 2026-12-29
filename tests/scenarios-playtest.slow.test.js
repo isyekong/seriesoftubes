@@ -11,7 +11,11 @@ const { lit } = require('../scripts/lib/js-literal');
 const HIRE = ['hire', ['transit', 'routers', 'repair', 'sales', 'ix']];
 const home = (c) => [['bb', c], ['tr', c, 1], ['ix', c]];
 const GN_H = ['hire', ['transit', 'routers', 'repair', 'sales', 'ix', 'caches', 'pni']];
-const GN_REF = [['bb', 'icn'], ['ix', 'icn'], ['tr', 'icn', 1], ['pni', 'icn', 'ktt', 0], GN_H, ['served', 120], ['link', 'icn', 'tok', 1], ['tr', 'tok', 1], ['ix', 'tok'], ['last', 'icn'], ['pop', 'hkg']];
+// Grow locally to 200G, then take the shorter FLAG North Asia Loop. Upgrade existing transit ports by hand
+// so the intern doesn't add a full-price Seoul provider at normal priority and bypass the fallback setting.
+const GN_REF = [['bb', 'icn'], ['ix', 'icn'], ['tr', 'icn', 1], ['pni', 'icn', 'ktt', 0],
+  ['hire', GN_H[1].filter(k => k !== 'transit')], ['served', 200], ['link', 'icn', 'tok', 1, 'flagnal'],
+  ['tr', 'tok', 1], ['ix', 'tok'], ['last', 'icn'], ['pop', 'hkg']];
 // ref: the reference plan; win: [earliest, latest] day it may win on; cheese: the shortcut, and `by`, the day before
 // which it must not win (null: never within the scenario's days).
 const PLAY = {
