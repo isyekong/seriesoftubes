@@ -15,16 +15,25 @@ function cloudSlotBadge(id){
   if(!CLOUD.user)return '';
   return cloudBadgeHtml(cloudSlotState(id));
 }
-function cloudOnlyRowsHtml(){
-  if(!CLOUD.user||!CLOUD.slots.length)return '';
-  const localIds=new Set(slotIdx().map(e=>e.id));
-  const rem=CLOUD.slots.filter(s=>!localIds.has(s.slotId));
-  if(!rem.length)return '';
-  return rem.map(s=>{
-    const nm=esc(s.name||tr('common.unnamed_network'));
-    const bits=[s.asn?'AS'+s.asn:'',dateStr(s.day),s.tier||''].filter(Boolean).join(' · ');
-    return `<div class="slot cloud-only" data-slot="${s.slotId}"><button class="slot-go" data-act="cloudPullOpen" data-args='{"id":"${s.slotId}"}'><i aria-hidden="true">${slotIcon(s)}</i><span class="sn">${cloudBadgeHtml('cloud_only')}<b>${nm}</b><small>${bits}</small></span><span class="sm"><em>${fmt$(s.cash)}</em><small>${s.updatedAt?slotAgo(s.updatedAt):''}</small></span></button><button class="slot-more" data-act="cloudDetailOpen" data-args='{"id":"${s.slotId}"}' aria-label="${tr('slots.more_for_name',{name:nm})}">⋯</button></div>`;
-  }).join('');
+function cloudConfirmed(id){
+  const t=cloudSlotMeta(id)?.syncedAt;
+  return t?tr('entry.confirmed',{time:new Date(t).toLocaleString(LANG)}):tr('entry.waiting');
+}
+function cloudProgress(id){
+  if(!CLOUD.user)return '';
+  const meta=cloudMetaLoad(),remote=new Map(CLOUD.slots.map(s=>[s.slotId,s]));
+  let n=0,recent=id;
+  for(const s of slotIdx()){
+    const m=meta[s.id];if(s.broken||m?.userId!==CLOUD.user.id||m.paused)continue;
+    const state=cloudRevisionState(s.id,s,remote.get(s.id),m);
+    if(['pending','local_only','syncing','conflict'].includes(state)||CLOUD.uploadErrors.has(s.id))n++;
+    if(!id&&(m.syncedAt||0)>(meta[recent]?.syncedAt||0))recent=s.id;
+  }
+  return `<div class="entry-confirmed">
+    <b>${tr('cloud.auto_sync_label')} · ${tr(CLOUD.auto?'common.on':'common.off')} · ${tr('entry.pending',{n})}</b>
+    <div>${esc(cloudConfirmed(recent))}</div>
+    <small>${tr('entry.local_first')}</small>
+  </div>`;
 }
 function cloudHasSlots(){return !!CLOUD.user&&CLOUD.slots.length>0;}
 function cloudRenderView(){
@@ -52,9 +61,18 @@ function cloudNotice(){
   return `<div class="cl-notice"><p class="why" role="alert">${esc(CLOUD.lastErr||tr('cloud.err_network'))}</p>${CLOUD.offline?btn(tr('common.try_again'),'cloudRetry',{},'ghost sm'):''}</div>`;
 }
 function cloudInput(id,label,type,max,complete,placeholder='',value=''){
+  const user=id==='clUser',pass=type==='password';
+  const toggle=pass?btn(tr('common.show'),'cloudPassToggle',{id},'ghost sm',false,'',` aria-controls="${id}" aria-pressed="false" aria-label="${esc(label)} · ${tr('common.show')}"`):'';
   return `<div class="cl-field"><label class="f" for="${id}">${label}</label>
-    <input class="t" id="${id}" type="${type}" maxlength="${max}" autocomplete="${complete}" autocapitalize="none" spellcheck="false" placeholder="${esc(placeholder)}" value="${esc(value)}" aria-describedby="${id}Error">
+    <div class="entry-field"><input class="t" id="${id}" type="${type}" maxlength="${max}" autocomplete="${complete}" autocapitalize="none" spellcheck="false" placeholder="${user?'':esc(placeholder)}" value="${esc(value)}" aria-describedby="${user?'clUserHint ':''}${id}Error">${toggle}</div>
+    ${user?`<small id="clUserHint" class="meta">${esc(placeholder)}</small>`:''}
     <small id="${id}Error" class="why" role="alert" hidden></small></div>`;
+}
+// No email reset service. Direct requests to the operator, without sending any account details.
+function cloudRecoveryHelp(){
+  return `<details class="entry-recovery"><summary>${tr('entry.recovery')}</summary>
+    <p>${tr('entry.lost')}</p><p>${tr('entry.closure')}</p><p>${tr('entry.operator')}</p>
+    <a href="${APP_REPO}/issues/new" target="_blank" rel="noopener noreferrer">${tr('entry.request')} ↗</a></details>`;
 }
 function cloudFormActions(label,act,cancel,back){
   return `<p id="clErr" class="why" role="alert" hidden></p><div class="btns cta">
@@ -91,6 +109,7 @@ function cloudFormError(button,message,id){
   const field=id&&$(id),note=field?$(id+'Error'):$('clErr');
   note.textContent=message;note.hidden=false;
   if(field){field.setAttribute('aria-invalid','true');field.focus();}
+  (field?.closest('.cl-field')||note).scrollIntoView?.({block:'center'});
   sfx('err');
 }
 function cloudAuthModal(refresh){
@@ -101,7 +120,7 @@ function cloudAuthModal(refresh){
   cloudDialog('main',title,`
     ${desc?`<p class="note">${desc}</p>`:''}
     <div id="clStatus"${CLOUD.lastErr?'':' hidden'}>${cloudNotice()}</div>
-    <div class="seg cl-tabs">${segB(tr('cloud.tab_login'),'cloudAuthTab',{t:'login'},!register)}${segB(tr('cloud.tab_register'),'cloudAuthTab',{t:'register'},register)}</div>
+    <div class="cl-tabs">${btn(register?tr('cloud.tab_login'):tr('cloud.tab_register'),'cloudAuthTab',{t:register?'login':'register'},'ghost sm')}</div>
     <div class="cform">
       ${cloudInput('clUser',tr('cloud.username'),'text',24,'username',tr('cloud.username_ph'),prev)}
       ${register?cloudInput('clEmail',tr('cloud.email'),'email',120,'email',tr('cloud.email_ph')):''}
@@ -110,6 +129,7 @@ function cloudAuthModal(refresh){
         <details><summary>${tr('cloud.display_name')}</summary>${cloudInput('clDisp',tr('cloud.display_name'),'text',24,'nickname',tr('cloud.display_name_ph'))}</details>`:''}
     </div>
     ${register?`<p class="note cl-hint">${tr('cloud.pow_hint')}</p>`:''}
+    ${cloudRecoveryHelp()}
     ${cloudFormActions(register?tr('cloud.register_submit'):tr('cloud.login_submit'),'cloudAuthSubmit',tr('common.cancel'),'cloudClose')}`,tr('cloud.account_btn'));
   cloudFormInit(refresh);
 }
@@ -165,14 +185,15 @@ function cloudModal(refresh){
   const syncNow=UI.slot&&S&&!S.lost&&!pzOn()&&cloudCanAuto(UI.slot)&&['local_only','synced','pending'].includes(cloudSlotState(UI.slot));
   cloudDialog('main',esc(u.displayName||u.username),`
     <div class="cl-id">@${esc(u.username)}${u.email?' · '+esc(u.email):''}</div>
-    ${cloudNotice()}${cloudQuota()}
+    ${cloudNotice()}${cloudProgress(UI.slot)}${cloudQuota()}
     ${btn(tr('cloud.all_saves'),'cloudListOpen',{},'big')}
     ${syncNow?btn(tr('cloud.sync_current'),'cloudSyncSlot',{id:UI.slot},'pink',CLOUD.syncing||CLOUD.offline):''}
     <div class="cl-auto"><div><b>${tr('cloud.auto_sync_label')}</b><p class="note">${tr('cloud.auto_sync_desc')}</p></div>
       <div class="seg">${segB(tr('common.on'),'cloudAuto',{v:1},CLOUD.auto)}${segB(tr('common.off'),'cloudAuto',{v:0},!CLOUD.auto)}</div></div>
     <div class="btns">${u.isAdmin?btn(tr('cloud.admin_btn'),'cloudAdmin',{},'sm'):''}
       ${btn(tr('cloud.change_name'),'cloudProfileOpen',{},'ghost sm',CLOUD.offline)}
-      ${btn(tr('cloud.change_pw'),'cloudPwOpen',{},'ghost sm',CLOUD.offline)}${btn(tr('cloud.logout'),'cloudLogout',{},'ghost sm')}</div>`,tr('cloud.account_btn'));
+      ${btn(tr('cloud.change_pw'),'cloudPwOpen',{},'ghost sm',CLOUD.offline)}${btn(tr('cloud.logout'),'cloudLogout',{},'ghost sm')}</div>
+    ${cloudRecoveryHelp()}`,tr('cloud.account_btn'));
 }
 function cloudSaveInfo(s){
   if(s.broken)return tr('slots.damaged_export_or_delete');
@@ -184,7 +205,7 @@ function cloudSaveCard(s,remote,showName=true){
     <div class="cl-kicker">${remote?tr('cloud.side_cloud'):tr('cloud.side_local')}${remote?' · v'+s.rev:''}</div>
     ${showName?`<b>${esc(s.name||tr('common.unnamed_network'))}</b>`:''}
     <div class="meta">${cloudSaveInfo(s)}</div>
-    <div class="meta">${[at?slotAgo(at):'',size?slotSize(size):''].filter(Boolean).join(' · ')}</div>
+    <div class="meta">${[at?esc(new Date(at).toLocaleString(LANG)):'',size?slotSize(size):''].filter(Boolean).join(' · ')}</div>
   </div>`;
 }
 function cloudSaveTags(id){
@@ -193,16 +214,8 @@ function cloudSaveTags(id){
     ${slotBusy(id)?`<span class="ctag warn">${tr('slots.open_in_another_window')}</span>`:''}`;
 }
 function cloudListModal(){
-  const locals=slotIdx(),ids=new Set(locals.map(s=>s.id));
-  const saved=locals.map(s=>({id:s.id,at:s.at,data:s}));
-  if(CLOUD.user)for(const s of CLOUD.slots){
-    if(!ids.has(s.slotId))saved.push({id:s.slotId,at:s.updatedAt,data:s});
-  }
-  const rows=slotByAt(saved).map(({id,at,data})=>btn(`<span class="cl-icon" aria-hidden="true">${slotIcon(data)}</span>
-    <span><b>${esc(data.name||tr('common.unnamed_network'))}</b>
-    <span class="meta">${cloudSaveInfo(data)}</span>
-    <span class="cl-tags">${cloudSaveTags(id)}${at?`<time>${slotAgo(at)}</time>`:''}</span></span>
-    <span class="cl-next" aria-hidden="true">›</span>`,'cloudDetailOpen',{id},'cl-row')).join('');
+  const locals=slotIdx(),saved=slotInventory(locals);
+  const input=$('entrySearch'),filter=input?.value||'',restore=input&&document.activeElement===input;
   const linked=CLOUD.user&&locals.some(s=>!s.broken&&cloudCanAuto(s.id));
   const hint=CLOUD.user&&locals.some(s=>!s.broken&&cloudSlotOwner(s.id)!=='mine');
   cloudDialog('list',tr('cloud.all_saves'),`
@@ -212,9 +225,12 @@ function cloudListModal(){
       ${linked?btn(tr('cloud.sync_all'),'cloudSyncAll',{},'sm',CLOUD.syncing||CLOUD.offline||CLOUD.batch):''}</div>
     </div>
     ${hint?`<p class="note">${tr('cloud.link_hint')}</p>`:''}
-    ${rows||`<p class="note">${tr('cloud.no_slots')}</p>`}
+    ${cloudProgress(UI.slot)}
+    ${saved.length?slotSearchHtml()+'<div class="slots entry-list">'+slotListHtml(saved)+'</div>':`<p class="note">${tr('cloud.no_slots')}</p>`}
     <div class="btns">${btn(CLOUD.user?tr('cloud.account_btn'):tr('cloud.sign_in_btn'),'cloudOpen',{},'ghost sm')}</div>`,
     CLOUD.user?'@'+esc(CLOUD.user.username):tr('cloud.guest_hint'));
+  const next=$('entrySearch');
+  if(next){next.value=filter;slotFilter(next);if(restore)next.focus({preventScroll:true});}
 }
 // Keep the confirmation visible next to the action, even in a tall sheet covering the toasts.
 function cloudConfirm(key){
@@ -258,6 +274,7 @@ function cloudDetailModal(id){
     <div class="cl-tags">${cloudSaveTags(id)}</div>
     ${cloudNotice()}
     <div class="ccmp">${loc?cloudSaveCard(loc,false,!!rem):''}${rem?cloudSaveCard(rem,true,!!loc):''}</div>
+    ${loc?cloudProgress(id):''}
     ${hint?`<p class="note">${hint}</p>`:''}
     ${buttons.join('')}
     ${more.length?`<details><summary>${tr('cloud.more_actions')}</summary><div class="btns">${more.join('')}</div></details>`:''}
@@ -275,17 +292,23 @@ function cloudDeleteModal(id){
     ${btn(tr('common.cancel'),'cloudDetailOpen',{id},'big')}
     ${btn(tr('cloud.delete_cloud_confirm'),'cloudDelGo',{id},'red',CLOUD.syncing||CLOUD.offline||slotBusy(id))}`,`@${esc(CLOUD.user.username)}`);
 }
+const cloudResolveKey=(c,choice)=>`resolve:${CLOUD.user.id}:${c.slotId}:${c.cloud.rev}:${cloudSeq(c.slotId)}:${choice}`;
 function cloudConflictModal(){
   const c=CLOUD.conflict;
   if(!c||!CLOUD.user){cloudListModal();return;}
-  const id=c.slotId,loc=c.local||slotIdx().find(x=>x.id===id)||{};
+  const id=c.slotId,saved=slotIdx().find(x=>x.id===id)||c.local||{};
+  // Use the same branch the overwrite will read, even after another local save.
+  const loc=id===UI.slot&&S&&!S.lost&&!pzOn()?{...saved,...slotMeta(S,saved.tier)}:saved;
   const blocked=CLOUD.syncing||CLOUD.offline||slotBusy(id);
+  const local=UI.confirm===cloudResolveKey(c,'local'),remote=UI.confirm===cloudResolveKey(c,'cloud');
   cloudDialog('conflict',tr('cloud.conflict_title'),`
     ${cloudNotice()}
     <p class="note">${tr('cloud.conflict_desc')}</p>
     <div class="ccmp">${cloudSaveCard(loc,false)}${cloudSaveCard(c.cloud,true)}</div>
     ${btn(tr('cloud.conflict_keep_both'),'cloudResolve',{choice:'both'},'big',blocked)}
-    <details><summary>${tr('cloud.more_actions')}</summary><div class="btns">
+    <details${local||remote?' open':''}><summary>${tr('cloud.more_actions')}</summary>
+      ${local||remote?cloudConfirmHtml(local?tr('entry.replace_remote',{rev:c.cloud.rev}):tr('entry.replace_local',{rev:c.cloud.rev})):''}
+      <div class="btns">
       ${btn(tr('cloud.conflict_use_local'),'cloudResolve',{choice:'local'},'ghost',blocked)}
       ${btn(tr('cloud.conflict_use_cloud'),'cloudResolve',{choice:'cloud'},'ghost',blocked)}
     </div></details>

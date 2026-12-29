@@ -333,9 +333,6 @@ function cnIgwBackhaul(city){
 }
 const cnBackhaulIgw=(a,b)=>{if(cnCity(a)===cnCity(b))return null;const c=cnEnd(a,b);return isCnIgw(c)?null:(cnIgwBackhaul(c)[0]||null);};
 const cnGatewayEnd=(a,b)=>{if(cnCity(a)===cnCity(b))return null;const c=cnEnd(a,b);return isCnIgw(c)?c:cnBackhaulIgw(a,b);};
-function cnBorderRelayCands(a,b){if(cnCity(a)===cnCity(b))return [];const src=cnEnd(a,b),dst=cnCity(a)?b:a,out=[];
-  for(const C of CITIES){if(!C.cn||C.off||C.id===src||!cityOn(C.id))continue;if(cnGateOk(C.id,dst))out.push(C.id);}
-  return out.sort((x,y)=>(S&&S.pops&&S.pops[y]?1:0)-(S&&S.pops&&S.pops[x]?1:0)||kmBetween(src,x)+kmBetween(x,dst)-kmBetween(src,y)-kmBetween(y,dst)).slice(0,3);}
 const cnPremiumOk=(a,b)=>cnCity(a)!==cnCity(b)&&!!cnGatewayEnd(a,b);
 const cnL2Forced=(a,b)=>cnCity(a)!==cnCity(b)&&!cnGatewayEnd(a,b);
 const CN_L2_RATE=1.5;

@@ -1023,7 +1023,9 @@ async function handleApi(req, env, url) {
       }
 
       const nextRev = existing ? Number(existing.rev) + 1 : 1;
-      const r2Key = `saves/${uid}/${slotId}/rev-${nextRev}.json.gz`;
+      // Concurrent writes may propose the same revision. Each candidate needs its own
+      // object so a losing conditional update never replaces or deletes the winner's bytes.
+      const r2Key = `saves/${uid}/${slotId}/rev-${nextRev}-${crypto.randomUUID()}.json.gz`;
 
       await bucket.put(r2Key, payload, {
         httpMetadata: { contentType: 'application/gzip' },

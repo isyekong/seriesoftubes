@@ -1,7 +1,9 @@
 // Multiplayer sheets (95-modals/47-49-fed-*.js): opening them, joining and leaving, the boards' filters, operators.
 // The core's own actions (93-fed.js) stay what the agent and tests call; these are the buttons around them.
 // Runs one async step with the sheet's buttons disabled, then shows its result in the sheet.
-async function fuDo(p,okHtml){FU.busy=true;FU.msg=null;fuRender();let r;try{r=await p;}catch(e){r={error:'internal'};}FU.busy=false;
+async function fuDo(p,okHtml){const game=S,slot=UI.slot,page=UI.fu;FU.busy=true;FU.msg=null;fuRender();let r;try{r=await p;}catch(e){r={error:'internal'};}FU.busy=false;
+  if(game!==S||slot!==UI.slot)return null;
+  if(page!==UI.fu)return r;
   if(r&&r.error)FU.msg={bad:true,html:fuErrText(r.error)};else if(okHtml)FU.msg={html:okHtml};return r;}
 // Login returns to a confirmation screen. Only the original game and save slot may accept it.
 function fuLogin(url){
@@ -59,7 +61,18 @@ Object.assign(ACT,{
    if(!['home','join','bindings','move','quit','opkey','boards','filters','glass','server','net','report'].includes(v))return;
    const was=UI.fu&&UI.fu.v;if(!UI.fu)UI.fu={};if(v!==was)FU.msg=null;if(v==='boards'&&was!=='filters')FU.facets=null;
    UI.fu.v=v;UI.fu.release=null;if(id!==undefined)UI.fu.id=id;if(key!==undefined)UI.fu.key=key;UI.fu.back=back||null;if(v==='server'&&id!==undefined)FU.chain=null;
-   fuRender();fuLoad();if(v==='join')fedCatalogLoad().catch(()=>false);},
+   if(v==='join'){
+     const page=UI.fu,job={state:fsOnline()?'loading':'offline'};page.catalog=job;
+     fuRender();fuLoad();
+     if(job.state==='loading')fedCatalogLoad().catch(()=>false).then(async ok=>{
+       if(UI.fu!==page||page.v!=='join'||page.catalog!==job)return;
+       await fuLoad();
+       if(UI.fu!==page||page.v!=='join'||page.catalog!==job||!fuShown())return;
+       job.state=ok?'ready':'failed';fuRender();
+     });
+     return;
+   }
+   fuRender();fuLoad();},
  fuClose:()=>{UI.fu=null;FU.msg=null;if(UI.setOpen){if(!S||!UI.started)showTitle();else ACT.settings();return;}if(!S||!UI.started)showTitle();else closeModal();},
  fuJoin:async({url,confirm}={})=>{if(FU.busy)return;
    const site=fedIsSiteUrl(url);
@@ -94,7 +107,11 @@ Object.assign(ACT,{
  fuLeave:({url}={})=>{if(typeof url!=='string')return;
    if(FU.attempt?.url===url){FU.attempt=null;if(UI.fu)UI.fu.v='join';}
    fedLeave(url);FU.msg=null;fuDot();fuRender();},
- fuQuit:async()=>{if(FU.busy)return;await fuDo(fedQuit().then(ok=>ok?{ok:true}:{error:'no_key'}));UI.fu.v='home';fuDot();fuLoad();},
+ fuQuit:async()=>{if(FU.busy)return;const page=UI.fu;
+   const result=await fuDo(fedQuit().then(ok=>ok?{ok:true}:{error:'no_key'}));
+   if(!page||page!==UI.fu||!fuShown())return;
+   if(result?.ok){page.v='home';fuDot();fuLoad();}
+   fuRender();},
  fuShare:({on}={})=>{fedShare(on!==false);fuRender();},
  fuMute:({key,on}={})=>{fedMute(key,on!==false);fuRender();},
  // The small map in a network's card (49-fed-netmap.js): ± zoom, 0 shows the whole network again.

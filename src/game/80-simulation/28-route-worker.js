@@ -1,7 +1,7 @@
 /* Routing off the main thread. The worker is this page's own game script run a second time
    from a Blob URL: nothing is fetched, so GitHub Pages still serves one page. In the worker, DOM globals are inert
    stand-ins and boot() never runs; the catalogs (cities, networks, cones) are rebuilt from the same code.
-   Only the day uses it: the day is a generator (dayRun(), 10-day-tick.js) whose every yield is a routing it needs.
+   The day is a generator (dayRun(), 10-day-tick.js) whose every yield is a routing it needs.
    Each one goes to the worker with S, the day waits (no next day starts) and goes on when R is back, so a day sees
    exactly the routing it would have had in one go. An action in between routes synchronously as always (compute()
    bumps RW.gen); then the worker's answer is stale and the action's R stands.
@@ -32,7 +32,7 @@ function rwStart(){if(RW.w)return RW.w;
   return RW.w;}
 // Gone for good this session: the routing in flight is done here instead, and the day goes on without the worker.
 // (A day resting between steps goes on by itself, on the page from then on.)
-function rwKill(){RW.dead=true;if(RW.w)try{RW.w.terminate();}catch(e){}RW.w=null;rwGzBack();rwSaveBack();const j=RW.job;if(!j||j.rest)return;RW.job=null;
+function rwKill(){RW.dead=true;if(RW.w)try{RW.w.terminate();}catch(e){}RW.w=null;rwGzBack();rwSaveBack();for(const done of RW_PREVIEWS.values())done(null);RW_PREVIEWS.clear();const j=RW.job;if(!j||j.rest)return;RW.job=null;
   if(j.state!==S){rwEnd(j.fin);return;}let v;try{if(j.tr)v=dayAgain(j.tr);else compute();}catch(e){tickErr(e);}rwGo(j.g,v,j.fin);}
 // One day in play (dayRun(), 10-day-tick.js): its steps run here, every routing it asks for runs in the worker.
 function rwDay(){rwGo(dayRun());}
@@ -70,7 +70,9 @@ function rwRest(g,v,fin){const j=RW.job={rest:true,g,v,state:S,fin};RW.gap++;RW.
 function rwFinish(){const j=RW.job;if(!j)return;RW.job=null;if(j.state!==S){rwEnd(j.fin);return;}RW.sync=true;
   try{let v=j.rest?j.v:undefined;if(!j.rest){try{if(j.tr)v=dayAgain(j.tr);else compute();}catch(e){tickErr(e);}}rwGo(j.g,v,j.fin);}finally{RW.sync=false;}}
 // Every answer from the worker, in order.
-function rwMsg(m,t0){if(m.gz!==undefined){rwGzDone(m);return;}if(m.sv!==undefined){rwSaveDone(m);return;}if(m.R){const d=m.R.egDesc;if(d===0)m.R.egDesc=RW.desc;else RW.desc=m.R.egDesc=d&&d.dK!==undefined?rwDescIn(d,RW.desc):d;}rwDone(m,t0);}
+function rwMsg(m,t0){if(m.preview!==undefined){
+    const done=RW_PREVIEWS.get(m.preview);RW_PREVIEWS.delete(m.preview);if(done)done(m.answer||null);return;
+  }if(m.gz!==undefined){rwGzDone(m);return;}if(m.sv!==undefined){rwSaveDone(m);return;}if(m.R){const d=m.R.egDesc;if(d===0)m.R.egDesc=RW.desc;else RW.desc=m.R.egDesc=d&&d.dK!==undefined?rwDescIn(d,RW.desc):d;}rwDone(m,t0);}
 /* A changed R.egDesc comes as its keys, in order, and only the entries that changed (rwDescOut()): a few among thousands.
    The rest are yesterday's entries, so the page holds the same object, key for key and in the same order. */
 // dK 0: the keys are yesterday's, in yesterday's order (most days), so they do not come along either.
@@ -153,6 +155,19 @@ function rwLIn(X){const {K,ID,EI,OG,ON,OD,G,V,N,D}=X,L=new Array(ID.length);
 // Yesterday's egress sums for scenic routing, as plain data (EgSums is a class; a clone would lose its get()).
 const rwEfgOut=efg=>{if(!efg)return null;const o={};for(const k in efg)o[k]=efg[k].t;return o;};
 const rwEfgIn=o=>{const efg={};for(const k in o)efg[k]=new EgSums(o[k]);return efg;};
+// Read-only maintenance scenarios do not own the day job, advance the clock
+// or replace the worker’s last normal routing. Post one option at a time so
+// a save or a resumed game can run between scenarios.
+const RW_PREVIEWS=new Map();
+function rwPreview(p,mode){
+  const w=rwOn()&&rwStart();if(!w)return null;
+  const preview=++RW.seq;
+  return new Promise(done=>{
+    RW_PREVIEWS.set(preview,done);
+    try{w.postMessage({preview,p,mode,S,load:R.load,l2route:R.l2route,efg:rwEfgOut(R.efg)});}
+    catch(e){RW_PREVIEWS.delete(preview);done(null);}
+  });
+}
 // In the worker: route the state it was sent, answer with R.
 /* R.egDesc names every exit that carried traffic (about two thirds of R on a big network) and only changes with the
    network. When it is yesterday's again, key for key, the worker sends 0 and the page keeps the one it has (RW.desc):
@@ -166,9 +181,10 @@ function rwServe(m){if(m.gz!==undefined){gzB64(m.txt).then(data=>postMessage({gz
   try{S=m.S;R=emptyR();R.load=m.load||{};R.l2route=m.l2route||{};
     if(m.efg===0){if(!RW.last||RW.last.seq!==m.wseq)throw new Error('route worker: no R.efg for answer '+m.wseq);Object.defineProperty(R,'efg',{value:RW.last.efg});}
     else if(m.efg)Object.defineProperty(R,'efg',{value:rwEfgIn(m.efg)});
+    if(m.preview!==undefined){postMessage({preview:m.preview,answer:careerPreview(m.p,m.mode)});return;}
     // A sales trial (offerTrial()) or the intern's fiber test (opsDarkTrial()): its answer only. What the worker keeps
     // for the next routing (RW.last, RW.desc) stays.
     if(m.trial){const t=performance.now(),ok=m.trial.metro?qlMetroTrial(m.trial):m.trial.dark?opsDarkTrial(m.trial):!!offerTrial(m.trial.b,m.trial.hx);postMessage({seq:m.seq,ok,ms:performance.now()-t});return;}
     const t=performance.now();compute();const ms=performance.now()-t,{o,p,tr}=rwPack(R);RW.last={seq:m.seq,efg:R.efg};
     if(rwSameDesc(RW.desc,o.egDesc))o.egDesc=0;else{const d=o.egDesc;o.egDesc=rwDescOut(d,RW.desc);RW.desc=d;}postMessage({seq:m.seq,R:o,ef:p,hot:UI.hotMap,ms},tr);}
-  catch(e){postMessage({seq:m.seq,err:String(e&&e.stack||e)});}}
+  catch(e){postMessage({seq:m.seq,preview:m.preview,err:String(e&&e.stack||e)});}}

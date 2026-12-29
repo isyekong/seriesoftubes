@@ -51,7 +51,9 @@ const API_STATE_DOC={
  log:{type:'array',doc:'The NOC notification feed, newest first, capped at 60; identical notices within a minute fold with a count.'},
  nextFail:{type:'integer',doc:'The day the next failure fires.'},
  nextEvent:{type:'integer',doc:'The day the next world event fires.'},
- rng:{type:'integer',doc:'The scenario seed; it predicts every future random draw.'},
+ rng:{type:'integer',doc:'Current simulation seed for scenarios and replayable networks.'},
+ seed0:{type:'integer',doc:'Initial simulation seed for restarting the same challenge after bankruptcy.'},
+ recentSpend:{type:'array',doc:'Last three individual purchases of at least $10,000, latest first, with date, amount and optional category and city IDs.'},
  usedNames:{type:'array',doc:'Customer names already handed out.'},
  spares:{type:'map',doc:'Spare optics on the shelf, by optic id.'},
  scrubs:{type:'array',doc:'Scrubbing centres: city and tier.'},
@@ -219,6 +221,7 @@ const API_RESULTS_DOC={
    The MCP server's own page returns them, for debugging. */
 const API_WITHHELD={
   rng:'the seed: it predicts every future random draw',
+  seed0:'the starting seed: it can replay the random draws',
   nextFail:'the day the next failure fires',
   nextEvent:'the day the next world event fires',
   'scn.nextDdos':'the day of the next scripted attack in a scenario',

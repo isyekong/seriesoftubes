@@ -1,0 +1,78 @@
+#modal.plan-modal #modalCard{width:min(820px,96vw)}
+.plan-heading,.route-plans{display:flex;align-items:center;gap:10px;margin:12px 0}
+.plan-heading h2{flex:1;line-height:1.1}
+.route-plans{align-items:stretch;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr))}
+.route-plans section{margin:0;padding:12px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.35;border:2px solid #ced8e9;background:#f1f6fd;border-radius:15px;overflow-wrap:anywhere}
+.route-plans section.can{border-color:#319e75;background:#f0fbf6}
+.route-plans section strong{font-size:18px;line-height:1.2}
+.route-plans section button{margin-top:auto;min-height:44px}
+.tierbtn.planned-tier{outline:3px solid #e72a79;outline-offset:1px}
+@media(max-width:760px),(pointer:coarse){
+  #modalCard :is(.b,.x,.tierbtn,.seg button,.fp-who,.fu-note),#panelBody :is(.b,.x,.tierbtn,.seg button),#leftBody :is(.b,.x,.fp-who,.fu-note),#tabbar button{min-height:44px;min-width:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  .fp-rqh{flex-wrap:wrap;gap:10px}
+  .fp-rqh>.grow{flex:1 1 100%}
+  .fp-rqh .b{flex:1}
+  .route-plans{grid-template-columns:1fr;gap:8px}
+  .route-plans section{display:grid;grid-template-columns:1fr 1fr}
+  .route-plans section strong,.route-plans section button{grid-column:1/-1}
+}
+#lensBar{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:18px;z-index:4;display:grid;justify-items:end;gap:8px;pointer-events:none}
+body:has(#panel:not([hidden])) #lensBar{right:calc(clamp(370px,25vw,480px) + 36px)}
+#lensBar .lens-nav,#lensBar .lens-plan{display:flex;gap:4px;padding:3px;background:#fff;border:2px solid var(--ink);box-shadow:0 3px var(--ink);border-radius:16px;pointer-events:auto}
+#lensBar .b{min-height:44px;margin:0;border:0;box-shadow:none;border-radius:11px;line-height:1.2}
+#lensBar .lens-icon{display:grid;place-items:center;padding:0;width:44px}
+#lensBar .lens-plan{max-width:min(235px,65vw)}
+#lensBar .lens-plan .b:first-child{white-space:normal;overflow-wrap:anywhere;flex:1;min-width:0}
+.lens-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.lens-grid .b{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;overflow-wrap:anywhere}
+.lens-grid svg,#lensBar svg{flex-shrink:0}
+#panel .lsw .b{line-height:1.3;min-height:44px;white-space:normal}
+#panel .lsw .b[aria-current]:before{content:"✓ "}
+@media(max-width:760px),(max-height:500px){
+  #lensBar{right:max(9px,env(safe-area-inset-right));bottom:calc(var(--tabbar,62px) + 12px)}
+  body.sheet-open #lensBar{display:none}
+  .lens-grid .b{font-size:14px;padding:6px}
+}
+@media(max-height:500px) and (orientation:landscape){#lensBar{bottom:12px}}
+.release-langs{display:flex;align-items:center;justify-content:space-between;background:var(--soft);border-radius:12px;padding:8px 12px;gap:10px;margin:14px 0}
+.release-langs .pick{min-height:44px}
+#releaseBody .notes{line-height:1.45;overflow-wrap:anywhere}
+.sr-operation{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#hTraffic{color:inherit;text-align:left;border:0;background:none;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.play-state{display:inline-flex;align-items:center;gap:4px;border-radius:8px;background:var(--sun);color:var(--on);padding:1px 6px;font-weight:900;font-size:11px;line-height:1.45;white-space:nowrap;letter-spacing:0}
+.play-state.live{background:#bdeed6}
+#hTraffic:focus-visible,:is(button,a,input,select,summary,[tabindex="0"]):focus-visible{outline:3px solid #1248a5;outline-offset:2px;box-shadow:0 0 0 5px #fff}
+.exact-stat{max-width:100%;text-align:end;font-weight:800;min-width:0}
+.exact-stat summary{list-style:none;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.exact-stat summary::-webkit-details-marker{display:none}
+.exact-stat[open] span{display:block;margin-top:3px;white-space:normal;overflow-wrap:anywhere;font-size:13px}
+.fp-week{padding:10px 12px;border-left:4px solid var(--me);background:var(--soft);border-radius:9px;margin:10px 0;line-height:1.4}
+.fp-week p,.fp-estimate{margin:4px 0}
+.fp-rq .fp-rqh{gap:10px}
+.fp-rq .fp-rqh [data-act="fpAccept"]{background:var(--me);color:var(--on)}
+.fp-rq .fp-rqh [data-act="fpDecline"]{border-style:dashed}
+#lensBar .b:not(.pink){background:var(--paper);color:var(--ink)}
+#lensBar .b:hover{background:var(--sun);color:var(--on)}
+#lensBar .lens-nav,#lensBar .lens-plan{border-color:var(--edge);box-shadow:0 3px var(--edge);background:var(--paper)}
+body .b.pink,body .b.red,body .b.green,body .b.on.pink{color:var(--on)}
+body .b.red{background:#ff7b86}
+body .b:not(.pink):not(.green):not(.red):disabled{opacity:1;color:var(--ink2);background:var(--soft);border:2px dashed var(--ink2);box-shadow:none}
+#modalCard :is(.row,.gm-meta,.btns) .b,#panel .b,#leftBody .b{overflow-wrap:anywhere}
+#panel .row .b.ghost,#leftBody .row .b.ghost{box-shadow:0 1px var(--edge);border-width:1.5px}
+#tabbar button .ic svg{display:block;margin:auto}
+@media (prefers-reduced-motion:reduce){
+  html:not(.anim-force) *,html:not(.anim-force) *:before,html:not(.anim-force) *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media (forced-colors:active){
+  [aria-pressed=true],[aria-current],.on{outline:2px solid Highlight;outline-offset:-3px}
+}
+@media(max-width:960px),(max-height:500px){
+  #hud button.chip,#hud #hCloud,#hud.fit4 #hCloud,#hud .chip.find{min-width:44px;min-height:44px}
+  /* Search remains available beside the map layers on very narrow screens. */
+  #hud.fit6 .chip.find{display:none}
+}
+#asnTip{display:none;margin-top:6px}
+.network-name:has(#asnIn:focus) + #asnTip{display:block}
+.peer-terms summary{display:flex;align-items:center;min-height:44px;gap:8px;font-weight:850;cursor:pointer}
+.peer-terms summary::before{content:"＋"}
+.peer-terms[open] summary::before{content:"−"}

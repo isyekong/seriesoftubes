@@ -1,5 +1,14 @@
 Object.assign(ACT,{
- upLink:({id,tier})=>{if(modeOn('autarky'))return;tier=+tier;const l=S.links.find(x=>x.id===id);if(!l||l.kind!=='wave'||!LT[tier]||tier<=l.tier)return;{const w=subWaveWhy(tier,l.km,l.sub);if(w){toast(tr('links.no_wave_waves_on_this_cable',{wave:LT[tier].n,why:esc(w)}),'bad');sfx('err');return;}}{const so=soldOut(l.a,l.b,tier,l.cable,l.cnProv);if(so){toast(tr('links.no_wave_capacity_on_this_route',{wave:LT[tier].n,why:tr(so.why),n:Math.max(1,so.until-S.day)}),'bad');sfx('err');return;}}if(!waveOk(l.a,l.b,tier)){toast(tr('links.a_wave_wave_needs_need_at',{wave:LT[tier].n,need:esc(waveNeed(tier))}),'bad');sfx('err');return;}const nm=Math.round(waveMo(l.km,l.sub,tier)*(l.mult||1));if(!spend(nm))return;l.mo=nm;l.tier=tier;after();},
+ upLink:({id,tier,quoted,prior})=>{if(modeOn('autarky'))return;tier=+tier;const l=S.links.find(x=>x.id===id);if(!l||l.kind!=='wave'||!LT[tier]||tier<=l.tier)return;{const w=subWaveWhy(tier,l.km,l.sub);if(w){toast(tr('links.no_wave_waves_on_this_cable',{wave:LT[tier].n,why:esc(w)}),'bad');sfx('err');return;}}{const so=soldOut(l.a,l.b,tier,l.cable,l.cnProv);if(so){toast(tr('links.no_wave_capacity_on_this_route',{wave:LT[tier].n,why:tr(so.why),n:Math.max(1,so.until-S.day)}),'bad');sfx('err');return;}}if(!waveOk(l.a,l.b,tier)){toast(tr('links.a_wave_wave_needs_need_at',{wave:LT[tier].n,need:esc(waveNeed(tier))}),'bad');sfx('err');return;}const q=waveQuote(l,tier),manual=quoted!==undefined;
+   if(manual){
+     const last=waveLast();if(last&&performance.now()<last.until)return;
+     if(quoted!==q.mo||prior!==q.prior){UI.waveCheck=null;toast(tr('desk.changed'),'bad');renderAll();if(!$('dash').hidden)renderDash();return;}
+   }
+   const prev=manual?waveBefore(l):null;
+   if(!spend(q.mo,'link',l.a,l.b))return;
+   l.mo=q.mo;l.tier=tier;UI.waveCheck=null;after();
+   if(prev)waveBought(l,q,prev);
+ },
  decomOpen:({city})=>{UI.decom=new Set(city&&S.pops[city]&&!homeKept(city)?[city]:[]);decomModal();},
  decomToggle:({city})=>{if(!S.pops[city]||homeKept(city))return;UI.decom=UI.decom||new Set();if(UI.decom.has(city))UI.decom.delete(city);else UI.decom.add(city);decomModal();},
  decomGo:()=>{const sel=[...(UI.decom||[])].filter(c=>S.pops[c]&&!homeKept(c));if(!sel.length||sel.length>=Object.keys(S.pops).length)return;closeModal();UI.decom=null;UI.sel=null;decommission(sel);sfx('alert');after();},
@@ -22,14 +31,14 @@ Object.assign(ACT,{
  // In a city that has an exchange, the one you found is a rival with its own id (22-rival-ix.js).
  foundIx:({city})=>{if(!isCity(city))return;const why=foundIxWhy(city);if(why){toast(why,'bad');sfx('err');return;}const riv=ixStatic(city).length>0,cn=cnCity(city);if(!spend(foundIxCost(city)))return;const nm=riv?rivIxName(city):(S.name.split(' ')[0]||'My').replace(/[^A-Za-z0-9]/g,'').slice(0,10)+'-IX '+CITY[city].name,x=riv?city+RIVIX:city;
    S.myIx[x]={name:nm,members:[],next:S.day+(riv?10:4),...(cn?{dpi:-1}:{})};S.ixp[x]=2;toast(cn?tr('china.ix_founded_need_dpi',{ix:esc(nm),dpi:CN_DPI_TIERS[0].n,cost:fmt$(CN_DPI_TIERS[0].cost)}):riv?tr('links.you_founded_rival_ix',{ix:esc(nm),inc:esc(ixName(city))}):tr('links.you_founded_ix_networks_will_join',{ix:esc(nm)}),'goal');after();},
- buildLink:({tier})=>{if(modeOn('autarky'))return;tier=+tier;const p=UI.pending;if(!p||noTalk(p.a,p.b))return;const {a,b}=p;const km=linkKm(a,b),sub=isSub(a,b),sib=pairLinks(a,b).filter(l=>l.kind!=='vxc'),jn=sib.length?routeJoin(a,b):null,same=!!jn,border=cnCity(a)!==cnCity(b),mult=(sib.length&&!(jn&&jn.k===(landTrenches(a,b)[0]||{}).k)?DIVERSE:1);
+ buildLink:({tier})=>{if(modeOn('autarky'))return;tier=+tier;const p=UI.pending;if(!p||!LT[tier]||noTalk(p.a,p.b)||!planFresh(p))return;const {a,b}=p;const km=linkKm(a,b),sub=isSub(a,b),sib=pairLinks(a,b).filter(l=>l.kind!=='vxc'),jn=sib.length?routeJoin(a,b):null,same=!!jn,border=cnCity(a)!==cnCity(b),mult=(sib.length&&!(jn&&jn.k===(landTrenches(a,b)[0]||{}).k)?DIVERSE:1);
    if(!linkFromOk(a)||!linkToOk(b)||((cnCity(a)||cnCity(b))&&!cnOk()))return;
    if(!cnGateOk(a,b)){toast(tr('link_modal.china_gates_only',{city:cityName(cnEnd(a,b))}),'bad');sfx('err');return;}
    if(!waveOk(a,b,tier)){toast(tr('links.a_wave_wave_needs_need_at',{wave:LT[tier].n,need:esc(waveNeed(tier))}),'bad');sfx('err');return;}
    const wr=waveRoute(a,b,mult);if(!wr){toast(tr('links.no_cable_available_for_that_route'),'bad');sfx('err');return;}
    {const so=soldOut(a,b,tier,wr.cab,wr.cnProv);if(so){toast(tr('links.no_wave_capacity_on_this_route',{wave:LT[tier].n,why:tr(so.why),n:Math.max(1,so.until-S.day)}),'bad');sfx('err');return;}}{const w=subWaveWhy(tier,wr.km,wr.sub);if(w){toast(tr('links.no_wave_waves_on_this_cable',{wave:LT[tier].n,why:esc(w)}),'bad');sfx('err');return;}}const base=Math.round(waveMo(wr.km,wr.sub,tier)*wr.wm),cost=base+(S.pops[b]?0:popCost(b));
-   if(!portGate(a,1)||!portGate(b,1))return;if(!spend(cost))return;if(!S.pops[b]){S.pops[b]={day:S.day,bb:null,boost:0,down:0,routers:1,gen:false};popStdApply(b);}
-   const id=uid();const l={id,a,b,kind:'wave',border,premium:wr.premium,...(wr.l2Only?{l2Only:true}:{}),...(wr.premium&&border?{noL2:true}:{}),...(wr.cnProv?{cnProv:wr.cnProv}:{}),tier,km:wr.km,sub:wr.sub,cable:wr.cab,mo:base,mult:wr.wm,trench:wr.cab?'cab:'+wr.cab:(jn?jn.k:id),cut:0,day:S.day,...termOf('wave')};S.links.push(l);UI.cnL2Only=false;closeModal();
+   if(!portGate(a,1)||!portGate(b,1))return;if(!spend(cost,'link',a,b))return;if(!S.pops[b]){S.pops[b]={day:S.day,bb:null,boost:0,down:0,routers:1,gen:false};popStdApply(b);}
+   const id=uid();const l={id,a,b,kind:'wave',border,premium:wr.premium,...(wr.l2Only?{l2Only:true}:{}),...(wr.premium&&border?{noL2:true}:{}),...(wr.cnProv?{cnProv:wr.cnProv}:{}),tier,km:wr.km,sub:wr.sub,cable:wr.cab,mo:base,mult:wr.wm,trench:wr.cab?'cab:'+wr.cab:(jn?jn.k:id),cut:0,day:S.day,...termOf('wave')};S.links.push(l);UI.cnL2Only=false;closeModal();planAdvance(a,b,tier);
    if(sib.length){UI.sel={type:'link',id};}else{UI.sel={type:'city',id:b};UI.tab='cust';}
    floater((CITY[a].x+CITY[a].x+wrapDx(CITY[a].x,CITY[b].x))/2,(CITY[a].y+CITY[b].y)/2-20,tr('links.wave_lit',{wave:LT[tier].n}),'#FF4F9A');after();},
  // A new fabric port, or every member of one upgraded to a faster speed (#140): as fast as the router takes.
@@ -67,11 +76,11 @@ Object.assign(ACT,{
  setStandby:({id,on})=>{const l=S.links.find(x=>x.id===id);if(!l)return;if(on)l.standby=true;else delete l.standby;sfx('click');after();},
  // A NOC inspection opens just this port for this visit, without saving a fold preference for every POP.
  inspectHot:({city,k,id})=>{
-   if(!S||!S.pops[city])return;
-   const sec={ix:'ix',p:'pni',c:'cache',r:'rt'}[k],port=(k==='ix'?'x':k)+':'+id;
-   if(k!=='r'&&netFiltered())ACT.netClear();
+   if(!S||!S.pops[city]){toast(tr('desk.gone'),'');return;}
+   const sec={ix:'ix',p:'pni',c:'cache',r:'rt',nni:'nni'}[k],port=(k==='ix'?'x':k)+':'+id;
+   if(!['r','nni'].includes(k)&&netFiltered())ACT.netClear();
    if(k==='p')UI.pniF='all';
-   UI.tab=k==='t'?'up':k==='r'?'links':'peer';
+   UI.tab=k==='t'?'up':k==='r'||k==='nni'?'links':'peer';
    ACT.focusCity({city});
    const open=pnState().open;
    if(k==='r')open.rtc=true;
@@ -79,8 +88,9 @@ Object.assign(ACT,{
    renderPanel();
    const sc=$('panelBody').querySelector('.scroll');if(!sc)return;
    const row=Array.from(sc.querySelectorAll('[data-port]')).find(el=>el.dataset.port===port);
-   const target=row||(sec&&sc.querySelector('[data-sec="'+sec+'"]')),bar=sc.querySelector('.pnjump');
-   sc.scrollTop=target?Math.max(0,sc.scrollTop+target.getBoundingClientRect().top-sc.getBoundingClientRect().top-(bar?bar.offsetHeight:0)):0;
+   const target=row||(sec&&sc.querySelector('[data-sec="'+sec+'"]'));
+   deskScrollTo(target);
+   if(!row&&id&&k!=='r'&&!(k==='ix'&&!pnVet()&&S.ixp[id]!==undefined))toast(tr('desk.gone'),'');
  },
  goEgress:({city,k})=>{ACT.focusCity({city});UI.tab=k==='t'?'up':k==='l2'?'cust':k==='nni'?'links':'peer';renderPanel();},
 });

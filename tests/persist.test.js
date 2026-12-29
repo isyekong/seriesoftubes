@@ -826,6 +826,17 @@ test('cancelling an exit during compression or failing to store it leaves the ac
   assert.deepEqual(errors, []);
 });
 
+test('version updates refuse to reload on a failed write and preserve a working retry and export', () => {
+  const b=browser(),{ev,errors}=load({browser:b});
+  play(ev,'Local');
+  const id=ev('UI.slot');
+  b.quota=10;
+  ev("S.name='Pending';window.__live=S;ACT.updateNow()");
+  assert.equal(ev('UI.slot'),id);
+  assert.ok(ev("S===__live&&S.name==='Pending'&&!!document.querySelector('#modalCard [data-act=slotExitRetry]')&&!!document.querySelector('#modalCard [data-act=exportSave]')"));
+  assert.deepEqual(errors,[]);
+});
+
 test('scenarios, weekly challenges, imports and switching slots cannot displace unsaved changes', async () => {
   const b = browser();
   const { ev, errors } = load({ browser: b });

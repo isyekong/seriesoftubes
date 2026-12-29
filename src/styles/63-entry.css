@@ -1,0 +1,48 @@
+/* One save row in both pickers. Let long names, mode names and timestamps wrap on phones. */
+#modalCard .entry-row .sn b,#modalCard .entry-row .sn small{white-space:normal;overflow-wrap:anywhere}
+.entry-row .cl-tags{display:flex;align-items:center;flex-wrap:wrap;font:800 11px var(--body);gap:5px}
+.entry-row .slot-go{gap:8px}
+.entry-list{margin-block:8px;display:grid;gap:9px}
+.entry-search{width:100%;margin-top:7px}
+.entry-mode{display:block;margin-top:4px;font:800 12px/1.4 var(--body);color:var(--ink2)}
+p.entry-mode,.entry-confirmed{padding:9px 11px;border-radius:11px;background:var(--soft);margin:6px 0}
+.entry-confirmed{font:700 13px/1.5 var(--body);color:var(--ink2);overflow-wrap:anywhere}
+.entry-confirmed b{color:var(--ink)}
+.entry-confirmed small{font-size:12px}
+#titleResume .entry-sync{font-size:12px;overflow-wrap:anywhere}
+
+/* Stay on the map at the title, with the old game's controls out of view. */
+body:has(#modal[data-prestart]:not([hidden])) :is(#hud,#panel,#left,#leftToggle,#tabbar,#hint){display:none!important}
+.entry-doors summary{font:850 14px/1.4 var(--body);cursor:pointer;padding:10px 0;color:var(--ink2)}
+.entry-doors[open] summary{margin-bottom:8px}
+.title-screen .entry-doors{margin-top:8px;border-bottom:1px solid var(--line)}
+.tco:not(.on) .entry-first{display:none}
+.tco.on .entry-first{display:block;color:var(--ink);font-weight:800;margin-top:4px}
+.entry-effect{display:block;color:var(--ink2);font-size:12px;margin:1px 0 4px}
+.entry-practice{display:grid;gap:10px}
+.entry-practice p{margin:0;font:700 15px/1.5 var(--body)}
+.entry-practice .b{white-space:normal}
+.entry-recovery{font:700 13px/1.5 var(--body);color:var(--ink2)}
+.entry-recovery p{margin:0 0 8px}
+.entry-field{display:flex;align-items:center;gap:8px}
+.entry-field input.t{min-width:0;flex:1}
+.entry-field .b{flex:none}
+.cl-field{scroll-margin-bottom:80px}
+#modal .cl-tabs .b{min-height:36px;font-size:14px}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  /* Collapse only the first launch view. Other cities and expanded sheets retain all information. */
+  body:has(#coach[data-step="0"]:not([hidden])) #panel:not(.full):has([data-act="launchBB"]:not(:disabled)) :is(.facts,.scroll>section:not(:has([data-act="launchBB"])),.scroll>section:has([data-act="launchBB"])>.lead){display:none}
+}
+@media (max-width:760px) and (orientation:portrait){
+  body:has(#coach[data-step]:not([hidden])){--entry-sheet:clamp(245px,39dvh,405px)}
+  body:has(#coach[data-step="0"]:not([hidden])){--entry-sheet:clamp(232px,31dvh,300px)}
+  body:has(#coach[data-step]:not([hidden])) #panel:not(.full){height:var(--entry-sheet);max-height:var(--entry-sheet)!important}
+  body.sheet-open:has(#panel:not(.full):not([hidden])) #coach[data-step]{bottom:calc(var(--tabbar) + 10px + var(--entry-sheet))}
+}
+
+/* Keep the opt-out target alongside the install action even with large touch targets. */
+.title-screen .icard{gap:8px}
+.title-screen .icard .ix{position:static;align-self:center;min-width:38px;min-height:38px}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  body.sheet-open:has(#coach[data-step]:not([hidden])) #toasts{top:calc(env(safe-area-inset-top,0px) + 69px)!important}
+}

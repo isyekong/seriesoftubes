@@ -65,6 +65,31 @@ function bazHome(D,dash){if(!D.rows.length)return bazEmpty();const C=S.cm,none=!
   // waves through a POP (Real optics, 93-ui/72-optical-grid.js)
   if(!dash)h+=lpBazHtml();
   return h;}
-// The dashboard's tab: the way into the window, and its overview.
+// Do not count a disabled route, stale listings or capacity the operator kept back.
+// A product switched off globally can still be offered from its route card.
+function deskMarketEntry(D){
+  const ready=[],blocked=new Map();
+  for(const x of D.rows){
+    if(x.off){blocked.set('off',x);continue;}
+    let ok=false;
+    for(const q of x.ps){
+      let state=q.st;
+      if(state==='sell'||state==='idle'){
+        const p=q.p;
+        if(cmIdx(x.r,p,q.s,0,S.day)*100<q.fl)state='floor';
+        else if(x.r.ls.some(l=>cmCan(l,p)>0&&(cmSpare(l,p)>0||cmHand(l,CM_L[p])>0))){ok=true;break;}
+        else state='room';
+      }
+      if(!blocked.has(state))blocked.set(state,x);
+    }
+    if(ok)ready.push(x);
+  }
+  const reasons={floor:tr('market.f_floor'),room:tr('market.f_room'),optic:tr('market.f_optic'),
+    nopair:tr('market.st_nopair'),quiet:tr('market.st_quiet'),full:tr('market.st_full'),off:tr('market.not_selling')};
+  const why=!ready.length&&Object.keys(reasons).find(k=>blocked.has(k)),first=ready[0]||blocked.get(why);
+  const jump=first?btn(esc(cmRouteName(first.r))+' ›','marketOpen',{k:first.k},'pink sm'):
+    !dtabOff('lease')&&S.links.some(l=>l.kind==='wave'||l.kind==='vxc')?btn(tr('common.leased_lines')+' ›','dashTab',{k:'lease'},'ghost sm'):'';
+  return `<div class="desk-market"><b>${tr('desk.eligible')} · ${ready.length}</b>${why?`<span class="meta">${reasons[why]}</span>`:''}${jump}</div>`;
+}
 function marketTab(){const D=bazData();
-  return `<div class="panel2 bz-dash" style="margin-top:12px"><div class="bz-dh"><div class="grow"><h3>${tr('market.title')}</h3><p class="note" style="margin-top:0">${tr('market.lead_short')}</p></div>${btn(tr('market.open_bazaar'),'marketOpen',{},'pink')}</div>${bazHome(D,true)}</div>`;}
+  return `<div class="panel2 bz-dash" style="margin-top:12px"><div class="bz-dh"><div class="grow"><h3>${tr('market.title')}</h3></div>${btn(tr('market.open_bazaar'),'marketOpen',{},'ghost')}</div>${deskMarketEntry(D)}${bazHome(D,true)}</div>`;}

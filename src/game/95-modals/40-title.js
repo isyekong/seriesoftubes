@@ -4,6 +4,7 @@ const homeOk=c=>own(CITY,c)&&!CITY[c].off&&(!UI.mods.includes('compact')||cityMa
 const homeIsle=c=>UI.mode!=='sandbox'&&UI.mods.includes('lifeline')&&!!isleOf(c,UI.mods);
 // The drawer follows the challenges: a home they rule out goes back to Frankfurt, and the line under the drawer says why.
 function homeRefresh(){const c=UI.startCity,moved=own(CITY,c)&&!homeOk(c);if(moved)UI.startCity='fra';const s=$('homeSel');if(s)s.outerHTML=homePick();
+  const mode=$('entryMode');if(mode)mode.textContent=entryModeLabel();
   const why=moved&&homeIsle(c)?`<b>${esc(tr('title.home_isle',{city:cityName(c)}))}</b> `:'',w=$('homeWhat'),t=$('tSum');if(w)w.innerHTML=why+homeWhat();if(t&&moved)t.innerHTML=why+tSum();}
 const START5=['fra','nyc','sin','sao','syd'];
 // One drawer for the home city: the five suggested homes first, then every city with transit by continent.
@@ -43,7 +44,7 @@ function titleResumeHtml(){
     .sort((a,b)=>b.updatedAt-a.updatedAt)[0];
   const remote=rem&&(!local||rem.updatedAt>local.at);
   const e=remote?rem:local;
-  if(!e)return `<div class="title-intro"><b>${tr('title.build_a_network_d')}</b><p>${tr('title.build_an_internet_lay_fiber_between')}</p></div>`;
+  if(!e)return `<div class="title-intro" title="${esc(tr('title.build_an_internet_lay_fiber_between'))}"><b>${tr('title.build_a_network_d')}</b><p>${tr('entry.first')}</p></div>`;
   const id=remote?e.slotId:e.id,st=cloudSlotState(id),name=esc(e.name||tr('common.unnamed_network')),date=dateStr(e.day);
   const review=['cloud_newer','conflict'].includes(st);
   const act=review?'cloudDetailOpen':remote?'cloudPullOpen':'cont';
@@ -52,6 +53,7 @@ function titleResumeHtml(){
   return `<div class="title-recent">
     <div class="title-stamp">${tr('title.recent_save')}${cloudSlotBadge(id)}</div>
     <h2>${name}</h2><p>${[e.asn?'AS'+e.asn:'',date,at?slotAgo(at):''].filter(Boolean).join(' · ')}</p>
+    ${CLOUD.user&&!remote?`<p class="entry-sync">${esc(cloudConfirmed(id))}</p>`:''}
     <button class="b big pink" data-act="${act}" data-args='{"id":"${id}"}' aria-label="${remote||review?label+' · '+name:tr('title.continue_name_date',{name,date})}"${remote&&CLOUD.syncing?' disabled':''}>${label} <span aria-hidden="true">→</span></button>
   </div>`;
 }
@@ -75,10 +77,10 @@ function showTitle(){
     <button class="door" id="titlePlay" data-act="titleLobby"${fsCan()?'':' hidden'}>${fuIcon()}<b>${tr('title.online_door')}</b></button>
   </div>
   ${slotsHtml()}
-  <div class="title-extras">
+  <details class="title-extras entry-doors"><summary>${tr('title.puzzles')} · ${tr('common.scenarios')} · ${tr('common.sandbox')}</summary>
   <div class="doors">${DOORS.map(([k,i,n,d])=>`<button class="door" data-door="${k}" data-act="${k==='puzzle'?'puzzleDoor':'scenarios'}" data-args='{}'><i aria-hidden="true">${i}</i><b>${n}</b><span>${d}</span>${k==='puzzle'&&pzWkNew()||k==='scn'&&wsNew()?`<em class="pznew">${tr('puzzles.new_this_sunday')}</em>`:''}</button>`).join('')}</div>
   <button class="tsb" data-door="sandbox" data-act="titleStep" data-args='{"s":"sb"}'><span><b>🏖️ ${tr('common.sandbox')}</b> · ${tr('title.sandbox_no_rules')}</span><span aria-hidden="true">›</span></button>
-  </div>
+  </details>
   <div class="tlinks">${[[tr('common.how_to_play'),'help'],[tr('common.import_a_save'),'importPick'],[tr('transfer.from_another_device'),'xferRecv'],[tr('common.settings'),'settings']].map(([l,a])=>`<button class="lnk" data-act="${a}">${l}</button>`).join('')}</div>
   ${isPhone()?installRow(true):''}
   <div class="title-footer"><label class="sr-only" for="langTitle">${tr('common.language')}</label>${langPick('langTitle')}
@@ -89,7 +91,7 @@ function showTitle(){
 }
 // Names belong to the setup step so a late save list never replaces an input in use.
 function titleNameHtml(){
-  return `<label class="f" for="nmIn">${tr('title.name_your_network')}</label><div class="network-name"><div class="nmwrap"><input class="t" id="nmIn" maxlength="24" value="${esc(UI.nm)}" autocomplete="off"><button class="reroll" data-act="randomName" aria-label="${tr('common.another_one')}" title="${tr('common.another_one')}">↻</button></div><div class="asnwrap"><span aria-hidden="true">AS</span><input class="t" id="asnIn" inputmode="numeric" maxlength="10" value="${esc(UI.asnTxt==null?'':UI.asnTxt)}" placeholder="${UI.asnSug}" aria-label="${tr('title.as_number')}" autocomplete="off"></div></div>`;
+  return `<label class="f" for="nmIn">${tr('title.name_your_network')}</label><div class="network-name"><div class="nmwrap"><input class="t" id="nmIn" maxlength="24" value="${esc(UI.nm)}" autocomplete="off"><button class="reroll" data-act="randomName" aria-label="${tr('common.another_one')}" title="${tr('common.another_one')}">↻</button></div><div class="asnwrap"><span aria-hidden="true">AS</span><input class="t" id="asnIn" aria-describedby="asnTip" inputmode="numeric" maxlength="10" value="${esc(UI.asnTxt==null?'':UI.asnTxt)}" placeholder="${UI.asnSug}" aria-label="${tr('title.as_number')}" autocomplete="off"></div></div><p class="note" id="asnTip">${tr('terms.as')}</p>`;
 }
 function titleNameBind(){
   $('nmIn').addEventListener('input',e=>{UI.nm=e.target.value;});
@@ -102,9 +104,9 @@ function whatsNew(returning,force){
   if(!force&&(!returning||seen===APP_VERSION))return false;
   const up=appUpstreamVer();
   openModal(`<div style="display:flex;align-items:center"><div><div class="eyebrow">${tr('common.release_notes')}${up?` · ${esc(tr('release_notes.upstream_tag',{u:up}))}`:''}</div><h2 style="font-size:28px">${tr('title.new_in_series_of_tubes_v',{v:esc(APP_VERSION)})}</h2></div><button class="x" data-act="${UI.started?'closeModal':'helpClose'}" aria-label="${tr('common.close')}">×</button></div>
-  ${notesHtml(RELEASE_NOTES,APP_VERSION)}
+  ${releasePicker()}
   ${returning&&S?`<p class="note">${tr('title.your_network_name_was_saved_and',{name:esc(S.name)})}</p>`:''}
-  <div class="btns" style="margin-top:12px">${btn(UI.started?tr('title.back_to_my_network'):tr('common.got_it'),UI.started?'closeModal':'helpClose',{},'pink big')}${notesLong(RELEASE_NOTES)||RELEASE_STORY.length?'':`<a class="b ghost" href="${APP_REPO}/blob/cn_test/CHANGELOG.md" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>`}</div>`);
+  <div class="btns" style="margin-top:12px">${btn(UI.started?tr('title.back_to_my_network'):tr('common.got_it'),UI.started?'closeModal':'helpClose',{},'pink big')}${Object.keys(RELEASE_LOCALES).length||notesLong(RELEASE_NOTES)||RELEASE_STORY.length?'':`<a class="b ghost" href="${APP_REPO}/blob/cn_test/CHANGELOG.md" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>`}</div>`);
   return true;}
 // Puzzles and Scenarios open their own lists; Build a network and Sandbox are steps of the title.
 const DOORS=[['puzzle','🧩',tr('title.puzzles'),tr('title.one_network_one_knot_no_clock')],['scn','🏆',tr('title.scenarios_amp_weekly'),tr('title.hand_built_crises_and_one_world')]];
@@ -131,10 +133,15 @@ const tCustom=()=>{UI.tlv='custom';if(!own(DIFF,UI.tbase))UI.tbase=TPACE_LV[UI.p
 const tBack=s=>`<div class="thead"><button class="tback" data-act="titleStep" data-args='{"s":"${s}"}' aria-label="${tr('common.back')}">‹</button><span class="meta">${s==='home'&&UI.tstep==='sb'?'':tr('title.step_n_of_3',{n:UI.tstep==='co'?2:3})}</span></div>`;
 // Step 2: the company and the home city.
 const CO_ORDER=['global','boutique','broker','hyper'],CO_D={global:N_('title.company_global_d'),boutique:N_('title.company_boutique_d'),broker:N_('title.company_broker_d'),hyper:N_('title.company_hyper_d')};
+function entryModeLabel(level=UI.tlv){
+  const mods=own(DIFF,level)?diffMods(level,UI.tco):UI.mods;
+  return mods.some(m=>GAME_MODS.includes(m))?tr('entry.solo'):tr('entry.multi');
+}
 function tCoHtml(savedName){return `<div class="tstep">${tBack('home')}<h2>${tr('specialist.what_are_you_building')}</h2>
   ${savedName?`<p class="note" role="status">${tr('slots.saved_on_exit',{name:esc(savedName)})}</p>`:''}
+  <p id="entryMode" class="entry-mode">${entryModeLabel()}</p>
   ${titleNameHtml()}<div class="tcos" role="radiogroup">${CO_ORDER.map(k=>{const C=CHARTERS[k],on=k===UI.tco;
-  return `<button class="chopt tco${on?' on':''}" role="radio" aria-checked="${on}" data-co="${k}" data-act="titleCo" data-args='{"k":"${k}"}'><span class="chi" aria-hidden="true">${C.i}</span><span class="cht"><b>${tr(C.n)}</b><span>${tr(CO_D[k])}</span></span></button>`;}).join('')}</div>
+  return `<button class="chopt tco${on?' on':''}" role="radio" aria-checked="${on}" data-co="${k}" data-act="titleCo" data-args='{"k":"${k}"}'><span class="chi" aria-hidden="true">${C.i}</span><span class="cht"><b>${tr(C.n)}</b><span>${tr(CO_D[k])}</span>${k==='global'?`<span class="entry-first">${tr('entry.first')}</span>`:''}</span></button>`;}).join('')}</div>
   <label class="f" id="homeLbl" for="homeSel">${tr('title.pick_your_home_city')}</label>${homePick()}<p class="note" id="homeWhat">${homeWhat()}</p>
   <div class="btns cta tgo">${btn(UI.onlineSetup?tr('title.server_next'):tr('title.next_how_real'),'titleStep',{s:UI.onlineSetup?'server':'lvl'},'pink big')}</div></div>`;}
 const tSum=()=>`${CHARTERS[UI.tco].i} ${tr(CHARTERS[UI.tco].n)} · ${esc(cityName(UI.startCity))}`;
@@ -145,8 +152,8 @@ const tChips=l=>tChip(tPace(l))+diffMods(l,UI.tco).map(m=>tChip(GAME_MOD_ICON[m]
 const tCustIntro=()=>tr('title.custom_keeps_pace',{level:DIFF[UI.tbase].n,pace:tPace(UI.tbase)});
 // A level card: its icon on a tile, the cheeky name, a plain difficulty word and signal bars (custom: none), one line, chips.
 const tBars=k=>`<i class="tbars" aria-hidden="true">${[1,2,3,4].map(j=>`<i${j<=k?' class="f"':''}></i>`).join('')}</i>`;
-function tLvlHtml(){const card=(l,D,d,chips)=>`<button class="tlv${l===UI.tlv?' on':''}" role="radio" aria-checked="${l===UI.tlv}" data-lv="${l}" data-act="titleLv" data-args='{"l":"${l}"}'><i class="tlvi" aria-hidden="true" style="background:${D.c}">${D.i}</i><span class="tlvb"><span class="tlvh"><b>${D.n}</b><em class="tlvt">${D.t}</em>${D.b?tBars(D.b):''}</span><span class="tlvd">${d}</span>${chips?`<span class="tchips">${chips}</span>`:''}</span></button>`;
-  return `<div class="tstep">${tBack('co')}<h2>${tr('title.how_real')}</h2><p class="note" id="tSum">${tSum()}</p>
+function tLvlHtml(){const card=(l,D,d,chips)=>`<button class="tlv${l===UI.tlv?' on':''}" role="radio" aria-checked="${l===UI.tlv}" data-lv="${l}" data-act="titleLv" data-args='{"l":"${l}"}'><i class="tlvi" aria-hidden="true" style="background:${D.c}">${D.i}</i><span class="tlvb"><span class="tlvh"><b>${D.n}</b><em class="tlvt">${D.t}</em>${D.b?tBars(D.b):''}</span><span class="tlvd">${d}</span><span class="entry-mode">${entryModeLabel(l)}</span>${chips?`<span class="tchips">${chips}</span>`:''}</span></button>`;
+  return `<div class="tstep">${tBack('co')}<h2>${tr('title.how_real')}</h2><p class="note">${tr('title.solo_note')}</p><p class="note" id="tSum">${tSum()}</p>
   <div class="tlvls" role="radiogroup">${Object.keys(DIFF).map(l=>card(l,DIFF[l],DIFF[l].d,tChips(l))).join('')}${card('custom',{i:'🧪',c:'#B79CFF',n:tr('title.level_custom'),t:tr('title.lvtag_custom'),b:0},tr('title.level_custom_d'),'')}</div>
   <div class="tcust" id="tCust"${UI.tlv==='custom'?'':' hidden'}><p class="note" id="tCustIntro">${tCustIntro()}</p>${modeOptionsHtml()}</div>
   <div id="fsBox">${fsHtml()}</div><p class="note lockn">🔒 ${tr('title.rules_are_picked_once_and_locked')}</p>
@@ -176,4 +183,5 @@ function titleStep(s,savedName){if(s==='home'){
 function tPaint(){document.querySelectorAll('.tlv').forEach(b=>{const on=b.dataset.lv===UI.tlv;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});
   const c=$('tCust');if(c)c.hidden=UI.tlv!=='custom';const i=$('tCustIntro');if(i&&own(DIFF,UI.tbase))i.textContent=tCustIntro();
   document.querySelectorAll('[data-mode-id]').forEach(b=>{const on=UI.mods.includes(b.dataset.modeId);b.setAttribute('aria-checked',on);b.closest('.add-opt').classList.toggle('on',on);});
+  const mode=document.querySelector('.tlv[data-lv=custom] .entry-mode');if(mode)mode.textContent=entryModeLabel('custom');
   fsPaint();homeRefresh();}

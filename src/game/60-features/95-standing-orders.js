@@ -378,11 +378,16 @@ const OPS_RUN={
      const q=pniRequote(q0);if(!q)continue;if(!X.can('pni',q.cost))break;if(X.pay('pni',()=>{if(!spend(q.cost))return false;pniPlace(q);return true;}))X.did('pni',q.city+' '+q.net);yield;}},
  // The next wave size up on a hot leased wave: the same click (upLink) and its price, a month of the new size. Never where
  // dark fiber of your own runs or is being built on the route: that glass takes over, and decommissioning hands it back.
- *waveup(X){if(modeOn('autarky'))return;const at=opsP('waveup','at')/100,glass=new Set(S.links.filter(l=>l.kind==='df').map(edgeKey));
-   for(const l of S.links.slice()){if(l.kind!=='wave'||l.fwv||linkDown(l)||glass.has(edgeKey(l)))continue;const cap=capOf(l),load=((R.load&&R.load[l.id])||0)*opsAhead();if(!(cap>0)||load<cap*at||cktFull(l,at))continue;
-     let t=l.tier+1;while(LT[t]&&(subWaveWhy(t,l.km,l.sub)||soldOut(l.a,l.b,t,l.cable,l.cnProv)||!waveOk(l.a,l.b,t)))t++;if(!LT[t])continue;
-     const nm=Math.round(waveMo(l.km,l.sub,t)*(l.mult||1));if(!X.can('waveup',nm,nm-(l.mo||0)))continue;
-     if(X.pay('waveup',()=>{const t0=l.tier;ACT.upLink({id:l.id,tier:t});return l.tier!==t0;})){X.did('waveup',l.a+'|'+l.b+' '+LT[t].n);yield;}}},
+ *waveup(X){
+   for(const {l,q} of deskWaveOrders(opsAhead())){
+     if(!S.ops.on.waveup||!optxOn())return;
+     if(!q||!X.can('waveup',q.mo,q.delta)){X.waveSkip=(X.waveSkip||0)+1;continue;}
+     if(X.pay('waveup',()=>{const t0=l.tier;ACT.upLink({id:l.id,tier:q.i});return l.tier!==t0;})){
+       X.did('waveup',l.a+'|'+l.b+' '+LT[q.i].n);
+       (X.waves||(X.waves=[])).push({a:l.a,b:l.b,tier:q.i,mo:q.mo,delta:q.delta});
+       yield;
+     }
+   }},
  // Hand back smaller waves once a bigger link between the same cities carries the pair with a quarter to spare (#102),
  // only those past their term: the intern does not sign off early termination fees (#561).
  // Loads must include what this shift already did (a customer just signed, a repair): opsRun() routes first if a

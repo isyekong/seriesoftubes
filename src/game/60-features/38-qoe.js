@@ -126,7 +126,7 @@ function qoeIcRepDrag(c){
 function qoeFactHtml(c){
   const q=R&&R.qoeCity&&R.qoeCity[c];if(!q||pzOn())return '';
   const cls=q.score>=80?'mine':q.score>=62?'':'bad';
-  return `<span class="fact ${cls}" title="${esc(tr('qoe.tip',{r:q.reach,p:q.peer,l:q.lat,s:q.stab}))}">✨ QoE ${q.score} (${q.grade})</span>`;
+  return `<span class="fact ${cls}" title="${esc(tr('terms.qoe'))} ${esc(tr('qoe.tip',{r:q.reach,p:q.peer,l:q.lat,s:q.stab}))}">✨ QoE ${q.score} (${q.grade})</span>`;
 }
 function qoeIssueLine(x){
   return x.kind==='detour'?tr('ic.issue_detour',{carrier:netName(x.carrier),peer:netName(x.peer),via:cityName(x.via),ms:Math.round(x.ms),g:fmtG(x.g)})
@@ -149,5 +149,5 @@ function qoeCityCardHtml(c){
 function qoeNocIssuesHtml(){
   const iss=(R&&R.icIssues)||[];if(!iss.length)return '';
   return `<h3 style="font-size:15px;margin:6px 0 4px">🔀 ${tr('ic.noc_title')} <span class="meta">${iss.length}</span></h3>`+
-    iss.slice(0,5).map(x=>`<div class="row"><div class="grow"><div class="nm">${esc(cityName(x.city))} · ${esc(netName(x.carrier))} ↔ ${esc(netName(x.peer))}</div><div class="meta">${esc(qoeIssueLine(x))}</div></div>${btn(tr('common.inspect'),'focusCity',{city:x.city},'ghost sm')}</div>`).join('');
+    iss.slice(0,5).map(x=>`<div class="row"><div class="grow"><div class="nm">${esc(cityName(x.city))} · ${esc(netName(x.carrier))} ↔ ${esc(netName(x.peer))}</div><div class="meta">${esc(qoeIssueLine(x))}</div></div>${deskExitButton(x.city,x.carrier)}</div>`).join('');
 }

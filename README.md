@@ -4,8 +4,10 @@
 the internet really works. Play it at **[seriesoftubes.yuanli.moe](https://seriesoftubes.yuanli.moe)**.
 
 > **Fork & Upstream Attribution / 仓库与上游版本说明**
-> - **Current Version / 当前版本:** `v1.0.0` · **Repository / 本仓库:** [isyekong/seriesoftubes](https://github.com/isyekong/seriesoftubes) · **Live Site / 在线游玩:** [seriesoftubes.yuanli.moe](https://seriesoftubes.yuanli.moe)
+> - [**Latest release / 最新正式版**](https://github.com/isyekong/seriesoftubes/releases/latest) · **Repository / 本仓库:** [isyekong/seriesoftubes](https://github.com/isyekong/seriesoftubes) · **Live Site / 在线游玩:** [seriesoftubes.yuanli.moe](https://seriesoftubes.yuanli.moe)
 > - **Upstream / 原仓库:** [fjaeckel/seriesoftubes](https://github.com/fjaeckel/seriesoftubes) ([seriesoftub.es](https://seriesoftub.es), by Frederic Jung) · **Upstream Version / 上游版本:** `v5.21.0`
+
+[English changelog](CHANGELOG.md) · [中文更新日志](CHANGELOG.zh-CN.md) · [1.1.0 体验改版](docs/ux-1.1.0.md) · [发布与回退](docs/cn-release.md)
 
 ![Series of Tubes](site/images/og-image.png)
 

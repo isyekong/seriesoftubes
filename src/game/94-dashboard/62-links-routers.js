@@ -14,7 +14,7 @@ const infraRows=(w,rows)=>{const {k,d}=infraSortOf(w);return rows.sort((a,b)=>(k
 const RTR_SORT=()=>[['name',tr('common.city_906b')],['type',tr('dashboard.router_type')],['n',tr('common.routers')],['cap',tr('common.capacity')],['use',tr('common.forwarding_load')],['ports',tr('common.router_ports')],['fs',tr('ddos.fs_rules')]];
 const sortMark=(w,k)=>{const {k:sk,d}=infraSortOf(w);return sk===k?(d>0?' ▲':' ▼'):'';};
 const rtrTh=(k,l,c)=>`<th class="${c||''}">${k?`<button class="thb" data-act="infraSort" data-args="${esc(JSON.stringify({w:'routers',k}))}">${l}${sortMark('routers',k)}</button>`:l}</th>`;
-const infraSeg=w=>{const {k:sk,d}=infraSortOf(w);return `<div class="seg">${(w==='routers'?RTR_SORT():[['use',tr('common.load')],['cap',tr('common.capacity')],['name',tr('common.name')],['route',tr('common.route')]]).map(([k,l])=>segB(l+(sk===k?(d>0?' ▲':' ▼'):''),'infraSort',{w,k},sk===k)).join('')}</div>`;};
+const infraSeg=w=>{const {k:sk,d}=infraSortOf(w);return `<div class="seg desk-wide">${(w==='routers'?RTR_SORT():deskLinkSorts()).map(([k,l])=>segB(l+(sk===k?(d>0?' ▲':' ▼'):''),'infraSort',{w,k},sk===k)).join('')}</div>`;};
 // Load chips toggle: a second tap shows every load again.
 const hotSeg=(w,all,f)=>{const b=Object.keys(LH).filter(k=>w==='links'||k!=='down').map(k=>{const n=all.filter(LH[k][1]).length;return n||f===k?segB(`${tr(LH[k][0])} (${n})`,'infraHot',{w,v:k},f===k):'';}).join('');return b?`<div class="seg">${b}</div>`:'';};
 // One more optic: the kind already lit, or on dark fiber the fastest that fits; null when the line system is full.
@@ -22,14 +22,14 @@ function quickOpt(l){if(l.kind!=='df'||l.ready>S.day)return null;const last=(l.c
   let best=null,bg=0;for(const k of Object.keys(OPT))if(!chWhy(l,k)){const g=(optMode(k,l)||{}).g||0;if(g>bg){bg=g;best=k;}}return best;}
 // The next wave size this route sells right now, as the link panel offers it; null when there is none to buy.
 function quickWave(l){if(modeOn('autarky')||l.kind!=='wave'||fedWaveDeal(l))return null;for(let i=l.tier+1;i<LT.length;i++)if(waveShown(i)){
-  if(subWaveWhy(i,l.km,l.sub)||soldOut(l.a,l.b,i,l.cable,l.cnProv)||!waveOk(l.a,l.b,i))return null;return {i,mo:Math.round(waveMo(l.km,l.sub,i)*(l.mult||1))};}return null;}
+  if(subWaveWhy(i,l.km,l.sub)||soldOut(l.a,l.b,i,l.cable,l.cnProv)||!waveOk(l.a,l.b,i))return null;return waveQuote(l,i);}return null;}
 // Each optic type lit here gets − (to the spares shelf) and + (one more, if it fits); fiber with none lit offers quickOpt's.
 function optActs(l){if(l.kind!=='df'||l.ready>S.day)return '';const lit=[...new Set(l.ch||[])].filter(k=>OPT[k]),add=k=>{const c=chCost(l,k),why=chWhy(l,k);return btn('+','addCh',{id:l.id,o:k},'sm',!!why||S.cash<c,why||tr('dashboard.add_one_optic_price',{optic:OPT[k].n,price:fmt$(c)}));};
   if(!lit.length){const o=quickOpt(l);if(!o)return '';const c=chCost(l,o);return btn(`+ ${OPT[o].n} <small>${fmt$(c)}</small>`,'addCh',{id:l.id,o},'sm',S.cash<c);}
   return lit.map(k=>`<span class="optq"><span class="optn">${OPT[k].n} ×${l.ch.filter(x=>x===k).length}</span>${btn('−','rmCh',{id:l.id,o:k},'ghost sm',false,tr('dashboard.take_one_optic_out',{optic:OPT[k].n}))}${add(k)}</span>`).join('');}
 function linkActs(l){let h=optActs(l);
   if(l.kind==='df'&&l.own){const p=pairBtn(l);if(p.startsWith('<button'))h+=p;}
-  const w=quickWave(l);if(w)h+=btn(`↑ ${LT[w.i].n} <small>${tr('common.price_mo',{price:fmt$(w.mo)})}</small>`,'upLink',{id:l.id,tier:w.i},'sm',S.cash<w.mo);
+  const w=quickWave(l);if(w)h+=waveButton(l,w);
   return h?`<div class="btns">${h}</div>`:'';}
 // The row picked in the side panel behind the dashboard; the NOC window has no side panel of its own.
 const dashSel=(type,id)=>!NOC.win&&UI.sel&&UI.sel.type===type&&UI.sel.id===id?' on':'';
@@ -51,14 +51,18 @@ const lkPct=(r)=>`<b class="num lpct">${r.down?tr('common.down'):pct(r.u)}</b>`;
 function linksTab(){if(!S.links.length)return `<div class="panel2 itab" id="linksSec"><h3>${tr('common.links')}</h3><p class="empty">${tr('common.no_links_yet')}</p></div>`;
   const all=S.links.map(l=>{const c=capOf(l);return {l,id:l.id,nm:(cityName(l.a)+' '+cityName(l.b)).toLowerCase(),rt:[cityName(l.a),cityName(l.b)].sort().join('|').toLowerCase()+'|'+edgeKey(l),cap:c,u:c>0?(R.load[l.id]||0)/c:0,down:linkDown(l)};});
   const city=isCity(UI.infraCity)&&all.some(r=>r.l.a===UI.infraCity||r.l.b===UI.infraCity)?UI.infraCity:'',inC=all.filter(r=>!city||r.l.a===city||r.l.b===city);
-  const lc={};for(const r of inC){const k=lkOf(r.l);lc[k]=(lc[k]||0)+1;}const lf=lc[UI.infraF]?UI.infraF:'',ofK=inC.filter(r=>!lf||lkOf(r.l)===lf);
-  const hf=own(LH,(UI.infraHot||{}).links)?UI.infraHot.links:'',ls=infraRows('links',ofK.filter(r=>!hf||LH[hf][1](r)));
+  const q=deskQuery('links'),filtered=!q?inC:inC.filter(({l})=>deskMatch(q,l.id,deskCity(l.a),deskCity(l.b),linkOwnName(l),CAB[l.cable]?.name,capName(l),tr(LK_L[lkOf(l)])));
+  const lc={};for(const r of filtered){const k=lkOf(r.l);lc[k]=(lc[k]||0)+1;}const lf=lc[UI.infraF]?UI.infraF:'',ofK=filtered.filter(r=>!lf||lkOf(r.l)===lf);
+  const filter=(UI.infraHot||{}).links,hf=filter==='noc'||own(LH,filter)?filter:'',ls=infraRows('links',ofK.filter(r=>hf==='noc'?nocCongested(r.l):!hf||LH[hf][1](r)));
   const rg=infraSortOf('links').k==='route'?rtGroups(ls):null,cities=[...new Set(all.flatMap(r=>[r.l.a,r.l.b]))].sort((a,b)=>cityName(a).localeCompare(cityName(b)));
   let h=`<div class="panel2 itab" id="linksSec"><div class="ibar"><h3>${tr('common.links')} <span class="meta">${ls.length} / ${all.length}</span></h3>
-  ${Object.keys(lc).length>1||lf?`<div class="seg">${segB(tr('dashboard.all_n',{n:inC.length}),'infraF',{v:''},!lf)}${LK.filter(k=>lc[k]).map(k=>segB(`${tr(LK_L[k])} (${lc[k]})`,'infraF',{v:k},lf===k)).join('')}</div>`:''}
-  ${hotSeg('links',ofK,hf)}<div class="seg ifoot"><label class="trsel">${tr('common.city_906b')} <select data-chg="infraCity"><option value="">${tr('common.all_cities')}</option>${cities.map(c=>`<option value="${c}"${city===c?' selected':''}>${esc(cityName(c))}</option>`).join('')}</select></label>${infraSeg('links')}</div></div>`;
-  if(!ls.length)return h+`<p class="empty">${tr('common.nothing_yet')}</p></div>`;
-  h+=`<div class="ilist">`+ls.slice(0,listN('links')).map((r,i,a)=>{const {l,u}=r;return rtHead(rg,r,i,a)+`<div class="row ihit${dashSel('link',l.id)}" data-act="dashLink" data-args='{"id":"${l.id}","bg":1}'><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)} <span class="meta">${linkMeta(l)}</span></div>${linkUse(l,r.cap)}<div class="bar ${r.down?'bad':barCls(u)}"><i style="width:${r.down?100:Math.min(100,u*100)}%"></i></div>${linkActs(l)}</div>${lkPct(r)}${btn(tr('common.open'),'dashLink',{id:l.id},'ghost sm')}</div>`;}).join('')+`</div>`;
+  ${Object.keys(lc).length>1||lf?`<div class="seg">${segB(tr('dashboard.all_n',{n:filtered.length}),'infraF',{v:''},!lf)}${LK.filter(k=>lc[k]).map(k=>segB(`${tr(LK_L[k])} (${lc[k]})`,'infraF',{v:k},lf===k)).join('')}</div>`:''}
+  <div class="desk-wide">${hotSeg('links',ofK,hf)}${segB(tr('desk.noc')+' ('+ofK.filter(r=>nocCongested(r.l)).length+')','dashPick',{k:'load',v:hf==='noc'?'':'noc'},hf==='noc')}</div>
+  ${deskSearchBox('links')}${deskLinkFilters(cities,city,ofK,hf)}<div class="seg ifoot"><label class="trsel">${tr('common.city_906b')} <select data-chg="infraCity"><option value="">${tr('common.all_cities')}</option>${cities.map(c=>`<option value="${c}"${city===c?' selected':''}>${esc(cityName(c))}</option>`).join('')}</select></label>${infraSeg('links')}</div></div>${hf==='noc'?`<p class="meta">${tr('desk.noc_rule')}</p>`:''}`;
+  const last=waveLast(),page=wavePage(ls);
+  if(last&&last.index<0)h+=waveReceipt(last);
+  if(!page.length)return h+`<p class="empty">${tr('common.nothing_yet')}</p></div>`;
+  h+=`<div class="ilist">`+page.map((r,i,a)=>{if(r.receipt)return waveReceipt(r.receipt);const {l,u}=r;return rtHead(rg,r,i,a)+`<div class="row ihit${dashSel('link',l.id)}" data-link="${esc(l.id)}" ${deskRowAttr(l.id)} data-act="dashLink" data-args='{"id":"${l.id}","bg":1}'><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)} <span class="meta">${linkMeta(l)}</span></div>${linkUse(l,r.cap)}<div class="bar ${r.down?'bad':barCls(u)}"><i style="width:${r.down?100:Math.min(100,u*100)}%"></i></div>${linkActs(l)}</div>${lkPct(r)}${btn(tr('common.open'),'dashLink',{id:l.id},'ghost sm')}</div>`;}).join('')+`</div>`;
   return h+listMore('links',ls.length,n=>trn('dashboard.view_more_link',n),'lmore')+`</div>`;}
 // A POP's next router step, the intern's own (rtrNext()): add a router and/or swap to the next model. Its pick is in pink
 // only where the intern would act, at or over its "at" setting (rtrLoad()). Nothing on a day this POP already had new
@@ -78,13 +82,14 @@ function routersTab(){const cs=Object.keys(S.pops),pu=portsAt(cs),F=UI.rtrF||{};
   const all=cs.map(c=>{const p=S.pops[c],g=p.rgen||0,pm=portsMax(c),fc=fsCap(c);return {c,id:c,nm:cityName(c).toLowerCase(),g,ty:RG[g].cap,n:p.routers||1,cap:R.nodeCap[c]||0,u:(R.nodeLoad[c]||0)/(R.nodeCap[c]||1),pu:pu.get(c)||0,pm,pf:pm?(pu.get(c)||0)/pm:0,fsC:fc,fsU:fc&&R.fsUse&&R.fsUse[c]?R.fsUse[c].used:0};});
   // Flowspec: rules in use now (a flood under way), routers that hold rules at all, or routers with no TCAM.
   const FS={use:r=>r.fsU>0,has:r=>r.fsC>0,none:r=>!r.fsC},fs=own(FS,F.fs)?F.fs:'';
-  const city=S.pops[F.city]?F.city:'',reg=own(REG,F.reg)&&cs.some(c=>CITY[c].reg===F.reg)?F.reg:'',inF=all.filter(r=>(!city||r.c===city)&&(!reg||CITY[r.c].reg===reg)&&(!fs||FS[fs](r)));
+  const query=deskQuery('routers');
+  const city=S.pops[F.city]?F.city:'',reg=own(REG,F.reg)&&cs.some(c=>CITY[c].reg===F.reg)?F.reg:'',inF=all.filter(r=>(!query||deskMatch(query,deskCity(r.id),RG[r.g].n))&&(!city||r.c===city)&&(!reg||CITY[r.c].reg===reg)&&(!fs||FS[fs](r)));
   const hf=['warm','hot'].includes((UI.infraHot||{}).routers)?UI.infraHot.routers:'',rs=infraRows('routers',inF.filter(r=>!hf||LH[hf][1](r)));
   const regs=Object.keys(REG).filter(k=>cs.some(c=>CITY[c].reg===k)),opts=cs.slice().sort((a,b)=>cityName(a).localeCompare(cityName(b)));
   const drop=(act,lab,any,o,v)=>`<label class="trsel">${lab} <select data-chg="${act}"><option value="">${any}</option>${o.map(([k,l])=>`<option value="${k}"${v===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
   const sels=`<div class="seg ifoot">${drop('rtrReg',tr('unbuilt_pops.region'),tr('unbuilt_pops.all_regions'),regs.map(k=>[k,REG[k]]),reg)}${drop('rtrCity',tr('common.city_906b'),tr('common.all_cities'),opts.map(c=>[c,cityName(c)]),city)}${drop('rtrFs',tr('ddos.fs_rules'),tr('dashboard.fs_all'),[['use',tr('dashboard.fs_in_use')],['has',tr('dashboard.fs_has')],['none',tr('dashboard.fs_none')]],fs)}</div>`;
-  let h=asBox()+`<div class="panel2 itab" id="routersSec" style="margin-top:12px"><div class="ibar"><h3>${tr('common.routers')} <span class="meta">${rs.length} / ${all.length}</span></h3>${all.length?hotSeg('routers',inF,hf)+sels+(isPhone()?`<div class="seg ifoot">${infraSeg('routers')}</div>`:''):''}</div>`;
-  const page=rs.slice(0,listN('routers')),model=r=>esc(RG[r.g].n)+rgTag(r.g),args=c=>`data-act="dashPop" data-args='{"city":"${c}","bg":1}'`;
+  let h=asBox()+`<div class="panel2 itab" id="routersSec" style="margin-top:12px"><div class="ibar"><h3>${tr('common.routers')} <span class="meta">${rs.length} / ${all.length}</span></h3>${deskSearchBox('routers')}${all.length?hotSeg('routers',inF,hf)+sels+(isPhone()?`<div class="seg ifoot">${infraSeg('routers')}${deskSort('routers',RTR_SORT(),infraSortOf('routers').k,infraSortOf('routers').d)}</div>`:''):''}</div>`;
+  const page=deskPage('routers',rs,r=>r.id),model=r=>esc(RG[r.g].n)+rgTag(r.g),args=c=>`${deskRowAttr(c)} data-act="dashPop" data-args='{"city":"${c}","bg":1}'`;
   const load=r=>dashMeter(`${fmtG(R.nodeLoad[r.c]||0)} · ${pct(r.u)}`,r.u),ports=r=>dashMeter(tr('city_panel.used_max_in_use',{used:fmtPorts(r.pu),max:r.pm}),r.pf);
   // A phone gets one short card per POP: city and model on a line, load and ports as two thin bars side by side,
   // Flowspec as a chip. Its buttons unfold under it (pink when the intern would act here), one card at a time.

@@ -38,23 +38,30 @@ function drawFrame(now){
   if(!S)return;
   const sc=iconScale(),day=S.day;zoomHold(sc,G);
   // cable systems
-  drawCables(cabKs());
+  const lens=mapLens();if(!lens?.cables)drawCables(cabKs());
   // links
   AR_PILLS.length=0;
-  const far=lodFar(),ML=mapLinks(day),LG=ML.LG,GM=ML.GM,PI=ML.PI,lk=spanKs(ML.xs),busy=linesOnScreen(GM,lk)>MAP_BUSY;
+  const far=lodFar(),ML=lensLines(mapLinks(day)),LG=ML.LG,GM=ML.GM,PI=ML.PI,lk=spanKs(ML.xs),nLines=linesOnScreen(GM,lk);
+  const plan=mapDensity(nLines,z,CW,CH),{dense,compact}=plan,busy=nLines>MAP_BUSY,lineSc=dense?sc*.6:sc;
+  // On dense networks keep alarms, labels and geometry steady. Omit moving
+  // packet sprites while the camera is under the pointer, then resume on lift.
+  const quiet=compact||dense&&(UI.drag?.mode==='pinch'||UI.drag?.mode==='pan'&&UI.drag.moved);
+  const capLabels=[],flags=[],spacing=new RGrid();
+  plan.lens=lens?.mode;
   // WebGL on: the card draws every line and packet now, and the rest (labels, markers, cities…) goes on the overlay.
-  if(G)try{glFrame(ML,lk,far,busy,now,sc);}catch(e){throw glErr(e);}
+  if(G)try{glFrame(ML,lk,far||compact,busy||dense,now,lineSc,quiet);}catch(e){throw glErr(e);}
   // a Hyperscaler's traffic between regions, a glow under the tubes (87-hyper-layer.js)
   if(S.hs)hsMapGlow(ML,wideKs(),G,sc,far);
   // the rivals' networks, thin lines in their colours under your tubes (86-rival-layer.js)
   if(S.rv)rvlDraw(G,sc,far,now);
-  const selId=UI.sel&&UI.sel.type==='link'?UI.sel.id:'';if(!G&&(ML.sys.length||ML.sys.t.length))sysDraw(ML.sys,lk,sc,far,busy,selId,sysSel());
+  const selId=UI.sel&&UI.sel.type==='link'?UI.sel.id:'';if(!G&&(ML.sys.length||ML.sys.t.length))sysDraw(ML.sys,lk,lineSc,far||compact,busy||dense,selId,sysSel());
   const selPills=[];
   for(let gi=0;gi<LG.length;gi++){const grp=LG[gi],{l,many,up,cap,load,df,bld,cut,dark,vx,w0,col,dash,pk,sl}=ML.looks[gi],gm=GM[gi];
+    if(ML.looks[gi].hidden)continue;
     const pz=pzOn(),arPz=pz&&!!S.ar,sel=(UI.sel&&UI.sel.type==='link'&&grp.some(x=>x.id===UI.sel.id))||(pz&&pzLinkHot(grp));let lab=null;
     // Only what sits at the middle of a line is still painted here when the card draws the lines.
     if(G&&!(bld||cut&&!vx||sel||z>0.9&&!busy))continue;
-    const w=w0*sc*(far?0.5:1),np=gm.pts.length;
+    const w=w0*lineSc*(far||compact?0.5:1),np=gm.pts.length;
     if(SX.length<np){SX=new Float64Array(np*2);SY=new Float64Array(np*2);}
     for(const k of lk){
       // Off screen (with room for the widest line and the markers at its middle): nothing of it would show. The line's
@@ -75,25 +82,27 @@ function drawFrame(now){
       // Architect runs: tubes sharing one trench are drawn as strands of one bundle (one snip takes them all).
       if(pz&&many){ctx.strokeStyle='#1E2640';ctx.lineWidth=1.3;for(let j=1;j<grp.length;j++){const d=w*(j/grp.length-0.5);ctx.beginPath();for(let i=0;i<np;i++){const a=Math.max(0,i-1),b=Math.min(np-1,i+1),dx=SX[b]-SX[a],dy=SY[b]-SY[a],n=Math.hypot(dx,dy)||1,x=SX[i]-dy/n*d,y=SY[i]+dx/n*d;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();}path();}
       // Still the same path: strokes keep it, so the dotted fiber line goes on top without building it again.
-      if(df&&!bld&&!dark&&!busy){ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1,w*0.25);ctx.setLineDash([1,6]);ctx.stroke();ctx.setLineDash([]);}}
+      if(df&&!bld&&!dark&&!busy&&!dense){ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1,w*0.25);ctx.setLineDash([1,6]);ctx.stroke();ctx.setLineDash([]);}}
       const at=t=>polyAtXY(SX,SY,gm.cum,t);
-      if(pk){const n=pk>>(far?1:0)||1,len=gm.len*z,spd=90;
+      if(pk&&(!quiet||sel)){const n=pk>>(far?1:0)||1,len=gm.len*z,spd=90;
         ctx.fillStyle='#fff';ctx.strokeStyle='#1E2640';ctx.lineWidth=far?1:1.5;
         const rr2=far?1.6:Math.max(2.2,w*.42),base=now/1000*spd/Math.max(len,40);ctx.beginPath();for(let i=0;i<n;i++){let t=(base+i/n)%1;if(i%2)t=1-t;const [px,py]=at(t);ctx.moveTo(px+rr2,py);ctx.arc(px,py,rr2,0,7);}ctx.fill();ctx.stroke();}
       const bp0=borderPlane(l),sameCabBp=bp0&&l.cable&&(PI.get(edgeKey(l))||[]).some(x=>x.cable===l.cable&&borderPlane(x)&&borderPlane(x)!==bp0);
       [mxx,my]=at(sameCabBp?(bp0==='prem'?0.34:bp0==='l2'?0.64:0.5):0.5);}
-      if(bld){if(far)stamp('bldfar',12,12,6,6,1,mxx,my,g=>{g.fillStyle='#FF8A3D';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,4,0,7);g.fill();g.stroke();});else drawCone(mxx,my,now);
+      if(dense&&cut&&!vx)flags.push([mxx,my]);
+      if(bld){if(far||compact)stamp('bldfar',12,12,6,6,1,mxx,my,g=>{g.fillStyle='#FF8A3D';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,4,0,7);g.fill();g.stroke();});else drawCone(mxx,my,now);
         if(sel&&!pz&&l.own&&l.sub&&l.cname)selPills.push([l.cname,mxx,my+16]);}
-      else if(cut&&!vx){if(far)stamp('cutfar',14,14,7,7,1,mxx,my,g=>{g.fillStyle='#FF4D5E';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,5,0,7);g.fill();g.stroke();g.fillStyle='#fff';g.font='900 8px Nunito, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('!',0,0.5);});else if(!arPz)drawBackhoe(mxx,my,now,l.sub);
+      else if(cut&&!vx){if(dense)continue;if(far)stamp('cutfar',14,14,7,7,1,mxx,my,g=>{g.fillStyle='#FF4D5E';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,5,0,7);g.fill();g.stroke();g.fillStyle='#fff';g.font='900 8px Nunito, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('!',0,0.5);});else if(!arPz)drawBackhoe(mxx,my,now,l.sub);
         if(sel&&!pz&&l.own&&l.sub&&l.cname)selPills.push([l.cname,mxx,my+16]);}
-      else if(sel||(pz?!S.ar:z>0.9&&!busy)){const bp=borderPlane(l),bps=borderPlaneShort(l),base=lab||(lab=pz?pzLinkLab(grp,up||[l],load,cap):many?groupLabel(grp,up):capName(l)+(bps?` · ${bps}`:''));const t=sel&&!pz&&l.own&&l.sub&&l.cname?`${l.cname} · ${base}`:base;
+      else if(sel||(pz?!S.ar:z>0.9&&!busy&&!lens?.caps&&!ML.looks[gi].quiet)){const bp=borderPlane(l),bps=borderPlaneShort(l),base=lab||(lab=pz?pzLinkLab(grp,up||[l],load,cap):many?groupLabel(grp,up):capName(l)+(bps?` · ${bps}`:''));const t=sel&&!pz&&l.own&&l.sub&&l.cname?`${l.cname} · ${base}`:base;
         if(sel)selPills.push([t,mxx,my-0.5]);
-        else{ctx.font='800 11px "Baloo 2", sans-serif';let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);const pCol=bp==='l2'?'#7B61FF':bp==='prem'?'#D97706':bp==='ip'?'#2F8CFF':'#1E2640';pill(t,ctx.font,tw,17,8,'#fff','#1E2640',pCol,2,mxx,my-0.5,1.5);}}
+        else{ctx.font='800 11px "Baloo 2", sans-serif';let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);const pCol=bp==='l2'?'#7B61FF':bp==='prem'?'#D97706':bp==='ip'?'#2F8CFF':'#1E2640';if(dense){if(plan.pills&&mxx>=0&&mxx<=CW&&my>=0&&my<=CH)capLabels.push({x:mxx,y:my-.5,t,tw,col:pCol,u:ML.looks[gi].u});}
+        else pill(t,ctx.font,tw,17,8,'#fff','#1E2640',pCol,2,mxx,my-0.5,1.5);}}
       // Every puzzle: say whether the tubes between two cities share one trench or take separate paths.
       if(pz&&!cut&&!bld&&(many||arPaths(l)>1)&&(many||lineIdx(l,PI.get(edgeKey(l)))===0))AR_PILLS.push([mxx,my+(sel||!S.ar?19:0),many?tr('architect.n_in_one_trench',{n:grp.length}):'✓ '+tr('architect.n_paths',{n:arPaths(l)}),many]);
     }
   }
-  if(selPills.length){ctx.font='800 11px "Baloo 2", sans-serif';for(const [t,x,y] of selPills){let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);pill(t,ctx.font,tw,17,8,'#fff','#1E2640','#FF4F9A',2,x,y,1.5);}}
+  lensOverlay(ML,lk);
   // express waves along their spans (39-optical-grid.js)
   lpDraw(ML,lk,sc,far);
   sysDrawBus(lk,selId,ML.sys);
@@ -119,16 +128,22 @@ function drawFrame(now){
   const vis=[];for(const C of CITIES){const sy=(C.y-cam.y)*cam.z+CH/2;if(sy<-60||sy>CH+60)continue;if(!cityOn(C.id))continue;if(pzHide(C.id))continue;for(const k of ks){const sx=(C.x+k*W-cam.x)*cam.z+CW/2;if(sx<-60||sx>CW+60)continue;vis.push({C,sx,sy});}}
   const prio=v=>(UI.sel&&UI.sel.type==='city'&&UI.sel.id===v.C.id||spStop(v.C.id)?0:S.pops[v.C.id]?1:2);vis.sort((a,b)=>prio(a)-prio(b)||b.C.P-a.C.P);
   const rects=new RGrid(),labs=new RGrid(),dots=new RGrid(),hit=(r)=>rects.hits(r);
-  const farL=lodFar();
+  const farL=far||compact;
+  let nLab=0;
+  for(const [x,y] of flags){const box={x:x-10,y:y-10,w:20,h:20};rects.push(box);labs.push(box);}
   // Which cities show an offer bubble (a big one?) or an incident marker, worked out once for all of them.
   CM.off=new Set();CM.big=new Set();for(const o of S.offers){const big=BIZ_T[o.type].lv>=3||BIZ_T[o.type].event;for(const c of bCities(o)){CM.off.add(c);if(big)CM.big.add(c);}}
   CM.inc=new Set(S.inc.filter(i=>i.type!=='leak').map(i=>i.ref));CM.far=farL;CM.dish=pieDishMap();CM.rv=rvMapGet();CM.dl=CM.dish&&R&&R.pie?R.pie.load:null;
+  if(dense)mapPriorities(vis,plan,selId);
   // Zoomed in, crowded small cities give way to bigger ones and become dots (75-city-size.js).
   const csc=cityScale(sc);if(farL)for(const v of vis)v.dem=false;else cityRoom(vis,csc);
   if(pzOn()&&!farL)for(const v of vis)if(pzQuiet(v.C.id))v.dem=true;
   for(const v of vis){if(farL){const r=(S.pops[v.C.id]?6:FAR_R[cTier(v.C.id)])+2;rects.push({x:v.sx-r,y:v.sy-r,w:2*r,h:2*r});continue;}
     if(v.dem){dots.push({x:v.sx-4.5*csc,y:v.sy-4.5*csc,w:9*csc,h:9*csc});continue;}const h=cityTop(v.C.id,S.pops[v.C.id])*csc;rects.push({x:v.sx-v.r,y:v.sy-h,w:2*v.r,h:h+8*csc});}
   for(const v of vis){const p=S.pops[v.C.id],fs=farL?(p?10.5:10):(p?11.5:11);ctx.font=`800 ${fs}px "Baloo 2", sans-serif`;
+    if(dense&&v.rank>2&&(nLab>=plan.labels||spacing.hits({x:v.sx-24,y:v.sy-14,w:48,h:28}))){
+      v.ly=null;continue;
+    }
     const wk=v.C.id+(p?1:0),tw=farL?(LBLF.get(wk)||(LBLF.set(wk,cityTextWidth(cityName(v.C.id),fs)+9),LBLF.get(wk))):(LBLW[wk]||(LBLW[wk]=cityTextWidth(cityName(v.C.id),fs)+11));
     if((farL&&prio(v)>1&&UI.hover!==v.C.id)||v.dem){v.ly=null;continue;}
     const h=farL?5:cityTop(v.C.id,p),lh=farL?16:19,lyh=lh/2;
@@ -137,15 +152,22 @@ function drawFrame(now){
     // A big city keeps its name even where that covers the dots of small ones around it (Moscow, Los Angeles).
     if(ly===null&&!farL&&cTier(v.C.id)>=3)for(const y of [below,above]){const r={x:v.sx-tw/2-2,y:y-lyh,w:tw+4,h:lh};if(!hit(r)){ly=y;rects.push(r);labs.push(r);break;}}
     // Your POPs may sit over a city icon, but not over another name: that one waits until you zoom in.
-    if(ly===null&&prio(v)===1)for(const y of [below,above]){const r={x:v.sx-tw/2,y:y-lyh,w:tw,h:lh};if(!labs.hits(r)){ly=y;rects.push(r);labs.push(r);break;}}
-    if(ly===null&&(prio(v)===0||(prio(v)===1&&(v.C.id===S.home||UI.hover===v.C.id)))){ly=below;const r={x:v.sx-tw/2,y:below-lyh,w:tw,h:lh};rects.push(r);labs.push(r);}
+    if(ly===null&&(prio(v)===1||dense&&v.rank<=2))for(const y of [below,above]){const r={x:v.sx-tw/2,y:y-lyh,w:tw,h:lh};if(!labs.hits(r)){ly=y;rects.push(r);labs.push(r);break;}}
+    if(ly===null&&(dense?v.rank===0:prio(v)===0||(prio(v)===1&&(v.C.id===S.home||UI.hover===v.C.id)))){ly=below;const r={x:v.sx-tw/2,y:below-lyh,w:tw,h:lh};rects.push(r);labs.push(r);}
+    if(dense&&ly!==null){nLab++;spacing.push({x:v.sx-26,y:v.sy-14,w:52,h:28});}
     v.ly=ly;}
+  if(capLabels.length)mapCapLabels(capLabels,plan,rects,dots);
   if(SPM)spDrawPads(vis,csc,farL);
   // a Hyperscaler's users under the cities, its regions and troubled metros over them (87-hyper-layer.js)
   if(S.hs)hsMapRings(ks,now);
   // Scrub Shift: the POPs a flood enters at pulse under their cities (86-war-room-glow.js)
   if(S.wr)wrMapGlow(ks,now);
   if(pzOn()){for(let i=vis.length-1;i>=0;i--)pzDrawCity(vis[i],csc,now);pzDrawMarks(ks,now);}else for(let i=vis.length-1;i>=0;i--){const v=vis[i];drawCity(v.C,v.sx,v.sy,csc,now,v.ly,v.dem);}
+  if(selPills.length){ctx.font='800 11px "Baloo 2", sans-serif';for(const [t,x,y] of selPills){let tw=LINKW.get(t);if(tw===undefined)LINKW.set(t,tw=ctx.measureText(t).width+10);pill(t,ctx.font,tw,17,8,'#fff','#1E2640','#FF4F9A',2,x,y,1.5);}}
+  for(const [x,y] of flags)stamp('cut-alert',20,20,10,10,1,x,y,g=>{
+    g.fillStyle='#D32041';g.strokeStyle='#1E2640';g.lineWidth=1.5;g.beginPath();g.arc(0,0,7,0,7);g.fill();g.stroke();
+    g.fillStyle='#fff';g.font='900 12px Nunito, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('!',0,.5);
+  });
   if(SPM)spDrawNums(vis,csc,farL);
   if(S.hs)hsMapBadges(ks,csc,farL);
   if(S.roadm)lpDrawSites(ks);

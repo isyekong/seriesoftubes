@@ -110,7 +110,7 @@ function glHalo(LG,GM,looks,selId,SL=[],sid=null){const gl=GLX.gl,N=LG.length,A=
   const F=new Float32Array(A);if(F.length){gl.bindBuffer(gl.ARRAY_BUFFER,GLX.hv.b);gl.bufferData(gl.ARRAY_BUFFER,F,gl.DYNAMIC_DRAW);}
   GLX.nHalo=F.length/LINE_STRIDE;return F;}
 // Draws the tubes and their packets over the background glBegin() painted (ML: mapLinks(), sc: the icon scale).
-function glFrame(ML,ks,far,busy,now,sc){const gl=GLX.gl;
+function glFrame(ML,ks,far,busy,now,sc,quiet=false){const gl=GLX.gl;
   const selId=UI.sel&&UI.sel.type==='link'?UI.sel.id:'',sid=sysSel(),hk=selId+'|'+(sid||''),net=GLX.key[0]!==ML;
   if(net)glBuild(ML.LG,ML.GM,ML.looks,ML.sys);
   if(net||GLX.key[1]!==hk){glHalo(ML.LG,ML.GM,ML.looks,selId,ML.sys,sid);GLX.key=[ML,hk];}
@@ -118,7 +118,7 @@ function glFrame(ML,ks,far,busy,now,sc){const gl=GLX.gl;
   const L=GLX.line,K=GLX.pk,wm=sc*(far?0.5:1),lines=(pass,v=GLX.lv.v,n=GLX.nSeg)=>{gl.useProgram(L.p);gl.bindVertexArray(v);gl.uniform1f(L.u.uBusy,busy?1:0);gl.uniform1i(L.u.uPass,pass);
     for(const k of ks){glSet(gl,L,k,wm);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);}};
   if(GLX.nSeg)for(const pass of [LP.casing,LP.colour,LP.dots])lines(pass);
-  if(GLX.nPk){gl.useProgram(K.p);gl.bindVertexArray(GLX.pv.v);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,GLX.tex);gl.uniform1i(K.u.uPts,0);
+  if(GLX.nPk&&!quiet){gl.useProgram(K.p);gl.bindVertexArray(GLX.pv.v);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,GLX.tex);gl.uniform1i(K.u.uPts,0);
     gl.uniform1f(K.u.uT,now/1000);gl.uniform1f(K.u.uFar,far?1:0);for(const k of ks){glSet(gl,K,k,wm);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,GLX.nPk);}}
   // The selection's halo goes over earlier tubes but under its own line and later ones, as in 2D.
   if(GLX.nHalo){gl.depthFunc(gl.LESS);gl.depthMask(false);lines(LP.halo,GLX.hv.v,GLX.nHalo);gl.depthMask(true);}

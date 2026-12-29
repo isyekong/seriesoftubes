@@ -49,7 +49,7 @@ Object.assign(ACT,{
      slotStoreImport(nx,tier,fresh=>{
        slotRelease(id);S=nx;slotNew(fresh);UI.confirm=null;$('bankBox').hidden=true;$('dash').hidden=true;UI.started=true;UI.sel=null;setSpeed(S.uiSpeed===undefined?1:S.uiSpeed);
        if(S.cam&&isFinite(S.cam.x))Object.assign(cam,S.cam);else{const h=CITY[S.home];if(h){cam.x=h.x;cam.y=h.y;}}
-       closeModal();compute();renderAll();toast(tr('game_and_settings.welcome_back_name_imported_and_saved',{name:esc(S.name)}),'good');sfx('coin');track('game_import');
+       closeModal();compute();renderAll();toast(`${tr('game_and_settings.welcome_back_name_imported_and_saved',{name:esc(S.name)})}<br>${tr('entry.destination')} · ${entryMode(S)} · ${dateStr(S.day)}`,'good',[{l:tr('title.network_details'),act:'cloudDetailOpen',args:{id:fresh}}]);sfx('coin');track('game_import');
      },()=>{
        UI.importing=source;
        openModal(`<h2>${tr('common.import_a_save')}</h2><p role="alert">${tr('slots.import_not_stored')}</p>
@@ -81,7 +81,13 @@ Object.assign(ACT,{
  vpSet:({v})=>{diagOn(v==='on');refreshSettings();},
  resetAsk:()=>openModal(`<h2 style="font-size:26px">${tr('game_and_settings.start_a_new_network')}</h2><p class="tagline">${tr('slots.new_keeps_current')}</p><div class="btns">${btn(tr('common.start_a_new_network'),'newgame',{},'pink big')}${btn(tr('common.keep_playing'),'closeModal',{},'ghost big')}</div>`),
  whatsNewShow:()=>whatsNew(true,true),
- updateNow:()=>{save(true);const go=()=>location.reload();if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistration){Promise.race([navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{}),new Promise(r=>setTimeout(r,350))]).finally(go);}else go();},
+ updateNow:()=>{
+   if(UI.updateBusy)return;
+   const s=S,id=UI.slot;UI.updateBusy=true;
+   const go=()=>{UI.updateBusy=false;if(S!==s||UI.slot!==id)return;
+     slotBeforeSwitch(saved=>{if(UI.slot===saved)location.reload();});
+   };
+   if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistration){Promise.race([navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{}),new Promise(r=>setTimeout(r,350))]).finally(go);}else go();},
  updateLater:()=>{$('update').hidden=true;UI.updLater=Date.now();UI.updLaterKey=UI.updAvailKey||null;},
  updateCheck:()=>{checkUpdate(true);},
  // The app's update is in the App Store: its page opens there (the app hands links that leave the game to iOS).

@@ -255,15 +255,24 @@ const STUB = `(()=>{const calls=[];const gl=new Proxy({calls},{get(t,k){if(k in 
 test('a city whose state changes gets a new picture, and its old one back after', () => {
   const { ev, errors } = open();
   ev(STUB);
-  const r = JSON.parse(ev(`(()=>{const id=S.home,C=CITY[id],p=S.pops[id];cam.x=C.x;cam.y=C.y;cam.z=1.4;UI.sel=null;
+  // Stay in detailed mode with or without the side panel. At regional zoom the
+  // same panel can switch the dense layout to its compact pictures (FKEY).
+  const r = JSON.parse(ev(`(()=>{const id=S.home,C=CITY[id],p=S.pops[id];cam.x=C.x;cam.y=C.y;cam.z=4;UI.sel=null;
     const pic=()=>{draw(1000);return CKEY.get(id).k;};const a=pic();const was=p.down;p.down=S.day+3;const b=pic();p.down=was;const c=pic();
     UI.sel={type:'city',id};const d=pic();UI.sel=null;
-    const before=CKEY.get(id).k,gen=p.gen;p.gen=!gen;const e=pic();p.gen=gen;
-    return JSON.stringify({a,b,c,d,e,before});})()`));
+    const before=pic(),gen=p.gen;p.gen=!gen;const e=pic();p.gen=gen;
+    cam.z=1.4;UI.leftOpen=true;UI.sel={type:'city',id};
+    const compact=()=>{draw(1000);return CM.far&&FKEY.get(id);};
+    const selected=compact();p.down=S.day+3;const down=compact();p.down=was;const restored=compact();
+    return JSON.stringify({a,b,c,d,e,before,selected,down,restored});})()`));
   assert.notEqual(r.b, r.a, 'down: another picture');
   assert.equal(r.c, r.a, 'back up: the same picture');
   assert.notEqual(r.d, r.a, 'selected: another picture');
   assert.notEqual(r.e, r.before, 'a generator: another picture');
+  assert.equal(r.before, r.a, 'deselecting restores the original detailed picture');
+  assert.ok(r.selected && r.selected.ph >= 0, 'the compact picture also shows the selection');
+  assert.notEqual(r.down.k, r.selected.k, 'down: another compact picture');
+  assert.equal(r.restored.k, r.selected.k, 'back up: the same compact picture');
   assert.deepEqual(errors, []);
 });
 

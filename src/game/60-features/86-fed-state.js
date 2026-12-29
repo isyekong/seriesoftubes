@@ -29,6 +29,10 @@ function fedSanitize(s){const f=s.fed;if(!f||typeof f!=='object'||Array.isArray(
   // Queued records are this network's own, signed: only kept with the key that signed them.
   if(o.key&&o.key.priv&&Array.isArray(f.out))o.out=fedOutClean(f.out,o.key.pub);
   o.on=f.on===true&&!!(o.key&&o.key.priv)&&o.servers.length>0&&fedEligible(s);
+  if(!o.on){
+    for(const d of o.deals)d.on=false;
+    if(int(f.pausedAt,1e11))o.pausedAt=f.pausedAt;
+  }
   s.fed=o;
   // A joined save starts its session once loaded; any other save loaded in this tab ends the one running.
   if(o.on||FED.live)fedSoon();}
@@ -64,7 +68,7 @@ function fedDealClean(d){if(!d||typeof d!=='object'||Array.isArray(d)||FdId(d.id
   if(peer?role!=='peer':role!=='buy'&&role!=='sell')return null;if(!FED_DEAL_ST.includes(st)||st==='run'&&start===null)return null;
   return {id:d.id,deal:d.deal,key:d.key,name:typeof d.name==='string'&&!FdName(d.name.slice(0,40))?fedSafeName(d.name.slice(0,40)):'AS?',
     asn:Number.isSafeInteger(d.asn)&&d.asn>=0&&d.asn<=4294967295?d.asn:0,start,end,terms:JSON.parse(fedCanon(T)),role,st,
-    on:d.on===true&&st==='run',rep:Number.isSafeInteger(d.rep)&&d.rep>=0&&d.rep<=2e9?d.rep:0,why:typeof d.why==='string'?d.why.slice(0,16):'',ai:d.ai===true,renews:FdId(d.renews)?null:d.renews,
+    on:d.on===true&&st==='run',...(st==='over'&&Number.isSafeInteger(d.closedAt)?{closedAt:d.closedAt}:{}),rep:Number.isSafeInteger(d.rep)&&d.rep>=0&&d.rep<=2e9?d.rep:0,why:typeof d.why==='string'?d.why.slice(0,16):'',ai:d.ai===true,renews:FdId(d.renews)?null:d.renews,
     heard:t(d.heard)||0,box:FdBox(d.box)?null:d.box};}
 
 /* ---------- shared saves and bug reports never carry a way to act as the network ---------- */
@@ -127,8 +131,8 @@ async function fedJoinWhy(url){if(!fedEligible())return 'mode';if(FdUrl(url))ret
    imported one) gets a new identity. Gives null or why not (fedJoinWhy). */
 async function fedJoin(url){const s=S,why=await fedJoinWhy(url);if(why||s!==S)return why||'mode';
   if(!s.fed)s.fed=fedNewState();const f=s.fed;
-  if(!fedHasPriv(f)){const k=await fedNewKey();if(S!==s)return 'mode';f.key=k;f.out=[];f.deals=[];f.joined=0;}
-  if(!f.servers.includes(url))f.servers.push(url);f.on=true;
+  if(!fedHasPriv(f)){const k=await fedNewKey();if(S!==s)return 'mode';f.key=k;f.out=[];f.deals=[];f.joined=0;if(s.fedp)s.fedp.rq=[];}
+  if(!f.servers.includes(url))f.servers.push(url);f.on=true;delete f.pausedAt;
   // The day joined is the founded every announce says, and it never changes (§5.1): a save that announced without one keeps that.
   if(!f.joined&&!(s.fedp&&s.fedp.annAt))f.joined=fedDiv(fedNow(),FED_DAY);
   fedSaved();fedWake(url);return null;}
@@ -138,11 +142,31 @@ function fedLeave(url){const f=S&&S.fed;if(!f)return;const pub=f.key?f.key.pub:'
   for(const u of f.servers)if(pub&&(!url||u===url))fedDel('kv',fedExclKey(u,pub)).catch(()=>{});
   f.servers=url?f.servers.filter(u=>u!==url):[];if(!f.servers.length)f.on=false;fedOff();fedSaved();fedWake();}
 // Leaves the federation for good (§5.9): a signed leave goes out, then multiplayer turns off and the identity is dropped.
-async function fedQuit(){const f=S&&S.fed;if(!fedHasPriv(f))return false;
-  const r=await fedSignMine('leave',{},f);await fedSendNow([r],f);for(const u of f.servers)fedDel('kv',fedExclKey(u,f.key.pub)).catch(()=>{});f.on=false;f.out=[];f.key=null;f.servers=[];fedOff();fedSaved();fedWake();return true;}
+async function fedQuit(){const s=S,f=s?.fed;if(!fedHasPriv(f))return false;
+  const me=f.key.pub,r=await fedSignMine('leave',{},f);
+  if(S!==s||s.fed!==f||f.key?.pub!==me)return false;
+  await fedSendNow([r],f);
+  if(S!==s||s.fed!==f||f.key?.pub!==me)return false;
+  for(const u of f.servers)fedDel('kv',fedExclKey(u,me)).catch(()=>{});
+  for(const d of f.deals)if(d.st!=='over'){d.st='over';d.why='mine';d.closedAt=r.t;}
+  if(s.fedp)s.fedp.rq=[];
+  f.on=false;f.out=[];f.key=null;f.servers=[];fedOff();fedSaved();fedWake();return true;}
 /* Off: the other players' networks go too. Kept, nothing would ever refresh or reach them, and customers would keep
    asking for traffic to them for good (#450). A rejoin rebuilds them from the server. */
-function fedOff(){if(!S||!S.fed||S.fed.on||!S.fedn&&!S.fedLw)return;S.fedn=null;S.fedLw=false;afterOff();}
+function fedOff(){
+  if(!S?.fed||S.fed.on)return;
+  // An explicit last-server leave suspends routing and charges until a rejoin.
+  // A transient disconnect never calls this path: offline play keeps its contracts.
+  const billed=S.fed.deals.filter(d=>d.on);
+  if(billed.length){
+    S.fed.pausedAt=fedNow();
+    for(const d of billed)d.on=false;
+    CM_V++;fedWaveLinks(S);
+    if(S.links.some(l=>l.fsw)){S.links=S.links.filter(l=>!l.fsw);soloMet(S);}
+  }
+  if(!S.fedn&&!S.fedLw&&!billed.length)return;
+  S.fedn=null;S.fedLw=false;afterOff();
+}
 function fedMute(key,on){const f=S&&S.fed;if(!f||FdK(key))return;f.muted=f.muted.filter(k=>k!==key);if(on&&f.muted.length<FED_MUTED_MAX)f.muted.push(key);fedSaved();fedEmit('mute',{key,on:!!on});}
 function fedShare(on){const f=S&&S.fed;if(!f)return;f.share=!!on;fedSaved();}
 function fedSaved(){try{if(S)save(true);}catch(e){}}

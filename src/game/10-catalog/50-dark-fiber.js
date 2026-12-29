@@ -124,7 +124,7 @@ const edgeKey=l=>l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a;
 const linkMet=(l,k=edgeKey(l))=>l.met!==undefined?l.met:(S.pairMet&&S.pairMet[k])||'normal';
 // The cost of a link of km with the metric m, as Dijkstra sees it.
 const metW=(m,km)=>typeof m==='object'?(m.k==='w'?m.v:(km+60)*m.v):(km+60)*MET[m].f;
-const linkW=(l,k)=>metW(linkMet(l,k),l.km);
+const linkW=(l,k)=>metW(linkMet(l,k),l.km)*careerWeight(l);
 // A metric's multiplier (null: an exact cost).
 const metF=m=>typeof m==='object'?(m.k==='w'?null:m.v):MET[m].f;
 /* The order these links of a pair fill in, as a rank for each: the lowest first, links on standby after all others,

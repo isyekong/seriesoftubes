@@ -267,8 +267,14 @@ test("a new network starts without the last one's money floating over its map", 
   ev('while(cal(S.day+1).d!==1)dayTick();acc=DAY_MS');
   run(16);
   assert.ok(ev('FLOATS.length') > 0, 'payday shows the money');
-  // A new game straight away: it waits, paused, for the player's first POP, and the clock of the floaters with it.
-  ev("ACT.newgame();ACT.start({});closeModal();UI.speed=0");
+  // bigNet injects the simulation only. Use an actual saved network before switching.
+  const old = ev("slotNew();save(true);UI.slot");
+  assert.ok(old);
+  ev("ACT.newgame()");
+  assert.equal(ev("UI.tstep"), 'co');
+  ev("ACT.titleStep({s:'lvl'});ACT.start({});closeModal();UI.speed=0");
+  assert.notEqual(ev("UI.slot"), old);
+  assert.ok(ev('slotIdx().some(x=>x.id===' + lit(old) + ')'), 'the previous network was saved');
   run(100);
   assert.equal(ev('FLOATS.length'), 0, "the old network's floaters are gone");
   assert.deepEqual(errors, []);
@@ -320,7 +326,7 @@ function plainCompute(ev) {
   let core = csrc
     .replace('if(!lst.hi&&!lst.mx&&ALONE[fci])', 'if(false)')
     .replace('if(!GN){\n        // One scan', 'if(false){\n        // One scan')
-    .replace('if(P.dead)return 0;', '').replaceAll('if(r<=1e-6){P.dead=1;return 0;}', '')
+    .replace('if(P.dead)return 0;', '').replaceAll('if(!(r>1e-6)){P.dead=1;return 0;}', '')
     .replace('if(!P.dead)room-=push(', 'room-=push(').replace(/const gone=x=>\{[^\n]*\};/, 'const gone=x=>false;')
     // ...and every exit is called, even one whose path is full with no detour (dud()).
     .replace(/const dud=x=>\{[^\n]*\};/, 'const dud=x=>false;')

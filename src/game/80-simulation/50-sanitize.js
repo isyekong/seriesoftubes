@@ -21,6 +21,10 @@ function sanitize(s){
   // Ids an exchange can have in this save: the world's, and a rival of yours that survived the check above.
   const ixOk=x=>isIx(x)||ixRiv(x)&&own(s.myIx,x);
   s.priceMul=num(s.priceMul,1);s.nextFail=num(s.nextFail,s.day+45);s.nextEvent=num(s.nextEvent,s.day+40);s.lvl=int(s.lvl,1,LEVELS.length,1);s.neg=int(s.neg,0,1e7,0);s.loanStrikes=int(s.loanStrikes,0,1e3,0);
+  if(!Number.isInteger(s.seed0)||s.seed0!==(s.seed0|0))delete s.seed0;
+  if(Array.isArray(s.recentSpend))s.recentSpend=s.recentSpend.slice(0,3).filter(p=>p&&Number.isFinite(p.c)&&p.c>=ENTRY_PURCHASE)
+    .map(p=>({d:int(p.d,0,s.day,0),c:Math.round(p.c),kind:['pop','link','bb','transit'].includes(p.kind)?p.kind:'',a:isCity(p.a)?p.a:'',b:isCity(p.b)?p.b:''}));
+  else delete s.recentSpend;
   for(const k of Object.keys(s.stats)){const v=s.stats[k];if(k==='by'||k==='f'||k==='ddT'){if(!v||typeof v!=='object')s.stats[k]={};else for(const j of Object.keys(v))v[j]=num(v[j],0);}else if(typeof v!=='boolean')s.stats[k]=num(v,0);}
   for(const k of ['survived','incidents','peak'])s.stats[k]=num(s.stats[k],0);
   // The chaos monkey (2.0): saves without one get their first visit scheduled on the next day tick.
@@ -224,6 +228,7 @@ function sanitize(s){
         const frac=age>=240?fill:clamp(fill*(age/240),0.05,fill);
         p.bb.d=Math.max(Math.min(3,P),+(P*frac).toFixed(2));}
     }finally{S=prevS;}}
+  if(s.career)careerSane(s);
   IXWS=IXSV=null;return s;}
 function migrate(s){sanitize(s);
   // Older saves have one contract per broker sale: fold a carrier's alien waves on one fiber into one contract.

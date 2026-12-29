@@ -843,10 +843,7 @@ for (const [view, width] of Object.entries(VIEWS)) {
     assert.ok(click(ev, '#modal .tco[data-co="global"]'));
     assert.ok(click(ev, '#modal .tgo [data-act="titleStep"]'), 'Next');
     assert.ok(click(ev, '#modal [data-act="start"]'), 'Start building');
-    if (phone) {
-      assert.match(ev("$('modal').innerHTML"), /pitchSkip/, 'phones get the install pitch first');
-      assert.ok(click(ev, '#modal [data-act="pitchSkip"]'));
-    }
+    if (phone) assert.equal(ev('!!UI.pendGame'), false, 'installation never blocks a tutorial');
     assert.equal(ev("$('modal').hidden"), true, 'no charter picker: the company was picked on the title');
     assert.equal(ev('S.charter'), 'global');
 
@@ -985,7 +982,8 @@ test('a loaded save past the early game never shows the coach; a mid-tutorial on
     assert.equal(ev("$('coach').hidden"), true);
     assert.equal(ev("$('hint').hidden"), true, 'no first-minute hint on a late game either');
   }
-  ev("ACT.start({});UI.speed=0;ACT.launchBB({city:S.home});S.tut=1;S=migrate(JSON.parse(JSON.stringify(S)));renderAll()");
+  // The injected large game needs a real slot before switching to a fresh tutorial network.
+  ev("slotNew();ACT.newgame();ACT.titleStep({s:'lvl'});ACT.start({});UI.speed=0;ACT.launchBB({city:S.home});S.tut=1;S=migrate(JSON.parse(JSON.stringify(S)));renderAll()");
   assert.equal(ev('S.tut'), 1, 'a real step of a game in its first minutes stays');
   assert.match(ev("$('coach').textContent"), /Step 2 of 6/);
   for (const bad of ['"x"', '-1', '99', '1.5', '{}']) {
@@ -1335,10 +1333,12 @@ test('title screen and menu link to fork and upstream GitHub repos (no upstream 
   // iPhone Safari: uses the standard PWA home-screen install flow for this site.
   ev("Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',configurable:true});window.innerWidth=390;installCard=null;showTitle()");
   assert.ok(d.querySelector('#modalCard .icard [data-act="install"]'), 'iOS shows home-screen PWA install button');
-  ev("UI.pitched=false;beginGame('Test','fra',{mode:'normal',preset:'oncall'})");
+  d.querySelector('#modalCard .icard [data-act="install"]').click();
   assert.ok(d.querySelector('#modal .isteps'), 'the iOS pitch shows add-to-home-screen steps');
   d.querySelector('#modal [data-act="pitchSkip"]').click();
-  assert.equal(ev("!!S&&S.name"), 'Test', 'playing in the browser anyway still starts the game');
+  assert.ok(d.querySelector('.tbuild'), 'closing the optional install guide returns to the title');
+  ev("beginGame('Test','fra',{mode:'normal',preset:'oncall'})");
+  assert.equal(ev("!!S&&S.name"), 'Test');
   ev("closeModal();ACT.menu()");
   assert.equal(d.querySelector('#modal .menu-plugs ' + AS), null, 'no upstream App Store link in menu');
   assert.ok(d.querySelector('#modal .menu-plugs ' + REPO), 'the menu links to fork repo');

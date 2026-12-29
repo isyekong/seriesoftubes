@@ -78,10 +78,14 @@ function waveMarket(a,b,sub){const ra=CITY[a].reg,rb=CITY[b].reg,T=sub?WAVE_SUB:
 function marketNote(a,b,sub){const k=waveMarket(a,b,sub),ra=CITY[a].reg,rb=CITY[b].reg;const where=ra===rb?WAVE_NAME[ra]:tr('geography_and_latency.a_to_b',{a:WAVE_NAME[ra],b:WAVE_NAME[rb]});
   const lvl=k.reg<0.9?tr('geography_and_latency.cheap_lots_of_competing_fiber'):k.reg<=1.05?tr('common.about_average'):k.reg<2?tr('geography_and_latency.pricey_fewer_carriers'):tr('geography_and_latency.expensive_scarce_capacity');const since=k.ero<1?tr('geography_and_latency.and_prices_have_fallen_p_since',{p:Math.round((1-k.ero)*100)}):'';
   return k.mood<0.97?tr('geography_and_latency.where_lvl_this_route_is_p',{where,lvl,p:Math.round((1-k.mood)*100),since}):k.mood>1.03?tr('geography_and_latency.where_lvl_this_route_is_p_0196',{where,lvl,p:Math.round((k.mood-1)*100),since}):tr('geography_and_latency.where_lvl_this_route_is_right',{where,lvl,since});}
-function waveRoute(a,b,mult=1){const cabs=cablesOk(a,b),sub=isSub(a,b);let via=UI.via;
+// A planner may supply its own route and service choices. Older calls pass a boolean
+// as the fourth argument and still quote the selected cable and carrier.
+function waveRoute(a,b,mult=1,choices){
+  if(!choices||typeof choices!=='object')choices=UI;
+  const cabs=cablesOk(a,b),sub=isSub(a,b);let via=choices.via;
   if(!cabs.find(c=>c.cid===via))via=sub?(cabs[0]?cabs[0].cid:null):(via==='land'||!via?'land':'land');
-  if(!via)return null;const l2Only=cnCity(a)!==cnCity(b)&&(cnL2Forced(a,b)||!!UI.cnL2Only),premium=!l2Only&&!!UI.cnPrem&&cnPremiumOk(a,b),bf=cnRate(a,b,premium,l2Only);
-  const cnProv=cnWavePair(a,b)?cnWaveProvId(UI.cnWaveProv):null,pm=cnProv?CN_WAVE_PROVS[cnProv].m:1;
+  if(!via)return null;const l2Only=cnCity(a)!==cnCity(b)&&(cnL2Forced(a,b)||!!choices.cnL2Only),premium=!l2Only&&!!choices.cnPrem&&cnPremiumOk(a,b),bf=cnRate(a,b,premium,l2Only);
+  const cnProv=cnWavePair(a,b)?cnWaveProvId(choices.cnWaveProv):null,pm=cnProv?CN_WAVE_PROVS[cnProv].m:1;
   if(via==='land'){const km=landKm(a,b),wm=mult*pm*landMult(a,b)*geoMult(a,b)*waveMarket(a,b,false).m*(realEco()?ECO_WAVE:1);return {via,cabs,premium,l2Only,cnProv,cab:null,km,sub:false,wm:bf*(stitched(a,b)?Math.max(wm,mult*pm*stitchX(a,b,km,1)):wm)};}
   const c=cabs.find(x=>x.cid===via);return {via,cabs,premium,l2Only,cnProv,cab:via,km:c.km,sub:true,wm:bf*pm*CAB[via].price*geoMult(a,b)*waveMarket(a,b,true).m};}
 // How many branching units a wave on cable cid between a and b passes (0 on a flat cable).

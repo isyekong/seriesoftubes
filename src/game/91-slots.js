@@ -125,6 +125,7 @@ function slotRelease(id){
   CLOUD.afterAuth=null;
   if(!id||UI.slot!==id)return;
   if(typeof cloudFlush==='function')cloudFlush(id,false);
+  clearNavigation();
   UI.slot=null;UI.pzKeep=null;ssSet(SLOT_SS,null);whenIdle(()=>slotFree(id));
 }
 // Read a slot and play it. A save that cannot be read or loaded is marked damaged and kept, so it can still be exported.

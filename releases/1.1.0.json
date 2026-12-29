@@ -1,0 +1,44 @@
+{
+  "de": [
+    "Passe die Karte an Bau, Verkehr, Störungen oder Zusammenschaltung an. Vergleiche Miete, Eigenbau und beide Teilstrecken eines Umwegs.",
+    "Teste den Ausfall einer Metropolregion erneut. Wähle einen Schwerpunkt, plane Seekabelwartungen und teile dein Ergebnis anonym.",
+    "Prüfe Kosten und gelieferte Kapazität im NOC. Offene Anfragen und geschätzte Ersparnisse stehen im Netzwerkbereich.",
+    "Suche Spielstände, erstelle mehrere Netze und stelle frühere Cloud-Versionen mit einer lokalen Sicherung wieder her."
+  ],
+  "es": [
+    "Cambia las capas del mapa para construir, ver tráfico, resolver incidentes o interconectar redes. Compara alquiler, fibra propia y rutas de dos tramos.",
+    "Repite simulacros metropolitanos, elige una especialidad, planifica el mantenimiento de cables y comparte resultados anónimos.",
+    "Consulta los costes y el tráfico entregado en el NOC. Las solicitudes pendientes y el ahorro estimado aparecen en Redes.",
+    "Busca partidas, crea varias redes y recupera versiones de la nube tras guardar una copia local."
+  ],
+  "fr": [
+    "Adaptez la carte aux travaux, au trafic, aux incidents ou aux interconnexions. Comparez location, construction et trajets en deux étapes.",
+    "Répétez les exercices de panne, choisissez une spécialité, préparez la maintenance des câbles et partagez un bilan anonyme.",
+    "Vérifiez les coûts et le trafic livré dans le NOC. Retrouvez les demandes en attente et les économies estimées dans Réseaux.",
+    "Recherchez vos parties, créez plusieurs réseaux et sauvegardez la partie locale avant de restaurer une version en ligne."
+  ],
+  "it": [
+    "Adatta la mappa a costruzione, traffico, guasti o interconnessioni. Confronta affitto, posa e percorsi con due tratte.",
+    "Ripeti le prove di guasto, scegli una specialità, prepara la manutenzione dei cavi e condividi i risultati in forma anonima.",
+    "Verifica i costi e il traffico consegnato nel NOC. Trovi le richieste in attesa e il risparmio stimato in Reti.",
+    "Cerca salvataggi, crea più reti e conserva una copia locale prima di ripristinare una versione dal cloud."
+  ],
+  "ja": [
+    "建設、通信量、障害、相互接続の地図を切り替え、借用・自設・経由の費用を比較できます。経由ルートは両区間を検証します。",
+    "都市圏の障害訓練を再実施できます。専門分野を選び、海底ケーブルの保守に備え、成績を匿名で共有できます。",
+    "NOC で費用と配信量を確認できます。ネットワーク画面には承認待ちの申請と節約額の見込みが表示されます。",
+    "セーブデータを検索し、複数のネットワークを作成できます。クラウド復元の前に端末へバックアップします。"
+  ],
+  "ko": [
+    "건설, 트래픽, 장애, 상호 연결 지도를 전환하고 임대, 자체 건설, 두 구간 경유 경로를 비교하세요.",
+    "도시권 장애 훈련을 다시 실행하고 전문 분야를 선택하세요. 해저 케이블 정비를 준비하고 익명으로 성적표를 공유할 수 있습니다.",
+    "NOC에서 비용과 전송량을 확인하세요. 네트워크 탭에는 대기 중인 요청과 예상 절감액이 표시됩니다.",
+    "저장 파일을 검색하고 여러 네트워크를 만드세요. 클라우드 버전을 복원하기 전에 로컬 사본이 저장됩니다."
+  ],
+  "pt": [
+    "Use os mapas de construção, tráfego, incidentes e interconexão. Compare aluguel, fibra própria e rotas com dois trechos.",
+    "Repita simulações de falhas, escolha uma especialidade, planeje a manutenção dos cabos e compartilhe resultados anônimos.",
+    "Confira os custos e o tráfego entregue no NOC. Pedidos pendentes e economia estimada ficam na aba Redes.",
+    "Encontre partidas, crie várias redes e mantenha uma cópia local antes de restaurar uma versão da nuvem."
+  ]
+}

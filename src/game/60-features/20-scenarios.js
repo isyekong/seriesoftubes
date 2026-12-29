@@ -1,5 +1,5 @@
-/* Seeded games (scenarios, weekly challenge) draw every random number from S.rng, so the same seed
-   gives the same world. Free play keeps using the browser's Math.random. */
+/* Scenarios and new title-screen networks can replay their initial seed. Old unseeded saves
+   keep the browser generator. S.rng advances, while S.seed0 stays fixed for the loss review. */
 const _rand=Math.random;
 Math.random=function(){if(S&&typeof S.rng==='number'){let t=(S.rng=(S.rng+0x6D2B79F5)|0);t=Math.imul(t^t>>>15,1|t);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}return _rand();};
 const hopG=l=>l.kind==='lp'?lpRate(l):l.kind==='vxc'?(VXC[l.vt]||VXC[0]).g:l.kind==='df'||l.kind==='spec'?Math.max(0,...(l.ch||[]).map(c=>optG(c,l))):LT[l.tier].g;
@@ -54,20 +54,21 @@ const SCN=[
 const WEEK_CITIES=['fra','ams','lon','nyc','ash','sjc','sin','tok','syd','sao','jnb','bom','waw','ist','scl','hkg'];
 const WEEK_MODS=[{id:'pricey',n:tr('scenarios.transit_costs_30_more')},{id:'chaos',n:tr('scenarios.twice_the_failures')},{id:'poor',n:tr('scenarios.start_with_only_100k')},{id:'boom',n:tr('scenarios.eyeballs_grow_50_faster')},{id:'dk',n:tr('scenarios.every_ix_is_run_by_de')},{id:'sharks',n:tr('scenarios.shark_season_subsea_cuts_twice_as')}];
 // The in-browser weekly, when no published scenario came: same weeks as the published one (Sunday 06:00 Berlin).
-function weekly(){const [y,w]=pzWeekKey(new Date()).split('-W').map(Number);let r=(y*100+w)*2654435761>>>0;const nx=()=>{r=(r*1103515245+12345)>>>0;return r/4294967296;};const city=WEEK_CITIES[Math.floor(nx()*WEEK_CITIES.length)];const mods=[];while(mods.length<2){const m=WEEK_MODS[Math.floor(nx()*WEEK_MODS.length)];if(!mods.includes(m))mods.push(m);}return {id:'weekly',key:`${y}-W${String(w).padStart(2,'0')}`,seed:y*100+w,city,mods,days:365};}
+function weekly(key=pzWeekKey(new Date())){const [y,w]=key.split('-W').map(Number);let r=(y*100+w)*2654435761>>>0;const nx=()=>{r=(r*1103515245+12345)>>>0;return r/4294967296;};const city=WEEK_CITIES[Math.floor(nx()*WEEK_CITIES.length)];const mods=[];while(mods.length<2){const m=WEEK_MODS[Math.floor(nx()*WEEK_MODS.length)];if(!mods.includes(m))mods.push(m);}return {id:'weekly',key:`${y}-W${String(w).padStart(2,'0')}`,seed:y*100+w,city,mods,days:365};}
 const scnRule=k=>!!(S&&S.scn&&S.scn.rules&&S.scn.rules[k]);
 function scnHof(){try{return JSON.parse(localStorage.getItem('sot-scn')||'{}')||{};}catch(e){return {};}}
-function beginGame(nm,city,o={}){if(needPitch()&&!UI.pitched){UI.pendGame=[nm,city,o];openModal(pitchHtml(true));return;}
+function beginGame(nm,city,o={}){
   slotBeforeSwitch(id=>{slotRelease(id);beginNetwork(nm,city,o);});}
 function beginNetwork(nm,city,o){
   if(o.scn&&o.scn.id==='weekly'){const w=wsLoad();w.go[o.scn.key]=1;wsStore(w);}
-  slotNew();newGame(nm,city);if(o.charter==='hyper')S.cnLic={state:'none'};{const a=+(UI.asnTxt||UI.asnSug||0);if(asnOk(a))S.asn=a;UI.asnSug=null;}S.mode=o.mode||'normal';
+  slotNew();newGame(nm,city);if(o.charter==='hyper')S.cnLic={state:'none'};{const a=+(o.asn||UI.asnTxt||UI.asnSug||0);if(asnOk(a))S.asn=a;UI.asnSug=null;}S.mode=o.mode||'normal';
   // The rules are picked here and locked for the life of the network. Scenarios run on On-call plus their own rules.
   {const pr=o.scn?'oncall':S.mode==='sandbox'?'sandbox':S.mode==='puzzle'?'puzzle':own(PRESETS,o.preset)&&o.preset!=='sandbox'&&o.preset!=='puzzle'?o.preset:'oncall';S.rules=makeRules(pr,o.scn?{}:o.rules);}
+  if(S.mode==='normal'&&!o.scn&&own(CHARTERS,o.charter))S.rng=S.seed0=Number.isInteger(o.seed)?o.seed|0:(_rand()*4294967296)|0;
   // Rival ISPs (38-rival-isps.js): this network's three rivals, picked once.
   S.rv=rvMode()?rvNew(S):null;
   if(S.mode==='sandbox'){S.cash=1e9;S.lvl=LEVELS.length;S.cnIxLic={state:'ok',ready:0};if(!chaosMul()){S.nextFail=1e9;S.nextEvent=1e9;}}
-  if(o.scn){const sc=o.scn;S.scn={id:sc.id,rules:sc.rules||{},days:sc.days,name:sc.n||tr('features.weekly_challenge_key',{key:sc.key}),key:sc.key||null,mods:(sc.mods||[]).map(m=>m.id)};S.rng=(o.seed||hstr(sc.id))|0;S.mode='scenario';S.asn=200000+Math.floor(Math.random()*15000);
+  if(o.scn){const sc=o.scn;S.scn={id:sc.id,rules:sc.rules||{},days:sc.days,name:sc.n||tr('features.weekly_challenge_key',{key:sc.key}),key:sc.key||null,mods:(sc.mods||[]).map(m=>m.id)};S.rng=S.seed0=(o.seed||hstr(sc.id))|0;S.mode='scenario';S.asn=200000+Math.floor(Math.random()*15000);
     if(sc.cash)S.cash=sc.cash;if(sc.setup)sc.setup();
     for(const m of S.scn.mods){if(m==='pricey')S.priceMul=1.3;if(m==='poor')S.cash=100000;if(m==='chaos')S.scn.rules.chaos=true;if(m==='boom')S.scn.rules.boom=true;if(m==='dk')S.scn.rules.dkAll=true;if(m==='sharks')S.scn.rules.sharks=true;}}
   // Every new network starts at ½ speed (#186), whatever the last one ran at: slow enough to look around, but things happen.
@@ -76,7 +77,7 @@ function beginNetwork(nm,city,o){
   UI.fedGo=o.fed!==undefined&&S.mode==='normal'?{url:o.fed||null,s:S}:null;
   // A company picked on the title is signed at once (after startStats, so the combination counts it): no picker then.
   track('game_new');startStats();if(S.mode==='normal'&&!S.scn&&own(CHARTERS,o.charter))charterSign(o.charter);UI.started=true;closeModal();compute();cam.x=CITY[city].x;cam.y=CITY[city].y;cam.z=innerWidth<760?1.1:1.4;selectCity(city);
-  toast(S.scn?`<b>${esc(S.scn.name)}</b><br>${o.scn.goal?esc(o.scn.goal)+'.':tr('common.serve_as_much_traffic_as_you')} ${tr('scenarios.you_have_n_days',{n:S.scn.days})}`:S.mode==='sandbox'?(chaosMul()?tr('scenarios.sandbox_mode_a_billion_dollars_chaos',{chaos:CHAOS[rule('chaos')].n}):tr('scenarios.sandbox_mode_a_billion_dollars_every')):tr('scenarios.welcome_name_the_ripe_ncc_assigned',{name:esc(nm),asn:S.asn,city:cityName(city)}),'goal');
+  const welcome=toast(S.scn?`<b>${esc(S.scn.name)}</b><br>${o.scn.goal?esc(o.scn.goal)+'.':tr('common.serve_as_much_traffic_as_you')} ${tr('scenarios.you_have_n_days',{n:S.scn.days})}`:S.mode==='sandbox'?(chaosMul()?tr('scenarios.sandbox_mode_a_billion_dollars_chaos',{chaos:CHAOS[rule('chaos')].n}):tr('scenarios.sandbox_mode_a_billion_dollars_every')):tr('scenarios.welcome_name_the_ripe_ncc_assigned',{name:esc(nm),asn:S.asn,city:cityName(city)}),'goal');
   // A Normal game asks for its charter first; the tutorial starts once it is signed.
-  renderAll();save();if(!S.scn&&S.mode!=='sandbox'&&S.mode!=='puzzle'){if(S.chartSet){if(hyper())hsGuideStart();else tutorialStart();fuInviteGo();return;}
+  renderAll();save();if(!S.scn&&S.mode!=='sandbox'&&S.mode!=='puzzle'){if(S.chartSet){if(hyper())hsGuideStart();else tutorialStart();if(S.tut===0&&welcome)toastDrop(welcome);fuInviteGo();return;}
     charterAsk();if(!$('modal').hidden&&$('modal').className==='charter')UI.tutLater=true;else tutorialStart();}}

@@ -32,9 +32,9 @@ const qlCanTest=()=>qlOn()&&(qlKind()==='metro'||qlWanted());
    moves their keys, and tomorrow would build them all again. */
 const qlShare=x=>R.cityDem[x]>1?(R.citySrv[x]||0)/R.cityDem[x]:0;
 // The key may also name a cut, alone or with the metro (levels 17 to 32: qxSplit() in 99-quality-trials.js).
-function qlMetroTrial({metro:key,f0}){const {c,u,keep}=qxSplit(key),p=c&&S.pops[c];if(c&&!p)return [];const R0=R,hot=UI.hotMap,d0=p&&p.down,K={...RC},
+function qlMetroTrial({metro:key,f0},snapshot){const {c,u,keep}=qxSplit(key),p=c&&S.pops[c];if(c&&!p)return [];const R0=R,hot=UI.hotMap,d0=p&&p.down,K={...RC},
     L=u?S.links.filter(l=>cutHits(l,u)):[],e0=L.map(l=>l.cut);
-  try{if(p)p.down=S.day+1;for(const l of L)l.cut=Math.max(l.cut||0,S.day+1);compute();const out=[];for(const x in f0)if(x!==c&&f0[x]>0&&R.cityDem[x]>1){const f=qlShare(x)/f0[x];if(f<keep)out.push([x,f]);}
+  try{if(p)p.down=S.day+1;for(const l of L)l.cut=Math.max(l.cut||0,S.day+1);compute();if(snapshot)Object.assign(snapshot,{srv:{...R.citySrv},load:R.load,g:R.served,dem:R.demand,net:R.revMo-R.costMo});const out=[];for(const x in f0)if(x!==c&&f0[x]>0&&R.cityDem[x]>1){const f=qlShare(x)/f0[x];if(f<keep)out.push([x,f]);}
     return out.sort((a,b)=>a[1]-b[1]).map(x=>x[0]);}
   finally{if(p){if(d0===undefined)delete p.down;else p.down=d0;}L.forEach((l,i)=>{if(e0[i]===undefined)delete l.cut;else l.cut=e0[i];});R=R0;UI.hotMap=hot;Object.assign(RC,K);}}
 const qlAsk=c=>({metro:c,f0:Object.fromEntries(Object.keys(S.pops).map(x=>[x,qlShare(x)]))});
@@ -133,9 +133,9 @@ const qlBtn=()=>{const k=qlKind(),b=(k?btn(k==='year'&&!S.ql.y||k==='last'&&!S.q
 const qlNames=(L,n)=>L.slice(0,n).map(c=>esc(cityName(c))).join(', ')+(L.length>n?' +'+(L.length-n):'');
 function qlModal(k=qlKind()){if(!k)return;if(QX_KINDS.includes(k))return qxModal(k);const Q=S.ql;let t,lead,body='';
   if(k==='metro'){t=tr('quality.metro_title');lead=tr('quality.metro_lead',{n:QL_TOP,p:pct(QL_KEEP)});
-    body=qlTop().map(c=>{const m=qlFresh(c)?Q.m[c]:null;return `<div class="row"><div class="grow"><div class="nm">${m?m.b.length?'❌':'✅':'⏳'} ${esc(cityName(c))}</div><div class="meta">${!m?tr('quality.not_tested'):m.b.length?tr('quality.would_hurt',{cities:qlNames(m.b,4)}):tr('quality.nobody_hurt')}${m?' · '+dateStr(m.d):''}</div></div>${popUp(c)?btn(tr('quality.test'),'qlTest',{city:c},'ghost sm'):''}</div>`;}).join('')+`<p class="note">${tr('quality.metro_note')}</p>`;}
+    body=qlWorkHtml()+qlTop().map(c=>{const m=qlFresh(c)?Q.m[c]:null;return `<div class="row"><div class="grow"><div class="nm">${m?m.b.length?'❌':'✅':'⏳'} ${esc(cityName(c))}</div><div class="meta">${!m?tr('quality.not_tested'):m.b.length?tr('quality.would_hurt',{cities:qlNames(m.b,4)}):tr('quality.nobody_hurt')}${m?' · '+dateStr(m.d):''}</div></div>${popUp(c)?btn(tr('quality.test'),'qlTest',{city:c},'ghost sm'):''}</div>`;}).join('')+`<p class="note">${tr('quality.metro_note')}</p>`;}
   else if(k==='lat'){t=tr('quality.lat_title');lead=tr('quality.lat_lead',{p:pct(qlLat()-1),g:fmtG(QL_G)});
     body=qlRoutes().slice().sort((a,b)=>a.ok-b.ok).map(x=>`<div class="row"><div class="grow"><div class="nm">${x.ok?'✅':'❌'} ${esc(cityName(x.a))} ⇄ ${esc(cityName(x.b))}</div><div class="meta">${isFinite(x.ms)?tr('quality.ms_of',{ms:x.ms.toFixed(1),max:(x.best*qlLat()).toFixed(1)}):isFinite(x.best)?tr('quality.ms_none',{max:(x.best*qlLat()).toFixed(1)}):tr('quality.ms_border')}${x.ok?'':(P=>P.length?'<br>'+tr('quality.via',{cities:qlNames(P,6)}):'')(qlVia(x.a,x.b))}</div></div></div>`).join('')+`<p class="note">${tr('quality.lat_note')}</p>`;}
   else{t=tr('quality.year_title');lead=tr('quality.year_lead',{p:(QL_SRV*100).toFixed(1)+'%',g:fmtG(QL_G0),max:qlBad(),q:QL_Q});
     body=Q.y?qlItems(k).map(pRow).join(''):`${Q.last?`<p class="note">${tr('quality.last_try',{n:Q.last.n,b:Q.last.b})}</p>`:''}<div class="btns">${btn(tr('quality.start_year'),'qlYear',{},'pink',!qlBig())}${btn(tr('common.cancel'),'closeModal',{},'ghost')}</div>${qlBig()?'':`<p class="why">${tr('quality.too_small',{g:fmtG(QL_G0)})}</p>`}`;}
-  openModal(`<div style="display:flex;align-items:center"><h2 style="font-size:26px;flex:1;min-width:0">${t}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div><p class="lead">${lead}</p>${body}`);}
+  openModal(`<div style="display:flex;align-items:center"><h2 style="font-size:26px;flex:1;min-width:0">${t}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div><p class="lead">${lead}</p>${body}`);if(k==='metro'&&QL_WORK.has(S))$('modalCard').scrollTop=0;}

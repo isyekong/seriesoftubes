@@ -59,6 +59,7 @@ function* dayPreRun(){
     ntc('inc',where?tr('day_tick.resolved_what_where_is_back_to',{what:incTitle(i.type),where:esc(where)}):tr('day_tick.resolved_what',{what:incTitle(i.type)}),'good',[],o);}
   // Real optics: line-system migrations booked a week ago (39-line-systems.js, #537).
   mntDay(d);
+  careerSeaMorning(d);
   // Express waves whose buyer left (39-optical-grid.js): their optics go back on the shelf.
   if(optRw())lpPrune();
   yield DAY_REST;
@@ -79,8 +80,9 @@ function* dayPost(d){
   for(const t of S.transit){(t.hist=t.hist||[]).push(R.useT[t.id]||0);if(t.hist.length>30)t.hist.shift();}
   t1Day(d);// Wholesale: Tier 1 held, a day at a time (49-transit-policy.js)
   const dCash=(R.revMo-R.costMo)/monLen(d);if(Number.isFinite(dCash))S.cash+=dCash;
+  careerDay(d,dCash);
   if(Number.isFinite(R.served))S.stats.peak=Math.max(S.stats.peak||0,R.served);volDay();
-  S.hist=S.hist||[];S.hist.push({d,dem:+R.demand.toFixed(2),srv:+R.served.toFixed(2),c:+(R.egT.c||0).toFixed(2),p:+(R.egT.p||0).toFixed(2),ix:+(R.egT.ix||0).toFixed(2),t:+(R.egT.t||0).toFixed(2),l2:+(R.egT.l2||0).toFixed(2),rev:Math.round(R.revMo),cost:Math.round(R.costMo),cash:Math.round(S.cash),inc:S.inc.length,qoe:R.qoe?R.qoe.score:100});if(S.hist.length>730)S.hist.shift();
+  S.hist=S.hist||[];S.hist.push({d,...fedWeekSample(),dem:+R.demand.toFixed(2),srv:+R.served.toFixed(2),c:+(R.egT.c||0).toFixed(2),p:+(R.egT.p||0).toFixed(2),ix:+(R.egT.ix||0).toFixed(2),t:+(R.egT.t||0).toFixed(2),l2:+(R.egT.l2||0).toFixed(2),rev:Math.round(R.revMo),cost:Math.round(R.costMo),cash:Math.round(S.cash),inc:S.inc.length,qoe:R.qoe?R.qoe.score:100});if(S.hist.length>730)S.hist.shift();
   {const top=custLevel();if(top>(S.lvl||1)){for(let lv=(S.lvl||1)+1;lv<=top;lv++){track('level_'+lv);ntc('goal',lvToast(lv),'goal');}S.lvl=top;sfx('coin');}}
   for(const l of S.links){if(l.kind!=='df')continue;
     if(l.ready===d){delete l.lay;ntc('build',`<b>${l.own?tr('day_tick.your_fiber_is_finished_a_b',{a:cityName(l.a),b:cityName(l.b)}):tr('day_tick.dark_fiber_handed_over_a_b',{a:cityName(l.a),b:cityName(l.b)})}</b><br>${(l.ch||[]).length?tr('day_tick.channels_are_lighting_up_now'):tr('day_tick.it_is_dark_add_optics_to')}`,'goal',[{l:tr('common.open'),act:'selLink',args:{id:l.id}}]);sfx('coin');}

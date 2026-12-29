@@ -1,7 +1,7 @@
 /* ================= INSTALL (PWA) ================= */
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;});
-addEventListener('appinstalled',()=>{installEvt=null;track('pwa_installed',true);if(UI.pendGame){const p=UI.pendGame;UI.pendGame=null;UI.pitched=true;beginGame(...p);}toast(tr('install.installed_open_series_of_tubes_from'),'good');});
+addEventListener('appinstalled',()=>{installEvt=null;track('pwa_installed',true);UI.pitched=true;toast(tr('install.installed_open_series_of_tubes_from'),'good');});
 const isStandalone=()=>{try{return navigator.standalone===true||!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);}catch(e){return false;}};
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 /* The title's install card is a pitch for the first visits; after INSTALL_CARD_N of them, or once it is closed (×), it is one
@@ -12,10 +12,16 @@ function installRow(title){
   if(isStandalone())return '';
   if(title&&!installCardOn())return `<p class="iline"><button class="lnk" data-act="install">📲 ${tr('install.best_played_as_an_app')} →</button></p>`;
   return `<div class="row icard"><div class="grow"><div class="nm">📲 ${tr('install.best_played_as_an_app')}</div><div class="meta">${tr('install.full_screen_works_offline_one_tap')}${isIOS()?' '+tr('install.install_it_before_you_start_a'):''}</div></div>${btn(tr('common.install'),'install',{},'pink sm')}${title?`<button class="x ix" data-act="installHide" aria-label="${tr('common.close')}" title="${tr('common.close')}">×</button>`:''}</div>`;}
-/* Phones get a real pitch before a new game: an installed app is full screen, works offline, and on iPhone
-   keeps its save away from Safari's clean-ups. Storage is separate on iOS, so installing first matters. */
+// Installation is opt-in. A goal can suggest it once without blocking the game.
 const SHARE_SVG='<svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M8 1v10M4.5 4.5 8 1l3.5 3.5M5 7H2.5v9.5h11V7H11" fill="none" stroke="#1E2640" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const needPitch=()=>isPhone()&&!isStandalone();
+function installOffer(){
+  if(UI.pitched||!UI.started||!isPhone()||isStandalone()||!installCardOn()||S.mode!=='normal')return;
+  UI.pitched=true;
+  toastShow(tr('install.best_played_as_an_app'),'',[
+    {l:tr('common.install'),act:'install'},{l:tr('entry.not_now'),act:'pitchSkip'},
+    {l:tr('entry.never'),act:'installHide'}
+  ]);
+}
 function installSteps(){
   if(isIOS())return `<ol class="isteps"><li>${tr('install.tap_share_icon_in_the_browser',{icon:SHARE_SVG})}</li><li>${tr('install.tap_add_to_home_screen_you')}</li><li>${tr('install.open_series_of_tubes_from_your')}</li></ol>`;
   if(installEvt)return '';

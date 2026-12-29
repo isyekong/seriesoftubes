@@ -7,18 +7,55 @@ function slotTop(list){return slotByAt(list).find(e=>!e.broken&&!slotBusy(e.id))
 function slotLine(e){if(e.broken)return tr('slots.damaged_export_or_delete');
   const bits=[e.asn?'AS'+e.asn:'',e.name||e.gz?dateStr(e.day):''];if(e.mode==='scenario'&&e.scn)bits.push(esc(e.scn));else if(e.tier)bits.push(e.tier);
   return bits.filter(Boolean).join(' · ');}
-function slotRow(e,top){const busy=slotBusy(e.id),nm=esc(e.name||tr('common.unnamed_network'));
-  const tag=busy?`<span class="tag">${tr('slots.open_in_another_window')}</span>`:top?`<span class="tag">▶ ${tr('slots.continue')}</span>`:'';
-  const state=cloudSlotState(e.id),ctag=cloudBadgeHtml(state);
-  const action=e.broken?'slotMenu':state==='cloud_newer'||state==='conflict'?'cloudDetailOpen':'cont';
-  return `<div class="slot${top?' top':''}${busy?' busy':''}${e.broken?' broken':''}" data-slot="${e.id}"><button class="slot-go" data-act="${action}" data-args='{"id":"${e.id}"}'><i aria-hidden="true">${slotIcon(e)}</i><span class="sn">${tag}${ctag}<b>${nm}</b><small>${slotLine(e)}</small></span><span class="sm">${e.broken?'':`<em>${fmt$(e.cash)}</em>`}<small>${e.at?slotAgo(e.at):''}</small></span></button><button class="slot-more" data-act="slotMenu" data-args='{"id":"${e.id}"}' aria-label="${tr('slots.more_for_name',{name:nm})}">⋯</button></div>`;}
-function slotListHtml(){const list=slotByAt(slotIdx()),top=slotTop(list);
-  return list.map(e=>slotRow(e,e===top)).join('')+(typeof cloudOnlyRowsHtml==='function'?cloudOnlyRowsHtml():'');}
+// One inventory for the title and account views. Names can change and need not be unique.
+function slotInventory(locals=slotIdx()){
+  const rows=new Map(locals.map(local=>[local.id,{id:local.id,local,at:local.at}]));
+  if(CLOUD.user)for(const remote of CLOUD.slots){
+    const id=remote.slotId;if(!slotOkId(id))continue;
+    const row=rows.get(id)||{id,at:remote.updatedAt};row.remote=remote;rows.set(id,row);
+  }
+  return slotByAt([...rows.values()]);
+}
+function entryMode(s){return s.mode==='sandbox'?tr('common.sandbox'):s.mode==='scenario'?tr('common.scenario'):tr('common.normal');}
+function slotRow({id,local,remote},top){
+  const e=local||remote,busy=slotBusy(id),nm=esc(e.name||tr('common.unnamed_network'));
+  const state=cloudSlotState(id),review=['conflict','cloud_newer'].includes(state),at=local?local.at:remote.updatedAt;
+  const main=UI.started||review||e.broken?'cloudDetailOpen':local?'cont':'cloudPullOpen';
+  const when=at?slotAgo(at):'';
+  const search=[local,remote].filter(Boolean).map(s=>(s.name||'')+' AS'+(s.asn||'')).join(' ').toLowerCase();
+  const mode=e.broken?tr('slots.damaged_export_or_delete'):[entryMode(e),e.scn||e.tier,dateStr(e.day||0)].filter(Boolean).join(' · ');
+  return `<div class="slot entry-row${!local?' cloud-only':''}${top?' top':''}${busy?' busy':''}${e.broken?' broken':''}" data-slot="${id}" data-search="${esc(search)}">
+    <button class="slot-go" data-act="${main}" data-args='{"id":"${id}"}'>
+      <i aria-hidden="true">${slotIcon(e)}</i><span class="sn"><b>${nm}</b>
+        <small>${esc(mode)}</small>
+        <span class="cl-tags">${cloudSaveTags(id)}${when?`<time>${when}</time>`:''}</span>
+      </span></button>
+    <button class="slot-more" data-act="cloudDetailOpen" data-args='{"id":"${id}"}' aria-label="${tr('slots.more_for_name',{name:nm})}">⋯</button>
+  </div>`;
+}
+function slotListHtml(saved=slotInventory()){
+  const top=saved.find(r=>r.local&&!r.local.broken&&!slotBusy(r.id));
+  return saved.map(row=>slotRow(row,row===top)).join('');
+}
+function slotSearchHtml(){
+  return `<input class="t entry-search" id="entrySearch" type="search" maxlength="48" autocomplete="off" aria-label="${tr('entry.search')}" placeholder="${tr('entry.search')}">
+    <p class="note" id="entryEmpty" role="status" hidden>${tr('entry.no_results')}</p>`;
+}
+function slotFilter(input){
+  const q=input.value.trim().toLowerCase().replace(/^as\s+(?=\d)/,'as');
+  let matches=0;
+  for(const row of $('modalCard').querySelectorAll('.entry-row')){
+    row.hidden=!row.dataset.search.includes(q);if(!row.hidden)matches++;
+  }
+  $('entryEmpty').hidden=!q||!!matches;
+}
+document.addEventListener('input',e=>{if(e.target.id==='entrySearch')slotFilter(e.target);});
 // Mount the empty container before the asynchronous cloud request starts.
 function slotsHtml(){
   SLOT.html=slotListHtml();
   return `<details id="titleSlots"${SLOT.html?'':' hidden'}>
     <summary>${tr('cloud.all_saves')} <span id="titleSlotCount"></span></summary>
+    ${slotSearchHtml()}
     <div class="slots" id="slotList">${SLOT.html}</div>
     ${btn(tr('title.network_details'),'cloudListOpen',{},'ghost')}
   </details>`;
@@ -27,7 +64,7 @@ function slotRefresh(){
   const el=$('slotList');
   if(el&&!UI.started){
     const h=slotListHtml();
-    if(h!==SLOT.html){SLOT.html=h;el.innerHTML=h;$('titleSlots').hidden=!h;}
+    if(h!==SLOT.html){SLOT.html=h;el.innerHTML=h;$('titleSlots').hidden=!h;slotFilter($('entrySearch'));}
     $('titleSlotCount').textContent=el.childElementCount;
     const recent=$('titleResume'),html=titleResumeHtml();
     if(recent&&SLOT.recent!==html){SLOT.recent=html;recent.innerHTML=html;}

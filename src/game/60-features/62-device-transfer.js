@@ -23,7 +23,8 @@ async function xferPack(id){const e=slotIdx().find(x=>x.id===id),t=await xferTex
     file=new File([w],fn,{type:'application/json'});if(!ok(file)){file=new File([w],fn.replace(/\.json$/,'.txt'),{type:'text/plain'});if(!ok(file))file=null;}}catch(err){file=null;}
   let link=null;if(gzOk()){const k=Math.floor(Math.random()*36**5).toString(36).padStart(5,'0');
     link=`${xferBase()}#sot1.${k}.0.1.${b64u(await gzPipe(new TextEncoder().encode(w),new CompressionStream('gzip')))}`;}
-  return {id,name,file,link};}
+  const source=id===UI.slot&&S&&!pzOn()?S:e;
+  return {id,name,file,link,day:source?.day,mode:source?.mode,bytes:new Blob([w]).size};}
 // A link (or just its fragment, or text with one in it).
 function xferTake(h){const m=XFER_RE.exec(String(h||''));
   if(!m){toast(tr('transfer.that_is_not_a_transfer_link'),'bad');sfx('err');return false;}

@@ -13,6 +13,9 @@
 const apiOptxNow=()=>({size:S.optx.size,mode:S.optx.mode,budget:S.optx.bud||'no limit',paybackMonths:S.optx.pay});
 const apiDeskNow=()=>{const a=S.slAuto||{};return {signs:!!a.on,renews:!!a.ren,min:a.min,notKinds:a.no||[]};};
 const API_CMD={
+ careerFocus:{args:[['k','string'],['from','string',false]],watch:['career'],doc:'Choose the optional late-game specialty k. To give up existing progress, confirm with from as shown.'},
+ careerPlan:{args:[['k','string',false],['id','string',false],['cost','integer',false],['mode','string',false],['go','boolean',false]],watch:['career','cash'],doc:'Review or follow the monthly recommendation. Use the current offer and amount.'},
+ careerSeason:{args:[['k','string'],['cost','integer',false],['u','string',false]],watch:['career','cash'],doc:'Choose a response for the voluntary maintenance drill. Leasing capacity costs cash.'},
 /* ---------- multiplayer gameplay: deals with other players (a joined save; requests are signed and sent) ---------- */
  fpReq:{args:[['key','string'],['deal','string'],['via','string',false],['at','string',false],['mbps','integer',false],['term','integer',false],['share','integer',false],['nodes','integer',false]],watch:['fed.deals'],doc:'Ask a player network (its key, from state fedn.nets[].k) for a deal on its published terms: deal peering (via ix or pni, at a city), transit (at a city where you both have POPs, mbps the commit), pni (at, mbps a port size it sells), port (on the exchange it runs, at its city), swap (at "cityA|cityB", a route of your links where it has POPs at both ends), wave (at "cityA|cityB", a route on its wave card, mbps the size: 100000, 400000, 800000 or 1600000; you need POPs and routers for that size at both ends), cofound (invite it to co-found the exchange you run at at: share in per mille, 100, 200, 250, 333 or 500, term 90, 180 or 365 days; it pays that share of founding and of the fabric, gets a port and earns that share of member fees), edge (Hyperscaler only: nodes edge nodes, 1 up to its cap, in a city its edge card lists, where you launched; the users behind it there get their static quarter served in its network), onramp (not a Hyperscaler: a private port of mbps into a Hyperscaler\'s region at at, a city where you have a POP; your onramp customers ending there pay 25% more). A Hyperscaler never sells transit and declines every transit request. What its conditions still miss comes back as a notice; with automatic acceptance the deal runs at once.'},
  fpAccept:{args:[['id','string']],watch:['fed.deals','fedp.rq'],doc:'Accept a request waiting for review (fedp.rq[].id): the deal starts now.'},
@@ -201,7 +204,7 @@ const API_CMD={
    const w=subWaveWhy(tier,wr.km,wr.sub);if(w)blocked.push(tr('links.no_wave_waves_on_this_cable',{wave:LT[tier].n,why:w}));
    return {setup:Math.round(waveMo(wr.km,wr.sub,tier)*wr.wm)+(S.pops[B]?0:popCost(B)),monthly:Math.round(waveMo(wr.km,wr.sub,tier)*wr.wm),blocked};},
   doc:'Lease a wave from one of your POPs (a) to any city; opens a POP in b if there is none. A second wave on a pair costs 1.4x unless it joins an existing trench; cross-border into mainland China costs 3x (or 1.35x for an l2Only IPLC wave carrying L2 circuits only; premiumCrossing applies on licensed mainland IGWs and defaults to IP-only).'},
- upLink:{args:[['id','entityId'],['tier','linkTier']],watch:['links.#id'],
+ upLink:{args:[['id','entityId'],['tier','linkTier'],['quoted','integer',false],['prior','integer',false]],watch:['links.#id'],
   quote:a=>{const l=S.links.find(x=>x.id===a.id);if(!l)return {};
    const blocked=[waveOk(l.a,l.b,a.tier)?'':tr('links.a_wave_wave_needs_need_at',{wave:LT[a.tier].n,need:waveNeed(a.tier)})];
    const w=subWaveWhy(a.tier,l.km,l.sub);if(w)blocked.push(tr('links.no_wave_waves_on_this_cable',{wave:LT[a.tier].n,why:w}));
@@ -830,6 +833,31 @@ const API_CMD={
 };
 
 const API_VIEW={
+ qlWorks:{args:[['city','cityId']],doc:'Review traffic lost in this city during the current metro drill.'},
+ qlLocate:{args:[['city','cityId'],['up','boolean',false]],doc:'Locate an affected city or its upstream path.'},
+ qlBypass:{args:[['city','cityId']],doc:'Inspect a bypass to the given city without ordering.'},
+ careerScore:{args:[['show','boolean',false],['photo','boolean',false]],doc:'Preview an endgame report or its share card.'},
+ careerOpen:{args:[['v','string',false],['k','string',false]],doc:'View the monthly review, specialty or maintenance drill.'},
+ nocLog:{args:[],doc:'Open the incident log.'},
+ nocLinks:{args:[],doc:'Show congested links from the NOC.'},
+ nocCause:{args:[['key','string']],doc:'Toggle an incident explanation.'},
+ waveReview:{args:[['id','string'],['tier','linkTier']],doc:'Review the charge for upgrading a wave.'},
+ dashMetric:{args:[['k','string']],doc:'Review the measurement window for a dashboard metric.'},
+ dashPick:{args:[['k','string'],['v','string']],doc:'Filter the selected dashboard tab.'},
+ deskSearch:{args:[['k','string'],['v','string']],doc:'Search the dashboard list.'},
+ deskBack:{args:[],doc:'Restore the previous dashboard selection.'},
+ deskPlan:{args:[['v','string']],doc:'Preview an expense on the cash forecast.'},
+ entryPractice:{args:[['step','string',false]],doc:'Practice choosing a route without spending.'},
+ planCompare:{args:[['a','cityId'],['b','cityId'],['tier','linkTier',false]],doc:'Compare construction, leasing and a two-leg route.'},
+ planPick:{args:[['a','cityId'],['b','cityId'],['tier','linkTier'],['mid','string'],['kind','string'],['up','integer'],['mo','integer']],doc:'Reprice a preview and open the quote, without ordering.'},
+ planDismiss:{args:[],doc:'Remove the route preview.'},
+ trafficExact:{args:[],doc:'Show current delivered and requested traffic in Mbps.'},
+ lensOpen:{args:[],doc:'Show map layers.'},
+ lensSet:{args:[['k','string']],doc:'Emphasize build, flow, fault or trade.'},
+ lensToggle:{args:[['k','string']],doc:'Toggle capacity labels, cables or secondary links.'},
+ lensReset:{args:[],doc:'Restore the original view.'},
+ lensFind:{args:[],doc:'Open Find from the map.'},
+ lensLinks:{args:[],doc:'Open the links list from the map.'},
  qlOpen:{args:[['k','string',false]],doc:'The test of the next customer level from 14 on: the ten busiest metros, the routes between continents with the cities on the fastest path, or the year. k metro: the metros past level 14 too, while a customer asks for them.'},
  mkReport:{args:[],doc:'The chaos monkey\'s report: every hit of the visit under way or the last visit or drill, what customers felt and what would have helped.'},
  mkDrillAsk:{args:[['city','cityId']],doc:'What a chaos drill at a POP would break, and its price (mkDrill starts it).'},
@@ -849,11 +877,11 @@ const API_VIEW={
  selLp:{args:[['id','string']],doc:'Select an express wave (an id from lps) and open its panel: its path span by span, rate, load and latency.'},
  jnPairs:{args:[['id','entityId'],['to','entityId'],['n','integer']],doc:'Pick how many spare pairs the fiber panel offers to join (joinPairs does it).'},
  pairSysOpen:{args:[['id','entityId'],['p','integer']],doc:'Open (or fold) the menu of line systems under fiber pair p of a fiber (p = the pairs lit: the next pair).'},
- fpNet:{args:[['key','string'],['at','string',false],['deal','string',false],['rv','boolean',false]],doc:'Open a player network\'s sheet: its published terms, its requests waiting for your answer, your deals with it and what you can ask for, with what is missing. With at (a city) and deal (port or cofound) that request comes first, picked at that city. Opened from the Multimode sheet it has a Back to it; with rv as well (a requester in its list, then Next) it also offers the next network whose requests wait.'},
+ fpNet:{args:[['key','string'],['at','string',false],['deal','string',false],['rv','boolean',false],['via','string',false]],doc:'Open a player network\'s sheet: its published terms, its requests waiting for your answer, your deals with it and what you can ask for, with what is missing. With at (a city) and deal (port or cofound) that request comes first, picked at that city. Opened from the Multimode sheet it has a Back to it; with rv as well (a requester in its list, then Next) it also offers the next network whose requests wait.'},
  fpBack:{args:[],doc:'Back from a player network\'s sheet opened from the Multimode sheet to that sheet, scrolled where it was.'},
  fpTerms:{args:[],doc:'Open Your terms: peering policy, conditions, rate card and request handling.'},
  fpLost:{args:[],doc:'Open the players card in the Networks tab, to peer with players you cannot reach.'},
- fpQueue:{args:[],doc:'Open the Multimode sheet (or, without it, the NOC dashboard) where requests from players wait for review.'},
+ fpQueue:{args:[['id','string',false]],doc:'Open the Multimode sheet (or, without it, the NOC dashboard) where requests from players wait for review.'},
  fpFold:{args:[['k','string']],doc:'Unfold or fold the terms of a request from a player (k "t:<request id>"), or the rest of a list of players (k "all" or "out"): view state only.'},
  fpCons:{args:[],doc:'Open the consortium cables sheet.'},
  pieOpen:{args:[],doc:'Open Pie Control, the rocket company\'s panel.'},
@@ -958,7 +986,7 @@ const API_VIEW={
  popGo:{args:[['city','cityId']],doc:'Jump from the dashboard to a city with no POP yet.'},
  popsReg:{args:[['v','string']],doc:'Filter the list of cities with no POP by region.'},
  popsSort:{args:[['k','popsSortKey']],doc:'Flip the sort of the list of cities with no POP.'},
- goConn:{args:[['city','cityId'],['k','connKind']],doc:'Open a city\'s connections tab.'},
+ goConn:{args:[['city','cityId'],['k','connKind'],['id','string',false]],doc:'Open a city\'s connections tab.'},
  inspectHot:{args:[['city','cityId'],['k','string'],['id','string',false]],doc:'Inspect the overloaded transit (t) or PNI (p) port by id, exchange (ix) by exchange id, cache (c) by network id or router (r) in this city.'},
  goEgress:{args:[['city','cityId'],['k','egressKind']],doc:'Open a city\'s connections tab (l2 for the customer list).'},
  ddosOpen:{args:[],doc:'Open the DDoS tab of the NOC dashboard: attacks under way with their buttons, the totals, and the history of finished attacks.'},
@@ -1002,7 +1030,7 @@ const API_VIEW={
  caiOpen:{args:[],doc:'Open CapAIcity: the hire offer, or its forecast, customers by margin and services by profit.'},
  caiGo:{args:[['k','caiKind'],['id','string']],doc:'Close CapAIcity and show one forecast row: the link, or the city where the port or routers are.'},
  pstOpen:{args:[],doc:'Open the pie staff sheet: the specialists to hire, or yours, their log and the launch and landing rights orders they run.'},
- optxOpen:{args:[],doc:'Open the optical engineering sheet: the team, how it builds, the routes it proposes, its log and the optical orders it runs.'},
+ optxOpen:{args:[['wave','integer',false]],doc:'Open the optical engineering sheet: the team, how it builds, the routes it proposes, its log and the optical orders it runs.'},
  salesOpen:{args:[],doc:'Open the sales desk sheet: the three kinds of salesperson, who is at the desk and what they cost.'},
  opsCity:{args:[['v','cityId',false]],doc:'Show one POP\'s standing-order exceptions in the Ops sheet.'},
  utilities:{args:[['city','cityId',false]],doc:'Open the utilities sheet: the redundancy kit, LAG splits, POP standards and caches, for one city or the whole network.'},
@@ -1157,10 +1185,10 @@ const API_WHY={
 };
 const API_DENY={
   speed:'time',phonePlay:'time',phoneSpeed:'time',wrPause:'wrclock',wrSpeed:'wrclock',
-  start:'start',newgame:'start',cont:'start',toTitle:'start',resetAsk:'start',
+  careerExport:'files',entryRetry:'start',start:'start',newgame:'start',cont:'start',toTitle:'start',resetAsk:'start',
   exportSave:'files',importGo:'files',importPick:'files',slotExport:'files',xfer:'files',xferFile:'files',xferPaste:'files',xferRecv:'files',
   slotBack:'slots',slotExitRetry:'slots',slotDel:'slots',slotDelGo:'slots',slotMenu:'slots',slotRetry:'slots',slotSpace:'slots',slotSwitch:'slots',slotTake:'slots',
-  cloudOpen:'cloud',cloudCurrentOpen:'cloud',cloudClose:'cloud',cloudAdmin:'cloud',cloudAuthTab:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',
+  cloudOpen:'cloud',cloudCurrentOpen:'cloud',cloudClose:'cloud',cloudAdmin:'cloud',cloudAuthTab:'cloud',cloudPassToggle:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',
   cloudProfileOpen:'cloud',cloudProfileSubmit:'cloud',cloudListOpen:'cloud',cloudDetailOpen:'cloud',cloudRetry:'cloud',cloudCancelConfirm:'cloud',
   cloudSyncSlot:'cloud',cloudSyncAll:'cloud',cloudPullOpen:'cloud',cloudConflictOpen:'cloud',cloudConflictSlot:'cloud',cloudResolve:'cloud',
   cloudSnaps:'cloud',cloudSnapRestore:'cloud',cloudDelAsk:'cloud',cloudDelGo:'cloud',

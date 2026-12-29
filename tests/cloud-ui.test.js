@@ -174,11 +174,13 @@ test('the conflict screen compares both saves and leads with keeping both', () =
   assert.deepEqual(choices.map(b => JSON.parse(b.dataset.args).choice), ['both', 'local', 'cloud']);
   assert.equal(choices[0].closest('details'), null);
   assert.ok(choices.slice(1).every(b => b.closest('details:not([open])')));
+  ev("const list=slotIdx();Object.assign(list[0],{name:'Updated local',seq:7});slotIdxPut(list);cloudConflictModal()");
+  assert.match(get('modalCard').textContent, /Updated local/);
+  assert.doesNotMatch(get('modalCard').textContent, /Local save/);
   ev('showTitle()');
   assert.equal(get('slotList').querySelector('.slot-go').dataset.act, 'cloudDetailOpen');
   get('slotList').querySelector('.slot-more').click();
-  assert.equal(action('cont'), null);
-  action('cloudDetailOpen').click();
+  assert.ok(action('cloudConflictSlot'));
   action('slotDel').click();
   action('slotDelGo').click();
   assert.equal(ev('CLOUD.conflict'), null);

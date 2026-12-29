@@ -89,7 +89,7 @@ const API_DOMAINS={
   infraLoad:{kind:'enum',values:['','warm','hot','down']},
   infraSortKey:{kind:'enum',values:['use','cap','name','ports','type','n','fs']},
   popsSortKey:{kind:'enum',values:['eye','cost','name']},
-  custSortKey:{kind:'enum',values:['mood','mo','bw','name','city']},
+  custSortKey:{kind:'enum',values:['mood','mo','bw','name','city','risk','due','trend']},
   connFilter:{kind:'enum',values:['all','k']},
   connSortKey:{kind:'enum',values:['k','city','name','use','mo']},
   myIxUpMode:{kind:'enum',values:['all','hot']},

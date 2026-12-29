@@ -495,7 +495,7 @@ test('leaving a game hides the card’s layers, and the next game shows them aga
   const shown = () => JSON.parse(ev(`JSON.stringify([GLX.shown,!document.getElementById('mapgl').hidden,!document.getElementById('mapfx').hidden])`));
   ev('draw(1000)');
   assert.deepEqual(shown(), [true, true, true], 'a game on the card');
-  ev('ACT.toTitle();draw(1016)');
+  ev('slotNew();save(true);ACT.toTitle();draw(1016)');
   assert.deepEqual(shown(), [false, false, false], 'back to the title: the old network is not left behind it');
   assert.ok(ev('ctx===CTX0'));
   ev(`S=migrate(JSON.parse(${lit(SAVE)}));UI.started=true;compute();draw(1032)`);

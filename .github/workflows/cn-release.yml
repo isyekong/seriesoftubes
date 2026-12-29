@@ -1,0 +1,23 @@
+name: Publish cn_test release
+
+on:
+  push:
+    branches: [cn_test]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'isyekong/seriesoftubes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Verify the minor increment and publish bilingual notes
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/cn-release.js publish "$BEFORE"

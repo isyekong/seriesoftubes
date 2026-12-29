@@ -653,6 +653,12 @@ test('a wave round the South China Sea is quoted, built and priced at its land l
   const l = JSON.parse(ev("JSON.stringify(S.links.find(l=>l.a==='hkg'&&l.b==='sin'))"));
   assert.equal(l.km, ev("landKm('hkg','sin')"));
   assert.equal(l.sub, false);
+  assert.ok(ev("cablesOk('hkg','sin').length > 0"));
+  assert.ok(ev(`cablesOk('hkg','sin').every(c=>{
+    UI.via=c.cid;
+    const selected=waveRoute('hkg','sin',1,false),planned=waveRoute('hkg','sin',1,{via:'land'});
+    return selected.sub&&selected.cab===c.cid&&selected.km===c.km&&!planned.sub&&planned.km===landKm('hkg','sin')&&UI.via===c.cid;
+  })`), 'each quote follows the selected cable while a separate overland quote leaves that choice alone');
   const sea = ev("Math.min(...cablesOk('hkg','sin').map(c=>{UI.via=c.cid;const w=waveRoute('hkg','sin',1,false);return Math.round(waveMo(w.km,true,0)*w.wm);}))");
   assert.ok(l.mo >= sea, `the land wave (${l.mo}) costs at least the cheapest cable's (${sea})`);
   // Stockholm to Warsaw round the Baltic is too far across borders, and India to Singapore or Thailand is on no corridor a

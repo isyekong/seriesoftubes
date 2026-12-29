@@ -78,6 +78,7 @@ function optxOops(d){const T=S.optx,P=OPTX[T.size];if(optxR(d+'|e')>=1/P.err)ret
   const c=Math.round((l.sub?(l.paid||ownCabCost(l.km)):digCost(l.km))*(0.05+0.1*optxR(d+'|o')));S.cash-=c;T.spent+=c;return {k,w:l.a+'|'+l.b,c};}
 const optxMissLine=m=>tr({dark:N_('optx.m_dark'),slip:N_('optx.m_slip'),over:N_('optx.m_over')}[m.k],{where:opsWhere(m.w,m.k),n:m.n||0,cost:fmt$(m.c||0)});
 const optxLine=e=>{const parts=e.r.map(([k,n,w])=>trn(OPS_SAY[k],n,{where:w.map(x=>opsWhere(x,k)).join(', ')}));
+  if(e.waveSkip)parts.push(tr('desk.skipped')+' '+e.waveSkip);
   return (parts.length?tr('optx.l_line',{list:parts.join(', ')}):e.m?'':tr('optx.l_quiet'))+(e.m?(parts.length?' ':'')+optxMissLine(e.m):'')+opsPaid(e);};
 // The team's day, after the intern's: its orders, the week's plan on Wednesdays (built or proposed), and a mistake now and then.
 function* optxRun(d){if(!optxOn())return;const T=S.optx;opsMonth(d);const y=Math.floor(d/365);if(y!==T.yr){T.yr=y;T.spent=0;}
@@ -91,7 +92,12 @@ function* optxRun(d){if(!optxOn())return;const T=S.optx;opsMonth(d);const y=Math
   if(X.dirty)yield;
   const e={d,r:[]};for(const [k,x] of X.r)e.r.push([k,x.n,x.w]);if(X.broke.size)e.r.push(['broke',X.broke.size,[...X.broke]]);if(m)e.m=m;
   if(X.up)e.up=Math.round(X.up);if(Math.round(X.mo))e.mo=Math.round(X.mo);
-  if(e.r.length||e.m){T.log.unshift(e);T.log.length=Math.min(T.log.length,OPTX_LOG);}}
+  if(X.waves)e.waves=X.waves;if(X.waveSkip)e.waveSkip=X.waveSkip;
+  // A full-size route with nothing to upgrade can stay hot for months. Repeated
+  // identical skip-only days must not evict the last invoices.
+  const last=T.log[0];
+  if(!e.r.length&&!e.m&&e.waveSkip&&last?.waveSkip===e.waveSkip&&!last.r.length&&!last.m){last.d=d;return;}
+  if(e.r.length||e.m||e.waveSkip){T.log.unshift(e);T.log.length=Math.min(T.log.length,OPTX_LOG);}}
 // Saves are untrusted: a known size, values from the lists, jobs that are links, proposals priced again when they are next planned.
 function optxFix(s){const o=s.optx&&typeof s.optx==='object'&&!Array.isArray(s.optx)?s.optx:{},n=optxNew(),ids=new Set(s.links.map(l=>l.id));
   n.size=typeof o.size==='string'&&own(OPTX,o.size)?o.size:null;n.hired=int(o.hired,0,1e7,0);n.mode=o.mode==='auto'?'auto':'ask';
@@ -101,5 +107,8 @@ function optxFix(s){const o=s.optx&&typeof s.optx==='object'&&!Array.isArray(s.o
   const okW=w=>typeof w==='string'&&w.length<=48&&/^[a-z0-9~|]+( [+\w.×→⇧]+)?$/i.test(w)&&w.split(' ')[0].split('|').every(x=>isIx(x)||own(OPSK,x)||isNet(x));
   if(Array.isArray(o.log))n.log=o.log.filter(e=>e&&typeof e==='object').map(e=>{const r=(Array.isArray(e.r)?e.r:[]).filter(x=>Array.isArray(x)&&own(OPS_SAY,x[0])&&Array.isArray(x[2])).map(x=>[x[0],int(x[1],1,1e6,1),x[2].filter(okW).slice(0,3)]).slice(0,16);
     const m=e.m&&OPTX_MISS.includes(e.m.k)&&okW(e.m.w)?{k:e.m.k,w:e.m.w,...(e.m.n?{n:int(e.m.n,0,365,0)}:{}),...(e.m.c?{c:int(e.m.c,0,1e12,0)}:{})}:null;
-    const up=int(e.up,0,1e12,0),mo=int(e.mo,-1e9,1e9,0);return r.length||m?{d:int(e.d,0,1e7,0),r,...(m?{m}:{}),...(up?{up}:{}),...(mo?{mo}:{})}:null;}).filter(Boolean).slice(0,OPTX_LOG);
+    const waves=Array.isArray(e.waves)?e.waves.slice(0,1024).filter(w=>w&&isCity(w.a)&&isCity(w.b)&&Number.isInteger(w.tier)&&LT[w.tier])
+      .map(w=>({a:w.a,b:w.b,tier:w.tier,mo:int(w.mo,0,1e12,0),delta:int(w.delta,-1e12,1e12,0)})):[];
+    const waveSkip=int(e.waveSkip,0,1e6,0);
+    const up=int(e.up,0,1e12,0),mo=int(e.mo,-1e9,1e9,0);return r.length||m||waveSkip?{d:int(e.d,0,1e7,0),r,...(waves.length?{waves}:{}),...(waveSkip?{waveSkip}:{}),...(m?{m}:{}),...(up?{up}:{}),...(mo?{mo}:{})}:null;}).filter(Boolean).slice(0,OPTX_LOG);
   s.optx=n;}

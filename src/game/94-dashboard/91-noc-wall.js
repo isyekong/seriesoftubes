@@ -45,11 +45,10 @@ function nwAlarms(){const A=[];
   if(!scnRule('local')&&fedLost()>=FEDL_WARN)A.push({k:'warn',t:esc(tr('noc.p_goes_to_players_not_peered',{p:pct(fedLost())})),m:''});
   return A;}
 // ---------- sections ----------
-function nwTiles(){const H=nwHistRows(),last30=(S.hist||[]).slice(-30),net=R.revMo-R.costMo,q=R.qoe;
-  const up=last30.length?last30.reduce((a,r)=>a+(r.dem?Math.min(1,r.srv/r.dem):1),0)/last30.length:1;
+function nwTiles(){const H=nwHistRows(),del=deskDelivery(S.hist||[]),net=R.revMo-R.costMo,q=R.qoe;
   const tile=(l,v,sub,sp,cls='')=>`<div class="nw-tile ${cls}"><div class="nw-l">${l}</div><div class="nw-v num">${v}</div><div class="nw-s">${sub||'&nbsp;'}</div>${sp||''}</div>`;
   return tile(tr('common.traffic_now'),esc(fmtG(R.served)),esc(tr('dashboard.of_g_wanted',{g:fmtG(R.demand)})),nwSpark(H.map(r=>r.srv),NW_COL.ok))
-    +tile(tr('dashboard.delivered_30_days'),(up*100).toFixed(1)+'%',q?`QoE ${q.score} (${q.grade})`:'',nwSpark(H.map(r=>r.dem?Math.min(1,r.srv/r.dem):1),NW_COL.ok),up<0.99||(q&&q.score<62)?'warn':'')
+    +tile(tr('desk.daily',{n:del.n}),del.txt,q?`QoE ${q.score} (${q.grade})`:'',nwSpark(H.map(r=>r.dem?Math.min(1,r.srv/r.dem):1),NW_COL.ok),(del.n&&del.avg<0.99)||(q&&q.score<62)?'warn':'')
     +tile(tr('common.peering_ratio'),pct(R.peerShare||0),`${Object.keys(S.ixp).length} IX · ${S.pni.filter(pniOn).length} PNI`,nwSpark(H.map(r=>r.srv?(r.c+r.p+r.ix)/r.srv:0),'#7B8CFF'))
     +tile(tr('noc.net_per_month'),esc(fmt$(net)),esc(spanLabel(NOCW.span)),nwSpark(H.map(r=>r.rev-r.cost),net<0?NW_COL.bad:NW_COL.ok),net<0?'bad':'')
     +tile(tr('common.peak'),esc(fmtG(S.stats.peak)),esc(tr('common.reach'))+' '+reachPct(reachSolo()))

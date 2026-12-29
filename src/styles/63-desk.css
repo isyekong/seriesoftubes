@@ -1,0 +1,62 @@
+/* Triage queue and the dashboard. All numbers in a card come from the same snapshot. */
+.desk-queue{margin:7px 0 12px;display:grid;gap:4px}
+.desk-queue h3{font-size:15px;margin:0}
+.desk-cause{display:grid;grid-template-columns:minmax(0,1fr) 16px;text-align:left;align-items:center;min-height:48px;background:var(--soft);color:var(--ink);font:inherit;font-size:13px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:10px;padding:5px 8px;cursor:pointer}
+.desk-cause b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desk-cause span{grid-column:1}
+.desk-cause:after{content:'›';grid-column:2;grid-row:1/3;justify-self:center;font-size:20px}
+.desk-cause[aria-expanded=true]:after{transform:rotate(90deg)}
+.desk-cause-more{padding:4px 6px 8px}
+.desk-cause-more .btns{max-height:240px;overflow:auto}
+.desk-wide,.wave-receipt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wave-receipt,.wave-review{margin:6px 0;padding:8px 10px;background:var(--soft);border-radius:12px;border-left:4px solid var(--eye);font-size:13px}
+.wave-review{border-left-color:var(--warn)}
+.wave-receipt .grow{min-width:120px}
+.desk-metric{font:inherit;text-align:left;color:inherit;cursor:pointer}
+.desk-metric[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--pink)}
+.desk-metric>span{display:block}
+.desk-info{margin-bottom:12px}
+.desk-days{max-height:180px;overflow:auto}
+.desk-strip,.desk-drop{display:none}
+#linksSec .ihit .btns .b,#panelBody .b[data-act="upLink"],#panelBody .b[data-act="waveReview"]{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  #dashCard{padding:6px 11px 24px}
+  #dashCard .dtitle{display:none}
+  #dashCard .dhead{top:-6px;gap:6px;margin:0 -3px 5px;padding:5px 3px;align-items:center}
+  #dashCard .dtabs{display:flex;flex-wrap:nowrap;overflow:visible}
+  #dashCard .dhead .dtabs button{min-width:44px;flex:0 1 auto;white-space:normal;line-height:1.1;overflow-wrap:anywhere;padding:4px 8px}
+  #dashCard .dhead .dtabs button:not(.on):not(.desk-fav),#dashCard .desk-wide,#linksSec .ibar>.ifoot{display:none}
+  #dashCard .dhead .desk-drop{width:33%}
+  #dashCard .desk-drop{display:block;background:var(--soft);color:var(--ink);font:inherit;font-weight:800;font-size:13px;border:2px solid var(--edge);padding:3px 5px;max-width:100%;border-radius:10px}
+  #dashCard :is(button,.b,select,input),.desk-cause-more .b{min-height:44px;min-width:44px;box-sizing:border-box;touch-action:manipulation}
+  #dashCard :is(button,.b,select,input)::after{pointer-events:none}
+  #dashCard :is(.seg,.btns,.bbar){flex-wrap:wrap;gap:5px;overflow:visible}
+  #dashCard .seg .b{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+  #dashCard .dhead .x{height:44px;width:44px;flex:none}
+  #dashCard #linksSec .ibar{display:contents}
+  #dashCard #linksSec h3{font-size:14px;margin:0 0 5px}
+  #linksSec .desk-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 0;position:sticky;top:calc(var(--dtabh,56px) - 6px);z-index:2;background:var(--paper)}
+  #linksSec .ihit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;align-items:start;padding:10px 4px 10px 8px;margin-inline:-3px}
+  #linksSec .ihit>.grow{grid-row:1/3}
+  #linksSec .ihit>.lpct{align-self:end}
+  #linksSec .ihit .btns .b{line-height:1.25}
+  #linksSec .ihit .btns .b small{display:block;font-size:12px}
+  #dashCard .ract .b{padding-inline:6px}
+  #dashCard .trsel select{max-width:100%}
+  #dashCard .panel2{min-width:0}
+}
+.desk-search{box-sizing:border-box;width:100%;max-width:420px;font:inherit;font-size:14px;border:2px solid var(--edge);color:var(--ink);background:var(--paper);border-radius:10px;padding:7px 10px;margin:4px 0}
+#linksSec .desk-search{margin:0}
+.desk-back{margin:3px 0 5px;align-self:start;flex:none}
+.desk-target{box-shadow:inset 4px 0 var(--pink);background:var(--soft)}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  #dashCard .desk-search{font-size:16px}
+  #linksSec .ibar+p.meta{font-size:12px;line-height:1.25;margin:2px 0 6px}
+  #panelBody .desk-back{min-height:40px}
+}
+.desk-money{margin:10px 0}
+.desk-money summary{cursor:pointer;font-size:14px;font-weight:bold;padding:6px 0}
+.desk-plan{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;font-size:14px}
+.desk-plan input{max-width:145px;font:inherit;border:2px solid var(--line);border-radius:8px;padding:5px;color:var(--ink);background:var(--soft)}
+.desk-market{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0}
+.desk-market .b{margin-left:auto}

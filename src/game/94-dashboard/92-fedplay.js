@@ -25,14 +25,14 @@ function fedDealState(d){const now=fedNow();
   if(d.start>now)return trn('fedplay.s_from',Math.ceil((d.start-now)/FED_DAY));
   return d.end===null?tr('fedplay.s_open'):trn('fedplay.s_left',Math.max(0,Math.ceil((d.end-now)/FED_DAY)));}
 function fedDealRow(d){const now=fedNow(),soon=d.st==='run'&&d.end!==null&&d.end-now<7*FED_DAY,renew=d.role!=='sell'&&d.deal!=='cofound'&&!fedRenewal(S.fed,d.id,d.key)&&(soon||d.st==='over'&&d.why!=='excluded'&&d.why!=='muted');
-  return `<div class="row"><div class="grow"><div class="nm">${fedDealName(d.deal)}${d.role==='sell'?` <span class="meta">${tr('fedplay.you_sell')}</span>`:''}${d.terms&&fedOwn(d.terms,'founded')?` <span class="tag fp-new">${tr('fedplay.newcomer_price')}</span>`:''}</div><div class="meta">${esc(fedTermsText(d.deal,d.terms))}</div><div class="meta">${esc(fedDealState(d))}</div>${hsfRepLine(d)}</div>
+  return `<div class="row"><div class="grow"><div class="nm">${fedDealName(d.deal)}${d.role==='sell'?` <span class="meta">${tr('fedplay.you_sell')}</span>`:''}${d.terms&&fedOwn(d.terms,'founded')?` <span class="tag fp-new">${tr('fedplay.newcomer_price')}</span>`:''}</div><div class="meta">${esc(fedTermsText(d.deal,d.terms))}</div><div class="meta">${esc(fedDealState(d))}</div>${fpContractTime(d)}${hsfRepLine(d)}</div>
     ${renew?btn(tr('fedplay.renew'),'fpRenew',{id:d.id},'sm'):''}${d.st!=='over'?btn(d.deal==='peering'?tr('fedplay.depeer'):tr('fedplay.end'),'fpEnd',{id:d.id},'ghost sm'):''}</div>`;}
 
 /* ---------- the players card, at the top of the networks tab ---------- */
 function fedPlayCard(){const f=S.fed,P=S.fedp,nets=S.fedn?S.fedn.nets:[];
   let h=`<section class="fp-card"><div class="fp-h"><h3>${tr('fedplay.players')}</h3><span class="grow"></span>${btn(tr('pm.title'),'pmOpen',{f:'fed'},'ghost sm')}${btn(tr('fedplay.your_terms'),'fpTerms',{},'ghost sm')}${btn(tr('fedplay.d_consortium'),'fpCons',{},'ghost sm')}</div>`;
   if(P&&P.rq.length)h+=`<div class="btns">${btn(trn('fedplay.n_to_review',P.rq.length),'fpQueue',{},'pink sm')}</div>`;
-  h+=fedSuggestHtml();
+  h+=fpWeek()+fedSuggestHtml();
   if(!nets.length)h+=`<p class="empty">${f.on?tr('fedplay.no_players_yet'):tr('fedplay.join_to_meet')}</p>`;
   // A short first page of players: the rest on a tap (a joined save can see up to 48).
   // Players you cannot reach first, marked: "Peer with players" lands here (fpLost), so they are never behind Show all.
@@ -43,7 +43,7 @@ function fedPlayCard(){const f=S.fed,P=S.fedp,nets=S.fedn?S.fedn.nets:[];
       ${ds.length?`<div class="meta">${ds.map(d=>`<span class="tag fp-d">${fedDealName(d.deal)}</span>`).join(' ')}</div>`:''}</div>${btn(tr('fedplay.deals'),'fpNet',{key:s.k},'ghost sm')}</div>`;}
   if(nets.length>FP_FIRST+2)h+=`<div class="btns">${btn(all?tr('common.show_fewer'):tr('notifications.show_all_n',{n:nets.length}),'fpFold',{k:'all'},'ghost sm')}</div>`;
   if(P&&P.str.length){h+=`<h3 class="fp-sub">${tr('fedplay.strangers')}</h3><p class="meta">${tr('fedplay.strangers_note')}</p>`;
-    for(const x of P.str){const n=fedNetOf(x.k);if(!n)continue;h+=`<div class="row"><div class="grow"><div class="nm">${fedBot(n)}${esc(n.name)}</div><div class="meta">${fmtG(x.mbps/1000)}</div></div>${btn(tr('fedplay.d_peering'),'fpNet',{key:x.k},'sm')}</div>`;}}
+    for(const x of P.str){const n=fedNetOf(x.k);if(!n||P.rq.some(q=>q.rec.key===x.k&&q.rec.body.deal==='peering'))continue;h+=`<div class="row"><div class="grow"><div class="nm">${fedBot(n)}${esc(n.name)}</div><div class="meta">${fmtG(x.mbps/1000)}</div></div>${btn(tr('fedplay.d_peering'),'fpNet',{key:x.k},'sm')}</div>`;}}
   // Mentor bonuses: newcomers this network dealt with that grew (89-fedplay-mentor.js), the last five.
   const paid=fedMentorPaid(S);
   if(paid.length){h+=`<h3 class="fp-sub">${tr('fedplay.mentor_bonuses')}</h3><p class="meta">${tr('fedplay.mentor_note')}</p>`;
@@ -90,11 +90,15 @@ function fedNetModal(key){const n=fedNetOf(key);if(!n){closeModal();return;}UI.f
   // What you can ask for.
   h+=`<h3 class="fp-sub">${tr('fedplay.ask_for')}</h3>`;
   // Each kind of request as a block; the one a button opened this sheet for (UI.fpFocus) comes first, so it is in view on a phone.
-  const asks=[],ask=(deal,o,fields,extra='',label=tr('common.request'))=>{const x=fedOffer(key,deal,o),mode=B.auto[deal];
+  const asks=[],ask=(deal,o,fields,extra='',label=tr('common.request'))=>{const x=fedOffer(key,deal,o),mode=B.auto[deal],covered=fedReviewMatch(key,deal,x.terms);
+    const existing=deal==='peering'&&x.terms&&x.terms.at.some(c=>fedPeeringSites(key,x.terms.via).has(c));
     asks.push({deal,h:`<div class="fp-ask${UI.fpFocus===deal?' fp-focus':''}" data-deal="${deal}"><div class="nm">${fedDealName(deal)} <span class="meta">${tr(fedOwn(FEDP_AUTO,mode)?FEDP_AUTO[mode]:mode===undefined&&deal==='cofound'?FEDP_AUTO.decline:FEDP_AUTO.review)}</span></div>${fields?`<div class="trsel">${fields}</div>`:''}${x.terms&&!x.miss.length?`<p class="meta">${esc(fedTermsText(deal,x.terms))}</p>`:''}${extra}
-      ${x.miss.length?`<p class="why">${esc(fedMissText(x.miss))}</p>`:''}<div class="btns">${btn(label,'fpReq',{key,deal,...o},'sm',!!x.miss.length||!S.fed.on)}</div></div>`});return '';};
-  {const o=sel['peering.via']==='pni'?{via:'pni',at:sel['peering.at']}:{via:'ix',at:sel['peering.at']},cs=o.via==='pni'?p.pops:p.ix;
-    h+=ask('peering',o,fpSel(tr('fedplay.via'),'peering.via',[['ix','IX'],['pni','PNI']],o.via)+(cs.length?fpSel(tr('fedplay.where'),'peering.at',(o.via==='ix'?[['',tr('fedplay.everywhere')]]:[]).concat(cs.map(c=>[c,fpCity(c)])),o.at||''):''));}
+      ${x.miss.length?`<p class="why">${esc(fedMissText(x.miss))}</p>`:''}<div class="btns">${covered?btn(tr('fedplay.review'),'fpQueue',{id:covered.id},'ghost sm'):existing?`<span class="meta">${tr('fedplay.err_dup')}</span>`:btn(label,'fpReq',{key,deal,...o},'sm',!!x.miss.length||!S.fed.on)}</div></div>`});return '';};
+  {const o=sel['peering.via']==='pni'?{via:'pni',at:sel['peering.at']}:{via:'ix',at:sel['peering.at']},wait=fedReviewAt(key,'peering',o.via);
+    for(const c of fedPeeringSites(key,o.via))wait.add(c);
+    const cs=(o.via==='pni'?p.pops:p.ix).filter(c=>!wait.has(c));
+    if(wait.size&&!cs.includes(o.at))o.at=cs[0];
+    h+=ask('peering',o,fpSel(tr('fedplay.via'),'peering.via',[['ix','IX'],['pni','PNI']],o.via)+(cs.length?fpSel(tr('fedplay.where'),'peering.at',(o.via==='ix'&&!wait.size?[['',tr('fedplay.everywhere')]]:[]).concat(cs.map(c=>[c,fpCity(c)])),o.at||''):''));}
   if(R0.transit){const o={at:sel['transit.at']||p.pops[0],mbps:+sel['transit.mbps']||(R0.transit.commit[0]?R0.transit.commit[0].mbps:1000),term:+sel['transit.term']||R0.transit.term},ce=o.at?fedCeil(o.at):Infinity,x=fedOffer(key,'transit',o);
     const tiers=[...new Set([1000,...R0.transit.commit.map(c=>c.mbps)])].sort((a,b)=>a-b);
     h+=ask('transit',o,(p.pops.length?fpSel(tr('fedplay.where'),'transit.at',p.pops.map(c=>[c,fpCity(c)]),o.at):'')+fpSel(tr('fedplay.commit'),'transit.mbps',tiers.map(m=>[m,fpSpeed(m)]),o.mbps)+fpSel(tr('fedplay.term'),'transit.term',FEDP_TERMS.filter(t=>t>=R0.transit.term).concat(R0.transit.term).filter((t,i,l)=>l.indexOf(t)===i).sort((a,b)=>a-b).map(t=>[t,trn('fedplay.n_days',t)]),o.term),
@@ -207,8 +211,8 @@ function fedConsModal(){UI.fpOpen={k:'cons'};const sel=UI.fpSel||{},pops=Object.
   openModal(h);}
 
 /* ---------- the NOC dashboard: requests waiting for review, and what deals with players cost and earn ---------- */
-function fedPlayDash(){const P=S.fedp,f=S.fed;if(!P&&!f.deals.length)return '';const run=f.deals.filter(d=>d.on);
-  let h=`<div class="panel2 fp-dash" style="margin-top:12px"><h3>${tr('fedplay.players')}</h3><p class="meta">${tr('fedplay.dash_line',{n:run.length,cost:fmt$((R.cost&&R.cost.fed)||0),earn:fmt$((R.rev&&R.rev.fed)||0)})}${P&&P.help?' · '+trn('fedplay.n_helped',P.help):''}</p>`;
+function fedPlayDash(){const P=S.fedp,f=S.fed;if(!P&&!f.deals.length)return '';
+  let h=`<div class="panel2 fp-dash" style="margin-top:12px"><h3>${tr('fedplay.players')}</h3><p class="meta">${fpBillLine(f)}${P&&P.help?' · '+trn('fedplay.n_helped',P.help):''}</p>`;
   const rq=P?P.rq:[];if(!rq.length)h+=`<p class="empty">${tr('fedplay.nothing_to_review')}</p>`;
   h+=rq.map(q=>fpRqRow(q)).join('');
   return h+'</div>';}
@@ -220,8 +224,8 @@ const FP_FIRST=5,fpOpenK=k=>!!(UI.fpo&&UI.fpo[k]);
    its terms in full. */
 function fpRqRow(q,mine){const n=fedNetOf(q.rec.key),b=q.rec.body,k='t:'+q.id,o=fpOpenK(k),t=fedTermsText(b.deal,b.terms);
   const who=mine?fedDealName(b.deal):n?`<button class="fp-who" data-act="fpNet" data-args="${esc(JSON.stringify({key:q.rec.key,rv:true}))}">${fedBot(n)}${esc(n.name)}</button> <span class="meta">AS${n.asn} ${fuFp(q.rec.key)} · ${fedDealName(b.deal)}</span>`:`AS? <span class="meta">· ${fedDealName(b.deal)}</span>`;
-  return `<div class="fp-rq"><div class="fp-rqh"><div class="grow nm">${who}</div>${btn(tr('common.accept'),'fpAccept',{id:q.id},'sm')}${btn(tr('common.decline'),'fpDecline',{id:q.id},'ghost sm')}</div>`+
-    (!t?'':mine?`<p class="meta fp-t">${esc(t)}</p>`:`<button class="fu-note fp-terms${o?' open':''}" data-act="fpFold" data-args="${esc(JSON.stringify({k}))}" aria-expanded="${o}"><span class="fu-i" aria-hidden="true">ⓘ</span><span class="fu-nt">${esc(t)}</span></button>`)+'</div>';}
+  return `<div class="fp-rq" data-review="${esc(q.id)}"><div class="fp-rqh"><div class="grow nm">${who}</div>${btn(tr('common.accept'),'fpAccept',{id:q.id},'sm')}${btn(tr('common.decline'),'fpDecline',{id:q.id},'ghost sm')}</div>`+
+    fedReviewEstimate(n,b.deal)+(!t?'':mine?`<p class="meta fp-t">${esc(t)}</p>`:`<button class="fu-note fp-terms${o?' open':''}" data-act="fpFold" data-args="${esc(JSON.stringify({k}))}" aria-expanded="${o}"><span class="fu-i" aria-hidden="true">ⓘ</span><span class="fu-nt">${esc(t)}</span></button>`)+'</div>';}
 /* A player's sheet: what it asks that waits for your answer. On the way through the requests (bk.rv), then the next
    network that waits: after this one in the list as it was tapped (bk.order), then round to any skipped, then any new
    since; or that nothing is left, with Back. */
@@ -247,13 +251,14 @@ function fpWaiting(){const rq=S.fedp?S.fedp.rq:[],out=S.fed.deals.filter(d=>d.st
    the incumbent's block (or the only one) shows it. */
 function fedIxPlayers(c,city){if(XIXM[c]||ixRiv(c)||!S.fed||!S.fed.on||!FEDN.ids.length)return '';
   const ns=FEDN.ids.map(id=>NET[id]).filter(n=>n&&n.fst!=='dark'&&(n.fix||[]).includes(city));if(!ns.length)return '';
-  const on=fedMyIx().includes(city),deals=S.fed.deals,rq=S.fedp?S.fedp.rq:[];
+  const on=fedMyIx().includes(city),deals=S.fed.deals;
   let h=`<h3 class="sub4">${tr('fedplay.ix_players')}</h3><p class="note">${on?tr('fedplay.ix_players_note'):tr('fedplay.ix_join_first')}</p>`;
   for(const n of ns.sort((a,b)=>b.ftr-a.ftr||fedByStr(a.fed,b.fed))){
-    const d=deals.find(x=>x.key===n.fed&&x.deal==='peering'&&x.st!=='over'),ask=rq.some(q=>q.rec.key===n.fed&&q.rec.body.deal==='peering'),
+    const d=deals.find(x=>x.key===n.fed&&x.deal==='peering'&&x.st!=='over'&&x.terms.via==='ix'&&x.terms.at.includes(city)),
+      ask=fedReviewMatch(n.fed,'peering',{via:'ix',at:[city]}),
       a=FEDN.ann.get(n.fed),auto=a&&a.rec&&a.rec.body.auto?a.rec.body.auto.peering:'';
     const st=d?(d.st==='run'?`<span class="tag st on">${tr('fedplay.ix_peering')}</span>`:`<span class="tag st">${tr('fedplay.s_wait')}</span>`)
-      :ask?btn(tr('fedplay.review'),'fpQueue',{},'pink sm')
+      :ask?btn(tr('fedplay.review'),'fpQueue',{id:ask.id},'pink sm')
       :on&&auto!=='decline'?btn(tr('fedplay.ix_peer'),'fpReq',{key:n.fed,deal:'peering',via:'ix',at:city},'pink sm'):'';
     h+=`<div class="row"><div class="grow"><div class="nm">${fedBot(n)}${esc(n.name)}</div><div class="meta"><span class="tag ${n.fpol}">${tr(fedOwn(FEDP_POL,n.fpol)?FEDP_POL[n.fpol]:FEDP_POL.open)}</span>${FEDP_STL[n.fst]?` <span class="tag fp-q">${tr(FEDP_STL[n.fst])}</span>`:''}${fedOwn(FEDP_AUTO,auto)?' · '+tr('fedplay.ix_peering_is',{how:tr(FEDP_AUTO[auto])}):''}</div></div>
       <div class="btns">${st}${btn(tr('fedplay.deals'),'fpNet',{key:n.fed},'ghost sm')}</div></div>`;}

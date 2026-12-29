@@ -1,0 +1,32 @@
+.career{margin:10px 0;padding:12px;border:2px solid var(--ink);border-radius:14px;background:var(--paper,#fff);overflow-wrap:anywhere;font-size:14px;line-height:1.42}
+.career h3,.career h4{margin:0 0 6px;font-size:16px;line-height:1.2}
+.career p{margin:6px 0}
+.career .kv{gap:8px;align-items:flex-start}
+.career .kv b{flex-shrink:0}
+.career .btns{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.career .b,.career-choices>.b{min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.25}
+.career-choices{display:flex;gap:6px;flex-direction:column;margin-top:12px;max-height:208px;overflow:auto;padding:2px}
+.career-choices .b{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;gap:8px;text-align:left}
+.career-choices>.on{background:var(--sun);color:#1e2640}
+.career.compact{padding:9px;font-size:13px}
+.career.compact .b{padding:7px 10px}
+.career strong{font-size:18px}
+.career .btns .b{flex-grow:1}
+@media(max-width:500px){.career .kv{flex-wrap:wrap}.career .kv b{flex-shrink:1}.career-choices>.b{flex-wrap:wrap}}
+.career-page{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.career-page h2{font-size:25px;line-height:1.2}
+.career-page p{line-height:1.42}
+.career-page>.btns{gap:8px;flex-wrap:wrap}
+.career-page .b{white-space:normal;min-height:44px;line-height:1.25;max-width:100%}
+.career.selected{border-color:var(--me);background:var(--soft);box-shadow:inset 4px 0 var(--me)}
+.career .kv>span{flex:1;min-width:0}
+.career-page>.row{align-items:flex-start}
+.career-page .x{min-width:44px;min-height:44px}
+@media(max-width:500px){.career-page h2{font-size:22px}.career-page .kv{flex-wrap:wrap}.career-page .kv b{flex-shrink:1}}
+.career-time{margin:12px 10px;padding:0 0 0 16px;list-style:none;border-left:3px solid var(--me)}
+.career-time li{position:relative;padding:4px 0 10px;line-height:1.35;font-size:15px}
+.career-time li:before{content:"";position:absolute;top:8px;left:-23px;width:8px;height:8px;border:2px solid var(--ink);border-radius:50%;background:var(--sun)}
+.career-time li span{display:block;font-size:13px;color:var(--muted)}
+.career-time li b{margin-right:6px}
+#careerScore h3{margin:4px 0}
+.career-page>.btns+.btns{margin-top:10px}

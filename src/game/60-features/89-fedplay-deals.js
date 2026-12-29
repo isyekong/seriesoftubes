@@ -33,7 +33,7 @@ function fedDealGo(d){if(d.deal==='pni'||d.deal==='cofound'){const v=d.terms.set
 function fedDealsOn(s,now){let ch=false;if(!s.fed)return false;
   for(const d of s.fed.deals){if(d.st!=='run'){if(d.on){d.on=false;ch=true;}continue;}
     // Renew is for the side that asks for deals (fpRenew), and only while no renewal follows.
-    if(d.end!==null&&now>=d.end){d.st='over';d.on=false;d.why='term';ch=true;
+    if(d.end!==null&&now>=d.end){d.st='over';d.closedAt=d.end;d.on=false;d.why='term';ch=true;
       toast(tr('fedplay.deal_ran_out',{net:esc(d.name),deal:fedDealName(d.deal)}),'',d.role!=='sell'&&d.deal!=='cofound'&&!fedRenewal(s.fed,d.id,d.key)?[{l:tr('fedplay.renew'),act:'fpRenew',args:{id:d.id}}]:[]);continue;}
     const on=d.start!==null&&d.start<=now&&!!fedNetOf(d.key);if(on!==d.on){d.on=on;ch=true;}}
   // Waves sold come off the seller's fiber (mwG() caches by CM_V); waves bought are links.
@@ -41,7 +41,7 @@ function fedDealsOn(s,now){let ch=false;if(!s.fed)return false;
 const FEDP_DN={peering:N_('fedplay.d_peering'),transit:N_('fedplay.d_transit'),pni:N_('fedplay.d_pni'),swap:N_('fedplay.d_swap'),consortium:N_('fedplay.d_consortium'),port:N_('fedplay.d_port'),wave:N_('fedplay.d_wave'),cofound:N_('fedplay.d_cofound'),edge:N_('hyper_fed.d_edge'),onramp:N_('hyper_fed.d_onramp')};
 const fedDealName=k=>tr(FEDP_DN[k]||FEDP_DN.peering);
 // Ends a running or waiting deal here and tells the other side (a signed decline; queued, sent when online).
-function fedEnd(s,d,why,reason){d.st='over';d.on=false;d.why=why;const f=s.fed;CM_V++;fedWaveLinks(s);
+function fedEnd(s,d,why,reason){d.st='over';d.closedAt=fedNow();d.on=false;d.why=why;const f=s.fed;CM_V++;fedWaveLinks(s);
   (async()=>{try{const r=await fedSignMine('decline',{offer:d.id,to:d.key,reason},f);if(S===s)fedQueue(r,f);}catch(e){}})();}
 // The other side's answer to an offer of theirs, signed and queued.
 async function fedAnswer(s,rec,id,reason){try{const r=await fedSignMine('decline',{offer:id,to:rec.key,reason},s.fed);if(S===s)fedQueue(r,s.fed);}catch(e){}}
@@ -94,15 +94,17 @@ function fedOffer(key,deal,o={}){const n=fedNetOf(key),a=FEDN.ann.get(key);if(!n
 /* Sends a request (§10.10): null when sent, or {miss} with what is missing, or a code ('off', 'quiet', 'dup', 'full',
    'mode' or the rule's error). With automatic acceptance it runs at once here. renews: the running deal it renews. */
 async function fedRequest(key,deal,o={},renews=null){const s=S,f=s&&s.fed;if(!f||!f.on||!fedHasPriv(f)||!fedEligible(s))return 'off';
-  if(!FEDN.ann.has(key))await fedPlayRefresh();if(S!==s)return 'mode';
+  const me=f.key.pub,current=()=>S===s&&s.fed===f&&f.on&&f.key?.pub===me;
+  if(!FEDN.ann.has(key))await fedPlayRefresh();if(!current())return 'mode';
   const x=fedOffer(key,deal,o);if(x.miss.length)return {miss:x.miss};
-  if(!renews&&f.deals.some(d=>d.key===key&&d.deal===deal&&d.st!=='over'&&JSON.stringify(d.terms)===JSON.stringify(x.terms)))return 'dup';
+  if(!renews&&fedDuplicateRequest(f,key,deal,x.terms))return 'dup';
   if(renews&&fedRenewal(f,renews.id,key))return 'dup';
   const body=x.body;if(renews)body.renews=renews.id;
-  let r;try{r=await fedSignMine('offer',body,f);}catch(e){return {miss:[{l:'quiet'}]};}const id=await fedId(r);if(S!==s)return 'mode';
+  let r;try{r=await fedSignMine('offer',body,f);}catch(e){return {miss:[{l:'quiet'}]};}const id=await fedId(r);if(!current())return 'mode';
   const res=fedDeal([{id:x.a.id,kind:'announce',key,t:x.a.rec.t,body:x.a.rec.body}],{id,key:f.key.pub,t:r.t,body},null,renews?{id:renews.id,start:renews.start,end:renews.end??r.t}:null);
   if(!res.ok)return res.error;
-  // Checked again: two taps on Renew sign two offers while WebCrypto works.
+  // A second tap or a matching request may have arrived while the offer was being prepared.
+  if(!renews&&fedDuplicateRequest(f,key,deal,x.terms))return 'dup';
   if(renews&&fedRenewal(f,renews.id,key))return 'dup';
   if(!fedQueue(r,f))return 'full';
   // The record went out sealed; the deal is kept from the offer in clear.
@@ -144,28 +146,30 @@ async function fedPlayDeal(e){const s=S,f=s&&s.fed;if(!f||!f.key||!fedEligible(s
     if(b.to!==me||f.deals.some(d=>d.id===e.id)||P.rq.some(q=>q.id===e.id)||f.muted.includes(r.key))return;
     // A Hyperscaler never sells transit: whatever an announce of its said, the request is declined at once.
     if(hsfIs(s)&&b.deal==='transit'){await fedAnswer(s,r,e.id,'declined');return;}
-    if((await fedShunned()).includes(r.key)){await fedAnswer(s,r,e.id,'excluded');return;}
+    const blocked=(await fedShunned()).includes(r.key);
+    if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me||s.fedp!==P)return;
+    if(blocked){await fedAnswer(s,r,e.id,'excluded');return;}
     /* Only the network a deal is with renews it, and only once: a renewal naming a deal with someone else, or a second
        renewal (booked or waiting for review), is declined. */
     if(b.renews&&(!fedRenOf(f,b.renews,r.key)||fedRenewal(f,b.renews,r.key)||P.rq.some(q=>q.rec.key===r.key&&q.rec.body.renews===b.renews))){await fedAnswer(s,r,e.id,'conditions');return;}
     const mine=P.mine.map(x=>({id:x.id,kind:'announce',key:me,t:x.t,body:x.body})),ren=b.renews?fedRenOf(f,b.renews,r.key):null;
     const res=fedDeal(mine,{id:e.id,key:r.key,t:r.t,body:b},null,ren?{id:ren.id,start:ren.start,end:ren.end??r.t}:null);
     if(!res.ok){if(res.error!=='not_found')await fedAnswer(s,r,e.id,res.error==='declined'?'declined':'conditions');return;}
-    const miss=fedTheirMiss(s,b,r.key),bx=await fedBoxOf(r.key);if(S!==s)return;
+    const miss=fedTheirMiss(s,b,r.key),bx=await fedBoxOf(r.key);if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me||s.fedp!==P)return;
     if(res.auto&&miss&&!miss.length){const d=fedDealAdd(f,fedDealMk(r,e.id,res,false,bx));fedDealGo(d);fedDealsOn(s,fedNow());
       toast(tr('fedplay.they_started',{net:esc(d.name),deal:fedDealName(d.deal)}),'good');after();return;}
     if(res.auto&&miss&&miss.length){await fedAnswer(s,r,e.id,'conditions');return;}
     // Terms no one could honestly ask for (fedTheirAbsurd) are declined even under review.
     if(fedTheirAbsurd(s,b)){await fedAnswer(s,r,e.id,'conditions');return;}
     const old=fedRqRoom(P,r.key);P.rq.push({id:e.id,rec:r});const n=fedNetOf(r.key);
-    toast(tr('fedplay.review_waiting',{net:esc(n?n.name:'AS?'),deal:fedDealName(b.deal)}),'goal',[{l:tr('fedplay.review'),act:'fpQueue',args:{}}]);after();
+    toast(tr('fedplay.review_waiting',{net:esc(n?n.name:'AS?'),deal:fedDealName(b.deal)}),'goal',[{l:tr('fedplay.review'),act:'fpQueue',args:{id:e.id}}]);after();
     if(old)await fedAnswer(s,old.rec,old.id,'declined');return;}
   if(r.kind==='accept'){const c=P.cons.find(x=>x.id===b.offer);if(c){if(fedConsSign(s,c,r.key))after();return;}
     const d=f.deals.find(x=>x.id===b.offer&&x.key===r.key&&x.st==='wait');if(!d||b.to!==me)return;
     const term=d.terms.term,st=fedRenStart(f,d.renews,d.key,r.t);d.start=st;d.end=term?st+term*FED_DAY:null;d.st='run';fedDealGo(d);fedDealsOn(s,fedNow());
     toast(tr('fedplay.accepted',{net:esc(d.name),deal:fedDealName(d.deal)}),'good');after();return;}
   if(r.kind==='decline'){const i=P.rq.findIndex(q=>q.id===b.offer&&q.rec.key===r.key);if(i>=0){P.rq.splice(i,1);after();return;}
-    const d=f.deals.find(x=>x.id===b.offer&&x.key===r.key&&x.st!=='over');if(!d)return;const was=d.st;d.st='over';d.on=false;d.why=b.reason;CM_V++;fedWaveLinks(s);
+    const d=f.deals.find(x=>x.id===b.offer&&x.key===r.key&&x.st!=='over');if(!d)return;const was=d.st;d.st='over';d.closedAt=r.t;d.on=false;d.why=b.reason;CM_V++;fedWaveLinks(s);
     toast(was==='wait'?tr('fedplay.declined',{net:esc(d.name),deal:fedDealName(d.deal)}):b.reason==='depeer'?tr('fedplay.depeered',{net:esc(d.name)}):tr('fedplay.ended_by',{net:esc(d.name),deal:fedDealName(d.deal)}),'bad');after();}}
 /* Room in the review queue for one more offer from key; gives the offer let go (declined by the caller), or null. A
    requester keeps at most FEDP_RQ_PER waiting (its own oldest goes); a full queue lets go the oldest offer of the
@@ -174,20 +178,50 @@ function fedRqRoom(P,key){const by=new Map();for(const q of P.rq)by.set(q.rec.ke
   let k=(by.get(key)||0)>=FEDP_RQ_PER?key:null;
   if(!k&&P.rq.length>=FEDP_RQ_MAX){let m=0;for(const q of P.rq){const n=by.get(q.rec.key);if(n>m){m=n;k=q.rec.key;}}}
   if(!k)return null;const i=P.rq.findIndex(q=>q.rec.key===k);return i<0?null:P.rq.splice(i,1)[0];}
-// Accepts an offer waiting for review: the deal starts at the accept's time (a renewal: when the deal it renews ends).
-async function fedAcceptRq(id){const s=S,f=s&&s.fed,P=s&&s.fedp;if(!f||!P||!fedHasPriv(f))return 'off';const q=P.rq.find(x=>x.id===id);if(!q)return 'gone';
-  const b=q.rec.body;if((await fedShunned()).includes(q.rec.key))return {miss:[{l:'excluded'}]};
-  if(b.renews&&fedRenewal(f,b.renews,q.rec.key))return 'dup';
-  if(fedTheirAbsurd(s,b))return {miss:[{l:'terms'}]};
-  // A wave needs room on the route when it starts, not only when it was asked for (a renewal takes over its own).
-  if(b.deal==='wave'){const T=b.terms;if(!fedWaveRen(s,b,q.rec.key)&&!fedWaveRoom(T.a,T.b,T.gbps))return {miss:[{l:'room'}]};}
-  // Co-founding is checked again when accepted: the cash for the setup, and the founder still selling ports there.
-  // Edge nodes and on-ramps too: the cap per city and the region may have changed while it waited.
-  if(b.deal==='cofound'||b.deal==='edge'||b.deal==='onramp'){const m=fedTheirMiss(s,b,q.rec.key);if(m&&m.length)return {miss:m};}
-  const bx=await fedBoxOf(q.rec.key),r=await fedSignMine('accept',{offer:id,to:q.rec.key},f);if(S!==s)return 'mode';if(!fedQueue(r,f))return 'full';
-  const term=b.terms.term,st=fedRenStart(f,b.renews,q.rec.key,r.t),d=fedDealMk(q.rec,id,{start:st,end:term?st+term*FED_DAY:null},false,bx);
-  P.rq=P.rq.filter(x=>x!==q);fedDealAdd(f,d);fedDealGo(d);fedDealsOn(s,fedNow());toast(tr('fedplay.deal_started',{net:esc(d.name),deal:fedDealName(d.deal)}),'good');after();return null;}
-async function fedDeclineRq(id){const s=S,P=s&&s.fedp;if(!P)return 'off';const q=P.rq.find(x=>x.id===id);if(!q)return 'gone';P.rq=P.rq.filter(x=>x!==q);await fedAnswer(s,q.rec,id,'declined');after();return null;}
+// One answer per request. The sender can withdraw while a review is open or
+// while the answer is being prepared. Do not start a deal until it is queued.
+const FED_ANSWERING=new WeakSet();
+const fedAcceptRq=id=>fedReviewDecision(id,true),fedDeclineRq=id=>fedReviewDecision(id,false);
+async function fedReviewDecision(id,accept){
+  const s=S,f=s?.fed,P=s?.fedp;if(!f?.on||!P||!fedHasPriv(f))return 'off';
+  const me=f.key.pub,q=P.rq.find(x=>x.id===id);
+  if(!q)return 'gone';
+  if(FED_ANSWERING.has(q))return 'dup';
+  const b=q.rec.body,key=q.rec.key;
+  const check=()=>{
+    if(S!==s||s.fed!==f||s.fedp!==P||!f.on||f.key?.pub!==me)return 'mode';
+    if(!P.rq.includes(q)||f.deals.some(d=>d.id===id))return 'gone';
+    if(!accept)return null;
+    if(f.muted.includes(key)||FEDN.left.has(key)||fedExcl1(key))return {miss:[{l:'excluded'}]};
+    if(b.renews&&fedRenewal(f,b.renews,key))return 'dup';
+    if(fedTheirAbsurd(s,b))return {miss:[{l:'terms'}]};
+    if(b.deal==='wave'&&!fedWaveRen(s,b,key)&&!fedWaveRoom(b.terms.a,b.terms.b,b.terms.gbps))return {miss:[{l:'room'}]};
+    if(['cofound','edge','onramp'].includes(b.deal)){
+      const m=fedTheirMiss(s,b,key);if(m&&m.length)return {miss:m};
+    }
+    return null;
+  };
+  FED_ANSWERING.add(q);
+  try{
+    if(accept&&(await fedShunned()).includes(key))return {miss:[{l:'excluded'}]};
+    let err=check();if(err)return err;
+    const bx=accept?await fedBoxOf(key):null;
+    err=check();if(err)return err;
+    let r;
+    try{r=await fedSignMine(accept?'accept':'decline',{offer:id,to:key,...(accept?{}:{reason:'declined'})},f);}
+    catch(e){return 'quiet';}
+    err=check();if(err)return err;
+    if(!fedQueue(r,f))return 'full';
+    P.rq=P.rq.filter(x=>x!==q);
+    if(accept){
+      const term=b.terms.term,st=fedRenStart(f,b.renews,key,r.t);
+      const d=fedDealMk(q.rec,id,{start:st,end:term?st+term*FED_DAY:null},false,bx);
+      fedDealAdd(f,d);fedDealGo(d);fedDealsOn(s,fedNow());
+      toast(tr('fedplay.deal_started',{net:esc(d.name),deal:fedDealName(d.deal)}),'good');
+    }
+    after();return null;
+  }finally{FED_ANSWERING.delete(q);}
+}
 
 /* ---------- the hourly walk over running deals ---------- */
 /* Quiet (dark), shunned and muted networks end their deals with a NOC notice, never a bill; sellers learn what buyers report.
@@ -202,7 +236,17 @@ function fedDealsTick(s,now,shun,muted,stats){const f=s.fed,me=fedMe(s);let ch=f
     if(q==='dark'||q==='forgotten'){fedEnd(s,d,'quiet','quiet');ch=true;toast(tr('fedplay.ended_quiet',{net:esc(d.name)}),'bad');continue;}
     if(n&&n.name!==d.name){d.name=n.name;ch=true;}if(n&&!!n.ai!==d.ai){d.ai=!!n.ai;ch=true;}
     if((d.deal==='transit'||d.deal==='edge'||d.deal==='onramp')&&d.role==='sell'){const st=stats.get(d.key),t=st&&Array.isArray(st.traffic)?st.traffic.find(x=>x.key===me):null,v=t?Math.min(Math.max(t.in,t.out),fedRepMax(d)):0;if(v!==d.rep){d.rep=v;ch=true;}}}
-  const P=s.fedp;if(P)for(const c of P.cons)if(c.st==='open'&&now-c.t>2592000){c.st='gone';ch=true;}
+  const P=s.fedp;
+  if(P?.rq?.length){
+    const count=P.rq.length;
+    P.rq=P.rq.filter(({rec:{key,t}})=>{
+      if(muted.has(key)||shun.has(key)||FEDN.left.has(key))return false;
+      const heard=FEDN.ann.get(key)?.heard||s.fedn?.nets.find(n=>n.k===key)?.at;
+      return !['dark','forgotten'].includes(fedQuiet(now,Math.max(heard||0,t||now)).state);
+    });
+    if(count!==P.rq.length)ch=true;
+  }
+  if(P)for(const c of P.cons)if(c.st==='open'&&now-c.t>2592000){c.st='gone';ch=true;}
   return fedDealsOn(s,now)||ch;}
 // Players whose traffic reaches this network with no deal between you: how peers are discovered.
 function fedStrangers(s,stats){const me=fedMe(s),P=s.fedp;if(!P)return false;const out=[];

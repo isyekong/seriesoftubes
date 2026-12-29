@@ -7,10 +7,12 @@ const HELP_G=()=>{const au=modeOn('autarky'),oc=modeOn('outcast'),pv=modeOn('per
   PV=t=>tr('help.challenge_note',{mode:tr('title.perseverance_mode'),t}),EC=t=>tr('help.challenge_note',{mode:tr('title.economics_mode'),t});
  return [
  [tr('common.eyeballs'),tr('help.home_broadband_users_they_mostly')],
+ ['AS / ASN',tr('terms.as')],
+ ['QoE',tr('terms.qoe')],
  ...ec?[[tr('dashboard.access_network'),EC(tr('help.home_broadband_rides_an_access'))]]:[],
  ...ec?[[tr('reputation.reputation'),EC(tr('help.reputation'))]]:[],
  ['POP',tr('help.point_of_presence_your_router_in')],
- [tr('common.ip_transit'),tr('help.you_pay_a_bigger_network_per')],
+ [(LANG==='en'?'': 'IP transit · ')+tr('common.ip_transit'),tr('help.you_pay_a_bigger_network_per')],
  ['Tier 1 / Tier 2',tr('help.tier_1s_reach_the_whole_internet_cones')],
  ['CDN',tr('help.content_networks_like_netchill_and')],
  [tr('help.ix_internet_exchange'),oc?OC(tr('help.outcast_ix')):tr('help.a_shared_switch_in_a_city')],
@@ -64,16 +66,38 @@ function showHelp(){
   openModal(`<div class="mhead"><div style="display:flex;align-items:center"><h2 class="helph">${tr('help.how_the_internet_works_here')}</h2><button class="x" data-act="helpClose" aria-label="${tr('common.close')}">×</button></div>
   <input class="t helpq" id="helpQ" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="🔍 ${esc(tr('help.search_transit_ix_lag'))}" aria-label="${esc(tr('help.search_transit_ix_lag'))}" aria-controls="helpGl"></div>
   <p class="tagline" style="margin:6px 0 4px">${tr('help.controls_drag_the_map_or_link')}</p>
+  ${btn(tr('entry.practice'),'entryPractice',{},'sm')}
   <div class="gl" id="helpGl">${HELP_G().map(([h,t])=>`<details class="gt"><summary>${h}</summary><p>${t}</p></details>`).join('')}</div><p class="meta" id="helpNone" role="status" hidden></p>
 <h3 style="margin:16px 0 0">${tr('help.want_to_know_how_it_really')}</h3><div class="menu-plugs three">${[['🌍',HTIW,tr('modal_and_names.how_the_internet_works'),tr('modal_and_names.the_real_thing_follow_a_packet')],['🔗',UPSTREAM_REPO,tr('title.upstream_repo'),tr('title.upstream_repo_d')],['🐛',ISSUES,tr('modal_and_names.found_a_bug_or_have_an'),tr('modal_and_names.tell_us_on_github_a_short')]].map(([i,u,l,t])=>`<a class="mplug" href="${u}" target="_blank" rel="noopener" title="${esc(t)}"><i aria-hidden="true">${i}</i><span>${l} →</span></a>`).join('')}</div><div class="btns" style="margin-top:14px">${btn(UI.started?tr('common.back_to_the_map'):tr('common.got_it'),'helpClose',{},'big')}${RELEASE_NOTES.length?btn(tr('common.what_s_new_in_v',{v:esc(APP_VERSION)}),'whatsNewShow',{},'ghost'):''}${UI.started&&S&&!S.lost?btn(tr('common.start_a_new_network'),'newgame',{},'ghost sm'):''}</div><div class="btns" style="margin-top:6px">${UI.started&&S&&!S.lost?btn(tr('common.export_save'),'exportSave',{},'ghost sm'):''}${btn(tr('common.import_a_save'),'importPick',{},'ghost sm')}${btn(tr('transfer.from_another_device'),'xferRecv',{},'ghost sm')}${btn(tr('common.settings'),'settings',{},'ghost sm')}${fuCan()?btn(tr('mphelp.how_multiplayer_works'),'helpMp',{from:'help'},'ghost sm'):''}${btn(tr('fedui.privacy'),'privacy',{from:'help'},'ghost sm')}${isPhone()?'':btn(tr('keys.keyboard_shortcuts'),'keys',{},'ghost sm')}</div>`);
 }
 // The search box: hide the topics that match neither in the heading nor in the text; a short list of hits opens itself.
 function helpFilter(q){const G=$('helpGl');if(!G)return;q=fold(q);let n=0;const hit=[];
-  for(const d of G.children){const ok=!q||fold(d.textContent).includes(q);d.hidden=!ok;if(ok){n++;hit.push(d);}}
+  for(const d of G.children){const ok=!q||fold(d.textContent+' '+({'AS / ASN':'autonomous system',QoE:'quality of experience',PNI:'private network interconnect',[tr('help.ix_internet_exchange')]:'IX internet exchange'}[d.firstElementChild?.textContent]||'')).includes(q);d.hidden=!ok;if(ok){n++;hit.push(d);}}
   for(const d of hit){if(q&&n<=3){if(!d.open){d.open=true;d.dataset.auto='1';}}else if(d.dataset.auto){d.open=false;delete d.dataset.auto;}}
   const N=$('helpNone');if(N){N.hidden=!!n;N.textContent=n?'':tr('help.no_topic_matches_q',{q:$('helpQ').value.trim()});}}
 document.addEventListener('input',e=>{if(e.target.id==='helpQ')helpFilter(e.target.value);});
-function showWin(){setTimeout(()=>{const m=$('modalCard');if(m&&!m.querySelector('[data-act=share]'))m.insertAdjacentHTML('beforeend',`<div class="btns" style="margin-top:8px">${btn(tr('help.share_my_network'),'share',{},'pink')}</div><p class="meta" style="margin:12px 0 0">${tr('help.you_built_a_cartoon_internet_now')}</p>${plugHtml(true)}`);},0);openModal(`<h1 style="font-family:var(--display);font-size:44px;margin:0">${tr('help.you_re_a_tier_1')}</h1><p class="tagline">${tr('help.name_as_asn_is_transit_free',{name:esc(S.name),asn:S.asn,days:S.day,n:S.stats.incidents})}</p>${btn(tr('common.keep_building'),'keepPlaying',{},'pink big')}`);sfx('coin');}
+function showWin(){openModal(`<h1 style="font-family:var(--display);font-size:44px;margin:0">${tr('help.you_re_a_tier_1')}</h1><p class="tagline">${tr('help.name_as_asn_is_transit_free',{name:esc(S.name),asn:S.asn,days:S.day,n:S.stats.incidents})}</p><div class="btns">${btn(tr('common.keep_building'),'keepPlaying',{},'pink big')}${btn(tr('career.score'),'careerScore')}${btn(tr('help.share_my_network'),'share',{},'ghost')}</div>
+  <p class="meta" style="margin:12px 0 0">${tr('help.you_built_a_cartoon_internet_now')}</p>${plugHtml(true)}`);sfx('coin');}
 // The bad news of the last day, from the NOC log, so a bankruptcy is never a mystery (a balloon, a fine, lost data).
 const loseWhy=()=>(S.log||[]).filter(e=>e.k==='bad'&&e.d===S.day).slice(0,4).reverse();
-function showLose(){const why=loseWhy();openModal(`<h1 style="font-family:var(--display);font-size:40px;margin:0">${tr('common.bankrupt')}</h1><p class="tagline">${tr('help.the_bank_repossessed_your_routers',{name:esc(S.name),days:S.day,peak:fmtG(S.stats.peak)})}</p>${why.length?`<p class="meta"><b>${tr('help.what_happened_today')}</b></p><ul class="meta">${why.map(e=>`<li>${esc(e.t)}</li>`).join('')}</ul>`:''}${btn(tr('common.try_again'),'newgame',{},'pink big')}`);if(UI.slot){const id=UI.slot;slotDrop(id);slotFree(id);}}
+function showLose(){const why=loseWhy();openModal(`<h1 style="font-family:var(--display);font-size:40px;margin:0">${tr('common.bankrupt')}</h1><p class="tagline">${tr('help.the_bank_repossessed_your_routers',{name:esc(S.name),days:S.day,peak:fmtG(S.stats.peak)})}</p>${why.length?`<p class="meta"><b>${tr('help.what_happened_today')}</b></p><ul class="meta">${why.map(e=>`<li>${esc(e.t)}</li>`).join('')}</ul>`:''}${entryReview()}`);if(UI.slot){const id=UI.slot;slotDrop(id);slotFree(id);}}
+
+function entryReview(){
+  const retry=entryReplay(),h=(S.hist||[]).filter(x=>Number.isFinite(x?.rev)&&Number.isFinite(x?.cost)&&Number.isInteger(x?.d)&&x.d>=0&&x.d<=S.day);
+  const last=h[h.length-1]||{d:S.day,rev:R.revMo||0,cost:R.costMo||0},prev=h[Math.max(0,h.length-31)];
+  const row=(label,k)=>`<div>${label} · ${prev&&prev!==last?fmt$(prev[k])+' → ':''}${fmt$(last[k])}</div>`;
+  const labels={bb:tr('common.home_broadband'),pop:tr('common.new_pop'),link:tr('common.links'),transit:tr('common.transit')};
+  const purchases=(S.recentSpend||[]).map(p=>{
+    const where=[p.a,p.b].filter(isCity).map(c=>cityName(c)).join(' → ');
+    return `<li>${esc([dateStr(p.d),labels[p.kind],where,'−'+fmt$(p.c)].filter(Boolean).join(' · '))}</li>`;
+  }).join('');
+  const rules=S.scn?scnName():[tr(CHARTERS[charter()].n),ruleTag()||PRESETS[rulePreset()].n].join(' · ');
+  return `<div class="entry-confirmed">
+    <b>${tr('common.monthly')} · ${prev&&prev!==last?dateStr(prev.d)+' → ':''}${dateStr(last.d)}</b>
+    ${row(tr('common.revenue'),'rev')}${row(tr('common.costs'),'cost')}
+    ${purchases?`<h3>${tr('entry.spend',{cost:fmt$(ENTRY_PURCHASE)})}</h3><ul>${purchases}</ul>`:''}
+    <p>${last.rev<last.cost?tr('entry.trim'):tr('entry.reserve')}</p></div>
+    <p class="note">${esc(rules)}${retry?' · '+esc(cityName(S.home))+'<br>'+tr('entry.restart'):''}</p>
+    <div class="btns">${retry?btn(tr('entry.retry',{seed:retry.seed}),'entryRetry',{},'pink big'):''}
+      ${btn(tr('common.start_a_new_network'),'newgame',{},retry?'ghost':'pink big')}</div>`;
+}

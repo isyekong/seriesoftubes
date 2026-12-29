@@ -1,18 +1,27 @@
 Object.assign(ACT,{
- custGo:({id})=>{const b=S.biz.find(x=>x.id===id);if(!b)return;$('dash').hidden=true;
+ custGo:({id})=>{const b=S.biz.find(x=>x.id===id);if(!b){toast(tr('desk.gone'),'');return;}$('dash').hidden=true;
   // An orbit terminal far from your POPs opens the POP whose dish lands it.
   {const L=!S.pops[b.city]&&pieLandOf(b);if(L){UI.tab='cust';ACT.focusCity({city:L});return;}}
-  ACT.focusCity({city:b.city});UI.tab='cust';renderPanel();},
+  UI.tab='cust';ACT.focusCity({city:b.city});
+  const visible=S.biz.filter(x=>bCities(x).includes(b.city));
+  pnState().n.biz=visible.length;renderPanel();
+  const target=[...$('panelBody').querySelectorAll('[data-account]')].find(el=>el.dataset.account===id);
+  deskScrollTo(target);},
  dashRow:({k})=>{if(typeof k!=='string'||k.length>80)return;UI.dashOpen=UI.dashOpen===k?null:k;UI.confirm=null;renderDash();},
  listMore:({k})=>{if(!['traffic','lease','conn','cust','nets','pni','pops','bb','links','routers','ddos','myix','myixNew'].includes(k))return;UI.listN=UI.listN||{};UI.listN[k]=listN(k)+listPg(k);if(k==='nets'){renderLeft();return;}if(k==='pni'){renderPanel();return;}renderDash();},
  custF:({v})=>{UI.kf=UI.kf||{};UI.kf.f=v==='sad'?'sad':'';listReset('cust');renderDash();},
  custCity:({v})=>{UI.kf=UI.kf||{};UI.kf.city=isCity(v)?v:'';listReset('cust');renderDash();},
- custSort:({k})=>{if(!['mood','mo','bw','name','city'].includes(k))return;listReset('cust');if(UI.custSort===k)UI.custDir=-(UI.custDir||1);else{UI.custSort=k;UI.custDir=k==='mo'||k==='bw'?-1:1;}renderDash();},
- custOpen:({sad}={})=>{if(!S)return;UI.kf=sad?{f:'sad'}:{};UI.custHi=null;listReset('cust');UI.dtab='cust';const d=$('dash');d.hidden=false;renderDash();d.scrollTop=0;},
+ custSort:({k})=>{if(!['mood','mo','bw','name','city','risk','due','trend'].includes(k))return;listReset('cust');if(k==='risk')UI.kf={...UI.kf,f:'sad'};if(UI.custSort===k)UI.custDir=-(UI.custDir||1);else{UI.custSort=k;UI.custDir=['mo','bw','risk','trend'].includes(k)?-1:1;}renderDash();},
+ custOpen:({sad}={})=>{if(!S)return;UI.kf=sad?{f:'sad'}:{};if(UI.deskQuery)UI.deskQuery.cust='';if(sad){UI.custSort='risk';UI.custDir=-1;}UI.custHi=null;listReset('cust');UI.dtab='cust';const d=$('dash');d.hidden=false;renderDash();d.scrollTop=0;},
  popGo:({city})=>{if(!isCity(city)||!cityOn(city))return;$('dash').hidden=true;ACT.focusCity({city});},
  popsReg:({v})=>{UI.popF=UI.popF||{};UI.popF.reg=own(REG,v)?v:'';listReset('pops');renderDash();},
  popsSort:({k})=>{if(!['eye','cost','name'].includes(k))return;listReset('pops');const sk=UI.popSort||'eye',d0=k==='eye'?-1:1;UI.popDir=sk===k?-(UI.popDir||d0):d0;UI.popSort=k;renderDash();},
- goConn:({city,k})=>{if(!isCity(city)||!own(CONN_K,k))return;$('dash').hidden=true;ACT.goEgress({city,k});},
+ goConn:({city,k,id})=>{if(!isCity(city)||!own(CONN_K,k))return;
+   if(!id){$('dash').hidden=true;ACT.goEgress({city,k});return;}
+   if(k==='c')id=S.caches.find(x=>x.id===id&&x.city===city)?.net;
+   if(!id){toast(tr('desk.gone'),'');return;}
+   $('dash').hidden=true;ACT.inspectHot({city,k,id});
+ },
  connF:({f,v})=>{const F=UI.cf=UI.cf||{};listReset('conn');if(f==='all'){UI.cf={};}else if(f==='k'){F.k=own(CONN_K,v)?v:'';}renderDash();},
  connHot:()=>{const F=UI.cf=UI.cf||{};listReset('conn');F.hot=!F.hot;renderDash();},
  connCity:({v})=>{UI.cf=UI.cf||{};listReset('conn');UI.cf.city=isCity(v)?v:'';renderDash();},

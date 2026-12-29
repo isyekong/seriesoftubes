@@ -87,15 +87,18 @@ function relayFeed() {
 
 // Release notes for this version, baked into the page ("What's new") and published as version.json so
 // open games can spot a newer release.
+const locales = require('./cn-release').locales(VERSION);
 const notes = execFileSync(process.execPath, [path.join(__dirname, 'release-notes.js'), VERSION], { encoding: 'utf8' });
 if (process.env.REQUIRE_NOTES === '1' && notes === '[]') die(`CHANGELOG.md has no '## [${VERSION}]' section with bullets (still under [Unreleased]?)`);
 const page = path.join(OUT, 'index.html'), PH = '/*__RELEASE_NOTES__*/[]', html = fs.readFileSync(page, 'utf8');
+if (!html.includes('/*__LOCALE_NOTES__*/{}')) die('localized notes placeholder missing from the page');
+if (process.env.REQUIRE_NOTES === '1' && VERSION === PKG.version && !locales.zh?.length) die('Chinese release notes required in CHANGELOG.zh-CN.md');
 if (!html.includes(PH)) die('release-notes placeholder missing from the page');
 // Function replacer: no $& / $$ expansion. Escape "<" so a note can never close the <script>.
 // A release can also open with a story (prose before its first bullet), shown in full in "What's new".
 const story = execFileSync(process.execPath, [path.join(__dirname, 'release-notes.js'), VERSION, '--story'], { encoding: 'utf8' }), PS = '/*__RELEASE_STORY__*/[]';
 if (!html.includes(PS)) die('release-story placeholder missing from the page');
-fs.writeFileSync(page, html.replace(PH, () => notes.replace(/</g, '\\u003c')).replace(PS, () => story.replace(/</g, '\\u003c')));
+fs.writeFileSync(page, html.replace('/*__LOCALE_NOTES__*/{}', () => JSON.stringify(locales).replace(/</g, '\\u003c')).replace(PH, () => notes.replace(/</g, '\\u003c')).replace(PS, () => story.replace(/</g, '\\u003c')));
 // Minified once its text is final (the notes above went into comment placeholders), so the CSP hashes what ships.
 fs.writeFileSync(page, require('./lib/minify').minifyPage(fs.readFileSync(page, 'utf8')));
 // Last change to the page: its Content Security Policy, with the hashes of its finished inline scripts.
@@ -113,6 +116,7 @@ fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({
   date: BUILD_DATE,
   branchNote: BRANCH_NOTE,
   notes: JSON.parse(notes),
+  locales,
   story: JSON.parse(story),
 }, null, 2) + '\n');
 

@@ -7,13 +7,44 @@ const cityCore=(x,y)=>{const h=hitCity(x,y);return !!h&&Math.hypot(h.sx-x,h.sy+4
 function pickCity(x,y){const h=hitCity(x,y);if(!h)return null;if(Math.hypot(h.sx-x,h.sy+4-y)<=13*iconScale())return h;return hitLink(x,y)?null:h;}
 // The link under (x,y) within 12 px: its id, or null; hitLinkAt also says how far (px).
 function hitLink(x,y){const h=hitLinkAt(x,y);return h?h.id:null;}
-function hitLinkAt(x,y){if(!S)return null;let best=null,bd=12;const KS=spanKs(mapLinks(S.day).xs),PI=pairIdx();for(const grp of linkGroups()){const l=grp[0];const g=linkGeom(l,PI.get(edgeKey(l)));for(const k of KS){let prev=null;for(const p of g.pts){const q=toS(p[0],p[1],k);if(prev){const d=segDist(x,y,prev,q);if(d<bd){bd=d;best=l.id;}}prev=q;}}}return best&&{id:best,d:bd};}
+// Reject whole off-cursor curves using the same world-space boxes as the renderer.
+// Wrapped copies are checked independently. Segment distances remain in CSS pixels.
+function linkHitDistance(x,y,bd,g,ks){
+  const box=g.box,wx=(x-CW/2)/cam.z+cam.x,wy=(y-CH/2)/cam.z+cam.y,r=bd/cam.z;
+  if(wy<box[1]-r||wy>box[3]+r)return bd;
+  for(const k of ks){
+    if(wx-k*W<box[0]-r||wx-k*W>box[2]+r)continue;
+    let prev=null;
+    for(const p of g.pts){
+      const q=toS(p[0],p[1],k);
+      if(prev)bd=Math.min(bd,segDist(x,y,prev,q));
+      prev=q;
+    }
+  }
+  return bd;
+}
+function hitLinkAt(x,y){
+  if(!S)return null;
+  const ml=lensLines(mapLinks(S.day)),ks=spanKs(ml.xs);
+  let best=null,bd=12;
+  for(let i=0;i<ml.LG.length;i++){
+    if(ml.looks[i].hidden)continue;
+    const d=linkHitDistance(x,y,bd,ml.GM[i],ks);
+    if(d<bd){bd=d;best=ml.LG[i][0].id;}
+  }
+  return best&&{id:best,d:bd};
+}
 // All link groups under (x,y) within bd px, nearest first (ties keep link order).
-function hitLinksAt(x,y,bd=12){if(!S)return [];const ML=mapLinks(S.day),KS=spanKs(ML.xs),PI=pairIdx(),out=[];let seq=0;
-  for(const grp of linkGroups()){const l=grp[0],g=linkGeom(l,PI.get(edgeKey(l)));let bestD=bd;
-    for(const k of KS){let prev=null;for(const p of g.pts){const q=toS(p[0],p[1],k);if(prev){const d=segDist(x,y,prev,q);if(d<bestD)bestD=d;}prev=q;}}
-    if(bestD<bd)out.push({id:l.id,d:bestD,grp,seq:seq++});}
-  return out.sort((a,b)=>a.d-b.d||a.seq-b.seq);}
+function hitLinksAt(x,y,bd=12){
+  if(!S)return [];
+  const ml=lensLines(mapLinks(S.day)),ks=spanKs(ml.xs),out=[];
+  for(let i=0;i<ml.LG.length;i++){
+    if(ml.looks[i].hidden)continue;
+    const d=linkHitDistance(x,y,bd,ml.GM[i],ks),grp=ml.LG[i];
+    if(d<bd)out.push({id:grp[0].id,d,grp,seq:i});
+  }
+  return out.sort((a,b)=>a.d-b.d||a.seq-b.seq);
+}
 // Overlapping clickable links and cable systems within 4 px of the nearest hit under (x,y).
 function mapTapStack(x,y){
   const ls=hitLinksAt(x,y),ss=S&&cam.z>=BU_Z&&typeof ACT.sysOpen==='function'?sysHits(x,y,mapLinks(S.day)):[];
@@ -29,6 +60,12 @@ function mapTapStack(x,y){
   cand.sort((a,b)=>a.d-b.d||a.pri-b.pri);
   const out=[],seen=new Set();
   for(const c of cand){const k=c.type+':'+c.id;if(!seen.has(k)){seen.add(k);out.push({type:c.type,id:c.id});}}
+  const opt=mapLens();
+  if(opt&&out.length>1){
+    const scores=new Map();
+    for(const x of ls)for(const l of x.grp)scores.set(l.id,lensRelated(linkLook([l],S.day),opt)?1:0);
+    out.sort((a,b)=>(scores.get(b.id)||0)-(scores.get(a.id)||0));
+  }
   return out;
 }
 function wrapCam(){cam.x=((cam.x%W)+W)%W;cam.y=clamp(cam.y,0,H);}
@@ -44,7 +81,7 @@ cv.addEventListener('pointermove',e=>{
   const d=UI.drag;
   if(!d){if(spPick()){spHover(e.clientX,e.clientY);return;}const h=S&&pickCity(e.clientX,e.clientY);UI.hover=h?h.id:null;cv.style.cursor=h?(S.pops[h.id]?'crosshair':'pointer'):(hitLink(e.clientX,e.clientY)?'pointer':'grab');return;}
   if(d.mode==='pinch'){if(ptrs.size>=2){const [a,b]=[...ptrs.values()];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zoomAt(mx,my,clamp(d.z0*Math.hypot(a.x-b.x,a.y-b.y)/d.d0,ZMIN,ZMAX)/cam.z);}return;}
-  const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>6)d.moved=true;
+  const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>(e.pointerType==='touch'?11:6))d.moved=true;
   if(d.mode==='maybeLink'&&d.moved){d.mode='link';cv.classList.add('linking');}
   if(d.mode==='link'){d.cx=e.clientX;d.cy=e.clientY;const h=hitCity(e.clientX,e.clientY,40);UI.snap=h&&h.id!==d.from?h:null;renderHint();}
   else if(d.mode==='pan'&&d.moved){cam.x=d.camx-dx/cam.z;cam.y=d.camy-dy/cam.z;wrapCam();cv.style.cursor='grabbing';}
@@ -58,9 +95,9 @@ function endPtr(e){
   else if(!d.moved&&S&&shipHit(e.clientX,e.clientY)&&!cityCore(e.clientX,e.clientY))tapRun(()=>shipTap(shipHit(e.clientX,e.clientY)));
   else if(!d.moved&&S&&mkOn()&&mkHit(e.clientX,e.clientY)){sfx('click');tapRun(()=>toast(modeOn('perseverance')?tr('chaos_monkey.tap_ride_out'):tr('chaos_monkey.tap_visit'),'',mkBananaActs()));}
   else if(!d.moved&&S){const h=pickCity(e.clientX,e.clientY);
-    if(h){selectCity(h.id);renderLeft();sfx('click');}
+    if(h){rememberMap();selectCity(h.id);renderLeft();sfx('click');}
     else{const stack=mapTapStack(e.clientX,e.clientY);
-      if(stack.length){
+      if(stack.length){rememberMap();
         const cur=UI.sel?stack.findIndex(x=>x.type===UI.sel.type&&x.id===UI.sel.id):-1;
         const pick=stack[cur>=0?(cur+1)%stack.length:0];
         UI.hitStack=stack.length>1?stack:null;
@@ -78,5 +115,5 @@ function zoomAt(mx,my,f){const wx=cam.x+(mx-CW/2)/cam.z,wy=cam.y+(my-CH/2)/cam.z
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015));},{passive:false});
 // A clicked button keeps focus, and Space would press it again (#381): Space presses only a button reached by keyboard.
 let ptrBtn=null;addEventListener('pointerdown',e=>{ptrBtn=e.target.closest&&e.target.closest('button,a');},true);addEventListener('keydown',e=>{if(e.key==='Tab')ptrBtn=null;},true);
-addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='metIn'){ACT.metricSet({id:e.target.dataset.id});return;}if(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]')){if(e.key!=='Escape'||e.target.id==='findIn'||e.target.closest('#modal.pie'))return;e.target.blur();}if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'&&e.target.closest){const b=e.target.closest('button,a');if(b){if(b!==ptrBtn)return;e.preventDefault();b.blur();}}if(e.code==='Space'&&(!S||rule('clock'))&&!pzOn()&&!UI.clockLocked){e.preventDefault();playPause();}if(e.key==='0')ACT.speed({v:0.5});if(e.key==='1')ACT.speed({v:1});if(e.key==='2')ACT.speed({v:2});if(e.key==='3')ACT.speed({v:4});if(e.key==='4')ACT.speed({v:8});if(e.key==='Escape'&&$('modal').hidden&&!$('bankBox').hidden){ACT.bankClose();return;}if(e.key==='Escape'&&$('modal').hidden&&!$('dash').hidden){ACT.dashClose();return;}if(e.key==='Escape'){if(!$('modal').hidden){if(S&&UI.started&&!S.lost&&$('modal').className!=='charter')closeModal();}else ACT.closePanel();}});
+addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='metIn'){ACT.metricSet({id:e.target.dataset.id});return;}if(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]')){if(e.key!=='Escape'||e.target.id==='findIn'||e.target.closest('#modal.pie'))return;e.target.blur();}if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'&&e.target.closest){const b=e.target.closest('button,a');if(b){if(b!==ptrBtn)return;e.preventDefault();b.blur();}}if(e.code==='Space'&&(!S||rule('clock'))&&!pzOn()&&!UI.clockLocked){e.preventDefault();playPause();}if(e.key==='0')ACT.speed({v:0.5});if(e.key==='1')ACT.speed({v:1});if(e.key==='2')ACT.speed({v:2});if(e.key==='3')ACT.speed({v:4});if(e.key==='4')ACT.speed({v:8});if(e.key==='Escape'&&viewBack())return;if(e.key==='Escape'&&$('modal').hidden&&!$('bankBox').hidden){ACT.bankClose();return;}if(e.key==='Escape'&&$('modal').hidden&&!$('dash').hidden){ACT.dashClose();return;}if(e.key==='Escape'){if(!$('modal').hidden){if(S&&UI.started&&!S.lost&&$('modal').className!=='charter')closeModal();}else ACT.closePanel();}});
 

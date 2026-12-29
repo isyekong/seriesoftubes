@@ -46,6 +46,7 @@ function cloudRenderHud(refresh=false){
   if(!b.hidden&&b.title===detail&&b.dataset.state===state)return;
   b.hidden=false;b.dataset.state=state;b.title=detail;b.setAttribute('aria-label',detail);
   $('hCloudMark').setAttribute('d',CLOUD_HUD[state][1]);
+  if($('hCloudText').textContent!==label)announce(tr('cloud.menu_title')+' · '+label);
   $('hCloudText').textContent=label;
   if($('menuCloudState'))menuCloudRefresh();
   if(refresh&&!window.__TUBES_TEST__)fitHud();

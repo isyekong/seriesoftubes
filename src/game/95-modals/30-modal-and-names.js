@@ -2,7 +2,7 @@
 const nameModal=()=>{const m=$('modalCard'),h=m.querySelector('h1,h2,h3,.eyebrow,.mhead'),t=h&&h.textContent.replace(/\s+/g,' ').trim();if(t)m.setAttribute('aria-label',t);else m.removeAttribute('aria-label');};
 // Keyboard focus moves into the modal, so Enter or Space can't keep pressing a hidden button behind it.
 // The link check on phones sits above the tab bar and is not modal, so the tabs stay usable.
-function openModal(html,cls=''){HOOKS.modal?.(true);$('modal').className=cls;$('modalCard').setAttribute('aria-modal',cls==='link-check'&&isPhone()?'false':'true');if($('modal').hidden){markLayer();const f=document.activeElement;UI.modalFrom=f&&f!==document.body&&!f.closest('#modal')?f:null;}$('modalCard').innerHTML=html;nameModal();$('modal').hidden=false;const a=document.activeElement;if(a&&a!==document.body&&!a.closest('#modal')){a.blur();const m=$('modalCard');m.tabIndex=-1;m.focus({preventScroll:true});}}
+function openModal(html,cls=''){HOOKS.modal?.(true);$('modal').className=cls;$('modal').toggleAttribute('data-prestart',!UI.started);$('modalCard').setAttribute('aria-modal',cls==='link-check'&&isPhone()?'false':'true');if($('modal').hidden){markLayer();const f=document.activeElement;UI.modalFrom=f&&f!==document.body&&!f.closest('#modal')?f:null;}$('modalCard').innerHTML=html;nameModal();$('modal').hidden=false;updateClockLabels();const a=document.activeElement;if(a&&a!==document.body&&!a.closest('#modal')){a.blur();const m=$('modalCard');m.tabIndex=-1;m.focus({preventScroll:true});}}
 // Pie Control is a management panel, like the NOC dashboard: the clock keeps running under it (and it follows the days,
 // pieModal(true)). Every other window stops the clock until it is closed (#376).
 const CLOCK_MODALS={pie:1},modalStops=()=>!$('modal').hidden&&!CLOCK_MODALS[$('modal').className];
@@ -12,7 +12,7 @@ let byKeys=false;addEventListener('pointerdown',()=>{byKeys=false;},true);addEve
 // Focus left in a window that just closed sits on a hidden button, which Space would press.
 const focusOut=box=>{const a=document.activeElement;if(box&&a&&a!==document.body&&box.contains(a))a.blur();};
 // Keyboard focus goes back to what opened the modal (screen readers and keyboards keep their place).
-function closeModal(){const was=!$('modal').hidden;if(was)markLayer();pieGlobeClose();if($('modal').className==='pie')UI.piePlan=UI.piePlanAsk=UI.piePlanAll=null;if(typeof CLOUD!=='undefined'){CLOUD.view=null;CLOUD.afterAuth=null;}$('modal').hidden=true;UI.pending=null;HOOKS.modal?.(false);
+function closeModal(){const was=!$('modal').hidden;if(was)markLayer();pieGlobeClose();if($('modal').className==='pie')UI.piePlan=UI.piePlanAsk=UI.piePlanAll=null;if(typeof CLOUD!=='undefined'){CLOUD.view=null;CLOUD.afterAuth=null;}$('modal').hidden=true;UI.pending=null;menuTrail=null;cloudTrail=[];updateClockLabels();lensBar();HOOKS.modal?.(false);
   if($('clSubmit'))$('modalCard').replaceChildren();
   const f=UI.modalFrom;UI.modalFrom=null;if(!was)return;if(byKeys&&f&&f.isConnected&&!f.closest('#modal'))try{f.focus({preventScroll:true});}catch(e){}focusOut($('modal'));}
 // The NOC dashboard and the bank are windows of their own, not modals: a keyboard that opened one lands in it, and goes

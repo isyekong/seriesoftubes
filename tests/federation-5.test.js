@@ -80,6 +80,92 @@ async function game(feed) {
   return { p, n };
 }
 
+test('incoming peering suppresses only the covered scope and refreshes when a request is withdrawn while paused',async()=>{
+  const {p}=await game([ann('alice')]);
+  const k=key('alice').pub;
+  assert.equal(p.ev('fedSuggest().length'),1);
+  p.ev(`window.__peer='${k}';window.__incoming={id:'first',rec:{key:__peer,body:{deal:'peering',terms:{at:['fra'],via:'ix'}}}};
+    S.fedp.rq.push(__incoming);renderLeft()`);
+  assert.equal(p.ev('fedSuggest().length'),0);
+  assert.equal(p.ev('fpPending()'),1);
+  assert.match(p.ev('fpRqRow(__incoming)'),/over transit/);
+  assert.equal(await p.ev("fedRequest(__peer,'peering',{via:'ix',at:'fra'})"),'dup');
+  p.ev("window.__pair=fedPair;fedPair=n=>({...__pair(n),ix:['ams','fra']});FEDS=null");
+  assert.deepEqual(json(p,'fedSuggest()[0].ix'),['ams']);
+  assert.equal(p.ev("fedReviewOverlap(__peer,'peering',{via:'ix',at:['ams']})"),false);
+  p.ev("S.fedp.rq.push({id:'next',rec:{key:__peer,body:{deal:'peering',terms:{at:['fra','ams'],via:'pni'}}}})");
+  assert.deepEqual(json(p,'fedSuggest()[0].ix'),['ams'],'an exhausted PNI scope does not hide an uncovered IX');
+  p.ev("S.fedp.rq=[];S.fed.deals=[{id:'sent',key:__peer,deal:'peering',st:'wait',terms:{via:'ix',at:['fra']}}]");
+  assert.deepEqual(json(p,'fedSuggest()[0].ix'),['ams'],'outgoing offers cover only the exchanges they list');
+  assert.equal(await p.ev("fedRequest(__peer,'peering',{via:'ix',at:'fra'})"),'dup');
+  p.ev("fedPair=__pair;S.fed.deals=[]");
+  assert.equal(p.ev('fpPending()'),0);
+  assert.deepEqual(json(p,'fedSuggest()[0].ix'),['fra']);
+  p.ev(`S.fedp.rq.push({id:'other',rec:{key:__peer,body:{deal:'transit',terms:{at:['fra']}}}})`);
+  assert.equal(p.ev('fedSuggest().length'),1);
+  assert.deepEqual(p.errors,[]);
+});
+
+test('a withdrawn review and a switched game discard their pending decisions', async () => {
+  const { p } = await game([ann('alice')]);
+  const k = key('alice').pub;
+  const begin = () => p.ev(`window.__prior=fedShunned;fedShunned=()=>new Promise(resolve=>window.__done=resolve);
+    S.fedp.rq.push({id:'waiting',rec:{key:'${k}',body:{deal:'peering',terms:{via:'ix',at:['fra']}}}});
+    window.__action=fedAcceptRq('waiting');void 0`);
+  begin();
+  await p.ev(`fedPlayDeal({rec:{kind:'decline',key:'${k}',body:{offer:'waiting'}}})`);
+  assert.equal(await p.ev('fedShunned=__prior;__done([]);__action'), 'gone');
+  assert.equal(p.ev('fpPending()'), 0);
+  assert.equal(p.ev('S.fed.deals.length'), 0);
+  begin();
+  assert.equal(await p.ev('window.__original=S;S={};fedShunned=__prior;__done([]);__action'), 'mode');
+  p.ev('S=__original');
+  assert.equal(p.ev('S.fed.deals.length'), 0);
+  assert.equal(p.ev('fpPending()'), 1);
+  p.ev(`fedDealsTick(S,fedNow(),new Set(),new Set(['${k}']),new Map())`);
+  assert.equal(p.ev('fpPending()'), 0);
+  assert.deepEqual(p.errors, []);
+});
+
+test('partnership sampling uses contract exits and the billing month, leaving the last server suspends fees', async () => {
+  const { p } = await game([ann('alice')]);
+  const k = key('alice').pub, id = pid('alice');
+  p.ev(`S.day=2;
+    S.fed.deals=[{id:'one',key:'${k}',deal:'pni',role:'buy',st:'run',on:true,terms:{at:'fra',monthly:200}},
+      ...['two','three'].map(id=>({id,key:'${k}',deal:'peering',st:'run',on:true,terms:{via:'ix',at:['fra']}}))];
+    R.netEg['${id}']={p:99,ix:2};R.usePni['fed:one']=4;R.p95[S.transit[0].id]=85;`);
+  const sample = json(p,'fedWeekSample().coop');
+  assert.equal(sample.g,6,'only the direct private exit and one count of the IX peer');
+  assert.equal(sample.usd,p.ev('((t)=>+((transitMo(t,91)-transitMo(t,85))/monLen(S.day)).toFixed(2))(S.transit[0])'));
+  assert.equal(p.ev('(()=>{const costs={};fedMoney(costs,{},R);return costs.fed;})()'),200);
+  p.ev("fedLeave();compute()");
+  assert.equal(p.ev('S.fed.deals.some(d=>d.on)'),false);
+  assert.equal(p.ev('R.cost.fed||0'),0);
+  assert.equal(p.ev('S.fed.deals[0].st'),'run','temporary departure keeps the contract so it may resume');
+  assert.ok(p.ev('S.fed.pausedAt')>0);
+  p.ev("ACT.fuOpen({v:'home'})");
+  assert.match(p.ev("$('modalCard').textContent"),/billing stopped.*UTC/);
+  assert.deepEqual(p.errors, []);
+});
+
+test('server catalog does not announce an empty list until the current request succeeds', async () => {
+  const { p } = await game([ann('alice')]);
+  p.ev(`fedServers=async()=>[];fedCatalogLoad=()=>new Promise(resolve=>window.__catalog=resolve);
+    ACT.fuOpen({v:'join'});window.__first=__catalog;ACT.fuOpen({v:'join'});__first(true)`);
+  await settle(10);
+  assert.equal(p.ev('UI.fu.catalog.state'),'loading');
+  const empty = () => p.ev("$('modalCard').textContent.includes(tr('fedui.no_servers_known_yet'))");
+  assert.equal(empty(),false);
+  p.ev('__catalog(false)');
+  assert.ok(await until(async () => (await settle(5),p.ev('UI.fu.catalog.state')==='failed')));
+  assert.equal(empty(),false);
+  assert.ok(p.ev("!!document.querySelector('#modalCard [role=status] [data-act=fuOpen]')"));
+  p.ev("ACT.fuOpen({v:'join'});__catalog(true)");
+  assert.ok(await until(async () => (await settle(5),p.ev('UI.fu.catalog.state')==='ready')));
+  assert.equal(empty(),true);
+  assert.deepEqual(p.errors, []);
+});
+
 test('worth peering with: a player reached over transit, what peering saves and where to meet; gone once you peer', async () => {
   const { p } = await game([ann('alice')]);
   const ka = key('alice').pub, id = pid('alice');
@@ -308,7 +394,9 @@ test('an offer waiting for review queues in the NOC dashboard; accepting starts 
   p.ev("ACT.dash()");
   assert.match(p.ev("$('dash').textContent"), /Ping Floyd/);
   const cash = p.ev('S.cash');
-  assert.equal(await p.ev(`fedAcceptRq('${rid(offer)}')`), null);
+  const results = await p.ev(`Promise.all([fedAcceptRq('${rid(offer)}'),fedAcceptRq('${rid(offer)}')])`);
+  assert.deepEqual([...results], [null, 'dup'], 'a second tap while approving does not start a second contract');
+  assert.equal(p.ev('S.fed.deals.length'), 1);
   const d = json(p, 'S.fed.deals[0]');
   assert.equal(d.role, 'sell');
   assert.equal(d.st, 'run');

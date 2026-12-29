@@ -1,8 +1,16 @@
 /* ================= ACTIONS ================= */
-function spend(c){if(S.cash<c){toast(tr('interface.not_enough_cash_wait_for_revenue'),'bad');sfx('err');return false;}S.cash-=c;sfx('build');return true;}
+const ENTRY_PURCHASE=10000;
+function spend(c,kind='',a='',b=''){if(S.cash<c){toast(tr('interface.not_enough_cash_wait_for_revenue'),'bad');sfx('err');return false;}S.cash-=c;
+  if(c>=ENTRY_PURCHASE&&S.mode!=='puzzle'){
+    const recent=S.recentSpend||(S.recentSpend=[]);
+    recent.unshift({d:S.day,c:Math.round(c),kind,a,b});recent.length=Math.min(3,recent.length);
+  }
+  sfx('build');return true;}
 const ACT={
  linkCheck:({id})=>{const l=S.links.find(x=>x.id===id);if(!l||linkDown(l))return;linkCheckModal(l);},
  speed:({v})=>{v=+v;if(pzOn()||UI.clockLocked)return;if(![0,0.5,1,2,4,8].includes(v)||(S&&!rule('clock')&&v))return;if(v)UI.lastSpeed=v;UI.speed=v;renderHUD();},
+ trafficExact:()=>openModal(`<div class="plan-heading"><h2>${tr('common.traffic_served')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>
+   <p class="num">${(R.served*1000).toLocaleString(LANG)} / ${(R.demand*1000).toLocaleString(LANG)} Mbps</p><p>${tr('terms.qoe')}</p>`),
  help:()=>showHelp(),
  dash:()=>{if(!S||pzOn())return;const d=$('dash');d.hidden=!d.hidden;if(!d.hidden){renderDash();winIn($('dashCard'));}else winBack();},
  dashClose:()=>{$('dash').hidden=true;winBack();},
@@ -31,10 +39,10 @@ const ACT={
  kbSet:({v})=>{if(v!=='qwerty'&&v!=='azerty')return;if(v==='azerty')PREFS.kb=v;else delete PREFS.kb;prefSave();refreshSettings();},
  animSet:({v})=>{if(!['auto','on','off'].includes(v))return;UI.anim=v;try{localStorage.setItem('sot-anim',v);}catch(e){}applyAnim();refreshSettings();},
  soundSet:({v})=>{UI.muted=v==='off';try{localStorage.setItem('sot-mute',UI.muted?'1':'0');}catch(e){}renderHUD();refreshSettings();},
- langSet:({v})=>{if(!Object.hasOwn(LANGS,v)||v===LANG)return;try{localStorage.setItem('sot-lang',v);}catch(e){}save(true);LABS.clear();location.reload();},
+ langSet:({v})=>{if(!Object.hasOwn(LANGS,v)||v===LANG)return;slotBeforeSwitch(()=>{try{localStorage.setItem('sot-lang',v);}catch(e){}LABS.clear();location.reload();});},
  mute:()=>{UI.muted=!UI.muted;try{localStorage.setItem('sot-mute',UI.muted?'1':'0');}catch(e){}renderHUD();const t=document.querySelector('#modalCard .mtile.snd');if(t){t.outerHTML=soundTile();const n=document.querySelector('#modalCard .mtile.snd');if(n)n.focus({preventScroll:true});}sfx('click');},
  // Closing the cable planner puts its plan aside; a plan of more than its first pair says where it went.
- closePanel:()=>{const plan=spPick();if(plan)spEnd();UI.sel=null;UI.confirm=null;renderPanel();renderLeft();
+ closePanel:()=>{const plan=spPick();if(!plan&&UI.sel){returnMap();if(DESK_ORIGIN?.s===S){deskRestore();return;}}if(plan)spEnd();UI.sel=null;UI.confirm=null;renderPanel();renderLeft();
    if(plan&&(UI.sp.lands.length>2||UI.sp.stubs.length))toast(tr('own_sys.cable_plan_put_aside'),'',[{l:tr('own_sys.open_the_plan'),act:'spOpen',args:{}}]);},
  closeModal:()=>closeModal(),
  tab:({t})=>{UI.tab=t;UI.confirm=null;renderPanel();},
@@ -49,16 +57,17 @@ const ACT={
  phonePlay:()=>{if(playPause())haptic(10);},
  phoneSpeed:()=>{if(pzOn()||UI.clockLocked)return;if(S&&!rule('clock'))return;haptic(8);const cur=UI.speed||UI.lastSpeed||1,i=SPEEDS.indexOf(cur),n=SPEEDS[(i+1)%SPEEDS.length];UI.speed=n;UI.lastSpeed=n;renderHUD();},
  install:()=>{if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;});return;}
-   openModal(pitchHtml(false));},
- installHide:()=>{installCard=false;try{localStorage.setItem('sot-install-card','x');}catch(e){}if(!UI.started&&!$('modal').hidden&&$('titleResume'))showTitle();},
- pitchSkip:()=>{const p=UI.pendGame;UI.pendGame=null;UI.pitched=true;if(p)beginGame(...p);else closeModal();},
+   openModal(pitchHtml(!UI.started),'install-guide');},
+ installHide:()=>{UI.pitched=true;installCard=false;try{localStorage.setItem('sot-install-card','x');}catch(e){}if(!UI.started&&!$('modal').hidden&&$('titleResume'))showTitle();},
+ pitchSkip:()=>{UI.pitched=true;if($('modal').className==='install-guide'){if(UI.started)closeModal();else showTitle();}},
  logOpen:({id})=>{const e=(S.log||[]).find(x=>x.id===id),o=e&&e.o;if(!o)return;$('dash').hidden=true;closeModal();
+  if(deskFocusNotice(o))return;
   if(o.a==='city'&&isCity(o.v)){ACT.focusCity({city:o.v});return;}
   if(o.a==='link'){if(S.links.some(l=>l.id===o.v)){ACT.selLink({id:o.v});return;}toast(tr('interface.that_link_is_gone_it_was'),'');return;}
   if(o.a==='cust'){if(S.biz.some(b=>b.id===o.v)){ACT.custGo({id:o.v});return;}toast(tr('interface.that_customer_is_gone_the_contract'),'');return;}
   if(o.a==='bank'){ACT.bank({});return;}if(o.a==='ops'){ACT.opsOpen();return;}if(o.a==='optx'){ACT.optxOpen();return;}
   if(o.a==='badges'){ACT.badgesOpen();return;}
-  if(o.a==='tab'&&LOG_TABS.includes(o.v))ACT.leftTab({t:o.v});},
+  if(o.a==='review'){fpReviewOpen(o.v);return;}if(o.a==='tab'&&LOG_TABS.includes(o.v))ACT.leftTab({t:o.v});},
  // A badge (its toast, or its note in the NOC log) opens the wall of badges itself: unfolded and scrolled to, not just the Goals tab above it.
  badgesOpen:()=>{if(!S)return;for(const t of document.querySelectorAll('#toasts .btoast'))toastDrop(t);$('dash').hidden=true;UI.fold=UI.fold||{};UI.fold.badges=true;
   if(isPhone()){UI.sel=null;renderPanel();$('left').classList.remove('full');}ACT.leftTab({t:'goals'});const h=document.querySelector('#leftBody .bhead');if(h&&h.scrollIntoView)h.scrollIntoView({block:'start'});},

@@ -465,7 +465,7 @@ const pop = c => `S.pops.${c}={day:0,bb:null,boost:0,down:0,routers:1,gen:false,
 test('a premium crossing bought in the link modal shows in the wave and city panels', () => {
   const { ev, errors } = load();
   ev(start + "" + pop('hkg') + pop('sha') + 'compute()');
-  ev("S.cnLic={state:'ok'};openLinkModal('hkg','sha');UI.cnPrem=true;ACT.buildLink({tier:0})");
+  ev("S.cnLic={state:'ok'};openLinkModal('hkg','sha');ACT.cnPrem({v:1});ACT.buildLink({tier:0})");
   const id = ev("(S.links.find(l=>l.a!==l.b&&[l.a,l.b].sort().join()==='hkg,sha')||{}).id");
   assert.ok(id, 'the wave was bought');
   assert.equal(ev(`S.links.find(l=>l.id==='${id}').premium`), true);

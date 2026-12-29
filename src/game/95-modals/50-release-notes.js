@@ -22,7 +22,8 @@ function pickWebUpdate(j,cur){
   const bTs=Number(j.buildTs)||0,cTs=Number(c.buildTs)||0;
   const bldNew=!upNew&&!brNew&&!!j.build&&!!c.build&&!String(c.build).startsWith('__')&&j.build!==c.build&&(!(bTs>0&&cTs>0)||bTs>cTs);
   if(!upNew&&!brNew&&!bldNew)return null;
-  return {kind:upNew?'upstream':brNew?'branch':'build',version:j.version||c.version,branch:j.branch||'',build:j.build||j.version,note:upNew?((j.notes||[])[0]||''):(j.branchNote||(j.notes||[])[0]||'')};
+  const note=j.locales?.[LANG]?.[0]||j.notes?.[0]||'';
+  return {kind:upNew?'upstream':brNew?'branch':'build',version:j.version||c.version,branch:j.branch||'',build:j.build||j.version,note:upNew?note:(j.branchNote||note)};
 }
 // While the game is open, look for a newer release or commit build now and then and offer a reload.
 function checkUpdate(force,silent){
@@ -62,3 +63,25 @@ function appStoreCheck(now){
     $('update').innerHTML=`<div class="tx"><b>${tr('release_notes.series_of_tubes_v_is_out',{v:esc(a.v)})}</b>${a.note?`<br>${esc(slimNote(a.note))}`:''}<br><span class="meta">${tr('release_notes.your_game_is_saved_automatically')}</span></div>${btn(tr('release_notes.update_in_the_app_store'),'appStoreOpen',{},'pink sm')}${btn(tr('common.later'),'updateLater',{},'ghost sm')}`;$('update').hidden=false;
   }).catch(()=>{});
 }
+// Each release is independent of the UI language. Missing translations use the
+// English edition and the picker always names the text that is actually shown.
+function releasePicker(){
+  const list=Object.keys(RELEASE_LOCALES).filter(k=>LANGS[k]&&RELEASE_LOCALES[k].length);
+  if(!list.length)return notesHtml(RELEASE_NOTES,APP_VERSION);
+  const lang=list.includes(LANG)?LANG:'en';
+  return `<div class="release-langs"><label for="releaseLanguage">${tr('common.language')}</label>
+    <select class="pick" id="releaseLanguage">${list.map(k=>`<option lang="${k}" value="${k}"${lang===k?' selected':''}>${esc(LANGS[k])}</option>`).join('')}</select></div>
+    <div id="releaseBody" aria-live="polite">${releaseContent(lang)}</div>`;
+}
+function releaseContent(k){
+  const notes=RELEASE_LOCALES[k],full=k==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md';
+  return `<ul class="notes" lang="${k}">${notes.slice(0,NOTE_MAX).map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+    ${notes.length>NOTE_MAX?`<details class="gm-more"><summary>${trn('release_notes.and_n_more_change',notes.length-NOTE_MAX)}</summary>
+    <ul class="notes" lang="${k}">${notes.slice(NOTE_MAX).map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}
+    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/v${esc(APP_VERSION)}/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
+    <a class="b ghost sm" href="${APP_REPO}/releases/tag/v${esc(APP_VERSION)}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a></div>`;
+}
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='releaseLanguage'&&$('releaseBody')&&own(RELEASE_LOCALES,el.value))$('releaseBody').innerHTML=releaseContent(el.value);
+});

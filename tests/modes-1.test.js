@@ -602,7 +602,7 @@ test('iPhone home-screen app fills the screen when iOS reports a short viewport'
   assert.deepEqual(errors, []);
 });
 
-test('phones in the browser get the install pitch before a new game, then can still play', () => {
+test('phones can inspect install steps without delaying the first game', () => {
   const { ev, dom, errors } = load();
   const w = dom.window;
   const set = (o, k, v) => Object.defineProperty(o, k, { value: v, configurable: true });
@@ -612,13 +612,13 @@ test('phones in the browser get the install pitch before a new game, then can st
   const card = w.document.querySelector('#modalCard .icard');
   assert.ok(card.querySelector('[data-act=install]'), 'the fork offers home-screen installation on iOS');
   assert.match(card.textContent, /a game begun in Safari stays in Safari/);
-  ev('ACT.start({})');
+  card.querySelector('[data-act=install]').click();
   const modal = () => ev("document.getElementById('modal').textContent");
-  assert.equal(ev('!!S&&UI.started'), false, 'the game waits for the pitch');
+  assert.equal(ev('!!S&&UI.started'), false, 'opening install steps does not start a game');
   assert.ok(w.document.querySelector('#modalCard .isteps'));
   assert.match(modal(), /does not carry over/, 'iPhone players learn to install first');
   assert.match(modal(), /Add to Home Screen/);
-  ev('ACT.pitchSkip()');
+  ev('ACT.pitchSkip();ACT.start({})');
   assert.equal(ev('UI.started&&!!S.pops[S.home]'), true, 'playing in the browser still works');
   // only once per session
   ev('ACT.newgame();ACT.start({})');

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络经营任务观察表</title>
+<style>
+:root{font:16px/1.6 system-ui,sans-serif;color:#12243b;background:#f1f5fa;color-scheme:light}
+*{box-sizing:border-box}
+body{max-width:960px;margin:auto;padding:16px}
+section{background:white;border:1px solid #c6d4df;padding:16px;border-radius:14px;margin:16px 0}
+h1,h2,p{margin:0 0 10px}
+h1{font-size:1.65rem}h2{font-size:1.15rem}
+.choices,.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.choices>label{flex:1 1 180px}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+select,button{font:inherit;border:1px solid #8295ac;min-height:44px;border-radius:8px;background:white;color:inherit;padding:6px 12px;max-width:100%}
+select{width:100%;display:block}
+button{cursor:pointer;font-weight:650}
+button.primary{background:#07524d;color:white}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid #d85813;outline-offset:2px}
+.actions,details{margin-top:12px}
+.summary{overflow:auto}
+table{font-size:.92rem;white-space:nowrap;border-collapse:collapse;width:100%}
+th,td{padding:8px;text-align:left;border-bottom:1px solid #d5dfe8}
+thead{background:#ecf3fb}
+small,details{color:#3b516c}
+summary{cursor:pointer;font-weight:650}
+#script{background:#e5f6f2;padding:14px;border-left:4px solid #07524d;font-size:1.05rem}
+#timer,#mistakes{font-variant-numeric:tabular-nums;font-weight:700}
+#status{font-weight:650;color:#07524d}
+[hidden]{display:none!important}
+</style>
+<main>
+  <h1>网络经营任务观察表</h1>
+  <p>离线使用。请主持人读出任务，玩家与主持人分开操作。仅使用演示网络，勿使用真实账号。</p>
+  <small>记录可选，默认关闭。仅在本页内存中按组汇总。退出本次任务会丢弃本次计时和选择，刷新页面会清空全部结果。导出文件由主持人自行保管。</small>
+  <section>
+    <div class="choices">
+      <label>版本<select id="version"><option>改版前</option><option>改版后</option></select></label>
+      <label>玩家类型<select id="group"><option>新手</option><option>回访玩家</option><option>大网玩家</option></select></label>
+      <label>任务<select id="task"><option>继续旧档</option><option>解释扩容费</option><option>处理告警</option><option>审核交易</option></select></label>
+    </div>
+    <h2 style="margin-top:18px">读给玩家</h2>
+    <p id="script"></p>
+    <details id="guide"><summary>主持人核对标准</summary><p id="criteria"></p></details>
+    <div id="ready">
+      <p><label><input id="consent" type="checkbox" autocomplete="off"> 玩家已同意匿名汇总本次任务，可随时退出。</label></p>
+      <button class="primary" id="start" disabled>开始计时</button>
+    </div>
+    <div id="running" hidden>
+      <div class="actions">
+        <output id="timer" aria-live="off">0 秒</output>
+        <button id="less" aria-label="减少一次误操作">−</button>
+        <output id="mistakes">误操作 0 次</output>
+        <button id="more" aria-label="增加一次误操作">＋</button>
+        <button id="stop">停止计时</button>
+      </div>
+      <div id="finish" hidden>
+        <div class="choices">
+          <label>结果<select id="outcome">
+            <option value="">请选择</option>
+            <option value="first">独立一次成功</option>
+            <option value="retry">重试或提示后成功</option>
+            <option value="abandon">放弃任务</option>
+          </select></label>
+          <label id="stageLabel" hidden>放弃点<select id="stage"></select></label>
+        </div>
+        <small>一次成功要求没有误操作、重试或提示。拒绝提供数据时请退出，勿记为放弃任务。</small>
+        <div class="actions"><button id="record" class="primary" disabled>计入匿名汇总</button></div>
+      </div>
+      <div class="actions"><button id="exit">退出并丢弃本次任务</button></div>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  <section>
+    <h2>任务汇总</h2>
+    <p>按玩家类型和任务对照两个版本。一次成功率的分母包含放弃的任务。平均完成时间仅计算成功的任务。</p>
+    <div class="summary" tabindex="0" role="region" aria-label="匿名汇总对照表">
+      <table>
+        <thead><tr><th>玩家</th><th>任务</th><th>版本</th><th>次数</th><th>一次成功</th><th>总误操作</th><th>平均完成时间</th><th>放弃点和次数</th></tr></thead>
+        <tbody id="totals"></tbody>
+      </table>
+    </div>
+    <p id="empty">还没有观察结果。</p>
+    <div class="actions">
+      <button id="download" disabled>导出汇总 JSON</button>
+      <button id="clear" disabled>清空全部结果</button>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const tasks=[
+  {
+    prompts:[
+      '请打开练习卡上标有星号的旧网络。打开前，告诉我你打算用哪份进度。',
+      '你之前建了两个同名网络。请按卡片上的 AS 号继续较早的那张网，确认游戏日期。',
+      '请从多份存档中找回卡片指定的大型网络，并说明如何验证本机进度可用。'
+    ],
+    criteria:'正确打开目标网络，日期、AS 号与练习卡一致。另建、删除或覆盖原档计为误操作。',
+    stages:['找到清单','辨认版本','继续网络','验证进度']
+  },
+  {
+    prompts:[
+      '这条线路快满了。请找出扩容后马上要付多少，以后每月又要多付多少。先别下单。',
+      '你想扩大指定线路的容量。请对照原合约，解释报价中的两笔金额，然后取消。',
+      '请在大网中确认指定线路的新月租、相对原合同的增量和当期扣款。预算不足时取消。'
+    ],
+    criteria:'能区分当期扣款和月租增量，并按任务要求退出报价。误把月租增量当作当期扣款，或实际付费，均计一次误操作。',
+    stages:['找到线路','读懂报价','核对原租','取消操作']
+  },
+  {
+    prompts:[
+      '有客户投诉上网变慢。请找出最先应该查看的告警，打开相关设备并指出问题。',
+      '两条线路同时中断。请确认它们是否共用一个故障点，并查看受影响的链路。',
+      '请从繁忙的大网中定位一次共因中断，指出受影响的两条链路，再核对其他拥塞端口。'
+    ],
+    criteria:'对照演示故障定位正确对象，说明影响。仅关闭通知、选错设备或给无关线路扩容均计为误操作。',
+    stages:['找到告警','辨认原因','定位设备','核对影响']
+  },
+  {
+    prompts:[
+      '有两份合作请求。请说出对方、费用和期限，再拒绝练习卡指定的那份。',
+      '请核对练习卡指定的合作方、价格和期限，处理符合条件的请求。另一份保持原样。',
+      '两个合作方使用相同的 AS 号。请按练习卡核对对象、价格和期限，只处理指定的一笔并检查结果。'
+    ],
+    criteria:'核对对象及条款，完成指定决策。另一份请求保持原样，无重复扣费。选错请求、答错费用或产生重复操作各计一次。',
+    stages:['找到请求','区分对象','核对条款','确认处理','复核结果']
+  }
+];
+const totals=new Map();
+let trial=null,interval;
+function promptTask(){
+  const t=tasks[$('task').selectedIndex];
+  $('script').textContent=t.prompts[$('group').selectedIndex];
+  $('criteria').textContent=t.criteria;
+  $('stage').replaceChildren(new Option('请选择',''),...t.stages.map(s=>new Option(s,s)));
+  $('guide').open=false;
+  $('consent').checked=false;
+  $('start').disabled=true;
+}
+for(const id of ['group','version','task'])$(id).onchange=promptTask;
+$('consent').onchange=()=>{$('start').disabled=!$('consent').checked;};
+const elapsed=()=>Math.max(0,Math.round((performance.now()-trial.start)/1000));
+function update(){
+  $('mistakes').textContent='误操作 '+trial.errors+' 次';
+  $('less').disabled=!trial.errors;
+  const first=$('outcome').querySelector('[value=first]');
+  first.disabled=trial.errors>0;
+  if(first.disabled&&first.selected)$('outcome').value='';
+  const abandon=$('outcome').value==='abandon';
+  $('stageLabel').hidden=!abandon;
+  $('record').disabled=trial.seconds===null||!$('outcome').value||(abandon&&!$('stage').value);
+}
+$('start').onclick=()=>{
+  if(trial||!$('consent').checked)return;
+  const key=['group','task','version'].map(id=>$(id).selectedIndex).join('-');
+  trial={key,start:performance.now(),errors:0,seconds:null};
+  for(const id of ['group','task','version'])$(id).disabled=true;
+  $('guide').open=false;
+  $('status').textContent='';
+  $('ready').hidden=true;
+  $('running').hidden=false;
+  $('stop').disabled=false;
+  $('timer').textContent='0 秒';
+  $('download').disabled=$('clear').disabled=true;
+  interval=setInterval(()=>{$('timer').textContent=elapsed()+' 秒';},500);
+  update();
+};
+$('more').onclick=()=>{trial.errors++;update();};
+$('less').onclick=()=>{if(trial.errors)trial.errors--;update();};
+$('stop').onclick=()=>{
+  clearInterval(interval);
+  trial.seconds=elapsed();
+  $('timer').textContent=trial.seconds+' 秒';
+  $('stop').disabled=true;
+  $('finish').hidden=false;
+  update();
+  $('outcome').focus();
+};
+$('outcome').onchange=$('stage').onchange=update;
+function cancel(message){
+  clearInterval(interval);
+  trial=null;
+  for(const id of ['group','task','version'])$(id).disabled=false;
+  $('running').hidden=$('finish').hidden=true;
+  $('ready').hidden=false;
+  $('outcome').value='';
+  $('timer').textContent='0 秒';
+  $('mistakes').textContent='误操作 0 次';
+  $('status').textContent=message;
+  promptTask();
+  render();
+}
+$('exit').onclick=()=>cancel('已丢弃本次任务。');
+$('record').onclick=()=>{
+  if(!trial||$('record').disabled)return;
+  const r=totals.get(trial.key)||{count:0,first:0,errors:0,completed:0,seconds:0,abandoned:{}};
+  r.count++;
+  r.errors+=trial.errors;
+  if($('outcome').value==='abandon'){
+    const stage=$('stage').value;
+    r.abandoned[stage]=(r.abandoned[stage]||0)+1;
+  }else{
+    if($('outcome').value==='first')r.first++;
+    r.completed++;
+    r.seconds+=trial.seconds;
+  }
+  totals.set(trial.key,r);
+  cancel('本次任务已计入。');
+};
+function summary(){
+  return [...totals.keys()].sort().map(k=>{
+    const [g,t,v]=k.split('-'),r=totals.get(k);
+    return {
+      group:$('group').options[g].text,task:$('task').options[t].text,version:$('version').options[v].text,
+      count:r.count,first:r.first,firstPercent:Math.round(100*r.first/r.count),
+      errors:r.errors,completed:r.completed,
+      meanSeconds:r.completed?Math.round(r.seconds/r.completed):null,abandoned:r.abandoned
+    };
+  });
+}
+function render(){
+  $('empty').hidden=totals.size>0;
+  $('download').disabled=$('clear').disabled=!totals.size;
+  $('totals').replaceChildren();
+  for(const row of summary()){
+    const tr=$('totals').insertRow();
+    const stages=Object.entries(row.abandoned).map(([s,n])=>s+' × '+n).join('，');
+    for(const v of [row.group,row.task,row.version,row.count,row.firstPercent+'%',row.errors,row.meanSeconds===null?'—':row.meanSeconds+' 秒',stages||'—'])tr.insertCell().textContent=v;
+  }
+}
+$('clear').onclick=()=>{
+  if(!confirm('确定清空本页全部匿名汇总？已下载的文件请单独删除。'))return;
+  totals.clear();
+  cancel('已清空。');
+};
+$('download').onclick=()=>{
+  const blob=new Blob([JSON.stringify(summary(),null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='ux-summary.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+window.addEventListener('pagehide',()=>{totals.clear();cancel('');});
+cancel('');
+</script>
+</html>

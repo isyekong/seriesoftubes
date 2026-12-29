@@ -6,7 +6,15 @@ const fpSay=r=>{if(r===null||r===undefined)return;if(r&&r.miss){toast(tr('fedpla
 // one opened (× does not clear it), so an answer redraws what is shown: that sheet, or the Multimode sheet's list.
 const fpShown=()=>{const e=!$('modal').hidden&&$('modalCard').firstElementChild;return e&&e.dataset.fp||'';};
 const fpRe=()=>{const s=fpShown();if(s.startsWith('net:'))fedNetModal(s.slice(4));else if(s==='terms')fedTermsModal();else if(s==='cons')fedConsModal();else if(fuShown())fuRender();};
-const fpDo=p=>Promise.resolve(p).then(r=>{fpSay(r);fpRe();return r;},e=>{console.error('[tubes] federation gameplay',e);});
+// A withdrawal or a newly expired offer can reach a sheet while the clock is stopped.
+fedOn('review',()=>{if(fpShown().startsWith('net:')||fuShown()&&UI.fu?.v==='home')fpRe();});
+function fpDo(p){
+  const game=S,f=game?.fed;
+  return Promise.resolve(p).then(r=>{
+    if(S===game&&game?.fed===f){fpSay(r);fpRe();}
+    return r;
+  },e=>{console.error('[tubes] federation gameplay',e);});
+}
 Object.assign(ACT,{
  fpTerms:()=>{if(!S||!S.fed)return;UI.fpDraft=null;fedTermsModal();},
  // To the players card (the Networks tab), where players you cannot reach can be peered with.
@@ -19,10 +27,12 @@ Object.assign(ACT,{
  // at and deal (port or cofound): open it with that request picked and first (exchanges run by players, an exchange's panel).
  // Opened from the Multimode sheet it has a Back to it, where it was (UI.fpBack); rv (a requester in its list, then Next)
  // goes through what waits for review one network after another, in the list's order as it was tapped.
- fpNet:async({key,at,deal,rv}={})=>{if(!S||!S.fed||FdK(key))return;
+ fpNet:async({key,at,deal,rv,via}={})=>{if(!S||!S.fed||FdK(key))return;
+   const game=S,f=S.fed,page=UI.fu,modal=fpShown();
    const bk=UI.fpBack,b=fuShown()&&UI.fu&&UI.fu.v==='home'?{top:$('modalCard').scrollTop,rv:!!rv,order:rv&&S.fedp?[...new Set(S.fedp.rq.map(q=>q.rec.key))]:[]}:rv&&bk&&bk.rv&&fpShown()==='net:'+bk.key?bk:null;
-   if(!fedNetOf(key)){FEDN.pin.delete(key);FEDN.pin.add(key);if(FEDN.pin.size>8)FEDN.pin.delete(FEDN.pin.values().next().value);await fedPlayRefresh();if(!fedNetOf(key))return;}
-   const d=['cofound','edge','onramp'].includes(deal)?deal:'port';UI.fpSel=at&&own(CITY,at)?{[d+'.at']:at}:{};UI.fpFocus=at&&own(CITY,at)?d:null;
+   if(!fedNetOf(key)){FEDN.pin.delete(key);FEDN.pin.add(key);if(FEDN.pin.size>8)FEDN.pin.delete(FEDN.pin.values().next().value);await fedPlayRefresh();if(game!==S||game.fed!==f||!f.on||page!==UI.fu||modal!==fpShown()||!fedNetOf(key))return;}
+   const d=['cofound','edge','onramp','peering'].includes(deal)?deal:'port';UI.fpSel=at&&own(CITY,at)?{[d+'.at']:at}:{};UI.fpFocus=at&&own(CITY,at)?d:null;
+   if(d==='peering'&&via==='pni')UI.fpSel['peering.via']='pni';
    UI.fpBack=b?{top:b.top,rv:b.rv,order:b.order,key}:null;fedNetModal(key);$('modalCard').scrollTop=0;},
  fpBack:()=>{const b=UI.fpBack;UI.fpBack=null;if(!S||!S.fed||!b)return;ACT.fuOpen({v:'home'});if(fuShown())$('modalCard').scrollTop=b.top;},
  fpPick:({f,v}={})=>{if(!S||!UI.fpOpen||!/^(peering|transit|pni|port|swap|wave|cons|cofound|edge|onramp)\.(via|at|mbps|term|a|b|pairs|members|share|nodes)$/.test(String(f)))return;UI.fpSel=UI.fpSel||{};UI.fpSel[f]=String(v);fpRe();},
@@ -33,7 +43,7 @@ Object.assign(ACT,{
  fpAccept:({id}={})=>fpDo(fedAcceptRq(id)),
  fpDecline:({id}={})=>fpDo(fedDeclineRq(id)),
  // Requests to review: the Multimode sheet, where what waits for an answer comes first (else the dashboard's list).
- fpQueue:()=>{if(!S||!S.fed)return;if(fuCan()){ACT.fuOpen({v:'home'});return;}const d=$('dash');UI.dtab='overview';if(d.hidden)d.hidden=false;renderDash();},
+ fpQueue:({id}={})=>fpReviewOpen(id),
  // The terms of a request, the rest of a list of players: view state only.
  fpFold:({k}={})=>{if(!S||!S.fed||typeof k!=='string'||k.length>40)return;UI.fpo=UI.fpo||{};UI.fpo[k]=!UI.fpo[k];
    if(fuShown())fuRender();if(!$('dash').hidden)renderDash();renderLeft();},
@@ -41,3 +51,16 @@ Object.assign(ACT,{
  fpConsNew:({a,b,pairs,members}={})=>fpDo(fedConsNew(a,b,+pairs||1,+members||3)),
  fpConsJoin:({id}={})=>fpDo(fedConsJoin(id)),
 });
+function fpPending(){return S?.fed?.on?S.fedp?.rq?.length||0:0;}
+function fpReviewOpen(id){
+  if(!S?.fed)return;
+  const q=S.fedp?.rq?.find(x=>x.id===id);
+  if(q&&fedNetOf(q.rec.key)){
+    const open=ACT.fpNet({key:q.rec.key,rv:true});
+    const row=[...$('modalCard').querySelectorAll('[data-review]')].find(el=>el.dataset.review===q.id);
+    row?.scrollIntoView?.({block:'center'});
+    return open;
+  }
+  if(fuCan()){ACT.fuOpen({v:'home'});return;}
+  const d=$('dash');UI.dtab='overview';if(d.hidden)d.hidden=false;renderDash();
+}

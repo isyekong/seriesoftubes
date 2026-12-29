@@ -1,6 +1,6 @@
 // The optical engineering team: hiring and sizing it, how it builds, and the routes it puts in front of you.
 Object.assign(ACT,{
- optxOpen:()=>{if(S)optxModal();},
+ optxOpen:({wave}={})=>{if(!S)return;optxModal();if(wave)$('modalCard').querySelector('[data-order="waveup"]')?.scrollIntoView?.({block:'center'});},
  // The first month is paid up front, as the intern's. A new team starts on this year's budget as it stands.
  optxHire:({size})=>{if(!S||optxOn()||!own(OPTX,size)||!optxCanHire())return;if(!spend(OPTX[size].mo))return;const T=S.optx||(S.optx=optxNew());T.size=size;T.hired=S.day;T.yr=Math.floor(S.day/365);
    toast(esc(tr('optx.hired',{team:tr(OPTX[size].n)})),'good',[{l:tr('optx.title'),act:'optxOpen',args:{}}]);after();optxModal();},

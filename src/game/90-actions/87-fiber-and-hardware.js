@@ -10,11 +10,11 @@ Object.assign(ACT,{
  // Real optics: a straight route and hollow-core glass for a fiber of your own (50-dark-fiber.js STRAIGHT, HC).
  dfStraight:({v})=>{if(!optRw())return;UI.dfStr=!!v;if(UI.pending)openLinkModal(UI.pending.a,UI.pending.b);},
  dfHollow:({v})=>{if(!optRw())return;UI.dfHc=!!v;if(UI.pending)openLinkModal(UI.pending.a,UI.pending.b);},
- orderCable:()=>{const p=UI.pending;if(!p||noTalk(p.a,p.b))return;const {a,b}=p;if(ownCabWhy(a,b)||!linkFromOk(a)||!linkToOk(b))return;const design=own(SEA_DESIGNS,UI.seaDesign)?UI.seaDesign:'standard',up=seaUps(seaQuote(a,b,design).km);
+ orderCable:()=>{const p=UI.pending;if(!p||!planFresh(p)||noTalk(p.a,p.b))return;const {a,b}=p;if(ownCabWhy(a,b)||!linkFromOk(a)||!linkToOk(b))return;const design=own(SEA_DESIGNS,UI.seaDesign)?UI.seaDesign:'standard',up=seaUps(seaQuote(a,b,design).km);
    // a cable of your own is a system of two landings and one route that owns every pair (95-modals/82-own-systems.js)
    const q=sysQuote({lands:[a,b],routes:[[a,b,SUB_PAIRS_MAX]],design,up});if(q.why||!spend(q.cost+q.pop))return;
    const s=sysLay(q),id=s.id,km=q.km,ship=layName({id}),days=q.days;UI.seaDesign='standard';UI.seaterminal=UI.seaengineering=false;
-   S.stats.ownCab=(S.stats.ownCab||0)+1;UI.dfSrc='lease';closeModal();UI.sel={type:'link',id};
+   S.stats.ownCab=(S.stats.ownCab||0)+1;UI.dfSrc='lease';planAdvance(a,b,0);closeModal();UI.sel={type:'link',id};
    toast(tr('fiber_and_hardware.the_ship_sets_sail_name_your',{ship,name:s.name,km:km.toLocaleString(),a:cityName(a),b:cityName(b),n:days}),'goal');sfx('build');after();},
  // Your own cable system (82-own-systems.js): 2 to 8 landings, in line or on branches, stubs for later, the routes lit.
  buildSys:({lands,br,routes,stubs,design,name})=>{if(pzOn())return;const q=sysQuote({lands,br,routes,stubs,design});if(q.why){toast(esc(q.why),'bad');sfx('err');return;}if(!spend(q.cost+q.pop))return;
@@ -57,16 +57,16 @@ Object.assign(ACT,{
    s.bus.forEach((b,i)=>{if(b.c)return;const d=hav(b.p[0],b.p[1],C.lon,C.lat);if(d<bd){bd=d;o.bu=i;}});if(sysExtFrom(s,v))o.bu='ext';sysBranchModal();},
  sbBu:({bu})=>{const o=UI.sb,s=o&&sysGet(o.id);if(!s||!(bu===-1||bu==='ext'&&sysExtFrom(s,o.c)||Number.isInteger(bu)&&s.bus[bu]&&!s.bus[bu].c))return;o.bu=bu;sysBranchModal();},
  sbTo:({c})=>{const o=UI.sb,s=o&&sysGet(o.id);if(!s||!s.lands.includes(c))return;o.to=o.to.includes(c)?o.to.filter(x=>x!==c):[...o.to,c];if(!o.to.length)o.to=[c];sysBranchModal();},
- orderDf:()=>{const p=UI.pending;if(!p||noTalk(p.a,p.b))return;const {a,b}=p;if(modeOn('autarky')&&(UI.dfSrc!=='build'||isSub(a,b)))return;if(!dfAllowed(a,b)||!linkFromOk(a,1)||!linkToOk(b))return;const sc=isSub(a,b)?subDfCable(a,b):null,km=sc?sc.km:landKm(a,b);
+ orderDf:()=>{const p=UI.pending;if(!p||!planFresh(p)||noTalk(p.a,p.b))return;const {a,b}=p;if(modeOn('autarky')&&(UI.dfSrc!=='build'||isSub(a,b)))return;if(!dfAllowed(a,b)||!linkFromOk(a,1)||!linkToOk(b))return;const sc=isSub(a,b)?subDfCable(a,b):null,km=sc?sc.km:landKm(a,b);
    const own=UI.dfSrc==='build'&&!sc,sys=DF_SYS[UI.dfSys]&&techOk('sys',UI.dfSys,DF_SYS[UI.dfSys].lvl)?UI.dfSys:tplSys();if(glassLvl()<2)return;
    const st=own&&!!UI.dfStr&&optRw(),hc=own&&!!UI.dfHc&&hcOk(km);
    if(!sysSpanOk(sys,km)){toast(tr('line_systems.spans_km_at_most',{sys:DF_SYS[sys].n,max:DF_SYS[sys].maxSpan,km:km.toLocaleString()}),'bad');sfx('err');return;}
    {const why=glassNoWhy(km,!!sc,own);if(why){toast(esc(why),'bad');sfx('err');return;}}
-   const up=(own?Math.round(digCost(km)*dfDigX(st,hc)):0)+sysCost(sys)+ampCount(km)*ampUp(own)*sysHx(sys)+(S.pops[b]||osOn(b)?0:popCost(b));if(!spend(up))return;
+   const up=(own?Math.round(digCost(km)*dfDigX(st,hc)):0)+sysCost(sys)+ampCount(km)*ampUp(own)*sysHx(sys)+(S.pops[b]||osOn(b)?0:popCost(b));if(!spend(up,'link',a,b))return;
    if(!S.pops[b]&&!osOn(b)){S.pops[b]={day:S.day,bb:null,boost:0,down:0,routers:1,gen:false,rgen:0};popStdApply(b);}
    const sib=pairLinks(a,b).filter(l=>l.kind!=='vxc'),id=uid();
    const l={id,a,b,kind:'df',own,sys,ch:[],km,sub:!!sc,cable:sc?sc.cid:null,mo:own?Math.round(km*0.15):dfLeaseAB(a,b,km),trench:sc?'cab:'+sc.cid:id,cut:0,day:S.day,ready:S.day+(own?dfBuildDays(km,st):leadDays(IRU_DAYS)),spares:false};if(!own)Object.assign(l,termOf('df',l.ready));if(optRw()&&!sc)l.sysP=[sys];if(st)l.straight=true;if(hc)l.hc=true;UI.dfStr=UI.dfHc=false;
-   S.links.push(l);tplApply(l);closeModal();UI.sel={type:'link',id};
+   S.links.push(l);tplApply(l);planAdvance(a,b,0);closeModal();UI.sel={type:'link',id};
    toast(own?tr('fiber_and_hardware.groundbreaking_your_own_fiber_from_a',{a:cityName(a),b:cityName(b),n:dfBuildDays(km,st)}):tr('fiber_and_hardware.dark_fiber_iru_signed_a_b',{a:cityName(a),b:cityName(b)}),'goal');after();},
  regen:({id,d})=>{d=+d;const l=S.links.find(x=>x.id===id);if(!l||l.kind!=='df'||l.sub||(d!==1&&d!==-1))return;const n=(l.regen|0)+d;if(n<0||n>REGEN_MAX)return;
    if(d<0&&((l.ch||[]).some(o=>!optMode(o,Object.assign({},l,{regen:n})))||lpRgDark(l,n))){toast(tr('fiber_and_hardware.those_optics_need_the_regen_site'),'bad');sfx('err');return;}

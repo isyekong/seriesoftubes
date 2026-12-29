@@ -1,0 +1,92 @@
+const LENS_NAMES={build:N_('lens.build'),flow:N_('common.traffic'),fault:N_('common.incidents'),trade:N_('lens.trade')};
+const LENS_MARK={build:'newgame',flow:'nocWindow',fault:'alert',trade:'fuOpen'};
+const MAP_LENSES=new WeakMap();
+function mapLens(){return S&&!SPM&&!pzOn()?MAP_LENSES.get(S)||null:null;}
+function lensRelated(l,lens){
+  if(!lens)return false;
+  switch(lens.mode){
+    case 'flow':return l.u>=.75;
+    case 'fault':return l.cut||l.u>=.95;
+    case 'build':return l.bld||l.dark;
+    case 'trade':return l.vx||l.l.fwv||hasIxAt(l.l.a)&&hasIxAt(l.l.b);
+  }
+  return false;
+}
+let LENS_CACHE=null;
+function lensLines(ML){
+  const opt=mapLens(),id=!pzOn()&&UI.sel?.type==='link'?UI.sel.id:'';
+  if(!opt&&!id)return ML;
+  if(LENS_CACHE?.base===ML&&LENS_CACHE.opt===opt&&LENS_CACHE.id===id)return LENS_CACHE;
+  // Keep geometry and routing untouched. The two renderers use the same filtered looks.
+  const looks=ML.looks.map((l,i)=>{
+    const show=id?ML.LG[i].some(x=>x.id===id):lensRelated(l,opt);
+    if(show||l.cut)return l;
+    return {...l,quiet:true,sl:l.sl||!!opt?.hide,hidden:!!opt?.hide,pk:0,col:'#A7B8CB',w0:1.5,df:false};
+  });
+  return LENS_CACHE={...ML,base:ML,opt,id,looks};
+}
+function lensBar(){
+  const el=$('lensBar');if(!el)return;
+  el.hidden=!S||!UI.started||pzOn()||!!S.lost||!!SPM;
+  if(el.hidden)return;
+  const opt=mapLens(),q=planResume(),key=[opt?.mode,q?.a,q?.b,q?.tier].join(':');
+  if(el._lensKey===key)return;
+  el._lensKey=key;
+  const act=(a,l,icon,args={},cls='')=>btn(menuIcon(icon),a,args,'lens-icon '+cls,false,l,` aria-label="${esc(l)}"`);
+  const h=(q?`<div class="lens-plan">${btn(`${esc(cityName(q.a))} → ${esc(cityName(q.b))}`,'planCompare',{a:q.a,b:q.b,tier:q.tier},'ghost sm')}${act('planDismiss',tr('common.close'),'dismiss')}</div>`:'')+
+    `<div class="lens-nav">${opt?act('lensReset',tr('lens.reset'),'undo'):''}${act('lensOpen',opt?tr(LENS_NAMES[opt.mode]):tr('lens.title'),opt?LENS_MARK[opt.mode]:'layers',{},opt?'pink':'')}${act('lensFind',tr('find.find_anything_slash'),'search')}</div>`;
+  if(el._h!==h){el.innerHTML=h;el._h=h;}
+}
+function lensOpen(){
+  const opt=mapLens(),on=opt?.mode;
+  const tab=(k,l,act,args,hot)=>btn(`${menuIcon(k)} ${l}`,act,args,hot?'pink':'ghost',false,'',` aria-pressed="${!!hot}"`);
+  const f=(k,l,v)=>btn(`${v?'✓':'○'} ${l}`,'lensToggle',{k},'ghost sm',false,'',` aria-pressed="${!!v}"`);
+  openModal(`<div class="plan-heading"><h2>${tr('lens.title')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>
+    <div class="lens-grid">${Object.keys(LENS_NAMES).map(k=>tab(LENS_MARK[k],tr(LENS_NAMES[k]),'lensSet',{k},k===on)).join('')}</div>
+    <p class="meta">${tr('lens.legend')}</p>
+    <div class="btns">${f('caps',tr('common.capacity'),!opt?.caps)}${f('cables',tr('common.subsea_cables'),!opt?.cables)}${f('hide',tr('lens.others'),!opt?.hide)}</div>
+    <div class="lens-grid">${btn(menuIcon('search')+tr('find.cities'),'lensFind',{},'ghost')}${btn(menuIcon('nocWindow')+tr('common.links'),'lensLinks',{},'ghost')}</div>
+    <div class="btns">${opt?btn(tr('lens.reset'),'lensReset',{},'ghost'):''}${btn(tr('common.back_to_the_map'),'closeModal',{},'pink')}</div>`);
+}
+function lensSet(k,change){
+  if(!S||pzOn()||!own(LENS_NAMES,k))return;
+  const prev=mapLens(),home=prev?.home||{x:cam.x,y:cam.y,z:cam.z};
+  MAP_LENSES.set(S,{home,mode:k,caps:k==='trade'||k==='fault',cables:k!=='build',hide:k==='fault',...change});
+  FRAME.length=0;lensBar();
+}
+Object.assign(ACT,{
+ lensOpen:()=>{if(S&&!pzOn())lensOpen();},
+ lensSet:({k})=>{lensSet(k);closeModal();},
+ lensToggle:({k})=>{
+   if(!['caps','cables','hide'].includes(k))return;
+   const prev=mapLens()||{mode:'build'};lensSet(prev.mode,{...prev,[k]:!prev[k]});lensOpen();
+ },
+ lensReset:()=>{const prev=mapLens();if(prev){Object.assign(cam,prev.home);MAP_LENSES.delete(S);FRAME.length=0;}closeModal();lensBar();},
+ lensFind:()=>{closeModal();findOpen();},
+ lensLinks:()=>{closeModal();if($('dash').hidden)ACT.dash();ACT.dashTab({k:'links'});}
+});
+// Hover, keyboard focus and a touch held on a candidate highlight the same geometry.
+function lensPreview(e){
+  const b=e.target.closest?.('[data-preview]');
+  if(!b)return;
+  UI.previewLink=/out|cancel|up/.test(e.type)?null:b.dataset.preview;
+  FRAME.length=0;
+}
+for(const e of ['pointerover','pointerout','pointerdown','pointerup','pointercancel','focusin','focusout'])$('panel').addEventListener(e,lensPreview);
+function lensOverlay(ML,ks){
+  const p=planResume(),id=UI.previewLink;
+  if(!p&&!id)return;
+  const l=id&&S.links.find(x=>x.id===id);
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  const stroke=(pts,k,color,dash)=>{
+    ctx.beginPath();
+    for(let i=0;i<pts.length;i++){const [x,y]=toS(pts[i][0],pts[i][1],k);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.strokeStyle='#1E2640';ctx.lineWidth=7;ctx.stroke();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.stroke();ctx.setLineDash([]);
+  };
+  for(const k of ks){
+    if(p){const a=CITY[p.a],b=CITY[p.b],m=CITY[p.mid]||a,x=a.x+wrapDx(a.x,m.x);
+      stroke([[a.x,a.y],[x,m.y],[x+wrapDx(m.x,b.x),b.y]],k,'#FFEB82',[8,5]);}
+    if(l)stroke(linkGeom(l,ML.PI.get(edgeKey(l))).pts,k,'#FF4F9A',[]);
+  }
+  ctx.restore();
+}

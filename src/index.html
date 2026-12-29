@@ -112,7 +112,7 @@
 <header id="hud">
   <button class="chip brand menubtn" data-act="menu" aria-haspopup="dialog" aria-label="Network menu: save, load or start over" data-i18n-aria-label="page.network_menu_save_load_or_start" title="Network menu: save, load or start over" data-i18n-title="page.network_menu_save_load_or_start">
     <svg class="tube" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22c0-7 5-12 12-12h6" fill="none" stroke="#1E2640" stroke-width="7" stroke-linecap="round"/><path d="M4 22c0-7 5-12 12-12h6" fill="none" stroke="#FFD23F" stroke-width="3.5" stroke-linecap="round"/><circle cx="25" cy="10" r="5" fill="#fff" stroke="#1E2640" stroke-width="2.5"/></svg>
-    <div><div class="val" id="hName">Series of Tubes</div><div class="lbl" id="hAsn">AS —</div></div><span class="fed-dot" id="hFed" role="img" hidden></span><span class="caret" aria-hidden="true">▾</span>
+    <div><div class="val" id="hName">Series of Tubes</div><div class="lbl" id="hAsn" title="An autonomous system (AS) is a network under one routing policy. Its ASN identifies it to other networks." data-i18n-title="terms.as">AS —</div></div><span class="fed-dot" id="hFed" role="img" hidden></span><span class="caret" aria-hidden="true">▾</span>
   </button>
   <button class="chip" id="hCloud" data-act="cloudCurrentOpen" aria-haspopup="dialog" hidden>
     <svg viewBox="0 0 32 24" width="28" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -122,7 +122,7 @@
     <span id="hCloudText"></span>
   </button>
   <button class="chip cashbtn" data-act="bank"><span class="lbl" data-i18n="common.cash_bank">Cash · Bank</span><span class="val num" id="hCash">$0</span><span class="sub num" id="hRate">—</span><span class="badge" id="hBank" hidden></span></button>
-  <div class="chip hide-sm hide-md2"><div class="lbl" data-i18n="common.traffic_served">Traffic served</div><div class="val num" id="hTraffic">0</div><div class="minibar"><i id="hTrafBar" style="width:0"></i></div></div>
+  <div class="chip hide-sm hide-md2"><div class="lbl" data-i18n="common.traffic_served">Traffic served</div><button class="val num" data-act="trafficExact" id="hTraffic">0</button><div class="minibar"><i id="hTrafBar" style="width:0"></i></div></div>
   <div class="chip"><div class="lbl" data-i18n="common.reach">Reach</div><div class="val num" id="hReach">0%</div><div class="sub num" id="hReachX" hidden></div></div>
   <div class="chip hide-sm hide-md"><div class="lbl" data-i18n="common.rank">Rank</div><div class="val" id="hTier">Tier 3</div></div>
   <button class="chip scn hide-sm" id="hScn" data-act="leftTab" data-args='{"t":"goals"}' hidden><span class="lbl" data-i18n="common.scenario">Scenario</span><span class="val num" id="hScnVal">—</span></button>
@@ -131,7 +131,7 @@
   <button class="chip fu-hud" id="hFu" data-act="fuBoards" aria-label="Leaderboards" data-i18n-aria-label="fedui.leaderboards" title="Leaderboards" data-i18n-title="fedui.leaderboards" hidden><span class="ic" aria-hidden="true">🏆</span><span class="val num" id="hFuVal"></span></button>
   <div class="spacer"></div>
   <div class="chip"><div class="lbl" data-i18n="common.date">Date</div><div class="val num" id="hDate">Y1 · Jan 1</div></div>
-  <button class="chip find" data-act="findOpen" aria-label="Find anything" data-i18n-aria-label="find.find_anything" title="Find anything (/)" data-i18n-title="find.find_anything_slash"><span aria-hidden="true">🔍</span></button>
+  <button class="chip find" data-act="findOpen" aria-label="Find anything" data-i18n-aria-label="find.find_anything" title="Find anything (/)" data-i18n-title="find.find_anything_slash"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button>
   <div class="chip speed" role="group" aria-label="Game speed" data-i18n-aria-label="common.game_speed">
     <button data-act="speed" data-args='{"v":0}' id="sp0" aria-label="Pause" data-i18n-aria-label="common.pause" title="Pause" data-i18n-title="common.pause">❚❚</button>
     <button data-act="speed" data-args='{"v":0.5}' id="sp0.5" aria-label="Half speed" data-i18n-aria-label="common.half_speed" title="Half speed" data-i18n-title="common.half_speed">½×</button>
@@ -161,8 +161,10 @@
 <aside id="pzBox" class="card" hidden aria-label="Puzzle" data-i18n-aria-label="puzzles.puzzle"></aside>
 <aside id="wrBox" class="card" hidden aria-label="War room" data-i18n-aria-label="wr.war_room"></aside>
 <button id="wrPill" class="card" hidden data-act="wrOpen" data-args="{}"></button>
+<nav id="lensBar" aria-label="Map layers" data-i18n-aria-label="lens.title" hidden></nav>
 <div id="hint" hidden></div>
 <div id="coach" hidden role="status"></div>
+<div id="operationStatus" class="sr-operation" role="status" aria-atomic="true"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="mega" hidden role="alert"><div class="mtrack"><span data-i18n="page.breaking_cve_2026_31337_in_php">🐘 BREAKING: CVE-2026-31337 IN PHP TAKES DOWN HALF THE INTERNET</span><span data-i18n="page.every_wordpress_ish_site_on_earth">Every WordPress-ish site on Earth is now a crypto miner</span><span data-i18n="page.x">&lt;?php echo &quot;sorry&quot;; ?&gt;</span><span data-i18n="page.eyeball_traffic_down_30">Eyeball traffic down 30%</span><span data-i18n="page.hosting_customers_patching_at_3_a">Hosting customers patching at 3 a.m.</span><span data-i18n="page.security_team_asks_are_we_on">Security team asks: “are we on PHP?” Everyone: “define we”</span><span data-i18n="page.breaking_cve_2026_31337_in_php">🐘 BREAKING: CVE-2026-31337 IN PHP TAKES DOWN HALF THE INTERNET</span><span data-i18n="page.every_wordpress_ish_site_on_earth">Every WordPress-ish site on Earth is now a crypto miner</span><span data-i18n="page.x">&lt;?php echo &quot;sorry&quot;; ?&gt;</span><span data-i18n="page.eyeball_traffic_down_30">Eyeball traffic down 30%</span><span data-i18n="page.hosting_customers_patching_at_3_a">Hosting customers patching at 3 a.m.</span><span data-i18n="page.security_team_asks_are_we_on">Security team asks: “are we on PHP?” Everyone: “define we”</span></div></div>
 <div id="update" class="toast goal" hidden role="status"></div>

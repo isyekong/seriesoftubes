@@ -16,7 +16,7 @@ const hsOcean=l=>ownGlassL(l)&&l.sub&&regCont(CITY[l.a].reg)!==regCont(CITY[l.b]
 const hsC9=()=>{const ps=hsPairs();return {ct:hsC9Cont(),dr:ps.length-hsPairsUndrilled().length,ps:ps.length,cab:S.links.some(hsOcean),btw:(S.hs&&S.hs.bpk)||0};};
 function hsC9Ok(){if(!S.hs)return false;const x=hsC9();return x.ct>=HS_C9_CT&&x.ps>0&&x.dr===x.ps&&x.cab&&x.btw>=HS_C9_BTW-LV_EPS;}
 function hsWin(){const H=S.hs;if(!H||H.won)return;H.won=S.day||1;track('win_cloud9');checkBadges();
-  toast(`<b>☁️ ${tr('hyper_win.cloud_nine')}</b><br>${tr('hyper_win.won',{name:esc(S.name),n:HS_C9_CT,g:fmtG(H.bpk)})}`,'goal',[{l:tr('help.share_my_network'),act:'share',args:{}}]);sfx('coin');}
+  toast(`<b>☁️ ${tr('hyper_win.cloud_nine')}</b><br>${tr('hyper_win.won',{name:esc(S.name),n:HS_C9_CT,g:fmtG(H.bpk)})}`,'goal',[{l:tr('career.score'),act:'careerScore',args:{}},{l:tr('help.share_my_network'),act:'share',args:{}}]);sfx('coin');}
 // A day: the peak between regions.
 CX_DAY.push(()=>{const H=S.hs;if(H&&R.hs&&R.hs.btw>(H.bpk||0))H.bpk=R.hs.btw;});
 CX_NEW.push(o=>{o.bpk=0;});

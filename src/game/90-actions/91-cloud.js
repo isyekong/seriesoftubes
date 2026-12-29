@@ -1,4 +1,4 @@
-const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
+const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudPassToggle','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
 Object.assign(ACT,{
  cloudCurrentOpen:()=>{
    const id=UI.slot;
@@ -10,7 +10,15 @@ Object.assign(ACT,{
  },
  cloudOpen:({afterAuth}={})=>{CLOUD.afterAuth=afterAuth||null;CLOUD.authTab='login';CLOUD.authErr='';CLOUD.lastErr='';cloudModal();if(!CLOUD.ready||CLOUD.offline)cloudBoot(true);else if(CLOUD.user)cloudFetchSlots();},
  cloudAdmin:()=>{if(CLOUD.user&&CLOUD.user.isAdmin)window.open('/admin','_blank','noopener');},
- cloudClose:()=>{const intent=CLOUD.afterAuth;CLOUD.afterAuth=null;CLOUD.view=null;CLOUD.authErr='';if(titleReturnToPicker(intent))return;if(S&&UI.started)closeModal();else showTitle();},
+ cloudClose:()=>{const intent=CLOUD.afterAuth;CLOUD.afterAuth=null;CLOUD.view=null;CLOUD.authErr='';if(titleReturnToPicker(intent))return;if(S&&UI.started)closeModal();else{showTitle();$('cloudTitleBar')?.querySelector('button')?.focus({preventScroll:true});}},
+ cloudPassToggle:({id})=>{
+   if(!['clPass','clPass2','clCurPw','clNewPw','clNewPw2'].includes(id))return;
+   const el=$(id),b=el?.closest('.entry-field')?.querySelector('button');if(!b)return;
+   const show=el.type==='password',label=show?tr('common.hide'):tr('common.show');
+   el.type=show?'text':'password';
+   b.textContent=label;b.setAttribute('aria-pressed',String(show));
+   b.setAttribute('aria-label',el.closest('.cl-field').querySelector('label').textContent+' · '+label);
+ },
  cloudAuthTab:({t})=>{
    if(CLOUD.authBusy||CLOUD.authTab===t)return;
    CLOUD.authTab=t==='register'?'register':'login';cloudModal();
@@ -150,9 +158,14 @@ Object.assign(ACT,{
    CLOUD.conflict={slotId:id,cloud:rem,local:loc};cloudConflictModal();
  },
  cloudResolve:async({choice})=>{
-   const c=CLOUD.conflict;if(!c||CLOUD.syncing)return;
+   const c=CLOUD.conflict;if(!c||CLOUD.syncing||!CLOUD.user)return;
+   if(choice==='local'||choice==='cloud'){
+     const key=cloudResolveKey(c,choice);
+     if(UI.confirm!==key){cloudConfirm(key);return;}
+   }
+   UI.confirm=null;
    if(choice==='local'){const r=await cloudUpload(c.slotId,{manual:true,expectedRev:c.cloud.rev});if(r.ok)cloudModal();}
-   else if(choice==='cloud'){const r=await cloudDownload(c.slotId,{openAfter:!UI.started});if(r.ok&&UI.started)closeModal();}
+   else if(choice==='cloud'){const r=await cloudDownload(c.slotId,{openAfter:!UI.started,expectedRev:c.cloud.rev,backup:true});if(r.ok&&UI.started)closeModal();}
    else if(choice==='both'){const r=await cloudCopyLocal(c.slotId,true);if(r.ok)cloudModal();}
  },
  cloudSnaps:({id})=>{if(slotOkId(id))cloudLoadSnapshots(id);},

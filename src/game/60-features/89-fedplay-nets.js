@@ -84,8 +84,8 @@ const fedPlayKeys=s=>[...new Set([...s.fed.deals.filter(d=>d.st!=='over').map(d=
 function fedPlayRefresh(){if(FEDN.pend)return FEDN.pend;
   const p=FEDN.pend=FEDN.cur.then(()=>{FEDN.pend=null;return fedPlayRun();}).catch(e=>console.error('[tubes] federation gameplay',e));FEDN.cur=p;return p;}
 async function fedPlayRun(){const s=S;if(!s||!s.fed||!s.fed.on||!s.fed.key||!fedEligible(s))return;
-  const now=fedNow(),all=await fedNetworks(now),X=await fedExcl(),stats=await fedPlayStats(),srvs=X.by.size?await fedServers():[];if(S!==s||!s.fed||!s.fed.on)return;
-  const me=s.fed.key.pub,muted=new Set(s.fed.muted);FEDN.ann=new Map(all.map(n=>[n.key,n]));FEDN.left=all.left||new Set();fedExclKeep(X,srvs);
+  const f=s.fed,me=f.key.pub,now=fedNow(),all=await fedNetworks(now),X=await fedExcl(),stats=await fedPlayStats(),srvs=X.by.size?await fedServers():[];if(S!==s||s.fed!==f||!f.on||f.key?.pub!==me)return;
+  const muted=new Set(s.fed.muted);FEDN.ann=new Map(all.map(n=>[n.key,n]));FEDN.left=all.left||new Set();fedExclKeep(X,srvs);
   /* Listed by any joined server: dark (no demand, hidden) unless a deal with it still runs; that goes on, and ends
      only once the exclusion is confirmed (fedDealsTick). */
   const live=new Set(s.fed.deals.filter(d=>d.st!=='over').map(d=>d.key)),shun=new Set([...X.keys].filter(k=>X.ok.has(k)||!live.has(k)));
@@ -103,11 +103,13 @@ async function fedPlayRun(){const s=S;if(!s||!s.fed||!s.fed.on||!s.fed.key||!fed
   // A joined save has its terms (the defaults) from its first look on, not only once it announced.
   if(!s.fedp){fedP(s);ch=true;}
   if(!s.fedn||s.fedn.h!==h){s.fedn={h,nets:list};ch=true;}
+  const review=fedReviewKeys();
   if(fedDealsTick(s,now,X.ok,muted,stats))ch=true;
   if(fedMentorTick(s,now,stats,k=>{const a=FEDN.ann.get(k);return a&&a.rec?a.rec.body.founded:null;}))ch=true;
   if(fedStrangers(s,stats))ch=true;
   // Routed in the worker: a rebuild comes after every sync, and a big network's routing would hold the page each time.
   if(ch&&S===s)afterOff();
+  if(S===s&&s.fed===f&&review!==fedReviewKeys())fedEmit('review');
   // Networks new in the snapshot: ask the servers about them, at most every five minutes.
   if(list.some(n=>!stats.has(n.k))&&!(fedNow()-(FED.netsAt||0)<300)){FED.netsAt=fedNow();fedNetsFetch(fedPlayKeys(s)).then(()=>fedPlaySoon()).catch(()=>{});}}
 /* The exclusions as the last look saw them, for what is drawn and decided without waiting (requests, the deals sheet):
@@ -131,4 +133,12 @@ fedOn('status',st=>{if(st.state==='off'){FEDN.on=false;FED.clear(FEDN.t);FEDN.t=
   if(!FEDN.on){FEDN.on=true;FED.clear(FEDN.t);FEDN.t=FED.set(fedPlayTick,2000);}});
 fedOn('records',e=>fedPlaySoon(1000,!!(e&&e.more)));fedOn('excluded',()=>fedPlaySoon());
 fedOn('mute',()=>fedPlaySoon(0));
-fedOn('deal',e=>{FEDN.q=FEDN.q.then(()=>fedPlayDeal(e)).catch(err=>console.error('[tubes] federation deal',err));});
+fedOn('deal',e=>{
+  const s=S,f=s?.fed;
+  FEDN.q=FEDN.q.then(async()=>{
+    if(!f?.on||S!==s||s.fed!==f)return;
+    const review=fedReviewKeys();
+    await fedPlayDeal(e);
+    if(S===s&&s.fed===f&&f.on&&review!==fedReviewKeys())fedEmit('review');
+  }).catch(err=>console.error('[tubes] federation deal',err));
+});

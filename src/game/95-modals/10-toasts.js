@@ -14,6 +14,7 @@ function toast(html,kind='',actions=[],open=null){
   if(c&&kind==='bad'&&ncPause(c)&&autoPause()){paused=true;html+=`<br><b>${tr('common.game_paused')}</b>`;actions=actions.concat([resumeAct()]);}
   const e=S?logNote(html,kind,actions,open):null;
   if(c&&!paused){const lv=ncLevel(c);if(lv===0||(lv===1&&kind!=='bad'&&kind!=='goal'))return null;}
+  if(deskBriefNotice(c,kind,actions,paused))return null;
   // A Hyperscaler's day pops up only decisions (a button) and milestones (38-hyper-director.js).
   if(kind!=='goal'&&!actions.length&&hsQuiet())return null;
   // The answer to the player's own tap (a full port, no money) shows at once, ahead of the day's queue (#505).

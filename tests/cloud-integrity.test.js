@@ -237,3 +237,30 @@ test('a cloud-only download finishing after starting another game stays on disk 
   assert.equal(ev('S.name'), 'Another');
   assert.equal(ev("cloudSlotState('remote')"), 'synced');
 });
+
+test('overwriting this device requires confirmation of the displayed version and keeps a local restore point', async t => {
+  const { ev, slots, id, calls, response } = game(t);
+  await ev('cloudUpload(UI.slot)');
+  slots.set(id, { slotId: id, rev: 2, name: 'Remote', day: 40, sha256: 'remote' });
+  ev("S.name='Branch'; S.day=20; save(true)");
+  await ev('cloudUpload(UI.slot,{manual:true})');
+  ev('ACT.cloudConflictOpen()');
+  calls.length = 0;
+  await ev("ACT.cloudResolve({choice:'cloud'})");
+  assert.ok(ev("!!$('clConfirm')"));
+  assert.equal(calls.length, 0);
+  slots.set(id, { slotId: id, rev: 3, name: 'Latest', day: 70, sha256: 'updated' });
+  response.save = ev("JSON.stringify({...packSave(S),day:70,name:'Latest'})");
+  await ev("ACT.cloudResolve({choice:'cloud'})");
+  assert.equal(ev('S.name'), 'Branch');
+  assert.equal(ev('CLOUD.conflict.cloud.rev'), 3);
+  assert.equal(ev('slotIdx().length'), 1);
+  await ev("ACT.cloudResolve({choice:'cloud'})");
+  await ev("ACT.cloudResolve({choice:'cloud'})");
+  assert.equal(ev('S.name'), 'Latest');
+  const copy = ev('slotIdx().find(e=>e.id!==UI.slot).id');
+  assert.equal(ev("cloudSlotOwner('" + copy + "')"), 'paused');
+  const restore = await ev("cloudReadLocalJson('" + copy + "')");
+  assert.equal(JSON.parse(restore.txt).name, 'Branch');
+  assert.equal(calls.filter(c => c.method === 'PUT').length, 0);
+});

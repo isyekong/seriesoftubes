@@ -742,6 +742,46 @@
 @media (hover:hover){
 :where(:root.dark) .game-menu :is(.mtile,:where(:root.dark) .gm-state button,:where(:root.dark) .gm-id button,:where(:root.dark) .gm-more summary):hover{background:var(--line);color:var(--ink)}
 }
+:where(:root.dark) .desk-cause{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .wave-receipt,:where(:root.dark) .wave-review{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .desk-metric{color:inherit}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+:where(:root.dark) #dashCard .desk-drop{background:var(--soft);color:var(--ink)}
+:where(:root.dark) #linksSec .desk-strip{background:var(--paper);color:var(--ink)}
+}
+:where(:root.dark) .desk-search{color:var(--ink);background:var(--paper)}
+:where(:root.dark) .desk-target{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .desk-plan input{color:var(--ink);background:var(--soft)}
+:where(:root.dark) .entry-mode{color:var(--ink2)}
+:where(:root.dark) p.entry-mode,:where(:root.dark) .entry-confirmed{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .entry-confirmed{color:var(--ink2)}
+:where(:root.dark) .entry-confirmed b{color:var(--ink)}
+:where(:root.dark) .entry-doors summary{color:var(--ink2)}
+:where(:root.dark) .tco.on .entry-first{color:var(--ink)}
+:where(:root.dark) .entry-effect{color:var(--ink2)}
+:where(:root.dark) .entry-recovery{color:var(--ink2)}
+:where(:root.dark) .career{background:var(--paper,#262626);color:var(--ink)}
+:where(:root.dark) .career-choices>.on{background:var(--sun);color:var(--on)}
+:where(:root.dark) .career.selected{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .career-time li:before{background:var(--sun);color:var(--on)}
+:where(:root.dark) .career-time li span{color:var(--muted)}
+:where(:root.dark) .route-plans section{border:2px solid #444A55;background:#212934;color:var(--ink)}
+:where(:root.dark) .route-plans section.can{border-color:#319e75;background:#24332C;color:var(--ink)}
+:where(:root.dark) .tierbtn.planned-tier{outline:3px solid #e72a79}
+:where(:root.dark) #lensBar .lens-nav,:where(:root.dark) #lensBar .lens-plan{background:#262626;color:var(--ink)}
+:where(:root.dark) .release-langs{background:var(--soft);color:var(--ink)}
+:where(:root.dark) #hTraffic{color:inherit}
+:where(:root.dark) .play-state{background:var(--sun);color:var(--on)}
+:where(:root.dark) .play-state.live{background:#bdeed6;color:var(--on)}
+:where(:root.dark) #hTraffic:focus-visible,:where(:root.dark) :is(button,:where(:root.dark) a,:where(:root.dark) input,:where(:root.dark) select,:where(:root.dark) summary,:where(:root.dark) [tabindex="0"]):focus-visible{outline:3px solid #1248a5}
+:where(:root.dark) .fp-week{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .fp-rq .fp-rqh [data-act="fpAccept"]{background:var(--me);color:var(--on)}
+:where(:root.dark) #lensBar .b:not(.pink){background:var(--paper);color:var(--ink)}
+:where(:root.dark) #lensBar .b:hover{background:var(--sun);color:var(--on)}
+:where(:root.dark) #lensBar .lens-nav,:where(:root.dark) #lensBar .lens-plan{background:var(--paper);color:var(--ink)}
+:where(:root.dark) body .b.pink,:where(:root.dark) body .b.red,:where(:root.dark) body .b.green,:where(:root.dark) body .b.on.pink{color:var(--on)}
+:where(:root.dark) body .b.red{background:#ff7b86;color:var(--on)}
+:where(:root.dark) body .b:not(.pink):not(.green):not(.red):disabled{color:var(--ink2);background:var(--soft)}
 :where(:root.dark) .pzj{color:var(--ink2)}
 :where(:root.dark) .pzs span.on{background:#474026;color:var(--ink)}
 :where(:root.dark) .pzc{background:#262626;color:var(--ink)}

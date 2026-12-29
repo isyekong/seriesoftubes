@@ -1,6 +1,11 @@
 // The network menu is also available offline. Leave the map, sound and save actions
 // in place when the cloud state changes, even if focus is inside a disclosure.
 const MENU_MARK={
+  layers:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',
+  search:'M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z',
+  dismiss:'M6 6l12 12M18 6L6 18',
+  undo:'M3 11l6-6m-6 6 6 6M3 11h12a5 5 0 0 1 0 10',
+  alert:'M12 3l10 18H2zM12 9v5m0 3v.5',
   rename:'M15 5l4 4m-16 12 5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Z',
   closeModal:'M6 5l12 7-12 7Z',
   toTitle:'M3 6V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18',
@@ -44,7 +49,7 @@ function gameMenuHtml(){
       <circle cx="14" cy="34" r="6" fill="var(--me)"/><circle cx="38" cy="15" r="6" fill="var(--t2)"/><circle cx="15" cy="19" r="4" fill="white"/>
     </svg>
     <div class="gm-id"><div><h2>${esc(S.name)}</h2><button data-act="rename" aria-label="${esc(tr('slots.rename_your_network'))}">${menuIcon('rename')}</button></div>
-    <div class="gm-meta">AS${S.asn} · ${esc(dateStr(S.day))} · ${tierText()}</div></div>
+    <div class="gm-meta">AS${S.asn} · ${esc(dateStr(S.day))} · ${tierText()} · ${clockLabel(true)}</div></div>
     <button class="x" data-act="closeModal" aria-label="${esc(tr('common.close'))}">×</button>
   </div>
   ${failed?`<div class="gm-warning" role="alert"><p>${saveFailMsg()}</p>${backup}${UI.saveFail.full&&slotOthers().length?btn(tr('slots.free_up_space'),'slotSpace'):''}</div>`:''}

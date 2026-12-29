@@ -371,16 +371,23 @@ test('worker saves: 8MB file limit, 64MB per-user quota (with snapshot reclaim),
 
   // A stale autosave from another device must not recreate a deleted slot.
   assert.equal((await alice.fetch('/api/saves/slot1', { method: 'DELETE' })).status, 200);
-  const saveAgain = expectedRev => alice.fetch('/api/saves/slot1', {
+  const saveAgain = (expectedRev, day = 73) => alice.fetch('/api/saves/slot1', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/gzip', 'X-Sot-Meta': b64url({ name: 'ChinaNet', expectedRev }) },
-    body: gzipJson({ v: 1, name: 'ChinaNet', day: 73 }),
+    body: gzipJson({ v: 1, name: 'ChinaNet', day }),
   });
   const stale = await saveAgain(rev);
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).error, 'slot_deleted');
   assert.equal(env.SAVES_BUCKET._store.size, 0);
   assert.equal((await saveAgain(0)).status, 200, 'explicitly re-enable sync');
+
+  // Concurrent devices must not clean up the winner's object when only one UPDATE succeeds.
+  const proposals = await Promise.all([saveAgain(1, 74), saveAgain(1, 75)]);
+  assert.deepEqual(proposals.map(p => p.status).sort(), [200, 409]);
+  const latest = await alice.fetch('/api/saves/slot1');
+  assert.equal(latest.status, 200);
+  assert.equal(JSON.parse(zlib.gunzipSync(Buffer.from(await latest.arrayBuffer()))).day, proposals[0].status === 200 ? 74 : 75);
 
   // Isolation: Bob sees 0 slots & cannot fetch Alice's slot
   assert.deepEqual((await (await bob.fetch('/api/saves')).json()).slots, []);

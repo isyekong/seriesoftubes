@@ -12,13 +12,28 @@ const TUT=[
 ];
 let coachT=null;
 const tutDk=b=>{try{return isDk(JSON.parse(b.dataset.args).city);}catch(e){return false;}};
-function tutorialStart(){let done=false;try{done=!!localStorage.getItem('sot-tut');}catch(e){}if(done||window.__TUBES_TEST__&&!window.__TUBES_TUT__)return;S.tut=0;renderCoach();}
+function tutorialStart(){let done=false;try{done=!!localStorage.getItem('sot-tut');}catch(e){}if(done||window.__TUBES_TEST__&&!window.__TUBES_TUT__)return;S.tut=0;if(UI.tab!=='cust'){UI.tab='cust';renderPanel();}renderCoach();}
 function renderCoach(){const el=$('coach');if(!el)return;document.querySelectorAll('.coach-glow').forEach(x=>x.classList.remove('coach-glow'));
-  if(S&&hsCoach(el))return;
-  if(!S||S.tut===undefined||S.tut===null||S.lost){el.hidden=true;return;}
+  const prev=el.dataset.step;
+  if(S&&hsCoach(el)){delete el.dataset.step;return;}
+  if(!S||S.tut===undefined||S.tut===null||S.lost){delete el.dataset.step;el.hidden=true;return;}
   while(S.tut<TUT.length){const st=TUT[S.tut];let ok=false;try{ok=st.ok()||(st.skip&&st.skip());}catch(e){}if(!ok)break;S.tut++;}
-  if(S.tut>=TUT.length){S.tut=null;el.hidden=true;try{localStorage.setItem('sot-tut','1');}catch(e){}toast(tr('tutorial.you_know_the_basics_your_goals'),'goal');return;}
-  const st=TUT[S.tut];el.innerHTML=`<div class="ct"><span class="cs">${tr('tutorial.step_n_of_total',{n:S.tut+1,total:TUT.length})}</span>${esc(st.t)}</div>${btn(tr('common.skip_tutorial'),'tutSkip',{},'ghost sm')}`;el.hidden=false;coachGlow();}
+  if(S.tut>=TUT.length){S.tut=null;el.hidden=true;try{localStorage.setItem('sot-tut','1');}catch(e){}toast(tr('tutorial.you_know_the_basics_your_goals'),'goal',[{l:tr('entry.practice'),act:'entryPractice',args:{}}]);return;}
+  if(prev!==String(S.tut))el.dataset.step=String(S.tut);
+  if(prev==='0'&&S.tut>0)$('panel').classList.remove('full');
+  const bb=S.tut===1&&S.pops[S.home]?.bb;
+  const next=bb?`<b class="entry-effect">${esc(cityName(S.home))} · ${tr('common.home_broadband')} ${fmtG(bb.d)} · −${fmt$(bbCost(S.home))}</b>`:'';
+  const st=TUT[S.tut];el.innerHTML=`<div class="ct"><span class="cs">${tr('tutorial.step_n_of_total',{n:S.tut+1,total:TUT.length})}</span>${next}${esc(st.t)}</div>${btn(tr('common.skip_tutorial'),'tutSkip',{},'ghost sm')}`;el.hidden=false;coachGlow();if(prev!==el.dataset.step)coachFrame();}
+// Keep the first router between the phone HUD and the tutorial. Leave subsequent pans alone.
+function coachFrame(){
+  if(!S||S.tut==null||S.tut>1||!isPhone()||UI.sel?.id!==S.home||$('panel').hidden)return;
+  const c=CITY[S.home],box=$('coach').getBoundingClientRect(),[l,r,t,b]=spFree();
+  if(!box.width||!c)return;
+  const top=Math.max(t,Math.min(130,CH*.22)),edge=Math.min(b,box.top);
+  if(edge-top<50)return;
+  cam.x=c.x-(l+r-CW)/2/cam.z;cam.y=c.y-(top+edge-CH)/2/cam.z;wrapCam();
+}
+addEventListener('resize',()=>{if(S?.tut===0||S?.tut===1)requestAnimationFrame(coachFrame);});
 /* The glow follows the UI: re-rendering a panel drops the class, so renderLeft and renderPanel call this again. Only
    while the tutorial runs. A glowing button scrolled out of its panel is brought into view, once per button. */
 function coachGlow(){document.querySelectorAll('.coach-glow').forEach(x=>x.classList.remove('coach-glow'));

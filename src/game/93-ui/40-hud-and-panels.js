@@ -13,7 +13,7 @@ function nocCongested(l){
   const cap=capOf(l);return cap>0&&load/cap>=0.85&&!cktFull(l,0.85);
 }
 function renderHUD(){
-  cloudRenderHud();
+  cloudRenderHud();lensBar();updateClockLabels();
   // No clock (puzzles): there is no time to speed up, so the speed buttons go.
   // A locked clock has no buttons: whoever locked it shows what it runs at (HOOKS.hud).
   {const ck=!S||rule('clock'),lk=UI.clockLocked;for(const v of [0,0.5,1,2,4,8]){const b=$('sp'+v);if(b){b.classList.toggle('on',!lk&&UI.speed===v);b.hidden=lk||!ck;}}HOOKS.hud?.();}
@@ -22,11 +22,16 @@ function renderHUD(){
   $('muteBtn').style.opacity=UI.muted?.4:1;
   if(!S)return;
   if(pzOn()){$('hName').textContent=pzName(pzDef(S.pz.id)||S.pz);$('hAsn').textContent=tr('puzzles.puzzle');renderTabbar();return;}
-  {const rt=ruleTag(),ha=$('hAsn');ha.title=rt?tr('rules.rules_are_locked_for_this_network',{rules:rt}):'';}
+  {const rt=ruleTag(),ha=$('hAsn');ha.title=tr('terms.as')+(rt?' '+tr('rules.rules_are_locked_for_this_network',{rules:rt}):'');}
   $('hName').textContent=S.name;$('hAsn').textContent='AS'+S.asn+(S.mode==='sandbox'||ruleTag()&&!S.scn?' · '+ruleTag():S.scn?' · '+(scnName())+(S.scn.done||S.scn.failed?'':` · ${tr('ui.n_d_left',{n:Math.max(0,S.scn.days-S.day)})}`):'');
-  $('hCash').textContent=fmt$(S.cash);$('hCash').style.color=S.cash<0?'var(--bad)':'';
+  $('hCash').title=exactMoney(S.cash);$('hCash').textContent=fmt$(S.cash);$('hCash').style.color=S.cash<0?'var(--bad)':'';
   const net=R.revMo-R.costMo;$('hRate').innerHTML=`<span class="${net>=0?'up':'down'}">${net>=0?'▲':'▼'} ${tr('common.price_mo',{price:fmt$(Math.abs(net))})}</span>`;
-  $('hTraffic').textContent=`${fmtG(R.served)}`;
+  {
+    const b=$('hTraffic'),v=fmtG(R.served);
+    b.textContent=v;
+    b.title=`${tr('common.traffic_served')} ${v} · ${tr('common.demand')} ${fmtG(R.demand)}`;
+    b.setAttribute('aria-label',b.title);
+  }
   $('hTrafBar').style.width=(R.demand?R.served/R.demand*100:0)+'%';
   $('hTrafBar').style.background=R.demand&&R.served/R.demand<0.9?'var(--bad)':'var(--ok)';
   {const r=reachSolo(),h=$('hReach'),x=fedLostOn(),w=$('hReachX');h.textContent=reachPct(r);h.style.color=r<0.99?'var(--bad)':'var(--eye)';
@@ -61,11 +66,13 @@ function renderLeft(){checkLayer();
   renderTabbar();
   if(!S||pzOn()){L.hidden=true;return;}L.hidden=false;
   const G=goals(),ndone=G.filter(g=>S.done[g.id]!==undefined).length;
-  const tabs=[['goals',`<span class="tl">${tr('common.goals')}</span><span class="cnt">${ndone}/${G.length}</span>`],['deals',`<span class="tl">${tr('common.deals')}</span>${dealsCnt()}`],['noc',`<span class="tl">NOC</span>${S.inc.some(incBroke)?`<span class="cnt red dot" aria-hidden="true"></span>`:''}`],['nets',`<span class="tl">${tr('common.networks')}</span>`]];
+  const tabs=[['goals',`<span class="tl">${tr('common.goals')}</span><span class="cnt">${careerBadge(ndone,G.length)}</span>`],['deals',`<span class="tl">${tr('common.deals')}</span>${dealsCnt()}`],['noc',`<span class="tl">NOC</span>${S.inc.some(incBroke)?`<span class="cnt red dot" aria-hidden="true"></span>`:''}`],['nets',`<span class="tl">${tr('common.networks')}</span>${fpPending()?'<span class="cnt red">'+fpPending()+'</span>':''}`]];
   $('leftTabs').innerHTML=tabs.map(([k,l])=>`<button class="${UI.left===k?'on':''}" role="tab" aria-selected="${UI.left===k}" data-act="leftTab" data-args='{"t":"${k}"}'>${l}</button>`).join('')+(innerWidth<760?`<button data-act="toggleLeft" style="margin-left:auto" aria-label="${tr('common.close')}">×</button>`:'');
   let h='';
   if(UI.left==='goals'){
-    h+=charterCard()+scnCard()+lvlCard()+t1Card();
+    // A project the player just left for the map should be one tap away.
+    const late=careerLate();
+    h+=qlWorkLink()+charterCard()+scnCard()+(late?careerCard():'')+lvlCard()+t1Card()+(late?'':careerCard());
     const cur=G.find(g=>S.done[g.id]===undefined);
     // Finished goals fold into one line once there are more than a few, so what is still to do comes first (and fits a phone).
     const gRow=g=>{const d=S.done[g.id]!==undefined,c=g===cur;return `<div class="goal ${d?'done':''} ${c?'cur':''}"><div class="ck">${d?'✓':''}</div><div><div class="gt">${esc(g.t)}</div>${c||!d?`<div class="gd">${esc(goalD(g))}</div>`:''}${!d&&g.r?`<div class="gr">${tr('hud_and_panels.reward_cash',{cash:fmt$(g.r)})}</div>`:''}</div></div>`;};
@@ -78,17 +85,20 @@ function renderLeft(){checkLayer();
     h+=`<div class="btns" style="margin-bottom:8px">${btn(tr('hud_and_panels.open_noc_dashboard'),'dash',{},'pink')}${pieNocBtn()}${bazNocBtn()}${btn(`⚙️ ${tr('routing.routing_and_ddos')}${S.te&&!coreTE()?'<span class="cnt red dot" aria-hidden="true"></span>':''}`,'routingOpen',{},'')}${btn(`🤝 ${tr('pm.title')}`,'pmOpen',{},'')}${btn(`🧰 ${tr('utilities.title')}`,'utilities',{},'')}</div>`;
     // The introduction is for newcomers: once the network has grown or a few things have broken, it only costs a scroll.
     if(Object.keys(S.pops).length<6&&(S.stats.incidents||0)<3)h+=`<p class="lead">${tr('hud_and_panels.your_network_operations_center_every')}</p>`;
+    const recent=logRecent();
+    if(recent.length)h+=btn(tr('desk.notices',{n:recent.reduce((n,e)=>n+(e.n||1),0)}),'nocLog',{},'ghost sm desk-log');
     h+=ddosPanel();
-    // Incidents come first, the ones you can fix with one click at the top (#63): no scrolling past hot ports to replace an optic.
-    for(const i of S.inc.filter(i=>i.type!=='ddos').sort((a,b)=>(b.cost?1:0)-(a.cost?1:0)||(b.impact||0)-(a.impact||0))){h+=`<div class="inc"><div class="nm">${incTitle(i.type)}</div><div class="meta">${esc(i.msg)}</div><div class="meta">${shipSea(i)?'🚢 '+esc(shipStatus(i)):trn('hud_and_panels.auto_fix_in_n_day',i.until-S.day)}${i.impact?` · ${tr('hud_and_panels.g_lost',{g:fmtG(i.impact)})}`:''}</div>${i.cost?`<div class="btns">${btn(`${esc(i.fix||tr('common.rush_repair'))} ${fmt$(i.cost)}`,'fixInc',{id:i.id},'red sm',S.cash<i.cost)}</div>`:''}</div>`;}
-    if(S.grace&&S.grace.until>S.day&&R.graceNets)h+=`<div class="kv"><span>${tr('common.courtesy_route')}</span><b>${tr('hud_and_panels.n_networks_d_days_left',{n:R.graceNets,d:S.grace.until-S.day})}</b></div><p class="meta" style="margin:0 0 6px">${tr('hud_and_panels.reaches_networks_from_the_last')}</p>`;
     const hot=S.links.filter(nocCongested).sort((a,b)=>(R.load[b.id]/capOf(b))-(R.load[a.id]/capOf(a)));
-    if(hot.length){h+=`<h3 style="font-size:15px;margin:4px 0">${tr('common.congested_links')}${nocCnt(hot)}</h3>${S.te&&S.te.on?'':'<p class="meta" style="margin:0 0 4px">'+tr('hud_and_panels.raise_a_full_link_s_metric')+'</p>'}`+nocList('hot',hot,l=>`<div class="row"><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)}</div><div class="meta">${capName(l)} · ${tr('hud_and_panels.p_full',{p:pct((R.load[l.id]||0)/capOf(l))})}</div></div>${btn(tr('common.inspect'),'selLink',{id:l.id},'pink sm')}</div>`);}
     const slow=Object.keys(S.pops).filter(latSlow).sort((a,b)=>R.latF[a]-R.latF[b]);
-    if(slow.length)h+=`<h3 style="font-size:15px;margin:4px 0">🐢 ${tr('common.slow_cities')}${nocCnt(slow)}</h3><p class="meta" style="margin:0 0 4px">${[slow.some(c=>!R.latFar[c].ho)&&tr('hud_and_panels.their_users_go_out_through_transit'),slow.some(c=>R.latFar[c].ho)&&tr('hud_and_panels.content_comes_from_a_far_hub')].filter(Boolean).join(' ')}</p>`+nocList('slow',slow,c=>{const f=R.latFar[c];return `<div class="row"><div class="grow"><div class="nm">${cityName(c)} → ${cityName(f.to)}</div><div class="meta">${tr('hud_and_panels.p_of_its_traffic_ms_ms',{p:pct(Math.min(1,f.share)),ms:Math.round(f.ms),sf:pct(R.latF[c])})}</div></div>${btn(tr('common.inspect'),'focusCity',{city:c},'ghost sm')}</div>`;});
     const starve=Object.keys(S.pops).map(c=>[c,txStarved(c)]).filter(x=>x[1].length);
-    if(starve.length)h+=`<h3 style="font-size:15px;margin:4px 0">🚪 ${tr('hud_and_panels.users_waiting_for_a_way_out')}${nocCnt(starve)}</h3><p class="meta" style="margin:0 0 4px">${tr('hud_and_panels.their_traffic_goes_out_through_full')}</p>`+nocList('starve',starve,([c,st])=>`<div class="row"><div class="grow"><div class="nm">${cityName(c)}</div><div class="meta">${tr('hud_and_panels.p_served_full_at',{p:pct(sfOf(R,c)),cities:st.map(x=>cityName(x)).join(', ')})}</div></div>${btn(tr('common.inspect'),'focusCity',{city:c},'ghost sm')}</div>`);
     const hotR=hotPorts(),icIss=(R.icIssues||[]);
+    h+=deskQueue({hot,slow,starve,ports:hotR,issues:icIss});
+    // Incidents come first, the ones you can fix with one click at the top (#63): no scrolling past hot ports to replace an optic.
+    for(const i of S.inc.filter(i=>i.type!=='ddos').sort((a,b)=>(b.cost?1:0)-(a.cost?1:0)||(b.impact||0)-(a.impact||0))){h+=`<div class="inc" data-event="${esc(i.id)}"><div class="nm">${incTitle(i.type)}</div><div class="meta">${esc(i.msg)}</div><div class="meta">${shipSea(i)?'🚢 '+esc(shipStatus(i)):trn('hud_and_panels.auto_fix_in_n_day',i.until-S.day)}${i.impact?` · ${tr('hud_and_panels.g_lost',{g:fmtG(i.impact)})}`:''}</div>${i.cost?`<div class="btns">${btn(`${esc(i.fix||tr('common.rush_repair'))} ${fmt$(i.cost)}`,'fixInc',{id:i.id},'red sm',S.cash<i.cost)}</div>`:''}</div>`;}
+    if(S.grace&&S.grace.until>S.day&&R.graceNets)h+=`<div class="kv"><span>${tr('common.courtesy_route')}</span><b>${tr('hud_and_panels.n_networks_d_days_left',{n:R.graceNets,d:S.grace.until-S.day})}</b></div><p class="meta" style="margin:0 0 6px">${tr('hud_and_panels.reaches_networks_from_the_last')}</p>`;
+    if(hot.length){h+=`<h3 style="font-size:15px;margin:4px 0">${btn(tr('common.congested_links')+' · '+hot.length+' ›','nocLinks',{},'ghost sm')}</h3>${S.te&&S.te.on?'':'<p class="meta" style="margin:0 0 4px">'+tr('hud_and_panels.raise_a_full_link_s_metric')+'</p>'}`+nocList('hot',hot,l=>`<div class="row"><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)}</div><div class="meta">${capName(l)} · ${tr('hud_and_panels.p_full',{p:pct((R.load[l.id]||0)/capOf(l))})}</div></div>${btn(tr('common.inspect'),'selLink',{id:l.id},'pink sm')}</div>`);}
+    if(slow.length)h+=`<h3 style="font-size:15px;margin:4px 0">🐢 ${tr('common.slow_cities')}${nocCnt(slow)}</h3><p class="meta" style="margin:0 0 4px">${[slow.some(c=>!R.latFar[c].ho)&&tr('hud_and_panels.their_users_go_out_through_transit'),slow.some(c=>R.latFar[c].ho)&&tr('hud_and_panels.content_comes_from_a_far_hub')].filter(Boolean).join(' ')}</p>`+nocList('slow',slow,c=>{const f=R.latFar[c];return `<div class="row"><div class="grow"><div class="nm">${cityName(c)} → ${cityName(f.to)}</div><div class="meta">${tr('hud_and_panels.p_of_its_traffic_ms_ms',{p:pct(Math.min(1,f.share)),ms:Math.round(f.ms),sf:pct(R.latF[c])})}</div></div>${deskExitButton(f.ho?c:f.to)}</div>`;});
+    if(starve.length)h+=`<h3 style="font-size:15px;margin:4px 0">🚪 ${tr('hud_and_panels.users_waiting_for_a_way_out')}${nocCnt(starve)}</h3><p class="meta" style="margin:0 0 4px">${tr('hud_and_panels.their_traffic_goes_out_through_full')}</p>`+nocList('starve',starve,([c,st])=>`<div class="row"><div class="grow"><div class="nm">${cityName(c)}</div><div class="meta">${tr('hud_and_panels.p_served_full_at',{p:pct(sfOf(R,c)),cities:st.map(x=>cityName(x)).join(', ')})}</div></div>${deskExitButton(st[0])}</div>`);
     if(icIss.length)h+=qoeNocIssuesHtml();
     if(hotR.length)h+=`<h3 style="font-size:15px;margin:4px 0">${tr('hud_and_panels.ports_caches_and_routers_running_hot')}${nocCnt(hotR)}</h3>`+nocList('ports',hotR,null,nocHot);
     if(!S.inc.length&&!hot.length&&!hotR.length&&!slow.length&&!starve.length&&!icIss.length)h+=`<p class="empty">${tr('hud_and_panels.all_systems_green_enjoy_it_while')}</p>`;
@@ -103,18 +113,20 @@ function renderLeft(){checkLayer();
   if(h!==UI._lh){UI._lh=h;morph($('leftBody'),h);}
   if(S.tut!=null||hsGuideOn())coachGlow();
 }
-function renderPanel(){checkLayer();
+function renderPanel(){UI.previewLink=null;checkLayer();
   const P=$('panel');
   // a system of yours (85-sys-panel.js) given up or gone with a load, or another game's cable plan: nothing left to show
   if(S&&UI.sel&&(UI.sel.type==='sys'&&!sysGet(UI.sel.id)||UI.sel.type==='plan'&&!spDraft()))UI.sel=null;
   if(UI.hitStack&&(!S||!UI.sel||!UI.hitStack.some(x=>x.type===UI.sel.type&&x.id===UI.sel.id)))UI.hitStack=null;
   spTurn();
   if(!S||!UI.sel){P.hidden=true;return;}
-  P.hidden=false;
+  P.hidden=false;announceSelection();
   // Don't wipe a half-typed custom metric on the daily re-render.
   const fe=document.activeElement;if(fe&&fe.id==='metIn'&&UI.sel.type!=='city'&&fe.dataset.id===UI.sel.id)return;
   const scrollEl=$('panelBody').querySelector('.scroll');const st=scrollEl?scrollEl.scrollTop:0;
-  const html=pzOn()?pzPanel(UI.sel):UI.sel.type==='city'?cityPanel(UI.sel.id):UI.sel.type==='sys'?sysSelPanel(UI.sel.id):UI.sel.type==='plan'?sysPlanPanel():UI.sel.type==='lp'?lpPanel(UI.sel.id):linkPanel(UI.sel.id);if(!html){P.hidden=true;return;}if(html===UI._ph&&!P.hidden&&$('panelBody').firstChild)return;UI._ph=html;morph($('panelBody'),html);
-  const ns=$('panelBody').querySelector('.scroll');if(ns)ns.scrollTop=st;
+  const content=pzOn()?pzPanel(UI.sel):UI.sel.type==='city'?cityPanel(UI.sel.id):UI.sel.type==='sys'?sysSelPanel(UI.sel.id):UI.sel.type==='plan'?sysPlanPanel():UI.sel.type==='lp'?lpPanel(UI.sel.id):linkPanel(UI.sel.id);const html=content&&deskReturnButton()+content;if(!html){P.hidden=true;return;}if(html===UI._ph&&!P.hidden&&$('panelBody').firstChild)return;UI._ph=html;morph($('panelBody'),html);
+  const eyebrow=$('panelBody').querySelector('.ph .eyebrow');
+  if(eyebrow&&!pzOn())eyebrow.insertAdjacentHTML('beforeend',` <span id="clockLabel">${clockLabel()}</span>`);
+  const ns=$('panelBody').querySelector('.scroll');if(ns){const work=qlWorkLink();if(work)ns.insertAdjacentHTML('afterbegin',work);ns.scrollTop=st;}
   if(S.tut!=null||hsGuideOn())coachGlow();
 }
