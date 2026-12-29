@@ -102,6 +102,7 @@ function routeCore(){
     {let ok=amt;const kx=e.kx,cf=CNB[ci],ce=e.cn,cn=NCN[nr],bz=FBZ[F]===1;
       if(gfwCrosses(cf,ce,cn,kx===0,border,NCNG[nr])){let loss=EXGFW[x];
         for(let k=0;k<PN;k++)if(E_PREM[path[k].i]){loss=Math.min(loss,PREM_LOSS);break;}
+        if(WAVES&&WAVES.cn)loss=WAVES.cn.loss(x,loss,P);
         R2.gfwLost+=amt*loss;R2.gfwCross+=amt;ok=amt*(1-loss);}
       if(WAVES)WAVES.record(ci,ok/amt,F,e,P);
       SRV[ci]+=ok;R2.served+=ok;if(bz)R2.bizSrv[CITIES[ci].id]+=ok;if(e.rank<=2)R2.peered+=ok;if(kx===0){const k=e.ts*NN+nr;if(!TNS[k]){TNS[k]=1;if(!TNK[e.ts]){TNK[e.ts]=[];TORD.push(e);}TNK[e.ts].push(nr);}TNA[k]+=ok;}
@@ -128,6 +129,14 @@ function routeCore(){
     const P=PP[ci]||(PP[ci]=walkP(Pv,fci,ci));if(TT&&ci!==fci){room=tiers(x,P,room,ci);if(room<=1e-6)return;}
     if(!P.dead)room-=push(x,P,room,TE&&SPILL<1?1-SPILL:0);
     if(TE&&room>1e-6&&FREM[F]>1e-6&&USED[x]<CAPX[x]&&ci!==fci)for(let k=0;k<2&&room>1e-6;k++){const P=altPath(fci,ci,Dv[ci]);if(!P)break;const m=push(x,P,WAVES?room:Math.min(room,CAPX[x]-USED[x]));if(m<=1e-6)break;room-=m;R2.teMoved+=m;}
+  };
+  const boundSend=(f,x)=>{
+    F=f;fci=FCI[f];fnj=FNJ[f];
+    Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);
+    // A bound offshore port has one checked domestic gateway walk.
+    // A generic detour may belong to another carrier or a foreign relay.
+    if(CNB[CIX[x]])send(x,FREM[F]);
+    else if(PP[CIX[x]])push(x,PP[CIX[x]],FREM[F]);
   };
   /* Spill tiers (#136, `spill at 80% within 10 ms`): the shortest path fills up to a tier's line, then what does not fit
      takes the fastest detour whose links are all still under that line, if it adds no more than the tier's milliseconds;
@@ -268,11 +277,14 @@ function routeCore(){
       if(TE){const n=adj.length;TEO=new Int32Array(n+1);let k=0;for(let u=0;u<n;u++){TEO[u]=k;const a=adj[u];if(a)k+=a.length;}TEO[n]=k;
         TEN=new Int32Array(k);TEE=new Array(k);k=0;for(let u=0;u<n;u++){const a=adj[u];if(a)for(let j=0;j<a.length;j++){TEN[k]=a[j][0];TEE[k]=a[j][1];k++;}}}TEF=TE?new Uint8Array(NC*NC):null;
       const W=new Map();BRX=new Array(BRJ.length);for(let j=0;j<BRJ.length;j++){const m=BRJ[j],b={};for(const r in m)b[r]=lx(m[r],W);BRX[j]=b;}
+      const directed=WAVES&&(WAVES.cn=ocnPathPlan(o,WAVES));
       for(const pass of PASSES)for(const rank of RANKS){
+        if(directed&&rank===(TR?2.9:2.92))directed.route(pass,boundSend);
         if(!RSET.has(rank))continue;
         if(DSEL.has(rank)){directPass(rank,pass);continue;}
         rankPass(rank,pass);
       }
+      if(directed)directed.finish();
       for(let x=0;x<NX;x++)E[x].used=USED[x];
       // Nothing of this day is kept: the next run() sets its own.
       WAVES=E=R2=BRJ=BRX=SDi=SPi=teCache=TEF=TEE=TC=null;TSD=TSP=null;walked=[];}};

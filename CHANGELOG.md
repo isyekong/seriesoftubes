@@ -6,6 +6,11 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-29
+
+- Serve interactive AI and local content from Zhengzhou, or send batch training west. Compare transit, power and backup costs as you choose a site.
+- Plan outbound and return routes separately. Check evening peaks across four carriers, win regional orders and earn eight distinctions.
+
 ## [1.7.0] — 2026-12-29
 
 - Bid by region, cap the capacity you offer, revise a quote or withdraw. Quarterly reports explain where traffic went and how congestion, jitter and price affected your score.

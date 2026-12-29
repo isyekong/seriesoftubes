@@ -62,6 +62,7 @@ function hubForecastNote(){
   return tr('ops.forecast',{expected:fmtG(f.peak),actual:fmtG(actual),why});
 }
 function hubCloseHours(){
+  if(R?.tide)ocnAwardDay(R);
   const h=S.hub;
   hubTransitClose();
   // Replace the current day's eight samples if an action changed the remaining

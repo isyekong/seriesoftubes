@@ -156,6 +156,7 @@ API_STATE_DOC.offers.doc+=' A Wholesale game that holds Tier 1 is offered tender
 API_STATE_DOC.biz.doc+=' A transit customer (type tcust) may hold pt [port size as an index into the port catalog, ports]: its port on your router, which takes router ports and pays the port\'s monthly fee on top of its rate. A tender (type tender) stays 90 days after Tier 1 is lost (tx.t1.l) and leaves then unless it is held again.';
 const API_RESULTS_DOC={
  tide:{type:'map',doc:'Operations only. UTC demand curves and delivered samples by transit port.'},
+ cnPath:{type:'map',doc:'Mainland city_service to separate out and back legs of a public IP policy. Each has 24 UTC hourly arrays of asked, moved and standby (backup) Gbps. Divide delay by moved to obtain weighted one-way ms.'},
  clients:{type:'map',doc:'Active client id to destination network, service type (ip), requested and moved Gbps, fulfillment and SLA shares (sf, sla), one-way delay and jitter in ms, busy-hour loss, protected share, busiest link id and cache, PNI, IX and transit shares.'},
  hubBw:{type:'map',doc:'Requested busy-hour Gbps by operating project id.'},
  hubFlows:{type:'array',doc:'Projects with delivered Gbps, shared circuit, reserved capacity, endpoints and route.'},

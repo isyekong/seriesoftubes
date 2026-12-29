@@ -19,7 +19,7 @@ function ocnStages(r,rows){
     return [
       [t('中国大陆已上线且有运行中的云区域','Live mainland service and region'),S.hs?.cc?.CN?Math.min(1,regions.length):0,1,1],
       [west?t('达标的东数西算项目','Remote compute at SLA'):t('达标的云项目','Cloud projects at SLA'),orders.filter(x=>!west||x.west).length,1,7],
-      [t('交付达标的不同云区域','Distinct regions delivering at SLA'),new Set(orders.map(x=>x.b)).size,2,21]
+      [t('交付达标的不同云区域','Distinct regions delivering at SLA'),new Set(orders.map(ocnHostSite)).size,2,21]
     ];
   }
   if(broker()){
@@ -38,11 +38,11 @@ function ocnStages(r,rows){
       [t('同时达标的低延迟市场','Concurrent low-latency markets at SLA'),fast.length,3,21]
     ];
   }
-  const carriers=orders.map(x=>ocnLines(ocnAccess(x.a,r),x.g));
+  const carriers=orders.map(x=>ocnAccess(x.a,r));
   return [
-    [t('本地接入达标的市场','Markets at SLA with local handoff'),carriers.filter(k=>k>=1).length,1,1],
-    [t('双线或三线达标的市场','Markets at SLA with 2+ carriers'),carriers.filter(k=>k>=2).length,2,7],
-    [t('三线达标的市场','Markets at SLA with 3 carriers'),carriers.filter(k=>k===3).length,3,21]
+    [t('本地接入达标的市场','Markets at SLA with local handoff'),carriers.filter((k,i)=>ocnLines(k,orders[i].g)>=1).length,1,1],
+    [t('双线或三线达标的市场','Markets at SLA with 2+ carriers'),carriers.filter((k,i)=>ocnLines(k,orders[i].g)>=2).length,2,7],
+    [t('三线达标的市场','Markets at SLA with 3 carriers'),carriers.filter((k,i)=>ocnPathTriple(k,orders[i].g)).length,3,21]
   ];
 }
 function ocnTrackDay(r,rows){

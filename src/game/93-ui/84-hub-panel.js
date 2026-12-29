@@ -12,7 +12,11 @@ function hubCityTools(c){
   }
   if(UI.tab==='cust'){
     if(hubUnlocked('clients'))add('clients',tr('ops.map.key_accounts'));
-    if(hubUnlocked('china')&&OCN_AT.has(c))add('china',tr('ops.map.local_handoffs'));
+    if(hubUnlocked('china')&&OCN_AT.has(c)){
+      add('china',tr('ops.map.local_handoffs'));
+      add('cnPath',tr('ops.trade.directions'));
+      if(!cnPark(CITY[c]))add('cnTrade',tr('ops.trade.local'));
+    }
     if(hubUnlocked('group')&&(hubG().job||hubDraft().layer==='rival'&&HUB_ATLAS))add('group',tr('ops.map.m_a'));
     items.push(btn(tr('ops.map.tide_map'),'hubInline',{action:'tideMap',d:{city:c}},'ghost sm'));
   }
@@ -20,7 +24,11 @@ function hubCityTools(c){
   let form='';
   if(UI.tab==='cust'){
     if(here==='clients'&&hubUnlocked('clients'))form=opsMarketPanel('clients');
-    if(here==='china'&&OCN_AT.has(c)&&hubUnlocked('china'))form=ocnAccessPanel(ocnView());
+    if(OCN_AT.has(c)&&hubUnlocked('china')){
+      if(here==='china')form=ocnAccessPanel(ocnView(),true);
+      if(here==='cnPath')form=ocnPathPanel(ocnView());
+      if(here==='cnTrade')form=ocnTradePanel(ocnView());
+    }
     if(here==='group'&&hubUnlocked('group'))form=hubTakeoverPanel();
   }
   return hubAtlasInfo(c)+`<div class="btns hub-mini">${items.join('')}</div>`+(form?hubSheet(form):'');
@@ -54,7 +62,7 @@ Object.assign(ACT,{
     if(!opsOn()||!UI.started||S.lost)return;
     const l=id&&S.links.find(l=>l.id===id),c=isCity(city)&&S.pops[city]?city:'';
     if(!l&&!c)return;
-    if(!['compare','priority','trade','buy','build','clients','china','group'].includes(part))return;
+    if(!['compare','priority','trade','buy','build','clients','china','cnPath','cnTrade','group'].includes(part))return;
     if(!$('modal').hidden){
       if(!$('modal').classList.contains('hub'))return;
       hubTravel('focus',{id,city:c});
@@ -63,7 +71,10 @@ Object.assign(ACT,{
     if(part===hubPanelTab()&&!contract){hubDrawPart('');return;}
     if(c){
       UI.tab='cust';
-      if(part==='china')hubTarget({tab:'china',city:c});
+      if(['china','cnPath','cnTrade'].includes(part))hubTarget({tab:'china',city:c});
+      if(part==='cnTrade'&&contract&&ocnTradeBuyer(c,contract)){
+        Object.assign(ocnView(),{tradeNet:contract,tradeTo:null});
+      }
       if(part==='clients'){
         const rows=omLots(omRoutes(R,true)).filter(x=>x.v&&omClientCities(x).includes(c));
         const o=rows.find(x=>omClientKey(x)===contract)||rows.find(x=>!x.b)||rows[0];

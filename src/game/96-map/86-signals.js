@@ -24,6 +24,22 @@ function hubAlertList(){
     const l=S.links.find(l=>edgeKey(l)===z.k&&!linkDown(l));
     if(l)add(l.a,'trade',tr('ops.map.price_cut')+' −'+pct(live.cut),l);
   }
+  if(hubUnlocked('china')&&cnOk()){
+    const n=S.hub.cnTrade,review=n.deals.find(x=>x.start+OCN_TERM-S.day<=7&&popUp(x.a));
+    if(review)add(review.a,'cnTrade',netName(review.net)+' · '+fmtG(review.g),null,review.net);
+    else if(S.day%30<7){
+      const active=Object.keys(S.pops).filter(c=>OCN_AT.has(c)&&popUp(c));
+      if(active.length>1)for(const c of active){
+        if(seen.has(c)||ocnProvinceRoom(c)<10)continue;
+        const buyers=ocnTradeList(c).filter(net=>net!=='mdv'&&net!=='cgb'&&
+          !n.deals.some(x=>x.net===net&&ocnKey(x.a)===ocnKey(c)));
+        if(!buyers.length)continue;
+        const id=buyers[Math.floor(S.day/30)%buyers.length];
+        add(c,'cnTrade',netName(id)+' · AS'+NET[id].asn,null,id);
+        break;
+      }
+    }
+  }
   if(hubUnlocked('clients')){
     const expanded=HUB_ATLAS?.layer==='clients',due=omStart(omTarget(S.day,market))-S.day<=7;
     const groups=new Map();

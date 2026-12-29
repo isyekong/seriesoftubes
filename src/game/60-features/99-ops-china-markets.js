@@ -23,7 +23,12 @@ const OCN_AI_METROS=new Map([['cgo',.78],['ctu',.80],['gzh',.92]]);
 const OCN_HUBS=new Set(['pek','sha','szx','hgh',...OCN_AI_METROS.keys()]);
 const ocnSiteIndex=c=>OCN_COMPUTE.get(c)||OCN_AI_METROS.get(c)||1;
 const ocnAiAt=(a,b)=>OCN_AI_METROS.has(a)||OCN_AI_METROS.has(b);
-const ocnJobChoice=(a,b,west,job)=>!west&&ocnAiAt(a,b)&&['train','infer'].includes(job)?job:'local';
+const OCN_JOBS=['train','infer','game','finance','transcode','backup','cdn'];
+function ocnJobChoice(a,b,west,job){
+  if(!OCN_JOBS.includes(job))return 'local';
+  if((job==='train'||job==='infer')&&!ocnAiAt(a,b)&&!OCN_COMPUTE.has(b))return 'local';
+  return job;
+}
 const ocnRegionName=p=>opsT(p.zh,p.en);
 const ocnKind=k=>({
   finance:opsT('金融行情','Market data'),office:opsT('工业互联','Industrial WAN'),game:opsT('游戏加速','Gaming'),
@@ -56,7 +61,7 @@ function ocnYear(y){
 function opsChinaCalendar(day=S.day){
   const y=cal(day).y;
   return ocnYear(y).all.filter(e=>e.through>=day).concat(ocnYear(y+1).all).slice(0,10)
-    .map(e=>({...e,name:opsT(e.zh,e.en)}));
+    .map(e=>({...e,name:opsT(e.zh,e.en),focus:OCN_EVENT_CITIES[e.key].filter(cityOn)}));
 }
 function ocnEvent(day){
   const cald=OCN_CAL&&day>=OCN_CAL.base&&day<OCN_CAL.base+OCN_CAL.days.length?OCN_CAL:ocnYear(cal(day).y);
@@ -76,25 +81,9 @@ function opsChinaDemand(c,kind,day){
 
 // Diagnostics use the same outage and LAG rules as the routes. A purchased but inactive port
 // is not a live domestic handoff. Premium gateway transit is not a fourth domestic carrier.
-const OCN_ACCESS=['ctc','cun','cmb','cgb'],OCN_PREM=['cn2','cui','cmi','cm2'];
-function ocnAccess(c,r){
-  const lanes=new Map(OCN_ACCESS.map(id=>[id,{id,cap:0,load:0,via:new Set()}]));
-  if(!popUp(c))return lanes;
-  function add(id,cap,load,via){
-    const v=lanes.get(id);if(!v||!(cap>0))return;
-    v.cap+=cap;v.load+=load||0;v.via.add(via);
-  }
-  for(const t of S.transit)if(t.city===c&&!(t.down>S.day))add(t.net,liveCap(PORT[t.tier].g,c,t.site,t.n)*lagF(t),r.useT[t.id],'IP');
-  for(const p of S.pni)if(p.city===c&&pniOn(p)&&(!txOn()||txPniUse(p)))
-    add(p.net,liveCap(pniG(p),c,p.site,p.n)*lagF(p)*(p.sacrif?.5:1),r.usePni[p.id],'PNI');
-  for(const x of ixIdsIn(c))if(S.ixp[x]!==undefined&&!(S.ev.ixdown&&S.ev.ixdown[x]>S.day)&&!isRemote(x)){
-    const peers=ixSessions(x);
-    // Split shared capacity and existing load across the sessions, never count the full IX four times.
-    for(const id of OCN_ACCESS)if(peers.has(id))add(id,ixCap(x)/peers.size,(r.useIx[x]||0)/peers.size,'IX');
-  }
-  return lanes;
-}
-const ocnLines=(lanes,g=0)=>OCN_ACCESS.slice(0,3).filter(id=>lanes.get(id).cap>=Math.max(1,g*.1)).length;
+const OCN_ACCESS=['ctc','cun','cmb','cgb'],OCN_PREM=['ctg','cug','cn2','cui','cmi','cm2'];
+const ocnAccess=(c,r)=>ocnPathAccess(c,r);
+const ocnLines=(lanes,g=0)=>ocnPathLines(lanes,g);
 // Read the active domestic topology for quoting. Delivery and settlement both come from actual
 // reserved L2 flows in compute(), including congestion, outages and other customers' claims.
 function ocnReach(a){
@@ -110,5 +99,17 @@ function ocnReach(a){
 // surcharge now buys a priority class. Keep all existing games outside Operations unchanged.
 function ocnTransitLoss(premium,strict,net){
   const base=gfwLoss(premium,strict,net);
-  return premium&&OCN_PREM.includes(net)?base*.55:base;
+  return premium&&net!=='ctg'&&net!=='cug'&&OCN_PREM.includes(net)?base*.55:base;
+}
+// Representative markets for preparation. The city picker and peak hour
+// both follow the customer's actual profile, including night scheduling.
+const OCN_EVENT_CITIES={
+  travel:['csx','sjw','nng'],gala:['pek','sha','cgo'],update:['ctu','szx','ckg'],
+  aiforum:['cgo','ctu','gzh'],618:['hgh','sha','gzh'],summer:['ctu','csx','gzh'],
+  school:['wuh','nkg','xiy'],final:['sha','ctu','szx'],11:['hgh','ngb','szx'],archive:['zhy','gya','het']
+};
+function ocnEventPeak(c,k,d){
+  const curve=opsTideCurve(c,k,d);
+  const h=curve.indexOf(Math.max(...curve));
+  return String(opsTideLocal(c,h,d).hour).padStart(2,'0')+':00';
 }

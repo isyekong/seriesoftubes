@@ -8,6 +8,7 @@ function hubSubmit({action,d={},v}={},inline=false){
   if(['focus','purchase','noc','lobby'].includes(action))return hubTravel(action,d);
   if(action==='atlasMap')return hubAtlasShow(d);
   const fn=action.startsWith('major')?omMajorAct:action==='marketCombat'?omWarAct:action==='marketStandby'||action==='marketPin'||action==='marketPick'?omStandbyAct:
+    action.startsWith('cnPath')?ocnPathAct:action.startsWith('cnTrade')?ocnTradeAct:
     action.startsWith('cn')?opsChinaAct:action.startsWith('tide')?opsTideAct:action.startsWith('market')?opsMarketAct:hubGroupAct;
   const card=$('modalCard'),orders=!$('modal').hidden&&$('modal').classList.contains('ops');
   const expanded=card.querySelector('[data-ops-plan]')?.open,top=card.scrollTop;

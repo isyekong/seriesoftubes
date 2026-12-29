@@ -156,7 +156,7 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
       NRES[i]=floor[NE+i];NLOAD[i]=r.nodeCap[CITIES[i].id]-NRES[i];
     }
   }
-  return {take,record,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,NE,open};
+  return {take,record,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,NE,open,packet,init,need,work,times};
 }
 // Split coincident edge load back over the exact ordered bundle. A hard
 // circuit cannot migrate to a standby wave when time-varying IP traffic
