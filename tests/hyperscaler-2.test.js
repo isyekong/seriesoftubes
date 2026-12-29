@@ -593,9 +593,13 @@ test('region sites are the real-world list: big cities without a region are out,
   // Campus towns: tiny, on the list, on the grid their data centers were built for.
   const towns = JSON.parse(g.ev("JSON.stringify(CITIES.filter(c=>c.campus).map(c=>c.id))"));
   assert.ok(towns.length >= 18, towns.join());
+  // cn.7 models regional demand at four large campus markets, including their surrounding area.
+  const regionalDemand = { jhb: 120, gya: 85, zhy: 75, zjk: 95 };
+  for (const c of Object.keys(regionalDemand)) assert.ok(towns.includes(c), c + ' is a campus');
   for (const c of towns) {
     assert.equal(g.ev(`hsCampus('${c}')`), true, c);
-    assert.ok(g.ev(`CITY.${c}.P`) <= 50, c + ' is a town');
+    if (regionalDemand[c]) assert.equal(g.ev(`CITY.${c}.P`), regionalDemand[c], c + ' regional demand');
+    else assert.ok(g.ev(`CITY.${c}.P`) <= 50, c + ' is a town');
     assert.equal(g.ev(`hsGrid('${c}')`), g.ev(`HS_SITES.${c}`), c);
     assert.ok(g.ev(`hsTown('${c}')`) < g.ev(`hsGrid('${c}')`) / 2, c + ' has power to spare');
   }

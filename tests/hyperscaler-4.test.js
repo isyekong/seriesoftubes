@@ -447,7 +447,8 @@ const { load } = require('./harness');
 
 const J = (ev, c) => JSON.parse(ev(`JSON.stringify(${c})`));
 // A Hyperscaler in Frankfurt with plenty of cash, its home country launched, transit at home and a POP in Amsterdam
-// joined to it (Amsterdam: a small grid, 130 MW, the town drawing 87).
+// joined to it. The cn.7 demand change put Amsterdam at 480, giving it 162 MW with 109 for the town.
+const AMS_GRID = 162, AMS_TOWN = 109;
 // Level 3, with the director (38-hyper-director.js) holding budget and every system introduced: protests come in every
 // kind from level 3 (before it, only small ones).
 const DIR = 'S.lvl=3;Object.assign(S.hs.dir,{b:9,i:Object.fromEntries(Object.keys(HS_DIR_INTRO).map(k=>[k,0]))});';
@@ -485,13 +486,15 @@ test('grid budgets are seeded per metro, 40 to 600 MW, bigger in big metros, sha
   assert.deepEqual(P.own, []);
   assert.equal(ev("hsMwUsed('fra')"), 5);
   assert.equal(ev("hsMwFree('fra')"), P.cap - ev("hsTown('fra')") - 5);
-  assert.equal(ev("hsMwFree('ams')"), 130 - 87, 'no region yet in Amsterdam');
+  assert.equal(ev("hsGrid('ams')"), AMS_GRID);
+  assert.equal(ev("hsTown('ams')"), AMS_TOWN);
+  assert.equal(ev("hsMwFree('ams')"), AMS_GRID - AMS_TOWN, 'no region yet in Amsterdam');
   assert.deepEqual(errors, []);
 });
 
 test('a build without the megawatts is refused, says why, and offers the utility queue', () => {
   const { ev, errors } = start();
-  ev("hsPwMk('ams').cap=100");
+  ev("hsPwMk('ams').cap=hsTown('ams')+13");
   const cash = ev('S.cash');
   ev("ACT.hsRegion({city:'ams'})");
   assert.equal(ev("!!S.hs.rg.ams"), false);
@@ -499,10 +502,10 @@ test('a build without the megawatts is refused, says why, and offers the utility
   assert.match(lastLog(ev, 1), /No power for a Server Barn in Amsterdam: it needs 20 MW more, the grid has 13 MW free/);
   assert.match(ev("document.getElementById('toasts').innerHTML"), /hsUtil/, 'the toast offers the queue');
   // An upgrade is gated the same way: a Compute Campus needs 40 MW more than the Barn.
-  ev("S.lvl=4;hsPwMk('ams').cap=130;S.hs.rg.ams={t:1,ready:0,mw:20};ACT.hsRegion({city:'ams'})");
+  ev("S.lvl=4;hsPwMk('ams').cap=hsTown('ams')+43;S.hs.rg.ams={t:1,ready:0,mw:20};ACT.hsRegion({city:'ams'})");
   assert.equal(ev("!!S.hs.rg.ams.up"), false);
   assert.match(lastLog(ev, 1), /it needs 40 MW more, the grid has 23 MW free/);
-  ev("hsPwMk('ams').cap=200;ACT.hsRegion({city:'ams'})");
+  ev("hsPwMk('ams').cap=hsTown('ams')+113;ACT.hsRegion({city:'ams'})");
   assert.equal(ev("S.hs.rg.ams.up.t"), 2, 'with the megawatts it goes ahead');
   assert.equal(ev("hsMwRes('ams')"), 60, 'and holds the new tier\'s megawatts while it is built');
   assert.deepEqual(errors, []);
@@ -524,20 +527,20 @@ test('the utility queue: a fee, 90 to 270 days, then the megawatts, or less, or 
   const s0 = ev('JSON.stringify(S.hs)');
   const due = (d) => ev(`S.hs=JSON.parse(${JSON.stringify(s0)});S.hs.pw.ams.q.ready=${d};S.day=${d};hsPwDay(${d})`);
   due(full);
-  assert.equal(ev('S.hs.pw.ams.cap'), 230, 'the full +100 MW');
+  assert.equal(ev('S.hs.pw.ams.cap'), AMS_GRID + 100, 'the full +100 MW');
   assert.equal(ev('S.hs.pw.ams.q'), null);
   assert.match(lastLog(ev, 1), /gets its \+100 MW/);
   due(less);
-  assert.equal(ev('S.hs.pw.ams.cap'), 180, 'half of it, found behind a vending machine');
+  assert.equal(ev('S.hs.pw.ams.cap'), AMS_GRID + 50, 'half of it, found behind a vending machine');
   assert.match(lastLog(ev, 1), /vending machine/);
   due(late);
-  assert.equal(ev('S.hs.pw.ams.cap'), 130, 'nothing yet');
+  assert.equal(ev('S.hs.pw.ams.cap'), AMS_GRID, 'nothing yet');
   const q2 = J(ev, 'S.hs.pw.ams.q');
   assert.equal(q2.late, 1);
   assert.ok(q2.ready >= late + 60 && q2.ready <= late + 120);
   assert.match(lastLog(ev, 1), /squirrel/);
   ev(`S.day=S.hs.pw.ams.q.ready;hsPwDay(S.day)`);
-  assert.ok(ev('S.hs.pw.ams.cap') > 130, 'late, but it comes: once late, never late again');
+  assert.ok(ev('S.hs.pw.ams.cap') > AMS_GRID, 'late, but it comes: once late, never late again');
   assert.equal(ev('S.hs.pw.ams.q'), null);
   assert.deepEqual(errors, []);
 });

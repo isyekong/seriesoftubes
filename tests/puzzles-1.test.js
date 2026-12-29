@@ -334,7 +334,7 @@ test('results card: stars, the next puzzle, a retry, a share line and stars left
   assert.ok(ev("document.querySelector('#modalCard .btns.cta').classList.contains('pzdone')"));
   assert.match(ev("document.querySelector('#modalCard .pznext').textContent"), /Next puzzle →/);
   assert.equal(ev("document.querySelector('#modalCard [data-act=pzRetry]')"), null, 'no retry after three stars');
-  assert.match(ev('pzShareText(pzEval())'), /^Series of Tubes puzzle Euro Trip ⭐⭐⭐ \$[\d.]+[kM] · seriesoftub\.es$/);
+  assert.match(ev('pzShareText(pzEval())'), /^Series of Tubes puzzle Euro Trip ⭐⭐⭐ \$[\d.]+[kM] · seriesoftubes\.yuanli\.moe$/);
   // The last puzzle points back to the list.
   ev("localStorage.setItem('sot-puzzles',JSON.stringify({set:2,s:Object.fromEntries(PZ.map(p=>[p.id,{st:3}]))}));pzBegin(pzDef('samba'))");
   build(ev, REF.samba.three);
@@ -353,7 +353,7 @@ test('weekly puzzle (seeded stand-in): stable per week, carries traffic, its ref
   assert.ok(w.cities.length >= 4 && w.dem.length === w.cities.length - 1 && w.src[0] === w.cities[0]);
   ev("localStorage.removeItem('sot-puzzles');pzBegin(pzWeekly(new Date(2026,9,28)))");
   build(ev, w.ref.map((x, j) => [x, w.ref[(j + 1) % w.ref.length], w.refVia[j], 0]));
-  assert.match(ev('pzShareText(pzEval())'), /^Series of Tubes puzzle 2026-W44 ⭐⭐⭐ \$[\d.]+[kM] · seriesoftub\.es$/);
+  assert.match(ev('pzShareText(pzEval())'), /^Series of Tubes puzzle 2026-W44 ⭐⭐⭐ \$[\d.]+[kM] · seriesoftubes\.yuanli\.moe$/);
   assert.equal(ev("JSON.parse(localStorage.getItem('sot-puzzles')).streak.n"), 1);
   ev("const p=pzLoad();pzStreak(p,'2026-W45');pzStreak(p,'2026-W45');pzStreak(p,'2026-W46');window.__p=p");
   assert.equal(ev('__p.streak.n'), 3);

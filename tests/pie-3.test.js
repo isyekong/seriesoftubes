@@ -15,8 +15,9 @@ test.afterEach(() => { for (const p of open.splice(0)) { try { p.ev('closeModal(
 const load = () => { const p = load0(); open.push(p); return p; };
 
 const company = (ev) => ev("ACT.modeSet({m:'sandbox'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.nextFail=1e9;S.nextEvent=1e9;ACT.launchBB({city:'fra'});ACT.buildPop({city:'sin'});ACT.pieFound();ACT.pieFactory();compute()");
-// Real time at 1× speed, a frame at a time, as the browser would run it (long frames: drawing is slow in jsdom).
-const play = (ev, ms) => ev(`(()=>{setSpeed(1);const n=Math.ceil(${ms}/200);for(let i=0;i<n;i++){window.__now=(window.__now||1000)+200;frame(__now);}return S.day;})()`);
+// Advance from the loop's own clock. A slow jsdom startup can already be past 1000 ms
+// when the first frame runs, so a fixed starting timestamp could send time backwards.
+const play = (ev, ms) => ev(`(()=>{setSpeed(1);const n=Math.ceil(${ms}/200);for(let i=0;i<n;i++){frame(last+200);}return S.day;})()`);
 
 test('#376 days keep passing with Pie Control open', () => {
   const { ev, errors } = load();

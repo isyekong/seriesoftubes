@@ -261,13 +261,22 @@ test('premium raises the bill, and members it is not worth it to leave once thei
   assert.ok(pv.mo1 <= ev('myIxIncome()'), 'and the income of those that stay');
   days(ev, ev('TX_IXSTAY') - 1);
   assert.ok(ev(`${JSON.stringify(Object.keys(list))}.every(id=>S.myIx['${x}'].members.includes(id))`), 'nobody leaves in the first months');
-  // Then each leaves on its day if, that day, it finds it too dear (who else is there moves what it is worth).
+  // Members sharing a decision day move in sequence. Preview just before each decision:
+  // an earlier departure (e.g. nfx before sfe) changes what the exchange is worth to the next member.
+  ev(`window.__due=[];window.__month=myIxMonth;
+    myIxMonth=(n,d)=>{
+      const M=S.myIx['${x}'];
+      if(M.members.includes(n.id)&&d-M.j[n.id]>=TX_IXSTAY&&ixWouldLeave('${x}').includes(n.id))__due.push(n.id);
+      return __month(n,d);
+    }`);
   const left = [];
   for (let i = 0; i < 31; i++) {
-    const w = J(ev, `ixWouldLeave('${x}')`), was = J(ev, `S.myIx['${x}'].members`);
-    days(ev, 1);
+    const was = J(ev, `S.myIx['${x}'].members`);
+    ev('__due.length=0;dayTick()');
+    const w = J(ev, '__due');
     for (const id of was.filter(id => !ev(`S.myIx['${x}'].members.includes('${id}')`))) { assert.ok(w.includes(id), `${id} found it too dear`); left.push(id); }
   }
+  ev('myIxMonth=__month');
   assert.ok(left.length > 0, 'then they leave');
   assert.ok(ev(`${JSON.stringify(left)}.every(id=>S.log.some(l=>l.t.includes(NET[id].name)))`), 'each with a line in the log');
   assert.deepEqual(errors, []);
