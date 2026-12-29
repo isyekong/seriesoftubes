@@ -74,7 +74,8 @@ function settingsHtml(){const seg=(lab,act,cur,opts,note)=>`<div class="setline"
   ${sec(tr('settings.data_and_saves'))}<div class="setline"><div class="setl"><span>🔒 ${tr('fedui.privacy')}</span></div>${btn(tr('privacy.what_the_game_keeps'),'privacy',{from:'settings'},'ghost sm')}</div>${installRow()}
   ${sec(tr('settings.advanced'))}
   ${seg(tr('settings.diagnostic_info'),'vpSet',DIAG.on?'on':'off',[['on',tr('common.on')],['off',tr('common.off')]],tr('settings.diag_for_bug_reports'))}
-  <div class="setline"><div class="setl"><span>${tr('release_notes.version_label')}</span><small>${esc(UI.updMsg||tr('release_notes.version_info',{v:APP_VERSION,b:APP_BUILD&&!APP_BUILD.startsWith('__')?APP_BUILD:APP_VERSION}))}</small></div>${btn(tr('release_notes.check_for_updates'),'updateCheck',{},'ghost sm')}</div>
+  ${(()=>{const cur=APP_BUILD&&!APP_BUILD.startsWith('__')?APP_BUILD:APP_VERSION,up=appUpstreamVer(),sub=UI.updMsg||(up?tr('release_notes.version_info_fork',{v:cur,u:up}):tr('release_notes.version_info',{v:APP_VERSION,b:cur}));
+    return `<div class="setline"><div class="setl"><span>${tr('release_notes.version_label')}</span><small>${esc(sub)}</small><small><a href="${APP_REPO}" target="_blank" rel="noopener">isyekong/seriesoftubes</a> · <a href="${UPSTREAM_REPO}" target="_blank" rel="noopener">${tr('title.upstream_repo')} (fjaeckel/seriesoftubes)</a></small></div>${btn(tr('release_notes.check_for_updates'),'updateCheck',{},'ghost sm')}</div>`;})()}
   ${HOOKS.settings?HOOKS.settings():''}</div><div class="btns" style="margin-top:12px">${btn(tr('common.done_8dd3'),'settingsClose',{},'pink')}</div>`;}
 const refreshSettings=()=>{if(UI.setOpen)openModal(settingsHtml());};
 function animOn(){const m=UI.anim||'auto';if(m==='on')return true;if(m==='off')return false;try{return !matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return true;}}

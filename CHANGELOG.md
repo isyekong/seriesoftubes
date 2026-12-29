@@ -1,17 +1,18 @@
 # Changelog
 
-All notable changes to this project are documented here. The project follows
-[Semantic Versioning](https://semver.org/). Each release is deployed to
-[seriesoftub.es](https://seriesoftub.es).
+All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/isyekong/seriesoftubes), deployed to [seriesoftubes.yuanli.moe](https://seriesoftubes.yuanli.moe)) are documented here. Based on upstream [fjaeckel/seriesoftubes](https://github.com/fjaeckel/seriesoftubes).
 
 ## [Unreleased]
 
-- Mainland IP traffic stays on domestic links between mainland POPs. Cross-border traffic uses gateway capacity, including on Auto-TE detours, and traceroute shows the full trip. Only gateway crossings offer the low-loss upgrade.
-- In Simplified Chinese, carrier and cloud names appear in Chinese. Search by Chinese name, English name or ASN.
-- Play in Simplified Chinese, including offline. Find cities by name, Chinese characters, pinyin or initials, and look up carriers by ASN.
-- Start as a licensed mainland Chinese ISP, connect through seven gateway cities, and choose among carrier-specific premium routes. Private circuits and foreign transit can cross directly. New landing stations, land corridors and compute hubs open up more routes.
-- Major carriers, exchanges and cable systems now use their real names. Mainland and international cloud networks have separate ASNs.
-- New Normal, Realistic and Extreme games use Real economics. Existing games keep their chosen rules. Wave prices and puzzle budgets have been recalibrated.
+## [1.0.0] — 2026-12-29
+
+- First standalone release of the [isyekong/seriesoftubes](https://github.com/isyekong/seriesoftubes) edition, based on upstream `v5.21.0` ([fjaeckel/seriesoftubes](https://github.com/fjaeckel/seriesoftubes)).
+- Built-in Cloudflare Durable Objects multiplayer relay (`wss://seriesoftubes.yuanli.moe/fed`) with account-linked login gating, 5-network per-account quota management, and `/admin` live multiplayer governance.
+- Cloud saves powered by Cloudflare D1 + R2 with PoW registration, 8 MB per-file / 64 MB per-account quotas, 5-snapshot version history, 3-way conflict resolution, and `/admin` account & save management.
+- Realistic China network topology: seven international gateways, GFW transit separation, domestic/international ASN splits, provincial Broadnet & regional IDCs, custom IX licensing, and backhaul routing.
+- Real-world carrier, exchange, subsea cable, latency, and demand calibration, plus Simplified Chinese localization, compact city mode, self-built IX manager, and split L2/IP link breakdown.
+
+<!-- Upstream changelog from fjaeckel/seriesoftubes below -->
 
 ## [5.21.0] — 2026-12-26
 
@@ -1691,7 +1692,7 @@ And in On-call and BGP at 3 a.m., a **chaos monkey** sometimes moves into your n
 
 - Stuttgart, home of the Spätzle-IX.
 
-## [1.0.0] — 2026-10-23
+## [Upstream 1.0.0] — 2026-10-23
 
 First public release.
 

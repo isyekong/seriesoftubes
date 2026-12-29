@@ -1,12 +1,12 @@
 # Series of Tubes
 
 > Series of Tubes is a free cartoon browser game about building the internet.
-> Play it at https://seriesoftub.es/ — it runs entirely in the browser, needs no
-> account, and saves progress locally.
+> Play it at https://seriesoftubes.yuanli.moe/ — this edition adds China network
+> realism, optional cloud saves, and a built-in multiplayer server, based on
+> upstream Series of Tubes (https://github.com/fjaeckel/seriesoftubes).
 
 You start as a small network with one router in one city and grow into a
-transit-free Tier 1. The game models real internet engineering, with pun names
-for every company:
+transit-free Tier 1. The game models real internet engineering:
 
 - **Access and customers:** home broadband ("eyeballs"), enterprise DIA, hosting,
   game servers, L2VPNs, DDoS protection, high-frequency trading circuits with
@@ -24,19 +24,19 @@ for every company:
   RPKI and BGP hijacks, DDoS, cooling failures, Red Sea and Baltic cable cuts,
   sovereign internet drills and other geopolitical events.
 
-Version: __VERSION__ (__BUILD_DATE__)
+Version: __VERSION__ (__BUILD_DATE__, upstream __UPSTREAM_VERSION__)
 
 ## Play
 
-- [Series of Tubes](https://seriesoftub.es/): the game itself, free in any browser, no account
-- [Series of Tubes for iPhone and iPad](https://apps.apple.com/app/id6839522258): the same game as a free app on the App Store
-- [Privacy](https://seriesoftub.es/privacy.html): what the game keeps on your device and what multiplayer servers see
+- [Series of Tubes](https://seriesoftubes.yuanli.moe/): the game itself, free in any browser
+- [Privacy](https://seriesoftubes.yuanli.moe/privacy.html): what the game keeps on your device and what multiplayer servers see
 
 ## Source and docs
 
-- [Source code](https://github.com/fjaeckel/seriesoftubes): MIT-licensed, one static page built from small files
-- [Changelog](https://github.com/fjaeckel/seriesoftubes/blob/main/CHANGELOG.md): what changed in every release
-- [Playing through MCP](https://github.com/fjaeckel/seriesoftubes/blob/main/docs/MCP.md): run the game as a local MCP server for AI clients
+- [Source code](https://github.com/isyekong/seriesoftubes): MIT-licensed fork hosted on Cloudflare Workers
+- [Changelog](https://github.com/isyekong/seriesoftubes/blob/cn_test/CHANGELOG.md): what changed in every release
+- [Playing through MCP](https://github.com/isyekong/seriesoftubes/blob/cn_test/docs/MCP.md): run the game as a local MCP server for AI clients
+- [Upstream repository](https://github.com/fjaeckel/seriesoftubes): original Series of Tubes by Frederic Jung (upstream v__UPSTREAM_VERSION__, https://seriesoftub.es/)
 
 ## Learn how the internet really works
 

@@ -4,10 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Series of Tubes — Build the Internet, One Tube at a Time</title>
-<meta name="apple-itunes-app" content="app-id=6839522258">
 <meta name="description" content="A free cartoon browser game about building the internet. Lay fiber and subsea cables, buy transit, peer at internet exchanges, host CDN caches and survive backhoes, sharks and BGP leaks on your way to Tier 1.">
 <meta name="keywords" content="internet game, network simulation, BGP, peering, internet exchange, IXP, transit, CDN, subsea cables, dark fiber, browser game, Tier 1">
-<meta name="author" content="Frederic Jung">
+<meta name="author" content="isyekong (based on Frederic Jung's Series of Tubes)">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#57C4E5">
 <meta name="color-scheme" content="light">
@@ -17,17 +16,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<meta name="generator" content="Series of Tubes __VERSION__">
-<link rel="canonical" href="https://seriesoftub.es/">
+<meta name="generator" content="Series of Tubes __VERSION__ (upstream __UPSTREAM_VERSION__)">
+<link rel="canonical" href="https://seriesoftubes.yuanli.moe/">
 
 <!-- Open Graph -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Series of Tubes">
 <meta property="og:title" content="Series of Tubes — Build the Internet, One Tube at a Time">
 <meta property="og:description" content="Lay fiber, buy transit, peer at IXs and keep the eyeballs happy while backhoes, sharks and route leaks try to stop you. A free cartoon game about how the internet really works.">
-<meta property="og:url" content="https://seriesoftub.es/">
-<meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://seriesoftub.es/images/og-image.png">
+<meta property="og:url" content="https://seriesoftubes.yuanli.moe/">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://seriesoftubes.yuanli.moe/images/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -37,7 +36,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Series of Tubes — Build the Internet, One Tube at a Time">
 <meta name="twitter:description" content="A free cartoon game about building the internet: fiber, transit, peering, CDNs, and a lot of backhoes.">
-<meta name="twitter:image" content="https://seriesoftub.es/images/og-image.png">
+<meta name="twitter:image" content="https://seriesoftubes.yuanli.moe/images/og-image.png">
 <meta name="twitter:image:alt" content="Series of Tubes: a cartoon world map with fiber links, subsea cables and routers">
 
 <!-- Icons -->
@@ -58,7 +57,7 @@
   "@context": "https://schema.org",
   "@type": "WebSite",
   "name": "Series of Tubes",
-  "url": "https://seriesoftub.es/",
+  "url": "https://seriesoftubes.yuanli.moe/",
   "description": "A free cartoon browser game about building the internet."
 }
 </script>
@@ -67,20 +66,27 @@
   "@context": "https://schema.org",
   "@type": "VideoGame",
   "name": "Series of Tubes",
-  "url": "https://seriesoftub.es/",
-  "image": "https://seriesoftub.es/images/og-image.png",
+  "url": "https://seriesoftubes.yuanli.moe/",
+  "image": "https://seriesoftubes.yuanli.moe/images/og-image.png",
   "description": "Build an internet: lay terrestrial and subsea fiber, buy IP transit, peer at internet exchanges, set up PNIs and CDN caches, sign business customers and survive constant failures on your way to becoming a Tier 1 network.",
   "genre": ["Simulation", "Strategy", "Tycoon"],
   "gamePlatform": "Web browser",
   "applicationCategory": "Game",
   "operatingSystem": "Any",
   "playMode": "SinglePlayer",
-  "inLanguage": "en",
+  "inLanguage": ["zh-CN", "en"],
   "isAccessibleForFree": true,
   "softwareVersion": "__VERSION__",
   "dateModified": "__BUILD_DATE__",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "author": { "@type": "Person", "name": "Frederic Jung", "url": "https://github.com/fjaeckel" }
+  "author": { "@type": "Person", "name": "isyekong", "url": "https://github.com/isyekong/seriesoftubes" },
+  "isBasedOn": {
+    "@type": "VideoGame",
+    "name": "Series of Tubes",
+    "softwareVersion": "__UPSTREAM_VERSION__",
+    "url": "https://github.com/fjaeckel/seriesoftubes",
+    "author": { "@type": "Person", "name": "Frederic Jung", "url": "https://github.com/fjaeckel" }
+  }
 }
 </script>
 <style>
@@ -96,8 +102,8 @@
   <div style="max-width:640px;margin:40px auto;padding:0 16px;font:16px/1.5 system-ui,sans-serif;color:#1E2640;background:#fff">
     <h1>Series of Tubes</h1>
     <p>A free cartoon browser game about how the internet works. Lay fiber and subsea cables, buy transit, peer at internet exchanges and grow into a Tier 1.</p>
-    <p>Backhoes, sharks, fat fingers and BGP route leaks will try to stop you. No download, no account: it runs in your browser and needs JavaScript turned on to play.</p>
-    <p><a href="https://github.com/fjaeckel/seriesoftubes">Source code on GitHub</a></p>
+    <p>Backhoes, sharks, fat fingers and BGP route leaks will try to stop you. It runs in your browser and needs JavaScript turned on to play.</p>
+    <p><a href="https://github.com/isyekong/seriesoftubes">Source code on GitHub</a> · Based on <a href="https://github.com/fjaeckel/seriesoftubes">fjaeckel/seriesoftubes</a> (upstream v__UPSTREAM_VERSION__)</p>
   </div>
 </noscript>
 <canvas id="map" aria-label="World map of your network" data-i18n-aria-label="page.world_map_of_your_network"></canvas>

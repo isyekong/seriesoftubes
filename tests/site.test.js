@@ -163,6 +163,25 @@ test('build stamps distinct branch/commit identities and cache keys across fork 
   assert.match(a.html, /i18n\/.*v=5\.21\.0-cn\.1-aaaaaaa/);
   assert.notEqual(a.v.build, b.v.build);
   assert.match(b.sw, /CACHE = 'sot-5\.21\.0-cn\.1-bbbbbbb'/);
+  const c = (() => {
+    execFileSync(process.execPath, ['scripts/build.js'], {
+      cwd: root,
+      env: { ...process.env, OUT, VERSION: '1.0.0', UPSTREAM_VERSION: '5.21.0', BRANCH_VERSION: '', BUILD_COMMIT: 'ccccccc', BUILD_TS: '1700000120', BRANCH_NOTE: 'Standalone v1.0.0', BUILD_DATE: '2026-12-29' },
+    });
+    return {
+      v: JSON.parse(fs.readFileSync(path.join(OUT, 'version.json'), 'utf8')),
+      sw: fs.readFileSync(path.join(OUT, 'sw.js'), 'utf8'),
+      html: fs.readFileSync(path.join(OUT, 'index.html'), 'utf8'),
+    };
+  })();
+  assert.equal(c.v.version, '1.0.0');
+  assert.equal(c.v.upstream, '5.21.0');
+  assert.equal(c.v.repo, 'https://github.com/isyekong/seriesoftubes');
+  assert.equal(c.v.upstreamRepo, 'https://github.com/fjaeckel/seriesoftubes');
+  assert.equal(c.v.build, '1.0.0+ccccccc');
+  assert.match(c.sw, /CACHE = 'sot-1\.0\.0-ccccccc'/);
+  assert.match(c.html, /APP_UPSTREAM=(['"])5\.21\.0\1/);
+  assert.match(c.html, /"isBasedOn":[\s\S]*"softwareVersion": "5\.21\.0"/);
 });
 
 test('the shipped page is minified, and its scripts still compile', () => {
@@ -176,9 +195,10 @@ test('the shipped page is minified, and its scripts still compile', () => {
 });
 
 test('version.json carries the release notes from the changelog', () => {
-  execFileSync(process.execPath, ['scripts/build.js'], { cwd: root, env: { ...process.env, OUT, VERSION: '1.0.0', BUILD_DATE: '2026-10-23' } });
+  execFileSync(process.execPath, ['scripts/build.js'], { cwd: root, env: { ...process.env, OUT, VERSION: '1.0.0', BUILD_DATE: '2026-12-29' } });
   const v = JSON.parse(fs.readFileSync(path.join(OUT, 'version.json'), 'utf8'));
   assert.equal(v.version, '1.0.0');
+  assert.equal(v.upstream, '5.21.0');
   assert.ok(v.notes.length >= 5);
   assert.ok(v.notes.every((n) => !n.startsWith('-')));
   // The relays' update feed: the release date comes from the CHANGELOG heading, not the build date.
@@ -186,7 +206,7 @@ test('version.json carries the release notes from the changelog', () => {
   const day = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').match(/^## \[1\.0\.0\] — (\d{4}-\d{2}-\d{2})/m)[1];
   assert.equal(r.version, '1.0.0');
   assert.equal(r.released, day);
-  assert.equal(r.notes, 'https://github.com/fjaeckel/seriesoftubes/releases/tag/v1.0.0');
+  assert.equal(r.notes, 'https://github.com/isyekong/seriesoftubes/releases/tag/v1.0.0');
 });
 
 test('a release build refuses to ship without release notes', () => {
@@ -528,7 +548,7 @@ test('pages: the build is plain static files within GitHub Pages limits', () => 
   }
   assert.ok(total < 1e9, 'the site is under the 1 GB limit');
   for (const f of ['index.html', '404.html', 'CNAME', 'version.json', 'sw.js', 'federation/servers.json', 'federation/relay.json', 'privacy.html']) assert.ok(fs.existsSync(path.join(OUT, f)), `${f} is shipped`);
-  assert.equal(read('CNAME').trim(), 'seriesoftub.es');
+  assert.equal(read('CNAME').trim(), 'seriesoftubes.yuanli.moe');
 });
 
 test('pages: relay.json, the relays\' update feed, is a static file the game page never asks for', () => {
@@ -539,7 +559,7 @@ test('pages: relay.json, the relays\' update feed, is a static file the game pag
   assert.equal(f.version, '1.2.3');
   assert.match(f.released, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(f.security, sec === '1.2.3');
-  assert.equal(f.notes, 'https://github.com/fjaeckel/seriesoftubes/releases/tag/v1.2.3');
+  assert.equal(f.notes, 'https://github.com/isyekong/seriesoftubes/releases/tag/v1.2.3');
   // Relays read it on their own schedule; a player's page load costs nothing more (no new request, not cached).
   for (const p of ['index.html', 'sw.js']) assert.doesNotMatch(read(p), /relay\.json/, `${p} refers to relay.json`);
 });

@@ -343,7 +343,7 @@ test('every goal type has a progress card, needs play, and wins, streaks and sha
   const d = ev('S.scn.done');
   assert.ok(d > 0 && d < 90, `won on day ${d}`);
   assert.match(dom.window.document.getElementById('modal').textContent, new RegExp(`Won on day ${d}!`));
-  assert.equal(ev('wsShareText()'), `Series of Tubes weekly ${key} “Island Hopper” won day ${d} (par 180) · seriesoftub.es`);
+  assert.equal(ev('wsShareText()'), `Series of Tubes weekly ${key} “Island Hopper” won day ${d} (par 180) · seriesoftubes.yuanli.moe`);
   const rec = JSON.parse(ev("localStorage.getItem('sot-wkscn')"));
   assert.deepEqual(rec.w[key], { d, rv: 1 });
   assert.equal(rec.streak.n, 1);

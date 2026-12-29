@@ -347,6 +347,9 @@ function renderUsersSection() {
 
 function renderDashboard() {
   const mpBadge = STATE.mp && STATE.mp.configured ? ' <span class="pill ok">' + Number(STATE.mp.onlineSockets || 0) + ' 在线</span>' : '';
+  const ver = STATE.ver || {};
+  const verTxt = ver.build ? 'v' + ver.build : (ver.version ? 'v' + ver.version : '');
+  const upTxt = ver.upstream && ver.upstream !== ver.version ? '（上游 v' + ver.upstream + '）' : '';
   $('app').innerHTML =
     '<div class="top">' +
       '<div class="brand"><h1>🛡️ Series of Tubes · 管理后台</h1><span class="pill pink mono">@' + esc(STATE.user.username) + '</span></div>' +
@@ -361,7 +364,12 @@ function renderDashboard() {
       '<button class="tab' + (STATE.tab === 'users' ? ' active' : '') + '" data-tab="users">👥 用户与云存档</button>' +
       '<button class="tab' + (STATE.tab === 'mp' ? ' active' : '') + '" data-tab="mp">🌐 联机服管理' + mpBadge + '</button>' +
     '</div>' +
-    (STATE.tab === 'mp' ? renderMpSection() : renderUsersSection());
+    (STATE.tab === 'mp' ? renderMpSection() : renderUsersSection()) +
+    '<div class="muted" style="margin-top:18px;text-align:center">' +
+      (verTxt ? 'Series of Tubes ' + esc(verTxt + upTxt) + ' · ' : '') +
+      '<a href="https://github.com/isyekong/seriesoftubes" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none">isyekong/seriesoftubes</a> · ' +
+      '基于原仓库 <a href="https://github.com/fjaeckel/seriesoftubes" target="_blank" rel="noopener" style="color:var(--ink2);text-decoration:none">fjaeckel/seriesoftubes</a>' +
+    '</div>';
 
   $('btnRefresh').addEventListener('click', () => loadAll());
   $('btnCleanup').addEventListener('click', async () => {
@@ -600,10 +608,11 @@ async function loadUsers() {
 }
 
 async function loadAll() {
-  const [ov, us, mp] = await Promise.all([
+  const [ov, us, mp, vr] = await Promise.all([
     api('/api/admin/overview'),
     api('/api/admin/users?q=' + encodeURIComponent(STATE.q) + '&limit=' + STATE.limit + '&offset=' + STATE.offset),
     api('/api/admin/mp/overview'),
+    api('/version.json'),
   ]);
   if (ov.status === 401 || us.status === 401) { STATE.user = null; renderLogin(); return; }
   if (ov.status === 403 || us.status === 403) { renderForbidden(); return; }
@@ -611,6 +620,7 @@ async function loadAll() {
   STATE.users = us.data.users || [];
   STATE.total = Number(us.data.total || 0);
   STATE.mp = mp.ok ? mp.data : { configured: false };
+  STATE.ver = vr.ok ? vr.data : null;
   renderDashboard();
 }
 
