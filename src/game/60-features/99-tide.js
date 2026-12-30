@@ -388,3 +388,22 @@ function opsTideForecast(day,band=S.hub.tide.band){
   cache.set(key,forecast);
   return forecast;
 }
+function opsCorridorTide(kOrLink,data=R?.tide){
+  const isObj=kOrLink&&typeof kOrLink==='object';
+  const k=isObj?edgeKey(kOrLink):String(kOrLink||'');
+  const curve=opsTideHours();
+  const active=S.links.filter(x=>edgeKey(x)===k&&!linkDown(x)&&capOf(x)>0);
+  const links=active.length?active:(isObj?[kOrLink]:[]);
+  let cap=0,load=0;
+  for(const x of links){
+    const c=capOf(x);
+    if(!linkDown(x)&&c>0)cap+=c;
+    load+=R?.load?.[x.id]||0;
+    const s=data?.series?.load?.[x.id];
+    if(s)opsTideAdd(curve,s,1);
+  }
+  if(!cap&&isObj)cap=capOf(kOrLink)||0;
+  let peak=0,peakH=0;
+  for(let h=0;h<24;h++)if(curve[h]>peak){peak=curve[h];peakH=h;}
+  return {k,links,count:active.length||links.length,cap,load,curve,peak,peakH,u:cap>0?peak/cap:0};
+}

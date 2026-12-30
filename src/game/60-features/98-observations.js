@@ -84,17 +84,21 @@ function hubPeakAlert(){
   if(!opsOn()||!R?.tide?.series)return null;
   if(HUB_ALERT.has(R))return HUB_ALERT.get(R);
   let best=null;
-  const forecast=opsTideForecast(S.day+1);
+  const forecast=opsTideForecast(S.day+1),seen=new Set();
   for(const l of S.links){
-    const curve=forecast.series.load[l.id],cap=capOf(l);
-    if(!curve||!cap||linkDown(l))continue;
+    if(linkDown(l)||!capOf(l))continue;
+    const k=edgeKey(l);
+    if(seen.has(k))continue;
+    seen.add(k);
+    const cor=opsCorridorTide(k,forecast);
+    if(!cor.cap||!cor.links.length)continue;
     let hours=0,peak=0;
     for(let i=0;i<47;i++){
-      const u=curve[i%24]/cap;
+      const u=cor.curve[i%24]/cor.cap;
       if(u<=.85){hours=peak=0;continue;}
       peak=Math.max(peak,u);
       if(++hours>24)break;
-      if(hours>=2&&i-hours<23&&(!best||peak*hours>best.peak*best.hours))best={l,peak,from:i-hours+1,hours};
+      if(hours>=2&&i-hours<23&&(!best||peak*hours>best.peak*best.hours))best={l:cor.links[0],k,count:cor.count,cap:cor.cap,peakG:cor.peak,peak,from:i-hours+1,hours};
     }
   }
   HUB_ALERT.set(R,best);

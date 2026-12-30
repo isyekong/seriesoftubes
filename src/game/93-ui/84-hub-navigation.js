@@ -68,7 +68,7 @@ function hubBack(){
 }
 function hubTarget({tab,city,id,contract}){
   const l=id&&S.links.find(x=>x.id===id),c=city&&isCity(city)&&cityOn(city)?city:'';
-  if(tab==='tide'&&(l||c))opsTideInspector().scope=l?'l/'+l.id:'c/'+c;
+  if(tab==='tide'&&(l||c))opsTideInspector().scope=l?(opsCorridorTide(l).count>1?'k/'+edgeKey(l):'l/'+l.id):'c/'+c;
   if(tab==='market'){
     if(l)omView().k=edgeKey(l);
     if(contract){

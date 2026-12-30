@@ -88,36 +88,37 @@ function renderLeft(){checkLayer();
     h+=dealsTab();
   }else if(UI.left==='noc'){
     const hs=hubHudSummary();
-    h+=`<div class="btns" style="margin-bottom:6px">${btn(tr('hud_and_panels.open_noc_dashboard'),'dash',{},'pink')}${pieNocBtn()}${bazNocBtn()}${btn(`⚙️ ${tr('routing.routing_and_ddos')}${S.te&&!coreTE()?'<span class="cnt red dot" aria-hidden="true"></span>':''}`,'routingOpen',{},'')}${btn(`🤝 ${tr('pm.title')}`,'pmOpen',{},'')}${btn(`🧰 ${tr('utilities.title')}`,'utilities',{},'')}</div>`;
-    h+=`<div class="btns" style="margin-bottom:8px">${hs.show?btn(`📊 ${hubLabel()}${hs.badge?` <span class="cnt red">${hs.badge}</span>`:''}`,'hubOpen',{},opsOn()?'sun sm':'sm'):''}${btn(`🧭 ${tr('guide.nav_title')}`,'guideOpen',{},'ghost sm')}</div>`;
+    h+=`<div class="btns noc-deck">${btn(tr('hud_and_panels.open_noc_dashboard'),'dash',{},'pink')}${pieNocBtn()}${bazNocBtn()}${btn(`⚙️ ${tr('routing.routing_and_ddos')}${S.te&&!coreTE()?'<span class="cnt red dot" aria-hidden="true"></span>':''}`,'routingOpen',{},'ghost')}${btn(`🤝 ${tr('pm.title')}`,'pmOpen',{},'ghost')}${btn(`🧰 ${tr('utilities.title')}`,'utilities',{},'ghost')}</div>`;
+    h+=`<div class="noc-util">${hs.show?btn(`📊 ${hubLabel()}${hs.badge?` <span class="cnt red">${hs.badge}</span>`:''}`,'hubOpen',{},'ghost sm'):''}${btn(`🧭 ${tr('guide.nav_title')}`,'guideOpen',{},'ghost sm')}</div>`;
     // The introduction is for newcomers: once the network has grown or a few things have broken, it only costs a scroll.
     if(Object.keys(S.pops).length<6&&(S.stats.incidents||0)<3)h+=`<p class="lead">${tr('hud_and_panels.your_network_operations_center_every')}</p>`;
-    const recent=logRecent();
-    if(recent.length)h+=btn(tr('desk.notices',{n:recent.reduce((n,e)=>n+(e.n||1),0)}),'nocLog',{},'ghost sm desk-log');
     h+=ddosPanel();
     const hot=S.links.filter(nocCongested).sort((a,b)=>(R.load[b.id]/capOf(b))-(R.load[a.id]/capOf(a)));
     const slow=Object.keys(S.pops).filter(latSlow).sort((a,b)=>R.latF[a]-R.latF[b]);
     const starve=Object.keys(S.pops).map(c=>[c,txStarved(c)]).filter(x=>x[1].length);
     const hotR=hotPorts(),icIss=(R.icIssues||[]);
-    if(opsOn()&&!NOC.win){
-      const a=hubPeakAlert();
-      h+=hubBackButton('noc')+(a?btn(esc(omCorridor(edgeKey(a.l)))+' · '+pct(a.peak),'hubJump',{to:'hub',tab:'tide',id:a.l.id,source:'noc'},'sm'):'');
+    const peakA=opsOn()&&!NOC.win?hubPeakAlert():null;
+    const issueCount=S.inc.filter(i=>i.type!=='ddos').length+hot.length+slow.length+starve.length+hotR.length+icIss.length+(peakA?1:0);
+    const recent=logRecent();
+    if(opsOn()&&!NOC.win)h+=hubBackButton('noc');
+    if(recent.length&&issueCount>=2)h+=`<div class="noc-jump">${btn(tr('desk.notices',{n:recent.reduce((n,e)=>n+(e.n||1),0)}),'nocLog',{},'ghost sm desk-log')}</div>`;
+    if(peakA){
+      h+=`<div class="noc-peak"><div class="grow"><div class="nm">🌊 ${esc(omCorridor(peakA.k))} <span class="tag st">${pct(peakA.peak)}</span></div><div class="meta">${tr('ux.noc_peak_meta',{at:opsTideHH(peakA.from%24),h:peakA.hours,cap:fmtG(peakA.cap),n:peakA.count})}</div></div>${btn(tr('common.inspect'),'hubJump',{to:'hub',tab:'tide',id:peakA.l.id,source:'noc'},'sm')}</div>`;
     }
     h+=deskQueue({hot,slow,starve,ports:hotR,issues:icIss});
     // Incidents come first, the ones you can fix with one click at the top (#63): no scrolling past hot ports to replace an optic.
     for(const i of S.inc.filter(i=>i.type!=='ddos').sort((a,b)=>(b.cost?1:0)-(a.cost?1:0)||(b.impact||0)-(a.impact||0))){h+=`<div class="inc" data-event="${esc(i.id)}"><div class="nm">${incTitle(i.type)}</div><div class="meta">${esc(i.msg)}</div><div class="meta">${shipSea(i)?'🚢 '+esc(shipStatus(i)):trn('hud_and_panels.auto_fix_in_n_day',i.until-S.day)}${i.impact?` · ${tr('hud_and_panels.g_lost',{g:fmtG(i.impact)})}`:''}</div>${i.cost?`<div class="btns">${btn(`${esc(i.fix||tr('common.rush_repair'))} ${fmt$(i.cost)}`,'fixInc',{id:i.id},'red sm',S.cash<i.cost)}</div>`:''}</div>`;}
     if(S.grace&&S.grace.until>S.day&&R.graceNets)h+=`<div class="kv"><span>${tr('common.courtesy_route')}</span><b>${tr('hud_and_panels.n_networks_d_days_left',{n:R.graceNets,d:S.grace.until-S.day})}</b></div><p class="meta" style="margin:0 0 6px">${tr('hud_and_panels.reaches_networks_from_the_last')}</p>`;
-    if(hot.length){h+=`<h3 style="font-size:15px;margin:4px 0">${btn(tr('common.congested_links')+' · '+hot.length+' ›','nocLinks',{},'ghost sm')}</h3>${S.te&&S.te.on?'':'<p class="meta" style="margin:0 0 4px">'+tr('hud_and_panels.raise_a_full_link_s_metric')+'</p>'}`+nocList('hot',hot,l=>`<div class="row"><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)}</div><div class="meta">${capName(l)} · ${tr('hud_and_panels.p_full',{p:pct((R.load[l.id]||0)/capOf(l))})}</div></div>${btn(tr('common.inspect'),'selLink',{id:l.id},'pink sm')}</div>`);}
-    if(slow.length)h+=`<h3 style="font-size:15px;margin:4px 0">🐢 ${tr('common.slow_cities')}${nocCnt(slow)}</h3><p class="meta" style="margin:0 0 4px">${[slow.some(c=>!R.latFar[c].ho)&&tr('hud_and_panels.their_users_go_out_through_transit'),slow.some(c=>R.latFar[c].ho)&&tr('hud_and_panels.content_comes_from_a_far_hub')].filter(Boolean).join(' ')}</p>`+nocList('slow',slow,c=>{const f=R.latFar[c];return `<div class="row"><div class="grow"><div class="nm">${cityName(c)} → ${cityName(f.to)}</div><div class="meta">${tr('hud_and_panels.p_of_its_traffic_ms_ms',{p:pct(Math.min(1,f.share)),ms:Math.round(f.ms),sf:pct(R.latF[c])})}</div></div>${deskExitButton(f.ho?c:f.to)}</div>`;});
-    if(starve.length)h+=`<h3 style="font-size:15px;margin:4px 0">🚪 ${tr('hud_and_panels.users_waiting_for_a_way_out')}${nocCnt(starve)}</h3><p class="meta" style="margin:0 0 4px">${tr('hud_and_panels.their_traffic_goes_out_through_full')}</p>`+nocList('starve',starve,([c,st])=>`<div class="row"><div class="grow"><div class="nm">${cityName(c)}</div><div class="meta">${tr('hud_and_panels.p_served_full_at',{p:pct(sfOf(R,c)),cities:st.map(x=>cityName(x)).join(', ')})}</div></div>${deskExitButton(st[0])}</div>`);
+    if(hot.length){h+=`<h3 class="noc-h">${btn(tr('common.congested_links')+' · '+hot.length+' ›','nocLinks',{},'ghost sm')}</h3>${S.te&&S.te.on?'':'<p class="meta" style="margin:0 0 4px">'+tr('hud_and_panels.raise_a_full_link_s_metric')+'</p>'}`+nocList('hot',hot,l=>`<div class="row"><div class="grow"><div class="nm">${cityName(l.a)} ⇄ ${cityName(l.b)}</div><div class="meta">${capName(l)} · ${tr('hud_and_panels.p_full',{p:pct((R.load[l.id]||0)/capOf(l))})}</div></div>${btn(tr('common.inspect'),'selLink',{id:l.id},'pink sm')}</div>`);}
+    if(slow.length)h+=`<h3 class="noc-h">🐢 ${tr('common.slow_cities')}${nocCnt(slow)}</h3><p class="meta" style="margin:0 0 4px">${[slow.some(c=>!R.latFar[c].ho)&&tr('hud_and_panels.their_users_go_out_through_transit'),slow.some(c=>R.latFar[c].ho)&&tr('hud_and_panels.content_comes_from_a_far_hub')].filter(Boolean).join(' ')}</p>`+nocList('slow',slow,c=>{const f=R.latFar[c];return `<div class="row"><div class="grow"><div class="nm">${cityName(c)} → ${cityName(f.to)}</div><div class="meta">${tr('hud_and_panels.p_of_its_traffic_ms_ms',{p:pct(Math.min(1,f.share)),ms:Math.round(f.ms),sf:pct(R.latF[c])})}</div></div>${deskExitButton(f.ho?c:f.to)}</div>`;});
+    if(starve.length)h+=`<h3 class="noc-h">🚪 ${tr('hud_and_panels.users_waiting_for_a_way_out')}${nocCnt(starve)}</h3><p class="meta" style="margin:0 0 4px">${tr('hud_and_panels.their_traffic_goes_out_through_full')}</p>`+nocList('starve',starve,([c,st])=>`<div class="row"><div class="grow"><div class="nm">${cityName(c)}</div><div class="meta">${tr('hud_and_panels.p_served_full_at',{p:pct(sfOf(R,c)),cities:st.map(x=>cityName(x)).join(', ')})}</div></div>${deskExitButton(st[0])}</div>`);
     if(icIss.length)h+=qoeNocIssuesHtml();
-    if(hotR.length)h+=`<h3 style="font-size:15px;margin:4px 0">${tr('hud_and_panels.ports_caches_and_routers_running_hot')}${nocCnt(hotR)}</h3>`+nocList('ports',hotR,null,nocHot);
-    if(!S.inc.length&&!hot.length&&!hotR.length&&!slow.length&&!starve.length&&!icIss.length)h+=`<p class="empty">${tr('hud_and_panels.all_systems_green_enjoy_it_while')}</p>`;
+    if(hotR.length)h+=`<h3 class="noc-h">${tr('hud_and_panels.ports_caches_and_routers_running_hot')}${nocCnt(hotR)}</h3>`+nocList('ports',hotR,null,nocHot);
+    if(!S.inc.length&&!hot.length&&!hotR.length&&!slow.length&&!starve.length&&!icIss.length&&!peakA)h+=`<p class="empty">${tr('hud_and_panels.all_systems_green_enjoy_it_while')}</p>`;
     // Put current problems before the event history and staffing offers, especially on a phone.
     h+=logSection();UI.logSeen=Date.now();
     h+=opsCard()+optxCard()+pstCard()+caiCard()+pieSpatCard()+mkCard()+hwCard();
-    h+=`<div class="kv" style="margin-top:8px"><span>${tr('qoe.title')}</span><b style="color:${R.qoe?qoeCol(R.qoe.score):'var(--eye)'}">${R.qoe?`${R.qoe.score}/100 (${R.qoe.grade})`:'—'}</b></div>`;
-    h+=`<div class="kv"><span>${tr('hud_and_panels.incidents_so_far')}</span><b>${S.stats.incidents}</b></div><div class="kv"><span>${tr('hud_and_panels.survived_with_no_impact')}</span><b>${S.stats.survived}</b></div>`;
+    h+=`<div class="noc-kpis"><div class="nk"><span>${tr('qoe.title')}</span><b style="color:${R.qoe?qoeCol(R.qoe.score):'var(--eye)'}">${R.qoe?`${R.qoe.score} (${R.qoe.grade})`:'—'}</b></div><div class="nk"><span>${tr('hud_and_panels.incidents_so_far')}</span><b>${S.stats.incidents}</b></div><div class="nk"><span>${tr('hud_and_panels.survived_with_no_impact')}</span><b>${S.stats.survived}</b></div></div>`;
   }else{
     h+=netsTab();
   }

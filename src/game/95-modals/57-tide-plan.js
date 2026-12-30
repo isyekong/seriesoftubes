@@ -17,8 +17,11 @@ function opsPriorityControls(l){
     ${opsSelect(tr('ops.map.until_utc'),'tideWindow',{key:'to'},hours,b.to)}</div>
     <small class="hub-meta">${b.from===b.to?tr('ops.map.all_day'):b.from>b.to?tr('ops.map.ends_next_day'):''}</small>`;
 }
-function opsBusyWindow(l,a=opsTidePlot(S.day+1).span(l)){
-  const cap=capOf(l),peak=Math.max(...a),at=a.indexOf(peak),high=h=>a[(h+24)%24]>.85*cap;
+function opsBusyWindow(l,a,capOverride){
+  const cor=!a?opsCorridorTide(l,opsTideForecast(S.day+1)):null;
+  const curve=a||(cor&&cor.count>1?cor.curve:opsTidePlot(S.day+1).span(l));
+  const cap=capOverride||(cor&&cor.count>1?cor.cap:capOf(l));
+  const peak=Math.max(...curve),at=curve.indexOf(peak),high=h=>curve[(h+24)%24]>.85*cap;
   let from=at,hours=1;
   while(hours<24&&high(from-1)){hours++;from=(from+23)%24;}
   while(hours<24&&high(from+hours))hours++;
@@ -39,10 +42,12 @@ function opsNextTier(l){
 }
 function opsTideChoices(l){
   const k=edgeKey(l),route=hubUnlocked('market')&&omRoutes().get(k),tomorrow=S.day+1;
-  const a=opsTidePlot(tomorrow).span(l),shift=opsTidePlot(tomorrow,'night').span(l);
-  const cap=capOf(l),u=opsBusyWindow(l,a),q=opsNextTier(l),cost=n=>hubMo(n);
+  const corNow=opsCorridorTide(l,opsTideForecast(tomorrow)),corShift=opsCorridorTide(l,opsTideForecast(tomorrow,'night'));
+  const multi=corNow.count>1;
+  const a=multi?corNow.curve:opsTidePlot(tomorrow).span(l),shift=multi?corShift.curve:opsTidePlot(tomorrow,'night').span(l);
+  const cap=multi?corNow.cap:capOf(l),u=opsBusyWindow(l,a,cap),q=opsNextTier(l),cost=n=>hubMo(n);
   const lease=route&&omPreview(route,{...omView(),side:'buy',prod:'burst',mark:100,g:100});
-  const leased=lease&&!lease.reason&&route.wave?.id===l.id;
+  const leased=lease&&!lease.reason&&(multi?route.wave&&edgeKey(route.wave)===k:route.wave?.id===l.id);
   const row=(name,curve,c,fee,time,action,extra='')=>{
     const hours=curve.filter(n=>n>c*.85).length,peak=Math.max(...curve)/Math.max(c,1);
     const risk=peak>=.995?tr('ops.map.high_risk'):hours?tr('ops.map.watch_load'):tr('ops.map.headroom');
@@ -57,8 +62,8 @@ function opsTideChoices(l){
   const protect=opsBtn(tr('ops.map.protect_live_traffic'),'tideProtect',{v:l.id})+opsDelegateBox(k,'priority');
   const inspect=btn(tr('ops.map.see_upgrades'),'hubPanel',{id:l.id,part:'build'},'sm');
   const rent=btn(tr('ops.map.review_lease'),'hubPanel',{id:l.id,part:'buy'},'sm',!leased);
-  return `<section class="hub-card tide-options"><h3>${tr('ops.map.tomorrow_s_plan')} · ${opsTideHH(u.from)} UTC</h3>
-    ${tideCompact(l,a)}
+  return `<section class="hub-card tide-options"><h3>${tr('ops.map.tomorrow_s_plan')} · ${opsTideHH(u.from)} UTC${multi?` <small class="meta">(${tr('ux.tide_cor_short',{n:corNow.count,cap:fmtG(cap)})})</small>`:''}</h3>
+    ${tideCompact(l,a,cap)}
     <p class="hub-meta">${tr('ops.map.peak_load_hours_above_85_delivery_ri')}</p>
     <div class="tide-alternatives">
     ${row(tr('ops.map.shift_batch_jobs'),shift,cap,free,now,shiftBtn)}

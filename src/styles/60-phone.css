@@ -52,7 +52,8 @@ button,.chip,.b,a{touch-action:manipulation;-webkit-tap-highlight-color:transpar
   .ph.cph .phpic{width:46px;height:37px}
   .ph.cph>.facts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px}
   .ph.cph>.facts .fact{flex:none;white-space:nowrap;font-size:11.5px}
-  .ph.cph .trb{top:0}
+  .ph.cph .trb{top:0;right:64px;width:44px;height:44px;font-size:17px}
+  .ph.cph.hastr .pht{padding-right:54px}
   .hb{width:24px;height:24px}
   .psb{min-height:44px}
   #panel .tags,#panel .ph .btns{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}

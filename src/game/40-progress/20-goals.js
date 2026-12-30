@@ -9,16 +9,26 @@ const GOALS=[
  {id:'rd',t:tr('goals.survive_a_failure'),d:tr('goals.things_break_all_the_time_build'),r:12500,ok:()=>S.stats.survived>0},
  {id:'ca',t:tr('goals.host_an_embedded_cache'),d:tr('goals.big_cdns_give_you_free_cache'),r:12500,ok:()=>S.caches.length>0},
  {id:'pn',t:tr('goals.set_up_a_pni'),d:tr('goals.a_private_cross_connect_to_one'),r:15000,ok:()=>S.pni.some(pniOn)},
+ {id:'fab',t:tr('ux.goal_fab_t'),d:tr('ux.goal_fab_d'),r:18000,ok:()=>S.links.some(l=>l.kind==='vxc')||Object.keys(S.nni||{}).length>0},
  {id:'scrub',t:tr('goals.stand_up_ddos_defences'),d:tr('goals.build_a_scrubbing_center_from_a'),r:20000,ok:()=>hasScrub()},
+ {id:'myix',t:tr('ux.goal_myix_t'),d:tr('ux.goal_myix_d'),r:35000,ok:()=>Object.keys(S.myIx||{}).length>0},
+ {id:'ops_tide',t:tr('ux.goal_tide_t'),d:tr('ux.goal_tide_d'),r:45000,show:()=>opsOn(),ok:()=>opsOn()&&(S.hub.tide.band!=='day'||S.hub.tide.priority!=='equal'||(S.hub.market.book||[]).length>0)},
  {id:'c3',t:tr('common.go_global'),d:tr('goals.have_pops_on_3_continents_subsea'),r:50000,ok:()=>regionsCount()>=3},
  {id:'t2',t:tr('goals.become_a_tier_2'),d:tr('goals.5_pops_ports_on_3_ixs'),dOut:tr('goals.outcast_tier_2'),r:50000,ok:()=>isTier2()},
  {id:'tb',t:tr('goals.serve_1_tbps'),d:tr('goals.a_terabit_per_second_of_happy'),r:75000,ok:()=>R.served>=1000},
+ {id:'qoe',t:tr('ux.goal_qoe_t'),d:tr('ux.goal_qoe_d'),r:60000,ok:()=>R.served>=1000&&!!(R.qoe&&R.qoe.score>=90)},
+ {id:'cn_hub',t:tr('ux.goal_cn_t'),d:tr('ux.goal_cn_d'),r:75000,show:()=>Object.keys(S.pops||{}).some(cnCity),ok:()=>S.links.some(l=>l.border&&!linkDown(l))||Object.keys(S.myIx||{}).some(c=>myIxCn(c)&&myIxDpiTier(c)>=0)},
  {id:'df',t:tr('goals.light_your_own_dark_fiber'),d:tr('goals.lease_or_dig_dark_fiber_put'),dAut:tr('goals.dig_dark_fiber_autarky'),r:40000,ok:()=>S.links.some(l=>l.kind==='df'&&dfCap(l)>0)},
  {id:'m2',t:tr('goals.be_in_two_buildings_at_once'),d:tr('goals.add_a_second_site_in_a'),r:30000,ok:()=>Object.values(S.pops).some(p=>p.site2)},
+ {id:'campus',t:tr('ux.goal_campus_t'),d:tr('ux.goal_campus_d'),r:120000,ok:()=>Object.values(S.pops||{}).some(p=>(p.sites||1)>=5)},
  {id:'c5',t:tr('common.five_continents'),d:tr('goals.pops_in_five_of_the_six'),r:100000,ok:()=>regionsCount()>=5},
+ {id:'ops_client',t:tr('ux.goal_client_t'),d:tr('ux.goal_client_d'),r:150000,show:()=>opsOn(),ok:()=>opsOn()&&((typeof omClients==='function'&&omClients().length>0)||(S.hub.major?.deals||[]).length>0||(S.hub.group?.wins||0)>0)},
  {id:'gi',t:tr('goals.sign_a_giant'),d:tr('goals.land_an_ai_wan_a_multi'),r:150000,ok:()=>S.biz.some(b=>BIZ_T[b.type]&&BIZ_T[b.type].mega&&!BIZ_T[b.type].event)},
  {id:'t10',t:tr('goals.serve_10_tbps'),d:tr('goals.ten_terabits_per_second_of_happy'),r:250000,ok:()=>R.served>=10000},
+ {id:'ops_emp',t:tr('ux.goal_emp_t'),d:tr('ux.goal_emp_d'),r:250000,show:()=>opsOn(),ok:()=>opsOn()&&(!!S.hub.group?.job||!!S.hub.group?.last||(S.hub.group?.units||[]).length>0||(typeof oceanProjects==='function'&&oceanProjects().length>0))},
  {id:'t1',t:tr('common.go_transit_free_tier_1'),d:tr('goals.peer_with_every_tier_1_their_customers'),dTx:tr('goals.tx_tier1_d'),r:0,win:true,ok:()=>isTier1()},
+ {id:'pie_const',t:tr('ux.goal_pie_t'),d:tr('ux.goal_pie_d'),r:250000,show:()=>pieOn()&&!!S.pie?.co,ok:()=>pieOn()&&!!S.pie?.co&&(pieHubs().length>0||(S.pie.dishes||[]).some(d=>d.array2))},
+ {id:'pie_dsn',t:tr('ux.goal_dsn_t'),d:tr('ux.goal_dsn_d'),r:500000,show:()=>pieOn()&&!!S.pie?.co,ok:()=>pieOn()&&!!S.pie?.co&&typeof spaceDsnReadiness==='function'&&spaceDsnReadiness(S.pie).pct>=75},
 ];
 // The Cable broker's goals (#300): light glass, sell it, lay cables across the oceans, and end as a Glass Baron
 // (37-cable-broker.js). Ids of their own, so a save keeps the ladder it ran. Rewards are larger: glass costs more.
@@ -35,6 +45,6 @@ const BROKER_GOALS=[
  {id:'bk_win',t:tr('broker.glass_baron'),d:tr('broker.goal_win_d'),r:0,win:true,baron:true,ok:()=>baronOk()},
 ];
 // The ladder this network runs: the broker's, or the classic one every other charter and mode plays.
-const goals=()=>broker()?BROKER_GOALS:hyper()?HYPER_GOALS:GOALS;
+const goals=()=>broker()?BROKER_GOALS:hyper()?HYPER_GOALS:GOALS.filter(g=>!g.show||g.show());
 // A goal's line for this game: Autarky's, Outcast's or Wholesale's (Tier 1 held, 49-transit-policy.js) where it has one.
 const goalD=g=>g.dAut&&modeOn('autarky')?g.dAut:g.dOut&&modeOn('outcast')?g.dOut:g.dTx&&txOn()?g.dTx:g.d;

@@ -23,6 +23,20 @@ function guideRegionCheck(city){
     toast(guideIsBgp()?tr('guide.cn_entry_toast_bgp'):tr('guide.cn_entry_toast_beg'),'goal',[{l:tr('guide.cn_guide_btn'),act:'guideOpen',args:{tab:'china'}}]);
   }
 }
+function guideMilestoneCheck(){
+  if(window.__TUBES_TEST__||!S||pzOn()||S.scn||S.lost)return;
+  const bgp=guideIsBgp();
+  if(typeof creditLimit==='function'&&creditLimit()>0&&!guideTipSeen('ms_credit')){
+    guideTipMark('ms_credit');
+    toast(bgp?tr('ux.ms_credit_bgp',{lim:fmt$(creditLimit())}):tr('ux.ms_credit_beg',{lim:fmt$(creditLimit())}),'goal',[{l:tr('common.bank'),act:'bank',args:{}}]);
+  }else if(S.lvl>=10&&Object.values(S.pops||{}).some(p=>(p.sites||1)>=4)&&!guideTipSeen('ms_campus')){
+    guideTipMark('ms_campus');
+    toast(bgp?tr('ux.ms_campus_bgp'):tr('ux.ms_campus_beg'),'goal',[{l:tr('guide.nav_title'),act:'guideOpen',args:{tab:'new'}}]);
+  }else if(pieOn()&&S.pie?.co&&!guideTipSeen('ms_space')){
+    guideTipMark('ms_space');
+    toast(bgp?tr('ux.ms_space_bgp'):tr('ux.ms_space_beg'),'goal',[{l:tr('ux.guide_tab_space'),act:'guideOpen',args:{tab:'space'}}]);
+  }
+}
 /* sel: where the pink glow goes, most specific first; the first one that is on screen wins (the phone and desktop
    each hide the other's buttons). no(el): skip that button while a better one is on screen. idle(): done, waiting: no glow. */
 const TUT=[

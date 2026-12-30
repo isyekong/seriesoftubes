@@ -88,6 +88,12 @@ const HELP_G=()=>{const au=modeOn('autarky'),oc=modeOn('outcast'),pv=modeOn('per
  [tr('guide.help_tech_h'),bgp?tr('guide.help_tech_bgp'):tr('guide.help_tech_beg'),'ops'],
  [tr('guide.help_div_h'),bgp?tr('guide.help_div_bgp'):tr('guide.help_div_beg'),'ops'],
  [tr('guide.help_world_h'),bgp?tr('guide.help_world_bgp'):tr('guide.help_world_beg'),'ops'],
+ [tr('ux.help_cor_h'),bgp?tr('ux.help_cor_bgp'):tr('ux.help_cor_beg'),'ops'],
+ [tr('ux.help_credit_h'),bgp?tr('ux.help_credit_bgp'):tr('ux.help_credit_beg'),'core'],
+ [tr('ux.help_campus_h'),bgp?tr('ux.help_campus_bgp'):tr('ux.help_campus_beg'),'core'],
+ [tr('ux.help_rem_ix_h'),bgp?tr('ux.help_rem_ix_bgp'):tr('ux.help_rem_ix_beg'),'routing'],
+ [tr('ux.help_anycast_h'),bgp?tr('ux.help_anycast_bgp'):tr('ux.help_anycast_beg'),'challenge'],
+ [tr('ux.help_space_h'),bgp?tr('ux.help_space_bgp'):tr('ux.help_space_beg'),'ops'],
  [tr('guide.help_mp_h'),bgp?tr('guide.help_mp_bgp'):tr('guide.help_mp_beg'),'challenge'],
 ];};
 function showHelp(keepCat=false){

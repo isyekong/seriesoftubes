@@ -18,7 +18,8 @@ function opsTidePlot(day,band=S.hub.tide.band){
   // an hour already measured on a cut span must not be extrapolated from R.load.
   const data=day===S.day&&band===S.hub.tide.band?R.tide:opsTideForecast(day,band);
   const {series,total}=data;
-  return {day,total,cities:series.cityDem,
+  return {day,data,total,cities:series.cityDem,
+    cor:k=>opsCorridorTide(k,data).curve,
     span:l=>series.load[l.id]||opsTideHours(),port:p=>series.useT[p.id]||opsTideHours()};
 }
 function opsTideLabels(){
@@ -42,13 +43,19 @@ function opsTidePanel(){
   const cities=Object.keys(plan.cities).sort((a,b)=>Math.max(...plan.cities[b])-Math.max(...plan.cities[a]));
   const links=S.links.slice().sort((a,b)=>(R.load[b.id]||0)-(R.load[a.id]||0));
   const ports=S.transit.slice().sort((a,b)=>R.p95[b.id]-R.p95[a.id]);
+  const corMap=new Map();
+  for(const l of links){const k=edgeKey(l);if(!corMap.has(k)){const c=opsCorridorTide(k,plan.data);if(c.count>1)corMap.set(k,c);}}
+  const corList=[...corMap.values()].sort((a,b)=>b.peak-a.peak);
   const opts=[['',tr('ops.extra.network_demand')],...cities.map(c=>['c/'+c,cityName(c)]),
     ...ports.map((p,i)=>['p/'+p.id,'#'+(i+1)+' '+cityName(p.city)+' · '+netName(p.net)+' · '+fmtG(lagCap(PORT[p.tier].g,p.n))]),
+    ...corList.map(c=>['k/'+c.k,omCorridor(c.k)+' · '+tr('ux.tide_cor_short',{n:c.count,cap:fmtG(c.cap)})]),
     ...links.map(l=>['l/'+l.id,cityName(l.a)+' ↔ '+cityName(l.b)+' · '+fmtG(capOf(l))])];
   const port=ports.find(p=>v.scope==='p/'+p.id);
-  const link=links.find(l=>v.scope==='l/'+l.id),city=cities.find(c=>v.scope==='c/'+c);
-  const series=p=>port?p.port(port):link?p.span(link):city?p.cities[city]:p.total;
-  const a=series(plan),pk=Math.max(...a),low=Math.min(...a),cap=port?lagCap(PORT[port.tier].g,port.n):link?capOf(link):0;
+  const corKey=v.scope.startsWith('k/')&&corMap.has(v.scope.slice(2))?v.scope.slice(2):'';
+  const corObj=corKey?corMap.get(corKey):null;
+  const link=corObj?corObj.links[0]:links.find(l=>v.scope==='l/'+l.id),city=cities.find(c=>v.scope==='c/'+c);
+  const series=p=>port?p.port(port):corKey?p.cor(corKey):link?p.span(link):city?p.cities[city]:p.total;
+  const a=series(plan),pk=Math.max(...a),low=Math.min(...a),cap=port?lagCap(PORT[port.tier].g,port.n):corObj?corObj.cap:link?capOf(link):0;
   const place=city||port?.city||link?.a||S.home;
   const ev=Object.keys(S.pops).some(c=>CITY[c].cn)&&opsChinaCalendar().find(e=>e.from>S.day);
   const times=[['today',tr('ops.map.today')],['next',tr('ops.map.tomorrow')],['weekend',tr('ops.map.weekend')]];
@@ -99,6 +106,11 @@ function opsTideRead(v){
 function opsTideAct(action,d){
   if((action==='tideBand'||action==='tidePriority')&&chFrozen())return false;
   const v=opsTideInspector();
+  if(action==='tideView'){
+    UI.tideLinkView=d.v==='link'?'link':'corridor';
+    sfx('click');renderPanel();
+    return 'handled';
+  }
   if(action==='tideScopeRule'||action==='tideWindow'||action==='tideProtect'){
     if(chFrozen())return false;
     const tide=S.hub.tide;

@@ -693,6 +693,12 @@
 :where(:root.dark) .sp-cv{background:#070b1f}
 :where(:root.dark) .sp-scrub{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .sp-pcard{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .noc-deck .b:not(.pink){background:var(--paper);color:var(--ink)}
+:where(:root.dark) .noc-util .b{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .noc-peak{border:2px solid #D9822B;background:#3B3320;color:var(--ink)}
+:where(:root.dark) .noc-peak .meta{color:var(--ink2)}
+:where(:root.dark) .noc-kpis .nk{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .noc-kpis .nk span{color:var(--ink2)}
 @media (min-width:761px) and (max-width:1200px){
 :where(:root.dark) #leftTuck{background:var(--paper);color:var(--ink)}
 }
