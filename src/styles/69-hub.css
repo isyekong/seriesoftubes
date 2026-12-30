@@ -5,7 +5,7 @@
 .hub-title{flex:none;padding:14px 20px;border-bottom:2px solid var(--edge);background:var(--paper)}
 .hub-title h2{margin:0;line-height:1.15}
 .hub-title small,.hub-kpi small,.hub-meta,.hub-banner small{color:var(--ink2);font-weight:750;font-size:13px}
-.hub-main{min-height:0;flex:1;display:grid;grid-template-columns:164px minmax(0,1fr)}
+.hub-main{min-height:0;flex:1;display:grid;grid-template-columns:180px minmax(0,1fr)}
 .hub-welcome{grid-template-columns:minmax(0,1fr)}
 .hub-main nav,.hub-body{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .hub-main nav{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px;background:var(--paper);border-right:2px solid var(--line)}

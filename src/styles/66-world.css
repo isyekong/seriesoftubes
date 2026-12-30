@@ -1,7 +1,7 @@
 #hud #hWorld{position:relative;flex:none;display:grid;grid-template-columns:auto 1fr;align-content:center;column-gap:6px;align-items:center;padding:3px 8px;font:900 12px/1.4 var(--body);text-align:left;cursor:pointer}
 #hWorld svg{grid-row:1/3;fill:var(--wave);stroke:var(--on)}
 #hWorld[data-state="connected"] svg{fill:var(--ok)}
-#hWorld:is([data-state="solo"],[data-state="locked"]) svg{fill:var(--line)}
+#hWorld:is([data-state="solo"],[data-state="locked"]) svg{fill:var(--soft);stroke:var(--ink)}
 #hWorld:is([data-state="offline"],[data-state="paused"],[data-state="connecting"]) svg{fill:var(--sun)}
 #hWorld[data-state="locked"] svg{opacity:.62}
 #hWorldStatus,#hWorldOnline{white-space:nowrap}

@@ -24,7 +24,7 @@ const HUB_DESTINATIONS={world:'home',merger:'group',major:'clients',cnTrade:'chi
   tech:'plant',industry:'plant',ocean:'plant'};
 const hubSections=()=>({...hubTabs(),market:tr('ops.extra.bandwidth'),home:tr('ops.map.briefing'),
   world:tr('ops.world.title'),tech:tr('ops.tech.title'),industry:tr('ops.industry.title'),ocean:tr('ops.ocean.title'),
-  merger:tr('ops.map.divisions_m_a'),major:tr('ops.major.call'),cnTrade:tr('ops.trade.local'),cnPath:'IPLC / IEPL',clients:tr('ops.map.key_accounts'),group:tr('ops.map.divisions_m_a'),
+  merger:tr('ops.ma.title'),major:tr('ops.major.call'),cnTrade:tr('ops.trade.local'),cnPath:'IPLC / IEPL',clients:tr('ops.map.key_accounts'),group:tr('ops.map.divisions_m_a'),
   plant:tr('ops.extra.engineering'),atlas:tr('ops.extra.atlas'),alliance:tr('ops.fx.tender'),report:tr('ops.extra.reports')
 });
 const hubGo=(tab,label=hubSections()[tab],cls='sm')=>opsBtn(label,'go',{tab},cls);

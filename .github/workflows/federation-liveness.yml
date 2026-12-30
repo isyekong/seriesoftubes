@@ -29,6 +29,7 @@ concurrency:
 
 jobs:
   liveness:
+    if: github.repository == 'fjaeckel/seriesoftubes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

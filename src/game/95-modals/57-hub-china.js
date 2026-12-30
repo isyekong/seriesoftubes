@@ -35,8 +35,11 @@ function ocnOffer(v){
   const max=ocnMaxG(v.a);
   if(v.g>max)v.g=max;
   const x=ocnDraft(v),m=ocnTerms(x),k=x.job==='infer'?'infer':ocnKindOf(x),reason=ocnReason(x);
-  const jobs=['local',...OCN_JOBS].filter(job=>ocnJobChoice(x.a,x.b,x.west,job)===job)
-    .map(job=>[job,ocnJobName({...x,job})]);
+  const jobList=['local',...OCN_JOBS].filter(job=>ocnJobChoice(x.a,x.b,x.west,job)===job);
+  const jobs=jobList.map(job=>{
+    const name=ocnJobName({...x,job});
+    return [job,job==='local'&&jobList.some(k=>k!=='local'&&ocnJobName({...x,job:k})===name)?tr('ops.extra.regional')+' · '+name:name];
+  });
   // Only an actual placement can tell how much of an order the broker's glass will carry.
   const dBonus=hyper()||charter()==='global'?1+.08*Math.max(0,ocnLines(ocnAccess(v.a,R),x.g)-1):1;
   const revenue=Math.round(m.gross*dBonus*(1-m.share));

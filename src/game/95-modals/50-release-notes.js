@@ -1,7 +1,7 @@
 /* In-app notes stay short: at most NOTE_MAX changes, each cut to its first sentence. When anything was cut, a
    link leads to the full notes of this version on GitHub. The CHANGELOG and the GitHub release keep every word. */
 const NOTE_MAX=5,NOTE_CH=140;
-const releaseUrl=v=>RELEASE_PREVIEWS.includes(v)?APP_REPO+'/blob/v2.0/'+(LANG==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md'):APP_REPO+'/releases/tag/'+releaseTag(v);
+const releaseUrl=v=>RELEASE_PREVIEWS.includes(v)?APP_REPO+'/blob/'+RELEASE_REF+'/'+(LANG==='zh'?'CHANGELOG.zh-CN.md':'CHANGELOG.md'):APP_REPO+'/releases/tag/'+releaseTag(v);
 const releaseTag=v=>own(RELEASE_TAGS,v)?RELEASE_TAGS[v]:'v'+v;
 function slimNote(n){const m=String(n).match(/^(.+?[.!?])(\s|$)/);let t=m?m[1]:String(n);if(t.length>NOTE_CH)t=t.slice(0,NOTE_CH-1).replace(/\s+\S*$/,'')+'…';return t;}
 const notesLong=ns=>ns.length>NOTE_MAX||ns.some(n=>slimNote(n)!==n);
@@ -94,7 +94,7 @@ function releaseContent(k,v){
   return `<ul class="notes" lang="${k}">${items(notes.slice(0,NOTE_MAX))}</ul>
     ${notes.length>NOTE_MAX?`<details class="gm-more"><summary>${trn('release_notes.and_n_more_change',notes.length-NOTE_MAX)}</summary>
     <ul class="notes" lang="${k}">${items(notes.slice(NOTE_MAX))}</ul></details>`:''}
-    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/${esc(v==='1.0.0'?'cn_test':RELEASE_PREVIEWS.includes(v)?'v2.0':releaseTag(v))}/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
+    <div class="btns"><a class="b ghost sm" href="${APP_REPO}/blob/${esc(v==='1.0.0'?'cn_test':RELEASE_PREVIEWS.includes(v)?RELEASE_REF:releaseTag(v))}/${full}" target="_blank" rel="noopener">${tr('common.full_changelog')}</a>
     ${v==='1.0.0'||RELEASE_PREVIEWS.includes(v)?'':`<a class="b ghost sm" href="${APP_REPO}/releases/tag/${esc(releaseTag(v))}" target="_blank" rel="noopener">${tr('release_notes.read_the_full_notes_on_github')}</a>`}</div>`;
 }
 document.addEventListener('change',e=>{

@@ -28,8 +28,10 @@ jobs:
   check:
     # After CI: only a green run of a push to main (not a PR's run, not a release's own call).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      github.repository == 'fjaeckel/seriesoftubes' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      )
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

@@ -11,6 +11,7 @@ const UPSTREAM_REPO='https://github.com/fjaeckel/seriesoftubes';
 const APP_SITE='https://seriesoftubes.yuanli.moe/';
 // Filled in by scripts/build.js from CHANGELOG.md for this version.
 const RELEASE_PREVIEWS=/*__NOTE_PREVIEWS__*/[];
+const RELEASE_REF=/*__NOTE_REF__*/'v2.0';
 const RELEASE_TAGS=/*__RELEASE_TAGS__*/{};
 const RELEASE_ARCHIVE=/*__NOTE_ARCHIVE__*/{};
 const RELEASE_ANNOUNCE=/*__ANNOUNCE_NOTES__*/false;

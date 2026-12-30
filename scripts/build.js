@@ -38,9 +38,12 @@ const rawSha = (process.env.BUILD_COMMIT || process.env.WORKERS_CI_COMMIT_SHA ||
 const GIT_SHA = /^[0-9a-fA-F]{7,40}$/.test(rawSha) ? rawSha.slice(0, 7).toLowerCase() : '';
 const rawBranch = (process.env.WORKERS_CI_BRANCH || process.env.CF_PAGES_BRANCH || process.env.GITHUB_REF_NAME || gitOut(['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
 const GIT_BRANCH = /^[0-9A-Za-z._/-]{1,64}$/.test(rawBranch) && rawBranch !== 'HEAD' ? rawBranch : '';
-// A preview branch carries local notes without publishing release tags.
-// Keep the whole cycle available in its offline picker.
-const PREVIEWS=GIT_BRANCH==='v2.0'?['1.5.0','1.6.0','1.7.0','1.8.0','1.9.0','2.0.0','2.1.0','2.2.0']:[];
+// Untagged cycle milestones and preview branches carry local notes without individual GitHub release tags.
+// Keep the whole cycle available in the offline picker on both v2.0 and main.
+const NOTE_REF = GIT_BRANCH || 'main';
+const TAGGED = new Set(gitOut(['tag', '-l', 'v*']).split(/\s+/).filter(Boolean));
+const UNTAGGED_NOTES = ['1.5.0','1.6.0','1.7.0','1.8.0','1.9.0','2.0.0','2.1.0'];
+const PREVIEWS = [...UNTAGGED_NOTES, ...(!process.env.VERSION && (GIT_BRANCH === 'v2.0' || !TAGGED.has(RELEASE_TAGS[VERSION] || 'v'+VERSION)) ? [VERSION] : [])];
 const BUILD_ID = String(process.env.BUILD_VERSION || (BRANCH_VERSION ? (GIT_SHA ? `${BRANCH_VERSION}+${GIT_SHA}` : BRANCH_VERSION) : (GIT_SHA ? `${VERSION}+${GIT_SHA}` : VERSION))).trim();
 if (!/^[0-9A-Za-z._+-]{1,64}$/.test(BUILD_ID)) die(`BUILD_VERSION '${BUILD_ID}' has invalid characters`);
 const BUILD_TS = process.env.BUILD_TS !== undefined ? Number(process.env.BUILD_TS) : Math.floor(Date.now() / 1000);
@@ -89,7 +92,7 @@ function relayFeed() {
   if (sec !== undefined && (typeof sec !== 'string' || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(sec))) die(`package.json relaySecurity '${sec}' is not a version x.y.z`);
   const m = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8').match(new RegExp(`^## \\[${VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\] — (\\d{4}-\\d{2}-\\d{2})`, 'm'));
   const f = { v: 1, version: VERSION, released: m ? m[1] : BUILD_DATE, security: sec === VERSION,
-    notes: PREVIEWS.includes(VERSION)?'https://github.com/isyekong/seriesoftubes/blob/v2.0/CHANGELOG.md':`https://github.com/isyekong/seriesoftubes/releases/tag/${RELEASE_TAGS[VERSION] || 'v'+VERSION}` };
+    notes: PREVIEWS.includes(VERSION)?`https://github.com/isyekong/seriesoftubes/blob/${NOTE_REF}/CHANGELOG.md`:`https://github.com/isyekong/seriesoftubes/releases/tag/${RELEASE_TAGS[VERSION] || 'v'+VERSION}` };
   if (sec) f.minSafe = sec;
   return f;
 }
@@ -97,7 +100,7 @@ function relayFeed() {
 // Release notes for this version, baked into the page ("What's new") and published as version.json so
 // open games can spot a newer release.
 const release = require('./cn-release');
-const {locales,announce} = release.playerNotes(VERSION), archive = release.archive(VERSION,PREVIEWS.includes(VERSION)?PREVIEWS.length-1:5);
+const {locales,announce} = release.playerNotes(VERSION), archive = release.archive(VERSION,Math.max(5,UNTAGGED_NOTES.length));
 if (process.env.REQUIRE_NOTES === '1') release.body(VERSION); // GitHub requires both full logs.
 const notes = JSON.stringify(locales.en || []);
 const page = path.join(OUT, 'index.html'), PH = '/*__RELEASE_NOTES__*/[]', html = fs.readFileSync(page, 'utf8');
@@ -110,6 +113,7 @@ const story = '[]', PS = '/*__RELEASE_STORY__*/[]';
 if (!html.includes(PS)) die('release-story placeholder missing from the page');
 const withNotes=html.replace('/*__ANNOUNCE_NOTES__*/false',String(announce))
   .replace('/*__NOTE_PREVIEWS__*/[]', () => JSON.stringify(PREVIEWS))
+  .replace("/*__NOTE_REF__*/'v2.0'", () => JSON.stringify(NOTE_REF))
   .replace('/*__RELEASE_TAGS__*/{}', () => JSON.stringify(RELEASE_TAGS));
 fs.writeFileSync(page, withNotes.replace('/*__NOTE_ARCHIVE__*/{}', () => JSON.stringify(archive).replace(/</g, '\\u003c')).replace('/*__LOCALE_NOTES__*/{}', () => JSON.stringify(locales).replace(/</g, '\\u003c')).replace(PH, () => notes.replace(/</g, '\\u003c')).replace(PS, () => story.replace(/</g, '\\u003c')));
 // Minified once its text is final (the notes above went into comment placeholders), so the CSP hashes what ships.

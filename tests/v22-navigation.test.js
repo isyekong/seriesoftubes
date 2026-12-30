@@ -57,6 +57,7 @@ test('World event and ledger links always open the correct top-level page, owner
   }
   ev("hubOpen({tab:'major'})");
   assert.ok(ev("UI.hubTab==='market'&&UI.hubSection==='clients'&&omView().clientTab==='major'"));
+  assert.ok(ev("hubSections().merger!==hubSections().group"));
 });
 test('A direct NOC procurement comparison keeps the clicked alert, filters and scroll through nested purchase and hub visits',t=>{
   const ev=session(t);
