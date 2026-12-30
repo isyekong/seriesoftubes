@@ -6,3 +6,8 @@
 .v23-corridor .btns{margin-top:6px}
 .v23-fedtx{margin-top:10px;border-top:2px solid var(--line);padding-top:8px}
 .v23-rtr-badge{display:inline-flex;align-items:center;gap:4px}
+.v23-crbar{display:inline-flex;align-items:center;gap:8px;max-width:min(460px,80vw);background:#fff;border:2px solid #00a8c6;border-radius:999px;padding:4px 8px 4px 12px;box-shadow:0 4px 14px rgba(0,168,198,.2)}
+.v23-crtxt{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1e2640}
+.v23-rembox{margin:8px 0;padding:8px 10px;border-radius:10px;border:1.5px solid #cbd9ea;background:#f5f9ff}
+.v23-remtag{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;background:#e4f2ff;border:1px solid #93c4f6;color:#124e8c;vertical-align:middle}
+

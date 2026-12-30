@@ -21,26 +21,32 @@ function lensRelated(l,lens){
 let LENS_CACHE=null;
 function lensLines(ML){
   const opt=mapLens(),id=!pzOn()&&UI.sel?.type==='link'?UI.sel.id:'';
-  if(!opt&&!id)return ML;
-  if(LENS_CACHE?.base===ML&&LENS_CACHE.opt===opt&&LENS_CACHE.id===id)return LENS_CACHE;
+  const cr=!pzOn()&&UI.custRoute?custRouteInfo(UI.custRoute):null;
+  if(!opt&&!id&&!cr)return ML;
+  if(LENS_CACHE?.base===ML&&LENS_CACHE.opt===opt&&LENS_CACHE.id===id&&LENS_CACHE.cr===cr)return LENS_CACHE;
   // Keep geometry and routing untouched. The two renderers use the same filtered looks.
   const looks=ML.looks.map((l,i)=>{
+    if(cr){
+      const hit=ML.LG[i].some(x=>cr.linkIds.has(x.id)||cr.edgeKeys.has(edgeKey(x)));
+      if(hit)return {...l,col:l.cut?'#FF4D5E':'#00E5FF',w0:Math.max(l.w0+1.5,4.6),pk:Math.max(l.pk,6),quiet:false};
+      return {...l,quiet:true,pk:0,col:'#8EA2B8',w0:1.4,df:false};
+    }
     const show=id?ML.LG[i].some(x=>x.id===id):lensRelated(l,opt);
     if(show||l.cut)return l;
     return {...l,quiet:true,sl:l.sl||!!opt?.hide,hidden:!!opt?.hide,pk:0,col:'#A7B8CB',w0:1.5,df:false};
   });
-  return LENS_CACHE={...ML,base:ML,opt,id,looks};
+  return LENS_CACHE={...ML,base:ML,opt,id,cr,looks};
 }
 function lensBar(){
   const el=$('lensBar');if(!el)return;
   el.hidden=!S||!UI.started||pzOn()||!!S.lost||!!SPM;
   if(el.hidden)return;
-  const opt=mapLens(),q=planResume(),hs=hubHudSummary(),td=opsOn()&&hubUnlocked('tide'),tdOn=!!UI.tideMap;
-  const key=[opt?.mode,q?.a,q?.b,q?.tier,hs.show,hs.cls,hs.badge,td,tdOn,guideTourSeen()].join(':');
+  const opt=mapLens(),q=planResume(),hs=hubHudSummary(),td=opsOn()&&hubUnlocked('tide'),tdOn=!!UI.tideMap,cr=UI.custRoute?custRouteInfo(UI.custRoute):null;
+  const key=[opt?.mode,q?.a,q?.b,q?.tier,hs.show,hs.cls,hs.badge,td,tdOn,guideTourSeen(),cr?.id,cr?.hops,cr?.km].join(':');
   if(el._lensKey===key)return;
   el._lensKey=key;
   const act=(a,l,icon,args={},cls='',b=0)=>btn(menuIcon(icon)+(b?`<span class="lens-dot" aria-hidden="true"></span>`:''),a,args,'lens-icon '+cls,false,l,` aria-label="${esc(l)}"`);
-  const h=(q?`<div class="lens-plan">${btn(`${esc(cityName(q.a))} → ${esc(cityName(q.b))}`,'planCompare',{a:q.a,b:q.b,tier:q.tier},'ghost sm')}${act('planDismiss',tr('common.close'),'dismiss')}</div>`:'')+
+  const h=(cr?custRouteBannerHtml():'')+(q?`<div class="lens-plan">${btn(`${esc(cityName(q.a))} → ${esc(cityName(q.b))}`,'planCompare',{a:q.a,b:q.b,tier:q.tier},'ghost sm')}${act('planDismiss',tr('common.close'),'dismiss')}</div>`:'')+
     `<div class="lens-nav">${hs.show?act('hubOpen',hs.tip||hubLabel(),'hubOpen',{},hs.cls==='ready'?'sun':hs.cls==='warn'?'pink':'',hs.badge):''}${td?act('lensTide',tr('ops.map.tide_map'),'tideMap',{},tdOn?'pink':''):''}${opt?act('lensReset',tr('lens.reset'),'undo'):''}${act('lensOpen',opt?tr(LENS_NAMES[opt.mode]):tr('lens.title'),opt?LENS_MARK[opt.mode]:'layers',{},opt?'pink':'')}${act('lensFind',tr('find.find_anything_slash'),'search')}</div>`;
   if(el._h!==h){el.innerHTML=h;el._h=h;}
 }
@@ -86,19 +92,35 @@ function lensPreview(e){
 }
 for(const e of ['pointerover','pointerout','pointerdown','pointerup','pointercancel','focusin','focusout'])$('panel').addEventListener(e,lensPreview);
 function lensOverlay(ML,ks){
-  const p=planResume(),id=UI.previewLink;
-  if(!p&&!id)return;
+  const p=planResume(),id=UI.previewLink,cr=!pzOn()&&UI.custRoute?custRouteInfo(UI.custRoute):null;
+  if(!p&&!id&&!cr)return;
   const l=id&&S.links.find(x=>x.id===id);
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
-  const stroke=(pts,k,color,dash)=>{
+  const stroke=(pts,k,color,dash,w=4)=>{
     ctx.beginPath();
     for(let i=0;i<pts.length;i++){const [x,y]=toS(pts[i][0],pts[i][1],k);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
-    ctx.strokeStyle='#1E2640';ctx.lineWidth=7;ctx.stroke();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='#1E2640';ctx.lineWidth=w+3;ctx.stroke();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();ctx.setLineDash([]);
   };
   for(const k of ks){
     if(p){const a=CITY[p.a],b=CITY[p.b],m=CITY[p.mid]||a,x=a.x+wrapDx(a.x,m.x);
       stroke([[a.x,a.y],[x,m.y],[x+wrapDx(m.x,b.x),b.y]],k,'#FFEB82',[8,5]);}
     if(l)stroke(linkGeom(l,ML.PI.get(edgeKey(l))).pts,k,'#FF4F9A',[]);
+    if(cr){
+      for(let gi=0;gi<ML.LG.length;gi++){
+        const hit=ML.LG[gi].some(x=>cr.linkIds.has(x.id)||cr.edgeKeys.has(edgeKey(x)));
+        if(!hit)continue;
+        ctx.beginPath();
+        const pts=ML.GM[gi].pts;
+        for(let i=0;i<pts.length;i++){const [x,y]=toS(pts[i][0],pts[i][1],k);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+        ctx.strokeStyle='rgba(0,229,255,.32)';ctx.lineWidth=13;ctx.stroke();
+      }
+      for(const c of cr.endpoints){
+        const C=CITY[c];if(!C)continue;
+        const [x,y]=toS(C.x,C.y,k);
+        ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.strokeStyle='#00E5FF';ctx.lineWidth=3;ctx.stroke();
+        ctx.beginPath();ctx.arc(x,y,20,0,7);ctx.strokeStyle='rgba(0,229,255,.45)';ctx.lineWidth=2;ctx.stroke();
+      }
+    }
   }
   ctx.restore();
 }

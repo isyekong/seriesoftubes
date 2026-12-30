@@ -130,5 +130,5 @@ const CITIES_ASIA=[
  {id:'mal',name:'Mandalay',x:0,y:0,land:'eu',reg:'AS',cc:'MM',capital:true,P:45,ix:'Moat-IX',dc:'Royal Moat Cooling'},
  {id:'rgn',name:'Yangon',x:0,y:0,land:'eu',reg:'AS',cc:'MM',capital:true,P:180,ix:'Mohinga-IX',dc:'Shwedagon Gold Rack'},
  {id:'lhe',name:'Lahore',x:0,y:0,land:'eu',reg:'AS',cc:'PK',capital:true,P:460,arpu:0.4,ix:'Chargha-IX',dc:'Badshahi Basement DC'},
- {id:'alm',name:'Almaty',x:0,y:0,land:'eu',reg:'AS',cc:'KZ',capital:true,P:180,ix:'Aport-IX',dc:'Apple Orchard Colo'},
+ {id:'alm',name:'Almaty',x:0,y:0,land:'eu',reg:'AS',cc:'KZ',capital:true,P:180,ix:'Aport-IX',dc:'Apple Orchard Colo',note:tr('cities.almaty_note')},
 ];

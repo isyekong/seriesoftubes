@@ -127,6 +127,7 @@ function* dayPost(d){
     // Players with a port on it draw networks in sooner (89-fedplay-ix.js).
     // A rival exchange draws them in more slowly (22-rival-ix.js).
     m.next=d+fedIxNext(c,Math.round((8+Math.floor(Math.random()*10))*(ixRiv(c)?rivIxSlow(c):1)));}}
+  myIxRemoteDay(d);
   catDo('money',()=>loanTick(d));
   rlcDay(d);// routers reach their end of sale and support (96-router-life.js)
   if(rule('money')==='infinite'&&S.cash<1e8)S.cash=1e9;

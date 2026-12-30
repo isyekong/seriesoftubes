@@ -17,7 +17,10 @@ function sanitize(s){
   ['pops','ixp','rs','peers','myIx','done','ev','stats','ixn','ixPref','ixSite','confReg','ach','pairMet'].forEach(obj);
   s.v=1;s.name=String(s.name==null?'Packet Pals':s.name).slice(0,24);s.day=int(s.day,0,1e7,0);s.cash=num(s.cash,0);s.asn=int(s.asn,1,4294967294,200000);
   // Exchanges you run: a city's id, or a rival 'city~you' where the city has an exchange (#422), one per city.
-  for(const c of Object.keys(s.myIx)){const m=s.myIx[c];if(!(isCity(c)||rivIxOk(c)&&!own(s.myIx,ixCity(c)))||!m||typeof m!=='object'){delete s.myIx[c];continue;}m.members=[...new Set(Array.isArray(m.members)?m.members.filter(isNet):[])];m.name=String(m.name||tr('common.your_ix')).slice(0,40);m.next=num(m.next,s.day);m.fab=int(m.fab,0,MYIX_FAB.length-1,0);if(cnCity(ixCity(c)))m.dpi=int(m.dpi,-1,CN_DPI_TIERS.length-1,-1);else delete m.dpi;}
+  for(const c of Object.keys(s.myIx)){const m=s.myIx[c];if(!(isCity(c)||rivIxOk(c)&&!own(s.myIx,ixCity(c)))||!m||typeof m!=='object'){delete s.myIx[c];continue;}m.members=[...new Set(Array.isArray(m.members)?m.members.filter(isNet):[])];m.name=String(m.name||tr('common.your_ix')).slice(0,40);m.next=num(m.next,s.day);m.fab=int(m.fab,0,MYIX_FAB.length-1,0);if(cnCity(ixCity(c)))m.dpi=int(m.dpi,-1,CN_DPI_TIERS.length-1,-1);else delete m.dpi;
+    if(m.remote&&typeof m.remote==='object'&&!Array.isArray(m.remote)){const ro={};for(const id of Object.keys(m.remote)){const r=m.remote[id];if(!isNet(id)||m.members.includes(id)||!r||typeof r!=='object'||!isCity(r.from)||r.from===ixCity(c)||cnCity(r.from)!==cnCity(ixCity(c)))continue;ro[id]={from:r.from,g:[10,40,100].includes(+r.g)?+r.g:10,rate:Math.max(100,Math.round(num(r.rate,MYIX_FEE))),day:int(r.day,0,s.day,s.day)};}if(Object.keys(ro).length)m.remote=ro;else delete m.remote;}else delete m.remote;
+    if(m.remoteOn===false)m.remoteOn=false;else delete m.remoteOn;
+    if(m.rnext!==undefined)m.rnext=num(m.rnext,s.day+10);}
   // Ids an exchange can have in this save: the world's, and a rival of yours that survived the check above.
   const ixOk=x=>isIx(x)||ixRiv(x)&&own(s.myIx,x);
   s.priceMul=num(s.priceMul,1);s.nextFail=num(s.nextFail,s.day+45);s.nextEvent=num(s.nextEvent,s.day+40);s.lvl=int(s.lvl,1,LEVELS.length,1);s.neg=int(s.neg,0,1e7,0);s.loanStrikes=int(s.loanStrikes,0,1e3,0);

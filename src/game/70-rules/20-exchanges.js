@@ -28,11 +28,11 @@ function transitPerG(n,c,prem){const p=prem&&premCity(n,c),at=p&&!cnCity(c)?'hkg
 // Exchange lists are fixed once the page has loaded, so each is looked up through a Set built on first use.
 const IX_SET=new WeakMap(),inIxList=(a,c)=>{let s=IX_SET.get(a);if(!s)IX_SET.set(a,s=new Set(a));return s.has(c);};
 const onIx=(n,c)=>CITY[c].au&&n.auIx?inIxList(n.auIx,c):n.ix==='ALL'?!CITY[c].cn:Array.isArray(n.ix)&&inIxList(n.ix,c);
-function ixMembers(c){if(XIXM[c])return XIXM[c].members.slice();if(S.myIx[c])return S.myIx[c].members.slice();if(!CITY[c].ix)return [];return (IX_MEM[c]||(IX_MEM[c]=NETS.filter(n=>onIx(n,c)).map(n=>n.id))).slice();}
+function ixMembers(c){if(XIXM[c])return XIXM[c].members.slice();if(S.myIx[c]){const r=typeof myIxRemoteLiveIds==='function'?myIxRemoteLiveIds(c):[];return r.length?[...new Set(S.myIx[c].members.concat(r))]:S.myIx[c].members.slice();}if(!CITY[c].ix)return [];return (IX_MEM[c]||(IX_MEM[c]=NETS.filter(n=>onIx(n,c)).map(n=>n.id))).slice();}
 // A city exchange's members only depend on the networks, which are fixed after load.
 const IX_MEM={};
 // ixMembers(c).includes(id) without the copy, for the ones that ask about one network at every exchange.
-const ixMember=(c,id)=>XIXM[c]?XIXM[c].members.includes(id):S.myIx[c]?S.myIx[c].members.includes(id):!!CITY[c].ix&&!!NET[id]&&onIx(NET[id],c);
+const ixMember=(c,id)=>XIXM[c]?XIXM[c].members.includes(id):S.myIx[c]?S.myIx[c].members.includes(id)||(!!S.myIx[c].remote&&own(S.myIx[c].remote,id)&&myIxRemoteLiveIds(c).includes(id)):!!CITY[c].ix&&!!NET[id]&&onIx(NET[id],c);
 // LAG: several identical ports bundled into one logical link. Flow hashing is never perfectly even, so a bundle carries ~95% of the sum.
 const LAG_MAX=8;
 /* A PNI bundle grows with the routers it lands on (#323): eight members per router at the POP, so a PNI fatter than eight

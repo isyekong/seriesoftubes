@@ -6,7 +6,7 @@ function* eventRun(){const k={n:0};EV_DEFER=k;try{fireEvent();}finally{EV_DEFER=
 /* The seas where one ship cuts several cables at once, and the box ([west,south,east,north]) the damage is in: on a
    branched cable only the segments in the box are cut (segsIn(), 65-cut-units.js), a flat cable goes whole. */
 // The Red Sea box ends at Bab-el-Mandeb (43.6°E): branching units just outside it in the Gulf of Aden are not cut.
-const EV_SEAS={redsea:{cab:['twoaf','smw6','peace','aae','eig','eassy'],box:[32,12,43.6,30]},baltic:{cab:['clion','havf','danice'],box:[9.5,53.5,31,66]}};
+const EV_SEAS={redsea:{cab:['twoaf','smw6','peace','aae','eig','eassy'],box:[32,12,43.6,30]},baltic:{cab:['clion','havf','danice'],box:[9.5,53.5,31,66]},tonga:{cab:['tonga','tui','scx','scxn','vaka','icn1','gond2'],box:[175,-24,-170,-12]}};
 // The cut units in the sea that carry one of your working links, and those links.
 function seaHit(sea){const cs=[...new Set(S.links.filter(l=>l.cable&&sea.cab.includes(l.cable)&&!(l.cut>S.day)).map(l=>l.cable))];
   const us=cs.flatMap(c=>{const u=segsIn(c,sea.box);return u.length?u:['cab:'+c];}).filter(u=>S.links.some(l=>cutHits(l,u)&&!(l.cut>S.day)));
@@ -16,6 +16,7 @@ function fireEvent(){
   const opts=['viral','price','grant'];
   if(S.day>45)opts.push('aiboom');
   if(S.day>50)opts.push('sanction','tariff','hijack','landban','shutdown','redsea','baltic',...geoEvents());
+  if(S.day>60&&(['tbu','suv','apw','vli','fun','nou'].some(c=>S.pops[c])||seaHit(EV_SEAS.tonga).hit.length))opts.push('tonga');
   // Without a market (Change Freeze), no shortages and no trade war on optics.
   if(!rule('market')&&opts.includes('tariff'))opts.splice(opts.indexOf('tariff'),1);
   if(S.day>HW_FREE&&!hwShock()&&rule('market'))opts.push('hwshock');
@@ -74,6 +75,10 @@ function fireEvent(){
     if(!hit.length){toast(tr('events.cables_cut_in_the_red_sea'),'good');return;}
     const dur=20+Math.floor(Math.random()*15);seaCut(us,dur,N_('events.a_ship_drifting_without_power'));
     toast(tr('events.cables_cut_in_the_red_sea_03e8',{n:hit.length,d:dur}),'bad');sfx('alert');evRoute();return;}
+  if(e==='tonga'){const {us,hit}=seaHit(EV_SEAS.tonga);
+    if(!hit.length){toast(tr('events.tonga_volcano_spared'),'good');return;}
+    const dur=25+Math.floor(Math.random()*16);seaCut(us,dur,N_('events.tonga_volcano_inc'));
+    toast(tr('events.tonga_volcano_hit',{n:hit.length,d:dur}),'bad');sfx('alert');evRoute();return;}
   if(e==='double11'){S.ev.double11=S.day+4;toast(tr('events.double11'),'');return;}
   if(e==='aiboom'){S.ev.aiboom=S.day+6;toast(tr('events.aiboom'),'');return;}
   if(e==='xborder'){S.ev.xborder=S.day+5;toast(tr('events.xborder'),'');return;}

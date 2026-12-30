@@ -37,8 +37,10 @@ function txIxBill(id,x,G){const n=NET[id],M=S.myIx[x],P=S.tx.pp;if(!n||!M)return
    (myIxBust()). v: each member's bill, t: their sum. */
 let MYIXB=null,MYIXS=null;
 function myIxBills(x){const P=S.tx.pp,k=P.mf+P.ms,M=S.myIx[x];if(!MYIXB||MYIXB.s!==S||MYIXB.d!==S.day||MYIXB.k!==k)MYIXB={s:S,d:S.day,k,m:{}};
-  let b=MYIXB.m[x];if(b&&b.n===M.members.length)return b;b={n:M.members.length,v:{},t:0};
-  for(const id of M.members){const v=txIxBill(id,x);b.v[id]=v;b.t+=v;}return MYIXB.m[x]=b;}
+  let b=MYIXB.m[x];const rn=M.remote?Object.keys(M.remote).length:0;if(b&&b.n===M.members.length&&b.rn===rn)return b;b={n:M.members.length,rn,v:{},t:0};
+  for(const id of M.members){const v=txIxBill(id,x);b.v[id]=v;b.t+=v;}
+  if(typeof myIxRemoteList==='function')for(const r of myIxRemoteList(x))if(r.live){b.v[r.id]=r.rate;b.t+=r.rate;}
+  return MYIXB.m[x]=b;}
 function myIxBust(){MYIXB=null;MYIXS=null;}
 // The month's member income: compute()'s V.ix in a Wholesale game.
 function myIxIncome(){let v=0;for(const x in S.myIx)v+=myIxBills(x).t;return v;}

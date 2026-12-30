@@ -12,15 +12,16 @@ function myIxRows(){
     const dpi=cn?myIxDpiTier(x):null,dpiT=cn&&dpi>=0?CN_DPI_TIERS[dpi]:null,nextDpi=cn&&dpi<fabIdx?CN_DPI_TIERS[dpi+1]:null;
     const dpiOff=cn&&dpi<0,dpiNeed=cn&&dpi<fabIdx,dpiUpOk=!!(nextDpi&&nextDpi.lvl<=lvl()),dpiUpCost=nextDpi?nextDpi.cost:0;
     const members=m.members.length,max=myIxMaxMem(x),memPct=max?members/max:0;
+    const remList=typeof myIxRemoteList==='function'?myIxRemoteList(x):[],remN=remList.length,remMax=typeof myIxRemoteMax==='function'?myIxRemoteMax(x):0,remInc=typeof myIxRemoteIncome==='function'?myIxRemoteIncome(x):0;
     const cands=myIxCands(x).length,use=R.useIx[x]||0,cap=ixCap(x),loadPct=cap>0?use/cap:0;
-    const rev=txOn()?myIxBills(x).t:members*MYIX_FEE,mo=ixMo(x),net=rev-mo;
+    const rev=txOn()?myIxBills(x).t:members*MYIX_FEE+remInc,mo=ixMo(x),net=rev-mo;
     const down=!popUp(c)||!myIxLive(x)||!!(S.ev.ixdown&&S.ev.ixdown[x]>S.day);
     const pref=(S.ixPref&&S.ixPref[x])||'normal';
     const p=S.pops[c],sites=p&&p.site2?((S.ixSite&&S.ixSite[x])||'a'):'a';
     const canSplit=!!(p&&p.site2&&sites.length<2);
     const upOk=!!(nextFab&&nextFab.lvl<=lvl()),upCost=nextFab?myFabCost(x,fabIdx+1):0;
     const hot=memPct>=0.85||loadPct>=0.8||dpiNeed;
-    out.push({x,c,reg:C.reg,cn,name:m.name,riv,fabIdx,fab,nextFab,dpi,dpiT,nextDpi,dpiOff,dpiNeed,dpiUpOk,dpiUpCost,members,max,memPct,cands,use,cap,loadPct,rev,mo,net,down,pref,sites,canSplit,upOk,upCost,hot,m});
+    out.push({x,c,reg:C.reg,cn,name:m.name,riv,fabIdx,fab,nextFab,dpi,dpiT,nextDpi,dpiOff,dpiNeed,dpiUpOk,dpiUpCost,members,max,memPct,remN,remMax,remInc,cands,use,cap,loadPct,rev,mo,net,down,pref,sites,canSplit,upOk,upCost,hot,m});
   }
   return out;
 }
@@ -148,6 +149,7 @@ function myIxSection(){
       const rNet=rows.reduce((a,r)=>a+r.net,0);
       const ck=r=>'mx:'+r.x;
       const badges=r=>(r.riv?` <span class="tag st">${tr('common.challenger')}</span>`:` <span class="tag open">${tr('myix.solo_tag')}</span>`)
+        +(r.remMax?` <span class="v23-remtag">📡 ${r.remN}/${r.remMax}</span>`:'')
         +(r.dpiOff?` <span class="tag restrictive">${tr('china.dpi_offline_tag')}</span>`:r.dpiNeed?` <span class="tag paid">${tr('china.dpi_capped_tag')}</span>`:r.cn?` <span class="tag open">${tr('china.dpi_ok_tag')}</span>`:'')
         +(r.down?` <span class="tag restrictive">${tr('common.down')}</span>`:'')+(r.pref==='low'?` <span class="tag st">${tr('common.backup')}</span>`:'')+(r.sites.length>1?` <span class="tag st">${tr('myix.dual_site')}</span>`:'');
 
@@ -157,11 +159,11 @@ function myIxSection(){
           <div class="grow">
             <div class="nm">${esc(r.name)}${badges(r)}</div>
             <div class="meta">${esc(REG[r.reg])} · ${esc(cityName(r.c))} · ${esc(r.fab.n)}${r.cn?` · ${r.dpiT?esc(r.dpiT.n):tr('china.dpi_none')}`:''} · <span style="color:${r.net>=0?'var(--eye)':'var(--bad)'}">${tr('common.price_mo',{price:(r.net>=0?'+':'')+fmt$(r.net)})}</span></div>
-            <div class="kv"><span>${tr('myix.col_members')}</span><b>${r.members} / ${r.max}${r.cands?` · +${r.cands}`:''}</b></div>
+            <div class="kv"><span>${tr('myix.col_members')}</span><b>${r.members} / ${r.max}${r.remN?` (+${r.remN} 📡)`:''}${r.cands?` · +${r.cands}`:''}</b></div>
             <div class="bar ${r.dpiOff?'bad':barCls(r.memPct)}"><i style="width:${r.dpiOff?0:Math.min(100,r.memPct*100)}%"></i></div>
             <div class="kv"><span>${tr('common.load')}</span><b>${fmtG(r.use)} / ${fmtCap(Math.round(r.cap))}</b></div>
             <div class="bar ${r.dpiOff?'bad':barCls(r.loadPct)}"><i style="width:${r.dpiOff?0:Math.min(100,r.loadPct*100)}%"></i></div>
-            <div class="btns" style="margin-top:4px">${myIxDpiBtn(r)}${myIxUpBtn(r)}${btn(tr('common.open'),'goConn',{city:r.c,k:'ix'},'ghost sm')}${rowTog(ck(r),tr('connections.change'),tr('common.change_name',{name:r.name}))}</div>
+            <div class="btns" style="margin-top:4px">${myIxDpiBtn(r)}${myIxUpBtn(r)}${r.remMax?btn('📡 '+tr('world3.rem_short'),'myIxRemoteOpen',{city:r.x},'ghost sm'):''}${btn(tr('common.open'),'goConn',{city:r.c,k:'ix'},'ghost sm')}${rowTog(ck(r),tr('connections.change'),tr('common.change_name',{name:r.name}))}</div>
             ${rowOpen(ck(r))?myIxExtra(r):''}
           </div>
         </div>`).join('');
@@ -175,10 +177,10 @@ function myIxSection(){
           <td><span class="meta">${esc(REG[r.reg])}</span><br><b>${esc(cityName(r.c))}</b></td>
           <td><b>${esc(r.name)}</b>${badges(r)}</td>
           <td><b>${esc(r.fab.n)}</b>${r.cn?`<br><span class="meta">${r.dpiT?esc(r.dpiT.n):`<span style="color:var(--bad)">${tr('china.dpi_none')}</span>`}</span>`:''}</td>
-          <td class="r">${r.members} / ${r.max}${r.cands?`<br><span class="meta">+${r.cands}</span>`:''}<div class="bar ${r.dpiOff?'bad':barCls(r.memPct)}" style="margin-top:3px"><i style="width:${r.dpiOff?0:Math.min(100,r.memPct*100)}%"></i></div></td>
+          <td class="r">${r.members} / ${r.max}${r.remN?`<br><span class="meta">+${r.remN} 📡</span>`:''}${r.cands?`<br><span class="meta">+${r.cands}</span>`:''}<div class="bar ${r.dpiOff?'bad':barCls(r.memPct)}" style="margin-top:3px"><i style="width:${r.dpiOff?0:Math.min(100,r.memPct*100)}%"></i></div></td>
           <td class="r">${fmtG(r.use)} / ${fmtCap(Math.round(r.cap))}<div class="bar ${r.dpiOff?'bad':barCls(r.loadPct)}" style="margin-top:3px"><i style="width:${r.dpiOff?0:Math.min(100,r.loadPct*100)}%"></i></div></td>
           <td class="r"><b style="color:${r.net>=0?'var(--eye)':'var(--bad)'}">${r.net>=0?'+':''}${fmt$(r.net)}</b><br><span class="meta">${fmt$(r.rev)} / −${fmt$(r.mo)}</span></td>
-          <td><div class="cact">${myIxDpiBtn(r)}${myIxUpBtn(r)}${btn(tr('common.open'),'goConn',{city:r.c,k:'ix'},'ghost sm')}${rowTog(ck(r),tr('connections.change'),tr('common.change_name',{name:r.name}))}</div></td>
+          <td><div class="cact">${myIxDpiBtn(r)}${myIxUpBtn(r)}${r.remMax?btn('📡','myIxRemoteOpen',{city:r.x},'ghost sm',false,tr('world3.rem_title'),` aria-label="${esc(tr('world3.rem_title'))}"`):''}${btn(tr('common.open'),'goConn',{city:r.c,k:'ix'},'ghost sm')}${rowTog(ck(r),tr('connections.change'),tr('common.change_name',{name:r.name}))}</div></td>
         </tr>${rowOpen(ck(r))?`<tr class="rmtr"><td colspan="7">${myIxExtra(r)}</td></tr>`:''}`).join('');
         h+=`</tbody><tfoot><tr><td colspan="3"><b>${trn('myix.n_exchanges',rows.length)}</b></td><td class="r"><b>${rMem} / ${rMax}</b></td><td class="r"><b>${fmtG(rUse)} / ${fmtCap(Math.round(rCap))}</b></td><td class="r"><b style="color:${rNet>=0?'var(--eye)':'var(--bad)'}">${rNet>=0?'+':''}${fmt$(rNet)}</b></td><td></td></tr></tfoot></table></div>`;
         h+=listMore('myix',rows.length,n=>trn('myix.n_more',n))+`</div>`;

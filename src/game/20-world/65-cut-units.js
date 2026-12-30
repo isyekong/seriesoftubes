@@ -17,7 +17,7 @@ const sameTrench=(x,y)=>x.spans||y.spans?linkUnits(x).some(k=>linkUnits(y).inclu
 const cutHits=(l,ref)=>ref===(l.trench||l.id)||linkUnits(l).includes(ref);
 // The cut keys of a cable with a point inside a lon/lat box [west,south,east,north] (west<east; longitudes are
 // folded into -180..180): the segments there on a branched cable, the whole cable on a flat one, [] when it misses.
-function segsIn(cid,box){const [w,s,e,n]=box,fold=x=>((x+540)%360)-180,in_=q=>{const x=fold(q[0]);return x>=w&&x<=e&&q[1]>=s&&q[1]<=n;};
+function segsIn(cid,box){const [w,s,e,n]=box,fold=x=>((x+540)%360)-180,in_=q=>{const x=fold(q[0]);return (w<=e?x>=w&&x<=e:x>=w||x<=e)&&q[1]>=s&&q[1]<=n;};
   if(CAB[cid]&&CAB[cid].segs)return CABLE_SEGS.filter(g=>g.cid===cid&&g.ll.some(in_)).map(g=>'cab:'+cid+':'+g.i);
   return CABLE_PAIRS.some(p=>p.cid===cid&&p.ll.some(in_))?['cab:'+cid]:[];}
 // What a cut ref names: a segment {cid,i,a,b} (ends a city or a BU id), a whole cable {cid,i:null,a:null,b:null}, or null.
