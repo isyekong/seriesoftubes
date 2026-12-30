@@ -30,7 +30,7 @@ const pieCoName=()=>{const n=S.pie&&S.pie.co&&S.pie.co.name;return !n?tr(PIE_NAM
 // What it costs: sandbox pays nothing real but keeps count of what it would have paid.
 function pieSpend(v){const P=S.pie;if(pieSand()){P.book.wouldHave+=v;sfx('build');return true;}if(!spend(v))return false;P.book.spent+=v;return true;}
 function pieCharge(v){const P=S.pie;if(!P||!(v>0))return;if(pieSand())P.book.wouldHave+=v;else{S.cash-=v;P.book.spent+=v;}}
-function pieMo(){const P=S.pie;if(!P||!P.co)return 0;return PIE_CO_MO+(P.fac?PIE_FAC_MO+(P.lines-1)*PIE_LINE_MO:0)+P.pads.reduce((a,p)=>a+PIE_PAD_MO+(p.t-1)*PIE_TOWER_MO,0)+P.dishes.length*PIE_DISH_MO;}
+function pieMo(){const P=S.pie;if(!P||!P.co)return 0;return PIE_CO_MO+(P.fac?PIE_FAC_MO+(P.lines-1)*PIE_LINE_MO:0)+P.pads.reduce((a,p)=>a+PIE_PAD_MO+(p.t-1)*PIE_TOWER_MO,0)+P.dishes.reduce((a,x)=>a+PIE_DISH_MO+(x.array2?PIE_DUAL_MO:0),0);}
 const pieLiveLas=id=>{const c=S.pie&&S.pie.crusts[id];let n=0;if(pieLasCut(id))return 0;if(c)for(const k of c.cohorts)if(k.las)n+=pieAlive(k,CRUSTS[id].life);return Math.round(n);};
 const pieLicOk=cc=>{const l=S.pie&&S.pie.lic[cc];return !!l&&l.state==='ok'&&l.until>S.day;};
 function pieDishes(){const P=S&&S.pie;if(!P)return [];const o=[];for(const x of P.dishes){if(!S.pops[x.city]||x.down>S.day)continue;const cc=CITY[x.city].cc;if(pieLicOk(cc))o.push({id:x.id,city:x.city,cc,ant:x.ant,g:x.ant*pieAntG(x)*pieDishMul(x)});}return o;}
@@ -38,14 +38,14 @@ function pieDishes(){const P=S&&S.pie;if(!P)return [];const o=[];for(const x of 
 const pieAntG=x=>PIE_ANT_G*PIE_BAND[x.band||0],pieBandMax=()=>S.pie.rd.eband?2:S.pie.rd.vband?1:0,pieAntPrice=b=>Math.round(piePrice(PIE_ANT)*PIE_BAND_PRICE[b||0]);
 function pieHubs(){return S&&S.pie?Object.keys(CRUSTS).filter(pieUp):[];}
 const PIE_LOG=[];
-function pieGlobeData(){const P=S&&S.pie;if(!P)return {crusts:[],dishes:[],pads:[],launches:[]};const ll=c=>({city:c,lat:CITY[c].lat,lon:CITY[c].lon}),Q=R&&R.pie,ld=Q&&Q.load||{};
+function pieGlobeData(){const P=S&&S.pie;if(!P)return {crusts:[],dishes:[],pads:[],launches:[]};const ll=c=>({city:c,lat:CITY[c].lat,lon:CITY[c].lon}),Q=R&&R.pie,ld=Q&&Q.load||{},crHide=UI.pieCrHide||{};
   // Traffic from the last compute: sky circuits dish to dish (k 'c'), terminals from their city to their dish (k 't'), and a
   // cut-off POP's backhaul up from its dish and down at the landing dish (k 'b').
   const flows=[],hi=UI.pieHi||null;if(Q&&Q.flows)for(const f of Q.flows){if(!(f.g>0)&&f.id!==hi)continue;if(f.k==='c'&&f.via.length>1)flows.push({id:f.id,k:'c',g:f.g,pts:[f.via[0],f.via[f.via.length-1]],alt:f.cr?CRUSTS[f.cr].alt:550});
     else if(f.k==='t'&&f.dish)flows.push({id:f.id,k:'t',g:f.g,pts:[f.city,f.dish]});
     else if(f.k==='b')flows.push({id:f.id,k:'b',g:f.g,pts:[f.city,f.dish],alt:CRUSTS[f.cr].alt});}
-  return {crusts:Object.keys(CRUSTS).map(id=>({id,alt:CRUSTS[id].alt,inc:CRUSTS[id].inc,n:pieLive(id),las:pieLiveLas(id)})),
-    dishes:P.dishes.map(x=>({...ll(x.city),up:!(x.down>S.day),u:ld[x.city]})),pads:P.pads.map(p=>({...ll(p.city),next:p.next})),launches:P.q.map(L=>({id:L.id,rk:L.rk,cr:L.cr,n:L.n,day:L.day,pad:L.pad})),flown:PIE_LOG.filter(x=>x.day<=S.day&&S.day-x.day<=60&&P.pads.some(p=>p.city===x.pad)).map(x=>({pad:x.pad,ok:x.ok,rk:x.rk})),
+  return {crusts:Object.keys(CRUSTS).filter(id=>!crHide[id]).map(id=>({id,alt:CRUSTS[id].alt,inc:CRUSTS[id].inc,n:pieLive(id),las:pieLiveLas(id)})),
+    dishes:P.dishes.map(x=>({...ll(x.city),up:!(x.down>S.day),u:ld[x.city],ant:x.ant,array2:!!x.array2})),pads:P.pads.map(p=>({...ll(p.city),next:p.next})),launches:P.q.map(L=>({id:L.id,rk:L.rk,cr:L.cr,n:L.n,day:L.day,pad:L.pad})),flown:PIE_LOG.filter(x=>x.day<=S.day&&S.day-x.day<=60&&P.pads.some(p=>p.city===x.pad)).map(x=>({pad:x.pad,ok:x.ok,rk:x.rk})),
     flows:flows.sort((a,b)=>b.g-a.g),hi:UI.pieHi||null,
     // The Dishes tab: every POP without a dish and the picked city; satellites hidden on request, on every tab.
     pops:UI.pieTab==='dish'?Object.keys(S.pops).filter(c=>!P.dishes.some(x=>x.city===c)).map(c=>({city:c})):[],focus:UI.pieTab==='dish'?UI.pieFocus||null:null,plan:piePlanSites(),noSats:!!UI.pieNoSats};}
@@ -144,7 +144,7 @@ function pieSanitize(s){s.pieV=int(s.pieV,0,1,0);pieEximFix(s);const p=s.pie,ob=
     if(c.down!==undefined&&num(c.down,0)>day)o.crusts[id].down=int(c.down,day,day+365,day);if(c.bk)o.crusts[id].bk=1;if(c.open!==undefined)o.crusts[id].open=int(c.open,0,day,day);}
   const ds=new Set();
   o.dishes=(Array.isArray(p.dishes)?p.dishes:[]).filter(x=>ob(x)&&isCity(x.city)&&s.pops[x.city]&&!ds.has(x.city)&&ds.add(x.city)).slice(0,PIE_DISH_MAX)
-    .map(x=>({id:sid0(x.id),city:x.city,ant:int(x.ant,1,PIE_ANT_MAX,1),down:int(x.down,0,day+365,0),band:Math.min(int(x.band,0,2,0),o.rd.eband?2:o.rd.vband?1:0)}));
+    .map(x=>({id:sid0(x.id),city:x.city,ant:int(x.ant,1,PIE_ANT_MAX,1),down:int(x.down,0,day+365,0),band:Math.min(int(x.band,0,2,0),o.rd.eband?2:o.rd.vband?1:0),...(x.array2?{array2:true}:{})}));
   const ccs=new Set(CITIES.map(c=>c.cc));
   if(ob(p.lic))for(const cc of Object.keys(p.lic)){const l=p.lic[cc];if(!ccs.has(cc)||!ob(l))continue;o.lic[cc]={state:PIE_LIC_STATES.includes(l.state)?l.state:'ok',until:int(l.until,0,day+PIE_LIC_DAYS*10,0)};}
   o.q=(Array.isArray(p.q)?p.q:[]).filter(L=>ob(L)&&own(ROCKETS,L.rk)&&own(CRUSTS,L.cr)&&o.pads.some(x=>x.city===L.pad)&&(!ROCKETS[L.rk].rd||o.rd[ROCKETS[L.rk].rd])).slice(0,PIE_Q_MAX)

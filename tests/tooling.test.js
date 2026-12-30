@@ -1100,7 +1100,7 @@ test('a dry run prices every command that has a price, and changes nothing', () 
     hsRvMatch: { on: 1 }, hsrTake: { id: 'none' }, hsEgress: { v: 'cut' }, peerPol: { p: 'closed' }, txPol: { k: 'pni', v: 'paid' }, txPdb: { on: true }, txDepeer: { net: 'gsl' }, txSettle: { net: 'lvl' },
     togglePrem: { id: ev('S.transit[0].id') }, cancelTransit: { id: ev('S.transit[0].id') }, cancelPni: { id: 'none' }, rmNni: { city: 'fra', prov: fab }, cancelVxc: { id: 'none' },
     buyVxcBundle: { a: 'fra', b: 'ams', prov: fab, t: 0 }, buyNniQuick: { city: 'fra', prov: fab, tier: 0 }, bulkSwapModel: { from: 0, to: 1 },
-    bbSellRival: { city: 'fra' }, addCampus: { city: 'fra' },
+    bbSellRival: { city: 'fra' }, addCampus: { city: 'fra' }, pieDishDual: { id: 'none' },
   };
   const missing = quoted.filter((n) => !sample[n] && T('schema', { section: 'commands' })[n].args.some((a) => a.required));
   assert.deepEqual(missing, [], 'every priced command with arguments has a sample here');

@@ -6,7 +6,7 @@ function pieNocBtn(){if(!pieOn())return '';return btn(`🥧 ${tr('pie.open_pie_c
 /* Tabs on the NOC dashboard's pattern, one per thing you own and two that cut across: the overview, the bottlenecks, the
    crusts (pies, traffic, launches), the ground (dishes, their load, landing rights), the customers and the company
    (factory, R&D, pads, books). Wide on a desktop, a bottom sheet on phones. */
-const PIE_TABS=['home','fix','crust','dish','cust','co'];
+const PIE_TABS=['home','fix','crust','dish','cust','co','space'];
 // The tab UI.pieTab names, or the one that took its place: Gov moved to the bank, the Founder's feed into Company.
 // Older names land where their content went: launches and pies in Crusts, production and the books in Company.
 const pieTabOf=t=>PIE_TABS.includes(t)?t:t==='pies'||t==='fly'?'crust':t==='prod'||t==='book'||t==='founder'?'co':'home';
@@ -17,14 +17,14 @@ function pieOff(cost,why){if(why)return why;if(!pieCanBuild())return tr('pie.off
 const pieBtn=(label,act,args,cls,cost,why,title)=>{const w=pieOff(cost,why);return `<span class="pie-bw">${btn(label,act,args,cls,!!w,w||title||'')}${w?`<small class="why">${w}</small>`:''}</span>`;};
 const pieTile=(l,v,sub)=>`<div class="tile"><div class="lbl">${l}</div><div class="val">${v}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
 // The tabs that show the globe beside their content (on phones above it): what flies, and where.
-const PIE_GLOBE_TABS=['home','cust','dish'];
+const PIE_GLOBE_TABS=['home','fix','crust','dish','cust'];
 // live: the day's refresh of an open panel, patched in place (morph()) so its scroll, focus, a name being typed and the globe stay.
 function pieModal(live){if(!S||!pieOn())return;const show=h=>live?morph($('modalCard'),h):openModal(h,'pie');const P=S.pie||pieBlank(S.day),can=pieCanBuild(),T=UI.pieTab=pieTabOf(UI.pieTab);
   let h=`<div style="display:flex;align-items:center;gap:10px"><div class="grow"><div class="eyebrow">${tr('pie.pie_in_the_sky')}</div><h2 style="font-size:26px">${P.co?esc(pieCoName()):tr('pie.pie_control')}</h2></div><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>`;
   if(!can)h+=`<p class="why">${tr('pie.why_not_t1')}</p>`;
   if(pieSand())h+=`<p class="note">${tr('pie.sandbox_note',{amt:fmt$(P.book.wouldHave)})}</p>`;
   if(!P.co){h+=`<p class="lead">${tr('pie.found_pitch')}</p><div class="btns">${btn(tr('pie.found_price',{price:fmt$(piePrice(PIE_CO)),mo:fmt$(PIE_CO_MO)}),'pieFound',{},'pink',!can)}</div>`;show(h);return;}
-  const Q=R&&R.pie,nfx=Q&&Q.flows?pieFixes(Q).length:0,L={home:tr('common.overview'),fix:tr('pie_fix.title'),crust:tr('pie_traffic.crusts'),dish:tr('pie.tab_dishes'),cust:tr('common.customers'),co:tr('pie.tab_company')};
+  const Q=R&&R.pie,nfx=Q&&Q.flows?pieFixes(Q).length:0,L={home:tr('common.overview'),fix:tr('pie_fix.title'),crust:tr('pie_traffic.crusts'),dish:tr('pie.tab_dishes'),cust:tr('common.customers'),co:tr('pie.tab_company'),space:'🪐 '+tr('space.tab_space')};
   h+=`<nav class="dtabs pie-tabs">${PIE_TABS.map(k=>`<button class="${T===k?'on':''}" data-act="pieTab" data-args='{"t":"${k}"}' aria-pressed="${T===k}">${L[k]}${k==='fix'&&nfx?`<span class="cnt red">${nfx}</span>`:''}</button>`).join('')}</nav>`;
   let body='';
   if(T==='home')body=pieHomeHtml(P,Q);
@@ -33,8 +33,16 @@ function pieModal(live){if(!S||!pieOn())return;const show=h=>live?morph($('modal
   else if(T==='dish')body=pieGroundHtml(P,can);
   else if(T==='cust')body=pieCustHtml();
   else if(T==='co')body=pieProdHtml(P,can)+`<h3 class="pie-sec">${tr('pie.tab_company')}</h3>`+pieCoHtml(P);
-  h+=PIE_GLOBE_TABS.includes(T)?`<div class="pie-cols"><div class="pie-side">${pieGlobeHtml()}${T==='home'?pieQueueHtml(P,8):''}<div class="btns">${btn(UI.pieNoSats?tr('pie.sats_show'):tr('pie.sats_hide'),'pieNoSats',{},'ghost sm')}</div>${T==='dish'?`<p class="meta">${tr('pie.globe_pick')}</p>`:''}</div><div class="pie-main">${body}</div></div>`:body;
-  show(h);{const cv=document.querySelector('#modal .pgcv');if(cv)pieGlobeOpen(cv,pieGlobeData);}}
+  else if(T==='space')body=typeof pieSpaceHtml==='function'?pieSpaceHtml(P):'';
+  const showGlobe=PIE_GLOBE_TABS.includes(T);
+  if(showGlobe&&UI.pieGlobeHide){
+    h+=`<div class="btns" style="margin-bottom:6px">${btn('🌍 '+tr('space.globe_show'),'pieGlobeToggle',{},'ghost sm')}</div>`+body;
+  }else if(showGlobe){
+    h+=`<div class="pie-cols${UI.pieExpand?' pie-theater':''}"><div class="pie-side">${pieGlobeHtml()}${typeof pieCrustFilterHtml==='function'?pieCrustFilterHtml():''}<div class="btns" style="margin-top:6px">${btn(UI.pieNoSats?tr('pie.sats_show'):tr('pie.sats_hide'),'pieNoSats',{},'ghost sm')}${btn(UI.pieExpand?tr('space.theater_off'):tr('space.theater_on'),'pieExpand',{},UI.pieExpand?'pink sm':'ghost sm')}${btn(tr('space.globe_hide'),'pieGlobeToggle',{},'ghost sm')}</div>${T==='home'?pieQueueHtml(P,8):''}${T==='dish'?`<p class="meta">${tr('pie.globe_pick')}</p>`:''}</div><div class="pie-main">${body}</div></div>`;
+  }else h+=body;
+  show(h);
+  {const cv=document.querySelector('#modal .pgcv');if(cv)pieGlobeOpen(cv,pieGlobeData);}
+  {const sc=document.querySelector('#modal .sp-cv');if(sc&&typeof spaceMapDraw==='function')spaceMapDraw(sc);}}
 // Overview: the numbers that matter, then the worst bottlenecks.
 function pieHomeHtml(P,Q){const best=Object.keys(CRUSTS).sort((a,b)=>pieCov(b)-pieCov(a))[0],cr=Q&&Q.crust||[],cc=cr.reduce((a,c)=>a+c.cap,0),cu=cr.reduce((a,c)=>a+c.used,0);
   const ds=Q&&Q.dish||[],dc=ds.reduce((a,d)=>a+d.cap,0),du=ds.reduce((a,d)=>a+Math.min(d.used,d.cap),0),nx=P.q.slice().sort((a,b)=>a.day-b.day)[0];
@@ -86,12 +94,13 @@ function pieCrustTab(P,can){let nudge=false;const o=P.opt,Q=R&&R.pie;
           :`<p class="note pie-nudge">${tr('pie.pace_pad_none')}</p>`;}
       return x;})()}
     <div class="ops-p">${Object.keys(ROCKETS).filter(pieRkOk).map(rk=>{const q=pieQuote(rk,id,{ins:o.ins,las:P.rd.las}),k=o.all&&q.ok&&!q.test?pieSlots(id):1;
-      return `<span class="pie-bw">${btn(`🚀 ${tr(ROCKETS[rk].d)}${k>1?' ×'+k:''} <small>${q.ok?(q.test?tr('pie.test_flight'):trn('pie.n_pies',q.n))+' · '+fmt$(q.cost)+(k>1?' '+tr('pie.each'):''):''}</small>`,'pieLaunch',{rk,cr:id},'ghost sm',!q.ok,q.ok?'':q.why)}${q.ok?'':`<small class="why">${esc(q.why)}</small>`}</span>`;}).join('')}</div>${P.rd.las&&live?(nl=>nl?`<p class="meta pie-swap">🔄 ${tr('pie.swap_line',{n:nl.toLocaleString()})}</p>`:'')(pieNoLas(id)):''}</div>`;}).join('')+`</div>`;
+      const padEta=q.ok?(k>1?' · '+dateStr(q.day):' · '+esc(cityName(q.pad))+' '+dateStr(q.day)):'';
+      return `<span class="pie-bw">${btn(`🚀 ${tr(ROCKETS[rk].d)}${k>1?' ×'+k:''} <small>${q.ok?(q.test?tr('pie.test_flight'):trn('pie.n_pies',q.n))+' · '+fmt$(q.cost)+(k>1?' '+tr('pie.each'):'')+padEta:''}</small>`,'pieLaunch',{rk,cr:id},'ghost sm',!q.ok,q.ok?`${cityName(q.pad)} · ${dateStr(q.day)}`:q.why)}${q.ok?'':`<small class="why">${esc(q.why)}</small>`}</span>`;}).join('')}</div>${P.rd.las&&live?(nl=>nl?`<p class="meta pie-swap">🔄 ${tr('pie.swap_line',{n:nl.toLocaleString()})}</p>`:'')(pieNoLas(id)):''}</div>`;}).join('')+`</div>`;
   h+=pieQueueHtml(P);
   return h;}
 // The launches waiting on the pads, soonest first: under the Crusts tab, and the first few under the overview's globe.
 function pieQueueHtml(P,max){if(!P.q.length)return '';const q=P.q.slice().sort((a,b)=>a.day-b.day),sh=max?q.slice(0,max):q,cr=id=>esc(tr(CRUSTS[id].n).replace(/\s*\(.*\)$/,''));
-  return `<div class="pie-queue${max?' side':''}"><h3>${tr('pie.queue')} <span class="meta">${q.length}</span></h3>`+sh.map(L=>`<div class="pie-ql"><span class="d">${dateStr(L.day)}</span><span>🚀 ${esc(tr(ROCKETS[L.rk].d))} → ${cr(L.cr)}</span><span class="m">${L.test?tr('pie.test_flight'):trn('pie.n_pies',L.n)} · ${esc(cityName(L.pad))}${!max&&L.day>S.day?' '+btn('✕','pieCx',{id:L.id},'ghost sm',UI.pieCxAsk===L.id,tr('pie.cx')):''}</span>${!max&&UI.pieCxAsk===L.id?pieCxConfirm(L):''}</div>`).join('')
+  return `<div class="pie-queue${max?' side':''}"><h3>${tr('pie.queue')} <span class="meta">${q.length}</span></h3>`+sh.map(L=>`<div class="pie-ql"><span class="d">${dateStr(L.day)}</span><span>🚀 ${esc(tr(ROCKETS[L.rk].d))} → ${cr(L.cr)}${L.ins?` <span title="${esc(tr('space.q_ins_tip'))}">🛡️</span>`:''}${L.las?` <span title="${esc(tr('space.q_las_tip'))}">🔦</span>`:''}</span><span class="m">${L.test?tr('pie.test_flight'):trn('pie.n_pies',L.n)} · ${esc(cityName(L.pad))}${!max&&L.day>S.day?' '+btn('✕','pieCx',{id:L.id},'ghost sm',UI.pieCxAsk===L.id,tr('pie.cx')):''}</span>${!max&&UI.pieCxAsk===L.id?pieCxConfirm(L):''}</div>`).join('')
     +(max&&q.length>max?`<div class="btns">${btn(trn('pie.pad_more',q.length-max),'pieTab',{t:'crust'},'ghost sm')}</div>`:'')+`</div>`;}
 // Production: the factory and its lines, R&D, the pads and their towers, and where the next pad could go.
 function pieProdHtml(P,can){let h=`<div class="dcols"><div>`;

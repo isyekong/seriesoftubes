@@ -32,10 +32,13 @@
 .pie-fx-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .pie-fx-m small{font-size:12px;color:var(--ink2)}
 @media (max-width:420px){.pie-room{grid-template-columns:1fr}}
-/* Pie Control, NOC-style (85-pie-control.js): wide on a desktop, tabs that stick, the globe in a side column. */
-#modal.pie .card{width:min(1000px,100%)}
+/* Pie Control, NOC-style (85-pie-control.js): wide on a desktop, tabs that stick, enlarged orbital globe in a side column. */
+#modal.pie .card{width:min(1320px,97vw)}
 #modal.pie .dtabs{top:-20px}
-.pie-cols{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:14px;align-items:start}
+.pie-cols{display:grid;grid-template-columns:minmax(400px,540px) minmax(0,1fr);gap:16px;align-items:start}
+.pie-cols.pie-theater{grid-template-columns:minmax(0,1fr)}
+.pie-cols.pie-theater .pie-side{position:static}
+.pie-cols.pie-theater .pglobe{max-width:min(680px,70vh)}
 .pie-side{position:sticky;top:40px}
 .pie-side .pglobe{margin-top:0}
 .pie-main{min-width:0}
@@ -44,6 +47,7 @@
 .pie-bw .why{font-size:11px;margin:0;max-width:220px}
 .pie-fx-n{flex:none;font-weight:900;font-size:13px;color:var(--bad);font-variant-numeric:tabular-nums}
 .pie-fxl .pie-fx:first-child{border-top:0}
+@media (max-width:1080px){.pie-cols{grid-template-columns:minmax(320px,420px) minmax(0,1fr)}}
 @media (max-width:760px){.pie-cols{grid-template-columns:minmax(0,1fr)}.pie-side{position:static}#modal.pie .dtabs{top:-16px}}
 /* Launch options as toggles with their explanation, and the rocket table. */
 .pie-tgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}

@@ -1,8 +1,15 @@
-/* Pie Control globe (96-map/89-pie-globe.js): square, as wide as the panel, never wider than the screen allows. */
-.pglobe{position:relative;width:100%;max-width:420px;margin:6px auto;aspect-ratio:1/1}
+/* Pie Control globe (96-map/89-pie-globe.js): generous orbital viewport with HUD, tooltips & Theater mode. */
+.pglobe{position:relative;width:100%;max-width:540px;margin:6px auto;aspect-ratio:1/1}
 .pglobe .pgcv{display:block;width:100%;height:100%;touch-action:none;cursor:grab;border-radius:16px}
-.pglobe .pgnight{position:absolute;top:6px;right:6px;min-width:36px;min-height:36px}
-@media (max-width:420px){.pglobe{max-width:min(100%,62vh)}}
+.pglobe .pgnight{position:absolute;top:8px;right:8px;min-width:36px;min-height:36px}
+.pglobe .pgexpand{position:absolute;top:8px;left:8px;min-width:36px;min-height:36px}
+.pglobe .pghud{position:absolute;bottom:8px;left:8px;display:flex;flex-wrap:wrap;gap:8px;padding:4px 9px;border-radius:999px;background:rgba(11,16,48,.78);color:#f8fafc;font-size:11.5px;font-weight:700;backdrop-filter:blur(4px);pointer-events:none;border:1px solid rgba(255,255,255,.16)}
+.pglobe .pgtip{position:absolute;pointer-events:none;z-index:5;padding:4px 8px;border-radius:8px;background:rgba(15,23,52,.92);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;border:1.5px solid #ff4f9a;box-shadow:0 4px 12px rgba(0,0,0,.28);transform:translate(-50%,-135%)}
+.pgfilters{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px}
+.pgchip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink2);font:700 11px Nunito,sans-serif;cursor:pointer;opacity:.55}
+.pgchip.on{opacity:1;color:var(--ink);border-color:var(--edge)}
+.pgchip i{display:inline-block;width:8px;height:8px;border-radius:50%}
+@media (max-width:420px){.pglobe{max-width:min(100%,68vh)}}
 /* Pie Control's Traffic tab (93-ui/86-pie-traffic.js): rows a thumb can hit, nothing wider than the sheet. */
 .pft-head{font-weight:900;font-size:15px;margin:4px 0 8px;overflow-wrap:anywhere}
 .pft-h{font-size:15px;margin:12px 0 4px}
@@ -23,5 +30,5 @@
 .pft-ck li span:last-child{display:flex;flex-direction:column;min-width:0}
 .pft-ck small{font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
 .pft-st{color:var(--bad);font-weight:800}
-.pglobe .pgzoom{position:absolute;bottom:6px;right:6px;display:flex;flex-direction:column;gap:4px}
-.pglobe .pgzoom .b{min-width:36px;min-height:36px;font-size:18px;padding:0}
+.pglobe .pgzoom{position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;gap:4px}
+.pglobe .pgzoom .b{min-width:34px;min-height:34px;font-size:16px;padding:0}

@@ -62,7 +62,7 @@ const pgBuf=n=>(PG.buf&&PG.buf.length>=n*3)?PG.buf:(PG.buf=new Float32Array(Math
 const pgNum=(x,d)=>typeof x==='number'&&isFinite(x)?x:d,pgArr=x=>Array.isArray(x)?x:[];
 // A place is {lat,lon} or a city id in .city (or .pad, as launches name their pad).
 function pgPlace(list,cap){const out=[];for(const o of pgArr(list)){if(out.length>=cap)break;if(!o)continue;const id=typeof o.city==='string'?o.city:typeof o.pad==='string'?o.pad:null,C=id&&Object.prototype.hasOwnProperty.call(CITY,id)?CITY[id]:null;
-  const lat=pgNum(o.lat,C?C.lat:NaN),lon=pgNum(o.lon,C?C.lon:NaN);if(!isFinite(lat)||!isFinite(lon))continue;const v=new Float32Array(3);pgUnit(lon,lat,v,0);out.push({v,id,up:o.up!==false,ok:o.ok!==false,re:o.rk==='again'||o.rk==='heavy',u:typeof o.u==='number'&&isFinite(o.u)?Math.max(0,Math.min(1,o.u)):null,k:typeof o.k==='string'?o.k:null});}return out;}
+  const lat=pgNum(o.lat,C?C.lat:NaN),lon=pgNum(o.lon,C?C.lon:NaN);if(!isFinite(lat)||!isFinite(lon))continue;const v=new Float32Array(3);pgUnit(lon,lat,v,0);out.push({v,id,up:o.up!==false,ok:o.ok!==false,re:o.rk==='again'||o.rk==='heavy',u:typeof o.u==='number'&&isFinite(o.u)?Math.max(0,Math.min(1,o.u)):null,k:typeof o.k==='string'?o.k:null,ant:pgNum(o.ant,0),array2:!!o.array2});}return out;}
 function pgRefresh(now){PG.dAt=now;let d=null;try{d=PG.get?PG.get():null;}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
   const cr=pgArr(d.crusts).filter(c=>c&&pgNum(c.n,0)>0).slice(0,8),ph=isPhone(),cap=ph?80:160;
   const sig=ph+'|'+cr.map(c=>[c.id,c.n,c.alt,c.inc,!!c.las].join(':')).join(',');
@@ -246,9 +246,22 @@ function pgPick(e){const cv=PG.cv,g=PG.geo;if(!cv||!g||typeof pieGlobePick!=='fu
 function pgDown(e){const cv=PG.cv;if(!cv)return;PG.goal=null;PG.tap={x:e.clientX,y:e.clientY,t:performance.now()};PG.ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(PG.ptr.size===2){const [a,b]=[...PG.ptr.values()];PG.pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:PG.zoom};PG.drag=null;try{cv.setPointerCapture(e.pointerId);}catch(_){}return;}
   if(PG.ptr.size>2)return;PG.drag={x:e.clientX,y:e.clientY,yaw:PG.yaw,tilt:PG.tilt,lx:e.clientX,lt:performance.now(),v:0};PG.vy=0;try{cv.setPointerCapture(e.pointerId);}catch(_){}cv.style.cursor='grabbing';}
+function pgHover(e){const cv=PG.cv,g=PG.geo;if(!cv||!g||PG.drag)return;const tip=cv.parentNode&&cv.parentNode.querySelector('.pgtip');if(!tip)return;
+  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let hit=null,bd=16*16,kind='';
+  for(const d of PG.dish){if(!d.id||!d.s||d.s[0]<0.08)continue;const x=g.cx+g.R*d.s[1],y=g.cy-g.R*d.s[2],dd=(x-px)**2+(y-py)**2;if(dd<bd){bd=dd;hit={d,x,y};kind='dish';}}
+  if(!hit)for(const d of PG.pads){if(!d.id||!d.s||d.s[0]<0.05)continue;const x=g.cx+g.R*d.s[1],y=g.cy-g.R*d.s[2],dd=(x-px)**2+(y-py)**2;if(dd<bd){bd=dd;hit={d,x,y};kind='pad';}}
+  if(!hit)for(const d of PG.pops){if(!d.id||!d.s||d.s[0]<0.08)continue;const x=g.cx+g.R*d.s[1],y=g.cy-g.R*d.s[2],dd=(x-px)**2+(y-py)**2;if(dd<bd){bd=dd;hit={d,x,y};kind='pop';}}
+  if(!hit){tip.hidden=true;return;}
+  const nm=cityName(hit.d.id);
+  let txt=nm;
+  if(kind==='dish'){txt=`📡 ${nm} · ${hit.d.ant||0}📡${hit.d.array2?' ×2':''}${hit.d.u!==null?' · '+pct(hit.d.u):''}${!hit.d.up?' · '+tr('common.down'):''}`;}
+  else if(kind==='pad'){txt=`🚀 ${nm}`;}
+  else{txt=`📍 ${nm}`;}
+  tip.textContent=txt;tip.style.left=Math.max(48,Math.min(r.width-48,hit.x))+'px';tip.style.top=Math.max(32,hit.y)+'px';tip.hidden=false;}
+function pgLeave(){const cv=PG.cv,tip=cv&&cv.parentNode&&cv.parentNode.querySelector('.pgtip');if(tip)tip.hidden=true;}
 function pgMove(e){if(PG.ptr.has(e.pointerId))PG.ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(PG.pinch&&PG.ptr.size>=2){const [a,b]=[...PG.ptr.values()];pieGlobeZoom(PG.pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/PG.pinch.d);return;}
-  const d=PG.drag;if(!d)return;const f=0.4/PG.zoom;PG.yaw=d.yaw+(e.clientX-d.x)*f;PG.tilt=Math.max(-60,Math.min(60,d.tilt+(e.clientY-d.y)*0.3/PG.zoom));
+  const d=PG.drag;if(!d){pgHover(e);return;}pgLeave();const f=0.4/PG.zoom;PG.yaw=d.yaw+(e.clientX-d.x)*f;PG.tilt=Math.max(-60,Math.min(60,d.tilt+(e.clientY-d.y)*0.3/PG.zoom));
   const now=performance.now(),dt=(now-d.lt)/1000;if(dt>0.008){d.v=(e.clientX-d.lx)*f/dt;d.lx=e.clientX;d.lt=now;}PG.dirty=true;}
 function pgUp(e){if(e&&e.pointerId!==undefined)PG.ptr.delete(e.pointerId);if(e&&e.type==='pointerup'&&PG.tap&&Math.hypot(e.clientX-PG.tap.x,e.clientY-PG.tap.y)<6&&performance.now()-PG.tap.t<500)pgPick(e);PG.tap=null;if(PG.ptr.size<2)PG.pinch=null;const d=PG.drag;if(!d)return;PG.drag=null;PG.vy=performance.now()-d.lt<120?Math.max(-240,Math.min(240,d.v)):0;if(PG.cv)PG.cv.style.cursor='grab';}
 function pieGlobeOpen(canvas,getData){
@@ -261,11 +274,12 @@ function pieGlobeOpen(canvas,getData){
   Object.assign(PG,{cv:canvas,ctx,get:getData||null,last:0,dAt:-1e9,sig:'',sm:[],dish:[],fl:[],hi:null,pads:[],lch:[],g:null,dirty:true,drag:null,vy:0,goal:keep,anim:animOn()});
   PG.ptr=new Map();PG.pinch=null;PG.on=[['pointerdown',pgDown],['pointermove',pgMove],['pointerup',pgUp],['pointercancel',pgUp],['lostpointercapture',pgUp],['wheel',pgWheel]];
   for(const [k,f] of PG.on)canvas.addEventListener(k,f,k==='wheel'?{passive:false}:undefined);
+  canvas.onpointerleave=pgLeave;
   canvas.style.touchAction='none';canvas.style.cursor='grab';
   PG.raf=requestAnimationFrame(pgLoop);return true;}
 function pieGlobeClose(){
   if(PG.raf)cancelAnimationFrame(PG.raf);PG.raf=0;
-  const cv=PG.cv;if(cv&&PG.on)for(const [k,f] of PG.on)cv.removeEventListener(k,f);
+  const cv=PG.cv;if(cv&&PG.on){for(const [k,f] of PG.on)cv.removeEventListener(k,f);cv.onpointerleave=null;}
   Object.assign(PG,{cv:null,ctx:null,get:null,on:null,drag:null,goal:null,sm:[],dish:[],fl:[],hi:null,pads:[],lch:[],g:null,sig:'',buf:null});}
 // Night view: a per-device preference, like the other display settings.
 function pieGlobeNight(on){PG.night=!!on;PG.g=null;PG.dirty=true;try{localStorage.setItem('sot-globe',PG.night?'night':'day');}catch(e){}
@@ -273,5 +287,6 @@ function pieGlobeNight(on){PG.night=!!on;PG.g=null;PG.dirty=true;try{localStorag
   return PG.night;}
 const pgNightLbl=()=>pgNightPref()?tr('pie_globe.switch_to_day_view'):tr('pie_globe.switch_to_night_view');
 const pieGlobeBtn=()=>`<button class="b sm ghost pgnight" data-act="pieGlobeNight" aria-pressed="${pgNightPref()}" aria-label="${esc(pgNightLbl())}">${PG.night?'☀️':'🌙'}</button>`;
+const pieExpandBtn=()=>`<button class="b sm ghost pgexpand" data-act="pieExpand" aria-pressed="${!!UI.pieExpand}" title="${esc(UI.pieExpand?tr('space.theater_off'):tr('space.theater_on'))}" aria-label="${esc(UI.pieExpand?tr('space.theater_off'):tr('space.theater_on'))}">${UI.pieExpand?'🗗':'⛶'}</button>`;
 // What the panel puts where the globe goes; then it calls pieGlobeOpen(that canvas, pieGlobeData).
-const pieGlobeHtml=()=>`<div class="pglobe"><canvas class="pgcv" role="img" aria-label="${esc(tr('pie_globe.your_pies_in_orbit'))}"></canvas>${pieGlobeBtn()}<div class="pgzoom"><button class="b sm ghost" data-act="pieGlobeZoom" data-args='{"d":1}' aria-label="${esc(tr('pie_globe.zoom_in'))}">+</button><button class="b sm ghost" data-act="pieGlobeZoom" data-args='{"d":-1}' aria-label="${esc(tr('pie_globe.zoom_out'))}">−</button></div></div>`;
+const pieGlobeHtml=()=>`<div class="pglobe"><canvas class="pgcv" role="img" aria-label="${esc(tr('pie_globe.your_pies_in_orbit'))}"></canvas><div class="pgtip" hidden></div>${pieExpandBtn()}${pieGlobeBtn()}${typeof pieGlobeHudHtml==='function'?pieGlobeHudHtml():''}<div class="pgzoom"><button class="b sm ghost" data-act="pieGlobeZoom" data-args='{"d":1}' aria-label="${esc(tr('pie_globe.zoom_in'))}">+</button><button class="b sm ghost" data-act="pieGlobeZoom" data-args='{"d":-1}' aria-label="${esc(tr('pie_globe.zoom_out'))}">−</button><button class="b sm ghost" data-act="pieGlobeReset" title="${esc(tr('space.reset_view'))}" aria-label="${esc(tr('space.reset_view'))}">⟲</button></div></div>`;

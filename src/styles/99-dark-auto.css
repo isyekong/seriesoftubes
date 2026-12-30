@@ -170,6 +170,10 @@
 :where(:root.dark) .rv-go{color:inherit}
 :where(:root.dark) .rv-al .bad{color:var(--bad)}
 :where(:root.dark) .rgpic{border:2px solid #1E2640;background:radial-gradient(circle at 50% 125%,#94D168 0 55%,#A8DE7C 56%);color:var(--on)}
+:where(:root.dark) .pglobe .pghud{background:rgba(11,16,48,.78);color:#f8fafc;border:1px solid rgba(77,77,77,0.16)}
+:where(:root.dark) .pglobe .pgtip{background:rgba(15,23,52,.92);color:#fff;border:1.5px solid #ff4f9a}
+:where(:root.dark) .pgchip{background:var(--paper);color:var(--ink2)}
+:where(:root.dark) .pgchip.on{color:var(--ink)}
 :where(:root.dark) .pft-row{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .pft-m small,:where(:root.dark) .pft-n small{color:var(--ink2)}
 :where(:root.dark) .pft-ck small{color:var(--ink2)}
@@ -686,6 +690,9 @@
 :where(:root.dark) .v23-credit-pill.danger{border-color:#d63939;background:#391F1F;color:#E98585}
 :where(:root.dark) .v23-credit-box{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .v23-anycast{border:1.5px solid #3E4C5B;background:#1D2736;color:var(--ink)}
+:where(:root.dark) .sp-cv{background:#070b1f}
+:where(:root.dark) .sp-scrub{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .sp-pcard{background:var(--paper);color:var(--ink)}
 @media (min-width:761px) and (max-width:1200px){
 :where(:root.dark) #leftTuck{background:var(--paper);color:var(--ink)}
 }

@@ -72,7 +72,7 @@ function bbCost(c){const k=15000+CITY[c].P*20;return Math.min(CITY[c].cn?CN_BB_C
 /* A click that changes nothing routing reads (the log, offers, cash, names, settings…) keeps the routing it has:
    compute() gives the same R again for the same state (tests/route-cache.slow.test.js), so it is skipped. The key is the save
    without the fields routing never reads (tests/route-skip checks each one); any other change routes again. */
-const RK_SKIP=new Set(['journal','qx','name','log','offers','usedNames','stats','cash','seen','tut','ach','achP','won','loanOffers','loanStrikes','uiSpeed','cam','richTold','demo','nextEvent','nextFail','done','confReg','auNews','calV','latV','solWon','seatOff','chartSet','t1Now','ltv','capDeal','auV','pdeskRep','sv','ddosLog','wr','ql','cnIxLic','credit','staffWk']);
+const RK_SKIP=new Set(['journal','qx','name','log','offers','usedNames','stats','cash','seen','tut','ach','achP','won','loanOffers','loanStrikes','uiSpeed','cam','richTold','demo','nextEvent','nextFail','done','confReg','auNews','calV','latV','solWon','seatOff','chartSet','t1Now','ltv','capDeal','auV','pdeskRep','sv','ddosLog','wr','ql','cnIxLic','credit','staffWk','space']);
 function routeKey(){const o={};for(const k in S)if(!RK_SKIP.has(k))o[k]=S[k];return JSON.stringify(o);}
 function routeIfChanged(){const k=S&&!pzOn()?routeKey():null;if(k&&k===UI.rk&&R===UI.rkR)return false;compute();UI.rk=k;UI.rkR=R;return true;}
 function after(){if(pzOn()){pzAfter();return;}NOC.dirty=true;if(S)purgeInc();

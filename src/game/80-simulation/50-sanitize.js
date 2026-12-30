@@ -205,7 +205,7 @@ function sanitize(s){
   cmFix(s);
   optxFix(s);
   caiFix1(s);
-  pieSanitize(s);pieIncFix(s);volFix(s);pstFix(s);
+  pieSanitize(s);if(typeof spaceSanitize==='function')spaceSanitize(s);pieIncFix(s);volFix(s);pstFix(s);
   txFix(s);// Wholesale's rule, bar and cool-downs (60-features/42-transit-market.js)
   govFix(s);// public sector: null until the first government business (80-simulation/61-gov.js)
   fedSanitize(s);// multiplayer: null unless this save joined (60-features/86-fed-state.js)
