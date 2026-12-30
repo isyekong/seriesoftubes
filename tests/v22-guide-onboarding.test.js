@@ -34,9 +34,16 @@ test('two-tier Beginner vs BGP mode adapts tutorial coach, regional China hints,
   const { dom, ev, errors } = load({ lang: 'zh' });
   const d = dom.window.document;
 
-  // Title setup step shows Beginner vs BGP choice
+  // Title setup step shows Beginner vs BGP tactile cards and Dynamic Operations mode cards
   ev("showTitle();ACT.titleStep({s:'co'});ACT.pickStart({city:'cgo'});ACT.titleStep({s:'lvl'})");
   assert.ok(d.getElementById('guideChoiceBox'), 'new-game setup renders experience tier choice');
+  assert.equal(d.querySelectorAll('#guideChoiceBox .setup-card').length, 2, 'renders 2 tactile guide cards');
+  assert.equal(d.querySelectorAll('#dynChoiceBox .setup-row').length, 3, 'renders 3 tactile dynamic mode cards');
+  assert.equal(d.getElementById('dynamicMode').value, 'relaxed');
+  ev('ACT.dynModeSet({v:"strict"})');
+  assert.equal(d.getElementById('dynamicMode').value, 'strict');
+  assert.ok(d.querySelector('#dynChoiceBox .setup-row.on[data-dyn-mode="strict"]'));
+  ev('ACT.dynModeSet({v:"relaxed"})');
   assert.equal(ev('guideTier()'), 'beginner');
   ev('ACT.guideTier({v:"bgp"})');
   assert.equal(ev('guideTier()'), 'bgp');

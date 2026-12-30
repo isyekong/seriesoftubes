@@ -1156,6 +1156,7 @@ const API_BOUND={
  titleStep:{command:'start',note:'moves between the title\'s steps; new_game starts games'},
  titleCo:{command:'start',note:'drafts the company (charter); new_game starts games'},
  titleLv:{command:'start',note:'drafts the level; new_game starts games'},
+ dynModeSet:{command:'start',note:'drafts the dynamic operations mode; new_game starts games'},
  ixRename:{command:'ixRenameGo',note:'opens the rename sheet; ixRenameGo opens it itself'},
  rename:{command:'renameGo',note:'opens the rename sheet; renameGo opens it itself'},
  pniAllSize:{command:'pniAll',arg:'tier',note:'steps the port size in the bulk sheet'},

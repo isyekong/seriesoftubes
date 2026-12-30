@@ -966,6 +966,23 @@
 :where(:root.dark) .guide-banner p{color:var(--ink2)}
 :where(:root.dark) .guide-card{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .guide-card p{color:var(--ink2)}
+:where(:root.dark) .setup-ttl b{color:var(--ink)}
+:where(:root.dark) .setup-pill{background:var(--soft);color:var(--ink2)}
+:where(:root.dark) .setup-pill.accent{background:#484227;color:var(--ink)}
+:where(:root.dark) .setup-sub{color:var(--ink2)}
+:where(:root.dark) .setup-card,:where(:root.dark) .setup-row{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .setup-card:hover,:where(:root.dark) .setup-row:hover{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .setup-card.on,:where(:root.dark) .setup-row.on{background:#3C202D;color:var(--ink)}
+:where(:root.dark) .setup-card-h b{color:var(--ink)}
+:where(:root.dark) .setup-card-h em{color:var(--ink2)}
+:where(:root.dark) .setup-card-d{color:var(--ink2)}
+:where(:root.dark) .setup-row-h b{color:var(--ink)}
+:where(:root.dark) .setup-row-d{color:var(--ink2)}
+:where(:root.dark) .setup-tag.rec{background:#2B3D33;color:#D0F2E2}
+:where(:root.dark) .setup-tag.sla{background:#443625;color:#F2C2A4}
+:where(:root.dark) .setup-tag.cls{background:var(--soft);color:var(--ink2)}
+:where(:root.dark) .setup-chk{background:var(--paper);color:transparent}
+:where(:root.dark) .setup-card.on .setup-chk,:where(:root.dark) .setup-row.on .setup-chk{background:var(--me);color:#fff}
 /* Inline styles in the game's HTML. */
 :where(:root.dark) [style*="background:#E6F4FF"]{background:#202F3B!important}
 :where(:root.dark) [style*="background:#EAF7EE"]{background:#28342C!important}
