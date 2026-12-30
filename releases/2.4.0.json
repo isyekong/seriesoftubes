@@ -1,0 +1,57 @@
+{
+  "announce": true,
+  "zh": [
+    "100G 有线线路现在可以同时收发各 100G。地图按较忙方向着色，点开线路可看双向高峰，还能把自有光纤的闲置方向租出去。",
+    "家宽下载和源站上传分开排队。流量账单取收发两侧 P95 中较大的一项，错开的高峰不会叠加。旧存档保留合同、账单和通关徽章。",
+    "与全球骨干互联可以覆盖公网。借道远端骨干仍可能遇到绕路和晚高峰拥塞，试试就近直连、缓存或改变交接位置。",
+    "T1 认证可以逐项查看跨洲互联、路由独立、交付、规模和抗故障能力。运行单点故障演练、平衡收发流量，保持达标 30 天。"
+  ],
+  "en": [
+    "A 100G wired link can now carry 100G each way at once. The map shows the busier side. Open a link to compare peaks or lease out spare capacity on your own fibre.",
+    "Home downloads and origin uploads queue separately. Usage billing takes the higher of receive and send P95, so peaks at different times no longer stack. Existing contracts, bills and victory badges carry over.",
+    "Global backbone peers can reach the public internet. Indirect routes can still take detours or slow down at peak time. Try a local peer, a cache or a different handoff.",
+    "Track five Tier 1 requirements covering intercontinental peers, transit independence, delivery, scale and resilience. Test a single failure, balance traffic and qualify for 30 days."
+  ],
+  "de": [
+    "Eine 100G-Leitung kann gleichzeitig 100G je Richtung übertragen. Die Karte zeigt die stärker genutzte Richtung. Vergleiche beide Spitzen und vermiete freie Kapazität eigener Glasfasern.",
+    "Downloads und Server-Uploads haben getrennte Warteschlangen. Abgerechnet wird der höhere P95 aus Empfang und Versand. Verträge, Rechnungen und Abzeichen bleiben erhalten.",
+    "Globale Backbone-Partner erreichen das öffentliche Internet. Lokale Partner, Caches und andere Übergaben helfen gegen Umwege und Engpässe.",
+    "Prüfe für Tier 1 internationale Partner, Unabhängigkeit, Zustellung, Größe und Ausfallsicherheit. Simuliere einen Ausfall und halte die Vorgaben 30 Tage lang ein."
+  ],
+  "es": [
+    "Un enlace de 100G admite 100G por sentido a la vez. El mapa muestra el más ocupado. Compara los picos o alquila capacidad libre de tu fibra.",
+    "Las descargas y las subidas de servidores tienen colas separadas. Se factura el mayor P95 entre entrada y salida. Se conservan contratos, facturas e insignias.",
+    "Los pares troncales globales permiten alcanzar la red pública. Prueba pares locales, cachés u otra entrega para evitar rodeos y congestión.",
+    "Revisa los cinco requisitos de Tier 1 de interconexión, independencia, entrega, tamaño y resiliencia. Simula un fallo y cumple los objetivos durante 30 días."
+  ],
+  "fr": [
+    "Une liaison 100G transporte 100G dans chaque sens en même temps. La carte affiche le sens le plus chargé. Comparez les pointes ou louez le débit libre de votre fibre.",
+    "Téléchargements et envois des serveurs ont des files séparées. La facturation retient le P95 le plus élevé des deux sens. Contrats, factures et badges sont conservés.",
+    "Les pairs mondiaux donnent accès au réseau public. Des pairs locaux, des caches ou un autre point de remise peuvent réduire les détours et la congestion.",
+    "Suivez les cinq critères Tier 1 de présence, indépendance, livraison, taille et résilience. Simulez une panne et tenez les objectifs pendant 30 jours."
+  ],
+  "it": [
+    "Un collegamento da 100G trasporta 100G in ciascun senso simultaneamente. La mappa mostra quello più carico. Confronta i picchi o affitta capacità libera sulla tua fibra.",
+    "Download e upload dei server hanno code separate. Si paga il P95 maggiore fra ingresso e uscita. Contratti, fatture e distintivi vengono conservati.",
+    "I peer globali danno accesso alla rete pubblica. Usa peer locali, cache o punti di consegna diversi per ridurre deviazioni e congestione.",
+    "Verifica i cinque requisiti Tier 1 di interconnessione, indipendenza, consegna, dimensioni e resilienza. Simula un guasto e mantieni gli obiettivi per 30 giorni."
+  ],
+  "ja": [
+    "100Gの有線回線で同時に各方向100Gを転送できます。マップには混雑する側を表示します。両方向のピークを比べ、自社光回線の空き帯域を貸し出せます。",
+    "家庭のダウンロードと配信元の送信は別々に処理されます。従量料金は送受信のP95の高い方で計算します。契約、請求、クリア記録は維持されます。",
+    "世界のバックボーンと接続すればインターネット全体に到達できます。遠回りや混雑には、近隣の直接接続やキャッシュ、引き渡し地点の変更が有効です。",
+    "Tier 1の接続、独立性、配信、規模、耐障害性を確認できます。単一障害を試し、送受信を調整して30日間条件を満たしましょう。"
+  ],
+  "ko": [
+    "100G 유선 회선은 양방향으로 동시에 100G씩 보낼 수 있습니다. 지도는 더 바쁜 방향을 보여 줍니다. 양쪽의 피크를 비교하고 자사 광회선의 여유 용량을 임대하세요.",
+    "가정용 다운로드와 서버 업로드가 별도로 처리됩니다. 송수신 P95 중 큰 값으로 과금합니다. 계약, 청구 내역, 승리 배지는 유지됩니다.",
+    "글로벌 백본 피어로 공용 인터넷에 도달할 수 있습니다. 우회와 혼잡을 줄이려면 지역 직결, 캐시 또는 다른 인계 지점을 이용하세요.",
+    "Tier 1의 연결, 독립성, 전송, 규모, 복원력 요건을 확인하세요. 단일 장애를 시험하고 송수신 균형을 맞춰 30일간 조건을 충족하세요."
+  ],
+  "pt": [
+    "Um enlace de 100G transporta 100G em cada sentido ao mesmo tempo. O mapa mostra o sentido mais carregado. Compare os picos ou alugue a capacidade livre da sua fibra.",
+    "Downloads e envios de servidores têm filas distintas. Vale o maior P95 entre entrada e saída. Contratos, faturas e medalhas são mantidos.",
+    "Pares globais dão acesso à internet pública. Use pares locais, caches ou outro ponto de entrega para reduzir desvios e congestionamentos.",
+    "Confira os cinco requisitos Tier 1 de presença, independência, entrega, escala e resiliência. Simule uma falha e cumpra as metas por 30 dias."
+  ]
+}

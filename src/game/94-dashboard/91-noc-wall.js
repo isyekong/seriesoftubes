@@ -54,9 +54,23 @@ function nwTiles(){const H=nwHistRows(),del=deskDelivery(S.hist||[]),net=R.revMo
     +tile(tr('common.peak'),esc(fmtG(S.stats.peak)),esc(tr('common.reach'))+' '+reachPct(reachSolo()))
     +tile(tr('common.bgp_sessions'),String(R.sessions||0),esc(tr('noc.n_pops_n_links',{pops:Object.keys(S.pops).length,links:S.links.length})));}
 // Parallel links between two cities are one line on so small a map: their load over their capacity, down only when all are.
-function nwMap(){const by=new Map();
-  for(const l of S.links){const k=edgeKey(l);let e=by.get(k);if(!e)by.set(k,e={k,a:l.a,b:l.b,load:0,cap:0,up:0});if(!linkDown(l)&&!l.standby){e.up++;e.load+=(R.load&&R.load[l.id])||0;e.cap+=capOf(l)||0;}}
-  const E=[...by.values()],fl=new Set(E.filter(e=>e.load>0&&e.up).sort((a,b)=>b.load-a.load).slice(0,NW_FLOWS).map(e=>e.k));let g='';
+function nwSpans(){
+  const by=new Map();
+  for(const l of S.links){
+    const k=edgeKey(l);
+    if(!by.has(k))by.set(k,{k,a:l.a,b:l.b,cap:0,links:[]});
+    const e=by.get(k);
+    if(!linkDown(l)&&(!l.standby||R.load[l.id]>0)){e.links.push(l);e.cap+=capOf(l)||0;}
+  }
+  const out=[...by.values()];
+  for(const e of out){
+    e.up=e.links.length;
+    e.load=e.up===1?R.load[e.links[0].id]||0:Math.max(...spanLoads(e.links,e.a));
+  }
+  return out;
+}
+function nwMap(){
+  const E=nwSpans(),fl=new Set(E.filter(e=>e.load>0&&e.up).sort((a,b)=>b.load-a.load).slice(0,NW_FLOWS).map(e=>e.k));let g='';
   for(const e of E){const A=CITY[e.a],B=CITY[e.b],dx=wrapDx(A.x,B.x),bx=A.x+dx,u=e.cap>0?e.load/e.cap:0,len=Math.hypot(dx,B.y-A.y);
     const arc=o=>`M${Math.round(A.x+o)} ${Math.round(A.y)}Q${Math.round(A.x+o+dx/2)} ${Math.round((A.y+B.y)/2-len*0.09)} ${Math.round(bx+o)} ${Math.round(B.y)}`;
     const d=arc(0)+(bx<0?arc(W):bx>W?arc(-W):''),col=e.up?nwCol(u):NW_COL.bad,wd=e.up?(1.5+Math.min(4,Math.log10(1+e.cap)*0.9)).toFixed(1):'2.5';

@@ -6,6 +6,13 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-30
+
+- A 100G wired link can now carry 100G each way at once. The map shows the busier side. Open a link to compare peaks or lease out spare capacity on your own fibre.
+- Home downloads and origin uploads queue separately. Usage billing takes the higher of receive and send P95, so peaks at different times no longer stack. Existing contracts, bills and victory badges carry over.
+- Global backbone peers can reach the public internet. Indirect routes can still take detours or slow down at peak time. Try a local peer, a cache or a different handoff.
+- Track five Tier 1 requirements covering intercontinental peers, transit independence, delivery, scale and resilience. Test a single failure, balance traffic and qualify for 30 days.
+
 ## [2.2.0] — 2026-12-29
 
 - Watch for early signs of computing booms, cable launches and rival mergers. Check market share, returns and risk on the map before choosing where to invest.

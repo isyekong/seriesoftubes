@@ -131,13 +131,17 @@ function opsTideMix(c,m,d=S.day,band=S.hub.tide.band){
   return a;
 }
 function opsTideBegin(r){
-  const series={load:{},nodeLoad:{},useIx:{},usePni:{},useT:{},useCache:{},citySrv:{},cityDem:{},hub:{}};
-  const o=r.tide={band:S.hub.tide.band,mix:{},sources:{},ports:{},series,total:opsTideHours()};
+  const series={loadDir:{},useTDir:{},useIxDir:{},usePniDir:{},useCacheDir:{},load:{},nodeLoad:{},useIx:{},usePni:{},useT:{},useCache:{},citySrv:{},cityDem:{},hub:{}};
+  const o=r.tide={band:S.hub.tide.band,mix:{},origins:{},sources:{},ports:{},portsDir:{},series,total:opsTideHours()};
   for(const b of S.biz){
     const t=BIZ_T[b.type];
     if(t.l2||t.fiber||t.cloud||t.orbit||t.event&&!eventLive(b))continue;
     const k=TIDE_BIZ[b.type]||'office',m=o.mix[b.city]||(o.mix[b.city]={});
     m[k]=(m[k]||0)+b.bw;
+    if(duplexSource(b)){
+      const u=o.origins[b.city]||={mix:{}};
+      u.mix[k]=(u.mix[k]||0)+b.bw;
+    }
   }
 }
 // Home and business traffic at the same local peak, before routing. Taking
@@ -152,6 +156,8 @@ function opsTideLoad(o,c,base,biz){
   }
   if(!(base+biz>0))return [0,0];
   const a=opsTideMix(c,m),peak=Math.max(...a),h=a.indexOf(peak);
+  const origin=o.origins[c];
+  if(origin)origin.peak=opsTideMix(c,origin.mix)[h];
   if(!base)return [0,peak];
   const eye=base*(.72*opsTideCurve(c,'home')[h]+.18*opsTideCurve(c,'short_video')[h]+.06*opsTideCurve(c,'cache')[h]+.04*opsTideCurve(c,'update')[h]);
   return [eye,Math.max(0,peak-eye)];
@@ -176,18 +182,6 @@ function opsTideCloud(r){
 function opsTideP95(curve){
   const a=Float64Array.from(curve).sort();
   return a[Math.max(0,Math.ceil(.95*a.length)-1)]||0;
-}
-function opsTideBill(t,now,done){
-  const a=S.hub.tide.ports['$'+t.id],past=t.hist||[],n=past.length-(done&&past.length?1:0);
-  const days=Math.min(n,29),v=new Float64Array((days+1)*8);
-  if(now)v.set(now);
-  for(let i=1;i<=days;i++){
-    // Samples are contiguous and end at the day stored in a[0].
-    const end=a?a.length-(a[0]-S.day+i)*8:0;
-    if(!a||end<9||end>a.length)v.fill(past[n-i],8*i,8*(i+1));
-    else for(let j=0;j<8;j++)v[8*i+j]=a[end-8+j];
-  }
-  return opsTideP95(v);
 }
 function opsTideDay(r){
   if(!r?.tide)return;
@@ -293,6 +287,33 @@ function opsTideSpare(a,b,kind,capacity,day=S.day){
 // 1,000-link save takes a daily forecast: calculate only requested rows,
 // never mutate the current route, the calendar, or the worker generation.
 const TIDE_PROJECTIONS=new WeakMap();
+// A contract claims natural demand in the access pool only, as in
+// omRoutedShapes. The origin traffic keeps its own hourly shape and TX mix.
+// Keep only the change of TX share for the last-routed-path projection.
+function opsMixedProfile(c,u,profile,scale,claims,day,band){
+  const src=opsTideMix(c,u.mix,day,band),demand=new Float64Array(24),tx=opsTideHours();
+  for(let h=0;h<24;h++){
+    demand[h]=profile[h]*scale;
+    tx[h]=(src[h]*u.up+Math.max(0,profile[h]-src[h])*u.tx)*scale;
+  }
+  for(const q of claims){
+    const target=opsTideHours();
+    let amount=0,sent=0;
+    for(const part of q.parts){
+      opsTideAdd(target,opsTideCurve(c,part.kind,day,band),part.g);
+      amount+=part.g;sent+=part.g*OCN_PATH_OUT[ocnPathKind(part.kind)];
+    }
+    const peak=Math.max(...target),claim=peak/Math.max(peak,q.base,1e-9);
+    const share=u.tx*(1-claim)+claim*sent/Math.max(amount,1e-9);
+    for(let h=0;h<24;h++){
+      const base=u.access>1e-9?q.base*Math.max(0,profile[h]-src[h])/u.access:0;
+      const asked=Math.max(target[h],base);
+      demand[h]+=asked-base;
+      tx[h]+=asked*share-base*u.tx;
+    }
+  }
+  return {demand,share:tx.map((g,h)=>demand[h]>0?clamp(g/demand[h],0,1):0)};
+}
 function opsTideForecast(day,band=S.hub.tide.band){
   const live=R,o=live.tide;
   if(day===S.day&&band===S.hub.tide.band)return o;
@@ -300,8 +321,8 @@ function opsTideForecast(day,band=S.hub.tide.band){
   if(!cache){cache=new Map();TIDE_PROJECTIONS.set(R,cache);}
   const key=day+'/'+band;
   if(cache.has(key))return cache.get(key);
-  const total=opsTideHours(),series={cityDem:{},citySrv:{},load:{},useT:{},hub:{}};
-  const pools=new Map(),claims=new Map();
+  const total=opsTideHours(),series={cityDem:{},citySrv:{},load:{},loadDir:{},useT:{},useTDir:{},hub:{}};
+  const pools=new Map(),claims=new Map(),mixed=new Map();
   for(const q of o.claims||[]){
     if(!claims.has(q.city))claims.set(q.city,[]);
     claims.get(q.city).push(q);
@@ -311,6 +332,15 @@ function opsTideForecast(day,band=S.hub.tide.band){
     const cityClaims=claims.get(c)||[],extra=cityClaims.reduce((s,x)=>s+x.peak-x.base,0);
     const peak=Math.max(...now),scale=peak>0?(live.cityDem[c]-extra)/peak:1;
     const profile=mix?opsTideMix(c,mix,day,band):now;
+    const u=o.origins?.[c];
+    if(u?.source>0){
+      const today=opsMixedProfile(c,u,now,scale,cityClaims,S.day,o.band);
+      const next=opsMixedProfile(c,u,profile,scale,cityClaims,day,band);
+      series.cityDem[c]=next.demand;
+      opsTideAdd(total,next.demand,1);
+      mixed.set(c,next.share.map((v,h)=>v-today.share[h]));
+      continue;
+    }
     const a=series.cityDem[c]=new Float64Array(24);
     for(let h=0;h<24;h++){
       a[h]=peak>0?profile[h]*scale:live.cityDem[c]-extra;
@@ -330,7 +360,9 @@ function opsTideForecast(day,band=S.hub.tide.band){
     const wanted=opsTideCurve(x.city,x.kind,day,band),amount=x.peak/opsTideScale(x.city,x.kind);
     const a=series.hub[x.id]=opsTideAdd(new Float64Array(24),wanted,amount);
     opsTideAdd(total,a,1);
-    const pool=pools.get(x.pool)||{load:opsTideHours(),peak:x.allocated};
+    const pool=pools.get(x.pool)||{load:opsTideHours(),actual:opsTideHours(),peak:x.allocated};
+    const seen=o.series.hub[x.id];
+    if(seen)opsTideAdd(pool.actual,seen,1);
     opsTideAdd(pool.load,a,1);pools.set(x.pool,pool);
   }
   let fixed=live.egT.l2||0;
@@ -348,62 +380,178 @@ function opsTideForecast(day,band=S.hub.tide.band){
   // Attribute egress amounts to the city that generated the traffic, not
   // the timezone of the port. Use source work, before today's capacity
   // ceiling, so two sources sharing a saturated span can forecast overload.
-  const spans=new Map(),weight=new Map();
-  for(const l of S.links){
-    const k=edgeKey(l);
-    weight.set(k,(weight.get(k)||0)+(live.load[l.id]||0));
-  }
-  function source(a,c,g){
-    const d=live.citySrv[c];
-    if(d>0&&series.cityDem[c])opsTideAdd(a,series.cityDem[c],g/d);
-    else for(let h=0;h<24;h++)a[h]+=g;
-  }
-  for(const l of S.links)row(series.load,l.id,()=>{
-    const k=edgeKey(l),load=live.load[l.id]||0;
-    if(!load)return opsTideHours();
-    if(!spans.has(k)){
-      const rec=live.ef[k],a=opsTideHours();let ip=0;
-      for(const [eg,g] of Object.entries(rec?.eg||{})){
-        if(!eg.startsWith('l2:')){ip+=g;continue;}
-        const pool=pools.get(eg.slice(3));
-        if(pool?.peak)opsTideAdd(a,pool.load,g/pool.peak);
-        else for(let h=0;h<24;h++)a[h]+=g;
-      }
-      let attributed=0;
-      for(const [c,g] of Object.entries(rec?.dst||{}))if(live.citySrv[c]>0)attributed+=g;
-      if(attributed>0){
-        for(const [c,g] of Object.entries(rec.dst))if(live.citySrv[c]>0)source(a,c,ip*g/attributed);
-      }else for(let h=0;h<24;h++)a[h]+=ip;
-      spans.set(k,a);
+  const groups=opsTideGroups(o),lanes=new Map();
+  // A one-way booking starts tomorrow. Keep its requested rate on the
+  // contracted strand and remove today's fulfilled amount before projecting IP.
+  for(const x of S.hub.market.lanes||[]){
+    lanes.set(x.link,x);
+    if(day>=x.start&&day<x.until){
+      const a=series.hub[omLaneKey(x)]=new Float64Array(24).fill(x.g);
+      opsTideAdd(total,a,1);
     }
-    return spans.get(k).map(g=>g*load/weight.get(k));
-  });
-  for(const t of S.transit)row(series.useT,t.id,()=>{
-    const a=opsTideHours(),origins=o.sources['$'+t.id];
-    if(origins)for(const c in origins)source(a,c,origins[c]);
-    return a;
-  });
+  }
+  function source(a,c,g,shift,sign){
+    const d=live.citySrv[c],v=series.cityDem[c];
+    if(d>0&&v){
+      opsTideAdd(a,v,g/d);
+      const change=sign&&mixed.get(c);
+      if(change)for(let h=0;h<24;h++)shift[h]+=sign*change[h]*v[h]*g/d;
+    }else for(let h=0;h<24;h++)a[h]+=g;
+  }
+  // Preserve the observed split by hour and by member, including reverse
+  // orientation and standby. Only IP work is divided. A symmetric circuit
+  // goes back on both sides at its reserved share, even if it fills the link.
+  function project(k,links){
+    const rec=live.ef[k],ip=opsTideHours(),now=opsTideHours(),next=opsTideHours();
+    let work=0,reserved=0,placed=0;
+    for(const [eg,g] of Object.entries(rec?.eg||{})){
+      if(!eg.startsWith('l2:')){work+=g;continue;}
+      const pool=pools.get(eg.slice(3));
+      reserved+=g;
+      if(pool?.peak){
+        opsTideAdd(now,pool.actual,g/pool.peak);
+        opsTideAdd(next,pool.load,g/pool.peak);
+      }else for(let h=0;h<24;h++){now[h]+=g;next[h]+=g;}
+    }
+    let attributed=0;
+    const {a,b}=links[0],shift=mixed.size?opsTideHours():null;
+    for(const [c,g] of Object.entries(rec?.dst||{}))if(live.citySrv[c]>0)attributed+=g;
+    if(attributed>0){
+      // TX leaves its city. On interior hops without an identifiable
+      // direction preserve the measured split rather than guessing a path.
+      for(const [c,g] of Object.entries(rec.dst))if(live.citySrv[c]>0)source(ip,c,work*g/attributed,shift,c===a?1:c===b?-1:0);
+    }else ip.fill(work);
+    const rows=new Map(),sum=opsTideHours();
+    let all=0;
+    let occupied=0;
+    for(const l of links){placed+=live.l2put[l.id]||0;occupied+=live.load[l.id]||0;}
+    for(const l of links){
+      const id=l.id,seen=o.series.loadDir[id],share=placed?(live.l2put[id]||0)/placed:reserved&&occupied?(live.load[id]||0)/occupied:0;
+      const pair=[opsTideHours(),opsTideHours()];
+      const contract=lanes.get(id),lane=contract&&omLaneKey(contract),d=contract?.a===l.a?0:1;
+      rows.set(id,{pair,share,lane,d});
+      if(!seen)continue;
+      for(let i=0;i<2;i++)for(let h=0;h<24;h++){
+        const sold=lane&&i===d?o.series.hub[lane]?.[h]||0:0;
+        const g=pair[i][h]=l.l2Only?0:Math.max(0,seen[i][h]-now[h]*share-sold);
+        sum[h]+=g;all+=g;
+      }
+    }
+    // Reweight only IP links already carrying that direction. Keep parallel
+    // distribution, standby, symmetric reservations and the total unchanged.
+    if(shift?.some(Boolean)){
+      const ab=opsTideHours();
+      for(const l of links)opsTideAdd(ab,rows.get(l.id).pair[l.a===a?0:1],1);
+      for(let h=0;h<24;h++){
+        const ba=sum[h]-ab[h];
+        if(!(ab[h]>1e-6&&ba>1e-6&&ip[h]>1e-6))continue;
+        const goal=clamp(ab[h]+shift[h]*sum[h]/ip[h],0,sum[h]);
+        for(const l of links){
+          const pair=rows.get(l.id).pair,i=l.a===a?0:1;
+          pair[i][h]*=goal/ab[h];pair[1-i][h]*=(sum[h]-goal)/ba;
+        }
+      }
+    }
+    for(const {pair,share,lane,d} of rows.values()){
+      for(const a of pair){
+        const fallback=all>1e-6?a.reduce((s,g)=>s+g,0)/all:0;
+        for(let h=0;h<24;h++)a[h]=next[h]*share+ip[h]*(sum[h]>1e-6?a[h]/sum[h]:fallback);
+      }
+      if(lane&&series.hub[lane])opsTideAdd(pair[d],series.hub[lane],1);
+    }
+    return rows;
+  }
+  function hotter([rx,tx]){return rx.map((g,h)=>Math.max(g,tx[h]));}
+  for(const [k,links] of groups){
+    let projection;
+    for(const l of links){
+      row(series.loadDir,l.id,()=>{projection||=project(k,links);return projection.get(l.id).pair;});
+      row(series.load,l.id,()=>hotter(series.loadDir[l.id]));
+    }
+  }
+  for(const t of S.transit){
+    row(series.useTDir,t.id,()=>{
+      const a=opsTideHours(),origins=o.sources['$'+t.id],seen=o.series.useTDir[t.id];
+      const shift=mixed.size?opsTideHours():null;
+      if(origins)for(const c in origins)source(a,c,origins[c],shift,1);
+      if(!seen)return [opsTideHours(),opsTideHours()];
+      const rx=seen[0].reduce((s,g)=>s+g,0),tx=seen[1].reduce((s,g)=>s+g,0);
+      return seen.map((v,i)=>a.map((g,h)=>{
+        const total=seen[0][h]+seen[1][h];
+        const value=g*(total>0?v[h]/total:(i?tx:rx)/(rx+tx||1));
+        return shift?clamp(value+(i?1:-1)*shift[h],0,g):value;
+      }));
+    });
+    row(series.useT,t.id,()=>hotter(series.useTDir[t.id]));
+  }
   const forecast={total,series};
+  TIDE_LINKS.set(forecast,groups);
   if(cache.size>6)cache.clear();
   cache.set(key,forecast);
   return forecast;
 }
+// A route snapshot and its forecasts have the same membership. Build
+// the index once, not once per line in the scope picker and peak alerts.
+const TIDE_LINKS=new WeakMap();
+function opsTideGroups(data){
+  const old=TIDE_LINKS.get(data);
+  if(old)return old;
+  const groups=new Map();
+  for(const l of lpAll()){
+    const k=edgeKey(l);
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(l);
+  }
+  if(data)TIDE_LINKS.set(data,groups);
+  return groups;
+}
+// Group exactly the spans used by the caller. A drawn tube or the NOC's
+// working set can be a subset of the corridor. Orient every member before
+// adding and take max only at the end, never sum per-span maxima.
+function spanLoads(links,a){
+  if(links.length>1&&R?.tide?.series?.loadDir){
+    const {hours}=spanHours(links,R.tide,a);
+    return hours.map(dir=>Math.max(...dir));
+  }
+  const d=[0,0];
+  for(const l of links){
+    const v=R?.loadDir?.[l.id],i=l.a===a?0:1;
+    if(v){d[0]+=v[i];d[1]+=v[1-i];}
+    else{const g=R?.load?.[l.id]||0;d[0]+=g;d[1]+=g;}
+  }
+  return d;
+}
+function spanHours(links,data,a){
+  const hours=[opsTideHours(),opsTideHours()];
+  for(const l of links){
+    const pair=data?.series?.loadDir?.[l.id],i=l.a===a?0:1;
+    if(pair){opsTideAdd(hours[0],pair[i],1);opsTideAdd(hours[1],pair[1-i],1);}
+    else{
+      const s=data?.series?.load?.[l.id];
+      if(s)for(const v of hours)opsTideAdd(v,s,1);
+    }
+  }
+  return {hours,curve:hours[0].map((g,h)=>Math.max(g,hours[1][h]))};
+}
 function opsCorridorTide(kOrLink,data=R?.tide){
   const isObj=kOrLink&&typeof kOrLink==='object';
   const k=isObj?edgeKey(kOrLink):String(kOrLink||'');
-  const curve=opsTideHours();
-  const active=S.links.filter(x=>edgeKey(x)===k&&!linkDown(x)&&capOf(x)>0);
+  const a=isObj?kOrLink.a:k.split('|')[0];
+  const group=opsTideGroups(data).get(k)||[];
+  const active=group.filter(x=>!linkDown(x)&&capOf(x)>0);
   const links=active.length?active:(isObj?[kOrLink]:[]);
-  let cap=0,load=0;
+  const {hours,curve}=spanHours(links,data,a);
+  const current=R?.corridorDir?.[k];
+  const dirs=data===R?.tide&&data?hours.map(v=>Math.max(...v)):
+    current?(k.startsWith(a+'|')?current:[current[1],current[0]]):spanLoads(links,a);
+  const load=Math.max(...dirs);
+  let cap=0;
   for(const x of links){
     const c=capOf(x);
     if(!linkDown(x)&&c>0)cap+=c;
-    load+=R?.load?.[x.id]||0;
-    const s=data?.series?.load?.[x.id];
-    if(s)opsTideAdd(curve,s,1);
   }
   if(!cap&&isObj)cap=capOf(kOrLink)||0;
   let peak=0,peakH=0;
   for(let h=0;h<24;h++)if(curve[h]>peak){peak=curve[h];peakH=h;}
-  return {k,links,count:active.length||links.length,cap,load,curve,peak,peakH,u:cap>0?peak/cap:0};
+  return {k,links,count:active.length||links.length,cap,load,dirs,hours,curve,peak,peakH,u:cap>0?peak/cap:0};
 }

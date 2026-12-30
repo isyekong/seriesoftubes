@@ -31,7 +31,7 @@ function reference(ev) {
   // the original full scan and stable sort for every flow: in the routing core (29-route-core.js), the passes of run().
   const core = ev('routeCore.toString()'), source = ev('compute.toString()');
   const start = core.indexOf('      for(const pass of PASSES)for(const rank of RANKS){');
-  const end = core.indexOf('      for(let x=0;x<NX;x++)E[x].used=USED[x];', start);
+  const end = core.indexOf('      if(directed)directed.finish();', start);
   assert.ok(start >= 0 && end > start, 'allocation loop boundaries must exist');
   // The reference also builds every table afresh, so the comparison covers what routing keeps between calls.
   assert.ok(source.includes('RCON=RC.on'), 'compute() can be told not to keep its tables');
@@ -51,6 +51,8 @@ test('indexed routing matches the simple allocation loop across network changes'
       "S.links.push({id:'igw',a:'szx',b:'pek',kind:'wave',tier:2,km:2000,mo:100})",
       "S.links.at(-2).premium=true;S.ev.gfw=S.day+3",
       "S.links.at(-1).cut=S.day+1",
+      "S.coldPeer={ntt:true,tly:true}",
+      "S.coldPeer={}",
       // Ports set to carry pull their carrier's traffic from every POP; the rest only take their own POP's.
       "S.transit.filter(t=>t.net==='lvl').forEach((t,i)=>{if(i%2===0)t.carry=true})",
       "S.transit.filter(t=>t.net==='tly').forEach(t=>{t.carry=true})",
@@ -93,12 +95,13 @@ test('indexed and reference routing agree on gateway detours and latency tiers i
           ['main','szx','gzh',0,90],['backup','szx','nng',0,575]])
         S.links.push({id,a,b,kind:'wave',tier,km,cut:0,mo:100});`);
     reference(ev);
+    // Load is the busy side of a 15/85 home flow. Router, service and moved totals are bidirectional.
     const check = (main, backup) => {
       ev('window.priorR=JSON.stringify(R);referenceCompute();window.expectedR=JSON.stringify(R);R=JSON.parse(priorR);compute()');
       assert.deepEqual(JSON.parse(ev('JSON.stringify(R)')), JSON.parse(ev('expectedR')));
       for (const [key, expected] of Object.entries({
-        'load.main': main, 'load.backup': backup, 'nodeLoad.gzh': main, 'nodeLoad.nng': backup,
-        'load.border': main + backup, 'nodeLoad.szx': main + backup, gfwCross: main + backup, teMoved: backup,
+        'load.main': main, 'load.backup': backup, 'nodeLoad.gzh': main/.85, 'nodeLoad.nng': backup/.85,
+        'load.border': main + backup, 'nodeLoad.szx': (main + backup)/.85, gfwCross: (main + backup)/.85, teMoved: backup/.85,
       })) {
         const actual = ev(`R.${key}||0`);
         assert.ok(Math.abs(actual - expected) < 1e-6, `${key}: expected ${expected}, got ${actual}`);
@@ -108,7 +111,7 @@ test('indexed and reference routing agree on gateway detours and latency tiers i
       ev(`S.transit=[{id:'up',city:'${dst}',net:'${net}',tier:2}];S.pops.${dst}.bb=null;
         S.pops.${src}.bb={d:100};S.te.script='';`);
       check(10, 10);
-      ev(`S.pops.${src}.bb.d=9;S.te.script='spill at 80% within 10 ms'`);
+      ev(`S.pops.${src}.bb.d=9/.85;S.te.script='spill at 80% within 10 ms'`);
       check(8, 1);
       check(8, 1); // use the cached exit orders, but today's paths and residual capacities
       ev("S.te.script='spill at 80% within 5 ms'");

@@ -26,7 +26,7 @@ function setup(t){
     window.near=(a,b)=>Math.abs(a-b)<1e-6;`);
   return g.ev;
 }
-test('two directions partition an existing city flow, with independent queues, fallback and real device counters',t=>{
+test('D05 two directions partition an existing city flow, with independent queues, fallback and real device counters',t=>{
   const ev=setup(t);
   const demand=ev('R.demand');
   assert.ok(ev("route('one','two')"));
@@ -35,7 +35,11 @@ test('two directions partition an existing city flow, with independent queues, f
     y.back.asked[13]>PORT[0].g&&near(R.useT.two,PORT[0].g)`));
   assert.ok(ev(`near(R.demand,R.served+R.gfwLost+R.fl.reduce((s,f)=>s+f.rem,0))`));
   assert.ok(ev(`R.tide.series.useT.two.every((x,h)=>x<=PORT[0].g+1e-6&&near(x,R.tide.series.load.b[h])&&
-    near(x,R.tide.series.nodeLoad.gzh[h]))`));
+    near(R.tide.series.useTDir.two[0][h]+R.tide.series.useTDir.two[1][h],R.tide.series.nodeLoad.gzh[h]))`));
+  assert.ok(ev(`const trace=R.cnPath.cgo_home;
+    trace.out.asked.every((out,h)=>near(out,(out+trace.back.asked[h])*OCN_PATH_OUT.home))&&
+    near(R.tide.series.useTDir.two[1][13],0)&&R.tide.series.useTDir.two[1].every((g,h)=>near(g,R.tide.series.loadDir.b[0][h]))&&
+    R.tide.series.useTDir.two[0].every((g,h)=>near(g,R.tide.series.loadDir.b[1][h]))`));
   const delivered=ev('R.served');
   assert.ok(ev("route('one','two','three')"));
   assert.equal(ev('R.demand'),demand);

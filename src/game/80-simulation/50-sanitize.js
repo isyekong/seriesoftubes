@@ -7,6 +7,7 @@ const num=(v,d=0)=>{v=+v;return Number.isFinite(v)?v:d;},int=(v,lo,hi,d)=>{v=Mat
 /* Saves come from localStorage or from imported files, so treat them as untrusted: fill in anything
    missing, drop references to cities, networks or types that do not exist, and force numbers to be numbers. */
 function sanitize(s){
+  s.duplexVer=1;s.coldPeer=hoCleanPeers(s.coldPeer);
   // A puzzle is never saved; a save that says otherwise is played as a normal game.
   if(s.mode==='puzzle')s.mode='normal';delete s.pz;IXWS=txSaveOn(s);IXSV=s;
   const nanVal=v=>v===null||(typeof v==='number'&&!Number.isFinite(v));
@@ -278,6 +279,7 @@ function migrate(s){sanitize(s);
     if(s.done.cn_hub===undefined&&((s.links||[]).some(l=>l.border&&!l.cut)||Object.keys(s.myIx||{}).some(c=>cnCity(c)&&s.myIx[c]&&(s.myIx[c].dpi|0)>=0)))s.done.cn_hub=s.day;
   }s.goalV=1;}
   if(s.grace&&(typeof s.grace!=='object'||!isFinite(s.grace.until)||!Array.isArray(s.grace.nets)))s.grace=null;if(s.grace)s.grace.nets=s.grace.nets.filter(isNet);
+  s.meterDir=duplexMeterClean(s);
   // The guided first game is a step number or nothing. A network with fiber and a customer is past it: no coach on load.
   if(s.tut!=null&&(!(Number.isInteger(s.tut)&&s.tut>=0&&s.tut<TUT.length)||s.links.length&&s.biz.length))s.tut=null;
   return s;}

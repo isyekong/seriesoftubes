@@ -28,18 +28,15 @@ function isTier2(){return Object.keys(S.pops).length>=5&&Object.keys(S.ixp).leng
 // Sparkly Seabone joined the Tier 1s in 1.12. Older saves keep the five they were playing for.
 // Tier 1s added later only count for games started after them, so old saves keep their win (#155, #194).
 const T1_SINCE={att:3,dtk:4,gnt:5,pcc:6,skl:2,tng:4};
-const t1Need=()=>NETS.filter(n=>n.type==='t1'&&(!T1_SINCE[n.id]||(S&&S.t1v>=T1_SINCE[n.id])));
-/* Reach is counted through customer cones (#85): a PNI with a Tier 1 reaches everyone who buys transit from it, and
-   their customers. That only ever adds reach, so the rule is easier for every save, old ones included, and needs no
-   version: what was Tier 1 stays Tier 1. Networks in nobody's cone still need peering of their own. */
-// The reach the game counts and shows (Tier 1, customers, offers, covenants, HUD): other players' networks you cannot
-// reach are left out. A player Tier 1 is in nobody's cone, and nothing may hang on who joins.
+const t1Need=()=>NETS.filter(n=>!n.fed&&n.type==='t1'&&(!T1_SINCE[n.id]||(S&&S.t1v>=T1_SINCE[n.id])));
+// Reach for offers and customer contracts leaves out other players. Tier 1
+// certification additionally excludes temporary routes (t1Reach).
 const reachSolo=()=>(R.reach||0)+fedLost();
-// A Wholesale game holds it for a month with grace (t1Held(), 49-transit-policy.js).
-function isTier1(){if(txOn())return t1Held();return t1Need().every(n=>S.pni.some(p=>p.net===n.id&&pniOn(p)))&&S.transit.length===0&&reachSolo()>0.999;}
-// What you are now, not what you once were (#46): buying transit again or losing reach drops the label.
+// A global backbone keeps the same month-long hold in classic and Wholesale.
+function isTier1(){if(t1Global()||txOn())return t1Held();return t1Need().every(n=>S.pni.some(p=>p.net===n.id&&pniOn(p)))&&S.transit.length===0&&reachSolo()>0.999;}
+// The current rank can precede the final victory. S.won keeps the historic badge.
 // A Hyperscaler has no Tier 1 win to keep: being transit-free and peering with every Tier 1 is the label (37-hyper.js).
-function tierLabel(){return (S.won||hyper())&&isTier1()?'Tier 1':isTier2()?'Tier 2':'Tier 3';}
+function tierLabel(){return (t1Global()||S.won||hyper())&&isTier1()?'Tier 1':isTier2()?'Tier 2':'Tier 3';}
 const tierText=(t=tierLabel())=>LANG==='zh'&&t?t.replace(/^Tier /,'T'):t;
-function t1Why(){if(txOn())return t1WhyTx();if(S.transit.length)return tr('hot_ports_and_rank.you_buy_transit_again');const miss=t1Need().filter(n=>!S.pni.some(p=>p.net===n.id&&pniOn(p)));if(miss.length)return tr('hot_ports_and_rank.no_pni_with_list',{list:miss.map(n=>esc(netName(n))).join(', ')});{const lost=NETS.filter(n=>!R.reachable[n.id]&&!n.fed).sort((a,b)=>NSH[b.id]-NSH[a.id]);if(lost.length)return tr('hot_ports_and_rank.you_cannot_reach_list_outside_cones',{list:lost.slice(0,3).map(n=>esc(netName(n))).join(', ')+(lost.length>3?' '+tr('hot_ports_and_rank.and_n_more',{n:lost.length-3}):'')});}return tr('hot_ports_and_rank.your_reach_is_p_not_100',{p:reachPct(reachSolo())});}
+function t1Why(){if(t1Global()||txOn())return t1WhyTx();if(S.transit.length)return tr('hot_ports_and_rank.you_buy_transit_again');const miss=t1Need().filter(n=>!S.pni.some(p=>p.net===n.id&&pniOn(p)));if(miss.length)return tr('hot_ports_and_rank.no_pni_with_list',{list:miss.map(n=>esc(netName(n))).join(', ')});{const lost=NETS.filter(n=>!R.reachable[n.id]&&!n.fed).sort((a,b)=>NSH[b.id]-NSH[a.id]);if(lost.length)return tr('hot_ports_and_rank.you_cannot_reach_list_outside_cones',{list:lost.slice(0,3).map(n=>esc(netName(n))).join(', ')+(lost.length>3?' '+tr('hot_ports_and_rank.and_n_more',{n:lost.length-3}):'')});}return tr('hot_ports_and_rank.your_reach_is_p_not_100',{p:reachPct(reachSolo())});}
 

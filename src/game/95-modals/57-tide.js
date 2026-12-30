@@ -44,7 +44,11 @@ function opsTidePanel(){
   const links=S.links.slice().sort((a,b)=>(R.load[b.id]||0)-(R.load[a.id]||0));
   const ports=S.transit.slice().sort((a,b)=>R.p95[b.id]-R.p95[a.id]);
   const corMap=new Map();
-  for(const l of links){const k=edgeKey(l);if(!corMap.has(k)){const c=opsCorridorTide(k,plan.data);if(c.count>1)corMap.set(k,c);}}
+  for(const [k,ls] of opsTideGroups(plan.data)){
+    if(ls.length<2)continue;
+    const c=opsCorridorTide(k,plan.data);
+    if(c.count>1)corMap.set(k,c);
+  }
   const corList=[...corMap.values()].sort((a,b)=>b.peak-a.peak);
   const opts=[['',tr('ops.extra.network_demand')],...cities.map(c=>['c/'+c,cityName(c)]),
     ...ports.map((p,i)=>['p/'+p.id,'#'+(i+1)+' '+cityName(p.city)+' · '+netName(p.net)+' · '+fmtG(lagCap(PORT[p.tier].g,p.n))]),
@@ -60,13 +64,16 @@ function opsTidePanel(){
   const ev=Object.keys(S.pops).some(c=>CITY[c].cn)&&opsChinaCalendar().find(e=>e.from>S.day);
   const times=[['today',tr('ops.map.today')],['next',tr('ops.map.tomorrow')],['weekend',tr('ops.map.weekend')]];
   if(ev)times.push(['event',ev.name]);
-  v.read={a,zone:opsTideZone(place),city:place};
+  const pair=port?plan.data.series.useTDir?.[port.id]:corObj?corObj.hours:link?plan.data.series.loadDir?.[link.id]:null;
+  const ends=corKey?corKey.split('|'):null;
+  v.read={a,zone:opsTideZone(place),city:place,pair,cap,span:ends?{a:ends[0],b:ends[1]}:link};
   const chart=`<section class="hub-card"><div class="hub-actions">
     ${opsSelect(tr('ops.extra.scope'),'tideScope',{},opts,v.scope)}
     ${opsSelect(tr('ops.extra.horizon'),'tideDate',{},times,v.when)}
     </div><div class="hub-row"><strong>${dateStr(day)} · ${opsTideWeekend(day)?tr('ops.map.weekend'):tr('ops.extra.weekday')}</strong>
     <span>${tr('ops.extra.time')} <output id="tideRead">${opsTideRead(v)}</output></span></div>
     <div class="hub-meta">${esc(hubForecastNote()||'')}</div><div id="tideHours">${opsTideChart(a,h,cap)}${opsTideSeek(h)}</div>
+    ${pair?`<div id="tideDirections">${opsTideDirections(v)}</div>`:''}
     <div class="hub-stats">${hubStat(tr('common.peak')+' · '+opsTideHH(a.indexOf(pk)),fmtG(pk))}${hubStat(tr('ops.extra.mean'),fmtG(opsTideMean(a)))}${hubStat(tr('ops.extra.low')+' · '+opsTideHH(a.indexOf(low)),fmtG(low))}</div>
     ${cap&&pk>=cap*.85?`<p class="why">${tr('ops.extra.forecast_load')} ${pct(pk/cap)} · ${tr('ops.extra.check_the_shift_options_or_rent_more_capa')}</p>`:''}
     <div class="hub-actions">${opsBtn(tr('ops.extra.explore_the_map'),'tideMap',{},'pink sm')}
@@ -98,6 +105,10 @@ function opsTidePanel(){
     }).join('')||tr('ops.extra.waiting_for_traffic')}</section>`;
 
   return chart+(link?opsTideChoices(link):'')+`<div class="hub-grid">${schedule}${bill}</div>${classes}`;
+}
+function opsTideDirections(v){
+  const {span,pair,cap}=v.read;
+  return duplexMeters(span,cap,[0,0],pair,v.hour);
 }
 function opsTideRead(v){
   const {a,zone,city}=v.read;
@@ -157,5 +168,6 @@ document.addEventListener('input',e=>{
   if(!e.target.closest?.('#tideHours .tide-seek')||!opsOn())return;
   const v=opsTideInspector();v.hour=clamp(+e.target.value,0,23);
   $('tideRead').textContent=opsTideRead(v);
+  if($('tideDirections'))$('tideDirections').innerHTML=opsTideDirections(v);
   $('tideHours').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('picked',v.hour===i));
 });

@@ -1,7 +1,7 @@
 // International handoffs keep their actual ASN, rate, term, premium flag and
 // port id. A policy references a contract, never a synthetic pool of capacity.
 const OCN_PATH_CLASSES=['home','video','game','office','update'];
-const OCN_PATH_OUT={home:.23,video:.10,game:.44,office:.52,update:.17};
+const OCN_PATH_OUT={home:DUPLEX_TX.eye,video:.10,game:.44,office:DUPLEX_TX.dia,update:.17};
 const OCN_PATH_PERIODS=['all','peak','off'];
 const ocnPathPeak=h=>h>=11&&h<15; // 19:00–23:00 China Standard Time
 const ocnPathKind=k=>k==='cache'||k==='short_video'?'video':k==='live'||k==='infer'?'game':
@@ -57,8 +57,8 @@ function ocnPathAccess(c,r){
     const cap=ocnPathCap(t);
     add(t.net,cap,r.useT[t.id],'IP',transitMo(t,r.p95?.[t.id]||0,r.txc?.[txKey(t)]||null));
   }
-  for(const p of S.pni)if(p.city===c&&lanes.has(p.net)&&pniOn(p)&&liveN(c,p.site,p.n)&&(!txOn()||txPniUse(p)))
-    add(p.net,liveCap(pniG(p),c,p.site,p.n)*lagF(p)*(p.sacrif?.5:1),r.usePni[p.id],'PNI',pniMo(p,r.usePni[p.id]||0));
+  for(const p of S.pni)if(p.city===c&&lanes.has(p.net)&&pniOn(p)&&liveN(c,p.site,p.n)&&(txOn()?txPniUse(p):!txDark(p.net)))
+    add(p.net,liveCap(pniG(p),c,p.site,p.n)*lagF(p)*(p.sacrif?.5:1),r.usePni[p.id],'PNI',pniMo(p,r.p95Pni[p.id]||0));
   for(const x of ixIdsIn(c))if(S.ixp[x]!==undefined&&!(S.ev.ixdown?.[x]>S.day)&&!isRemote(x)&&
     (S.myIx[x]?myIxLive(x):liveN(c,S.ixSite?.[x],S.ixn?.[x]))){
     const peers=ixSessions(x),n=peers.size;
@@ -101,7 +101,7 @@ function ocnPathLocal(c,lanes,r){
       if(route?.cap&&(!best||route.quality>best.quality))best=route;
     }
     if(!provincial){
-      const p=S.pni.find(x=>x.city===c&&x.net===n.id&&pniOn(x)&&liveN(c,x.site,x.n)&&(!txOn()||txPniUse(x)));
+      const p=S.pni.find(x=>x.city===c&&x.net===n.id&&pniOn(x)&&liveN(c,x.site,x.n)&&(txOn()?txPniUse(x):!txDark(x.net)));
       const ix=ixIdsIn(c).find(x=>S.ixp[x]!==undefined&&!(S.ev.ixdown?.[x]>S.day)&&!isRemote(x)&&ixSessions(x).has(n.id)&&ixCap(x)>0);
       if(p||ix){
         const u=p?(r.usePni[p.id]||0)/(liveCap(pniG(p),c,p.site,p.n)*lagF(p)*(p.sacrif?.5:1)||1):(r.useIx[ix]||0)/ixCap(ix);

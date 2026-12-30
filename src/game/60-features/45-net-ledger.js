@@ -3,7 +3,7 @@
    may depeer you) weighs its dealings with you. What it pays, what you would charge and what peering would save are
    worked out on demand (txLedger()); its personality and growth are hashes of the game's salt; only its mood, grudges
    and the like are stored, sparse, in S.tx.m. Requests (46), price cuts (47) and disputes (48) build on this file.
-   Everything asks txOn() first and draws no Math.random. */
+   Classic uses only ratio notices and settlements. No market decision draws from Math.random. */
 // Personalities: w the weights by type (cdn and Tier 1s use t2's), loy added to its loyalty (txLoyal()), svc how much
 // a month of good or bad service moves its mood, hag the chance it haggles when an alternative wins, gr grudge days,
 // fade the share of its mood that fades each month, floor the service mood (b.mood) under which it leaves at renewal.
@@ -30,8 +30,8 @@ const txBwAt=(n,d=S.day)=>txBw(n,Math.pow(1+txGrow(n.id),Math.max(0,d)/365));
 
 // Mood: 0 when it has no entry. A grudge is in effect from ga (a notice runs until then) to gu.
 const txMd=id=>{const e=S.tx&&S.tx.m&&S.tx.m[id];return e?e.md:0;};
-const txGrudge=id=>{const e=txOn()&&S.tx.m[id];return e&&e.gu>S.day&&!(e.ga>S.day)?e:null;};
-const txNotice=id=>{const e=txOn()&&S.tx.m[id];return e&&e.ga>S.day?e:null;};
+const txGrudge=id=>{const e=(txOn()||txDisputesOn())&&S.tx.m[id];return e&&e.gu>S.day&&!(e.ga>S.day)?e:null;};
+const txNotice=id=>{const e=(txOn()||txDisputesOn())&&S.tx.m[id];return e&&e.ga>S.day?e:null;};
 /* The gain it needs to come to you, and the gain an alternative needs to take it from you. A grudge does not stop
    business (nobody turns down money for long), it raises your price: TX_GRUDGE more to come, that much less to leave. */
 const TX_GRUDGE=0.2;
@@ -40,7 +40,7 @@ const thrOut=id=>txLoyal(id)+txPers(id).loy+txMd(id)/400-(txGrudge(id)?TX_GRUDGE
 // Change one network's entry; one with nothing left in it (mood 0, every day past, its last signing a year ago)
 // is dropped.
 function txMSet(id,f){const M=S.tx.m,e=M[id]||{md:0},d=S.day;f(e);
-  if(!(e.gu>d)){delete e.gu;delete e.gw;delete e.ga;}if(!(e.na>d))delete e.na;if(!(d-e.sg<TX_WAR_HOLD))delete e.sg;
+  if(!(e.gu>d)){delete e.over;delete e.ratio;delete e.rx;delete e.gu;delete e.gw;delete e.ga;}if(!(e.na>d))delete e.na;if(!(d-e.sg<TX_WAR_HOLD))delete e.sg;
   if(e.md||e.gu||e.na||e.service||'sg' in e||e.sr)M[id]=e;else delete M[id];return e;}
 // An event from TX_MOOD (times mul), clamped to ±100. Returns the new mood.
 function txMood(id,ev,mul=1){if(!txOn()||!NET[id]||!own(TX_MOOD,ev))return txMd(id);
@@ -48,13 +48,13 @@ function txMood(id,ev,mul=1){if(!txOn()||!NET[id]||!own(TX_MOOD,ev))return txMd(
 /* A grudge, why one of TX_GW. After your depeer or a hike ('dep', 'hike'; move the mood first) a touchy network always
    holds one, any other only when its mood is then under −50, for its personality's days. A dispute ('ratio', 'vol')
    runs TX_DISPUTE days for everyone, from ga (the end of its notice). A longer grudge already running stays. */
-function txGrudgeStart(id,why,ga){if(!txOn()||!NET[id]||!TX_GW.includes(why))return false;const P=txPers(id),dis=txDisW(why);
+function txGrudgeStart(id,why,ga){if(!(txOn()||txDisputesOn()&&why==='ratio')||!NET[id]||!TX_GW.includes(why))return false;const P=txPers(id),dis=txDisW(why);
   if(!dis&&P.k!=='touchy'&&!(txMd(id)<-50))return false;const d=S.day,from=Math.max(d,Math.round(ga||d)),gu=from+(dis?TX_DISPUTE:P.gr);
   txMSet(id,e=>{if(e.gu>=gu)return;const on=e.gu>d&&!(e.ga>d);e.gu=gu;e.gw=why;if(from>d&&!on)e.ga=from;else delete e.ga;});return true;}
 // Your depeer or a hike: the mood falls, and a grudge may start. Returns whether one did.
 const txHurt=(id,ev)=>{txMood(id,ev);return txGrudgeStart(id,ev);};
 // A notice withdrawn or a grudge over before its time.
-const txGrudgeEnd=id=>{if(txOn()&&S.tx.m[id])txMSet(id,e=>{delete e.gu;delete e.gw;delete e.ga;});};
+const txGrudgeEnd=id=>{if((txOn()||txDisputesOn())&&S.tx.m[id])txMSet(id,e=>{delete e.over;delete e.ratio;delete e.rx;delete e.gu;delete e.gw;delete e.ga;});};
 // A month: the mood fades towards 0 by its personality's share (at least 1); days that passed drop (txMSet).
 function txFade(id){if(!S.tx.m[id])return;const f=txPers(id).fade;
   txMSet(id,e=>{if(!e.md)return;const s=Math.max(1,Math.round(Math.abs(e.md)*f));e.md=e.md>0?Math.max(0,e.md-s):Math.min(0,e.md+s);});}
@@ -100,7 +100,7 @@ const txSpare=c=>Math.max(0,((R.citySrv[c]||0)+txRoom(c))/TX_SF-(R.cityDem[c]||0
    Candidates are bucketed by their day of the month once per game (a new or loaded game is a new S) and salt. */
 let TXL=null;
 function txCands(){const k=txSalt();if(TXL&&TXL.s===S&&TXL.k===k)return TXL.b;const b=Array.from({length:TX_SLOT},()=>[]);
-  for(const n of NETS)if(!n.fed&&(n.up&&n.up.length||n.pol==='restrictive'||n.pol==='selective'&&n.share>=TX_BIG))b[(TX_SLOT-txH(n.id,'slot')%TX_SLOT)%TX_SLOT].push(n);
+  for(const n of NETS)if(!n.fed&&(n.up&&n.up.length||txBigSel(n)))b[(TX_SLOT-txH(n.id,'slot')%TX_SLOT)%TX_SLOT].push(n);
   TXL={s:S,k,b};return b;}
 // From txDay(): the networks whose day it is ((d + slot) % TX_SLOT === 0).
 function txLedgerDay(d){if(!txOn())return;if(!S.tx.sl)S.tx.sl=txSalt();

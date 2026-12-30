@@ -43,53 +43,9 @@ const EXCEPTIONS = {
   // N3: networks in no founding Tier 1's customer cone. Old saves need PNIs with the founding five for Tier 1,
   // so anyone outside their cones has to be peered with directly.
   N3: {
-    abb: 'Australians buy only from Australian carriers (#148)',
-    atl: 'transit-free in India',
-    bcd: 'transit-free in Canada',
-    blg: 'Australian, buys from Telstraya (#148)',
-    btt: 'transit-free incumbent',
-    cer: 'CERNET runs its own research links',
-    cht: 'transit-free in Taiwan',
-    clr: 'America Movil, transit-free across Latin America',
-    cmc: 'transit-free incumbent',
-    cos: 'Greek incumbent, peers for its own reach',
-    cxc: 'buys from Spectre-um, which is transit-free',
-    drz: 'a transit-free Tier 2',
-    ert: 'Russia: buys from Rostelecomedy (#70)',
-    etc: 'Cuba: buys from Sparkly Seabone, a Tier 1 only for games since 1.12',
-    ets: 'transit-free in the Gulf',
-    ftr: 'buys from Very-Zone, which is transit-free',
-    inp: 'Australian, buys from Toilet Paper Group (#148)',
-    jio: 'transit-free in India',
-    kdi: 'transit-free in Japan',
-    ktt: 'Korea: sender pays, peer with it yourself',
-    lgu: 'Korea: sender pays',
-    lnt: 'Australian (#148)',
-    lpt: 'Australian (#148)',
-    meo: 'Portuguese incumbent, peers for its own reach',
-    mgf: 'Russia: buys from Rostelecomedy (#70)',
-    npt: 'Australian (#148)',
-    opt: 'Australian, buys from SingTell (#148)',
-    pnt: 'Australian (#148)',
-    rtc: 'Russia (#70)',
-    sgt: 'a transit-free Tier 2',
-    skb: 'Korea: sender pays',
-    spc: 'transit-free incumbent',
-    stb: 'satellite: peers for its own reach',
-    stc: 'transit-free in Saudi Arabia',
-    teg: 'owns the land crossing; transit-free',
-    tim: 'buys from Sparkly Seabone, a Tier 1 only for games since 1.12',
-    tmt: 'buys from Sparkly Seabone, a Tier 1 only for games since 1.12',
-    tmx: 'transit-free in Mexico',
-    tmy: 'Malaysian incumbent, peers for its own reach',
-    tpr: 'Australian (#148)',
-    tsf: 'Indonesian incumbent, peers for its own reach',
-    tsy: 'Australian, transit-free (#148)',
-    ttk: 'transit-free in Turkey',
-    ups: 'European cable group, peers for its own reach',
-    vdp: 'a transit-free Tier 2',
-    viv: 'transit-free in Brazil',
-    vzn: 'transit-free incumbent',
+    etc: 'Cuba buys from Sparkle, outside the founding five',
+    tim: 'buys from Sparkle, outside the founding five',
+    tmt: 'buys from Sparkle, outside the founding five',
   },
   // N7: an exchange port where the network has no PoP.
   N7: {
@@ -314,7 +270,7 @@ test('N2: major carriers use their public names and ASNs, equipment and sponsors
 
 test('N3: every network sits in a founding Tier 1’s customer cone, or is a documented island', () => {
   // The founding five (t1Need() of the oldest saves): every save can reach a network in their cones by peering with them.
-  const out = J(`NETS.filter(n=>n.type!=='t1'&&n.type!=='cdn'&&!['lvl','ntt','tly','cog','tat'].some(t=>CONE_S[t].has(n.id))).map(n=>n.id)`);
+  const out = J(`NETS.filter(n=>n.type!=='t1'&&!['lvl','ntt','tly','cog','tat'].some(t=>CONE_S[t].has(n.id))).map(n=>n.id)`);
   fail('N3', out.filter((id) => !ex('N3', id)).map((id) => `${id} (${ev(`NET.${id}.name`)})`), 'give it a realistic upstream (up) in a founding Tier 1’s cone, or list it in EXCEPTIONS with a reason');
   fail('N3', Object.keys(EXCEPTIONS.N3).filter((id) => !out.includes(id)), 'these exceptions are no longer needed; remove them');
   fail('N3', J("NETS.filter(n=>(n.up||[]).some(u=>!NET[u]||NET[u].type==='cdn'||u===n.id)).map(n=>n.id)"), 'an upstream is another network that exists and sells transit, never content');
@@ -1145,7 +1101,8 @@ test('D4: RTBH costs only the target', () => {
 // A Tier 1 one step from the win (as in tests/pie-2.test.js).
 const pieT1 = (g) => {
   g.ev("S.cash=1e11;S.lvl=6;for(const x of GOALS)S.done[x.id]=0;delete S.done.t1;ACT.launchBB({city:'fra'});S.pops.fra.bb.d=500;S.transit=[];S.ixp={};S.peers={};S.pni=[];S.grace=null;S.nextFail=1e9;S.nextEvent=1e9");
-  g.ev("for(const n of t1Need())S.pni.push({id:'p'+n.id,net:n.id,city:'fra',tier:2});compute();for(const n of NETS)if(!R.reachable[n.id]){if(!S.pops[n.pops[0]])S.pops[n.pops[0]]={day:0,bb:null,boost:0,down:0,routers:1,gen:false};S.pni.push({id:'i'+n.id,net:n.id,city:n.pops[0],tier:0});}compute()");
+  // O1 exercises the unlock, with the 30-day certification already earned.
+  g.ev("for(const n of t1Need())S.pni.push({id:'p'+n.id,net:n.id,city:'fra',tier:2});compute();S.tx.t1={r:T1_HOLD,m:0,l:0}");
 };
 test('O1: the rocket company unlocks on a Tier 1 win of its version, in sandbox, or at customer level 28', () => {
   const g = load();
@@ -1165,7 +1122,7 @@ test('O1: the rocket company unlocks on a Tier 1 win of its version, in sandbox,
   const won = load();
   won.ev("beginGame('Pie','fra',{mode:'normal',preset:'oncall'});if(UI.pendGame)ACT.pitchSkip()");
   pieT1(won);
-  won.ev("checkGoals();ACT.buildPop({city:'sin'});S.transit.push({id:'tt',city:'fra',net:'cog',tier:1,n:1,down:0});compute()");
+  won.ev("checkGoals();ACT.buildPop({city:'sin'});S.transit.push({id:'tt',city:'fra',net:'cog',tier:1,n:1,down:0});compute();for(let i=0;i<=T1_GRACE;i++)t1Day(++S.day)");
   assert.equal(won.ev('pieCanBuild()'), false, 'O1: no longer Tier 1, nothing new');
   won.ev('S.lvl=28;S.ql=S.ql||qlNew();qxMorning(S.day)');
   assert.equal(won.ev('pieCanBuild()'), true, 'O1: from level 28 on, Tier 1 or not');

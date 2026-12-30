@@ -25,7 +25,11 @@ const CARRIER_IC_RULES=[
   {k:'cog_tsy_oc',a:'cog',b:['tsy'],regs:['OC','AS'],kind:'detour',via:'lax',ms:58,loss:0.025},
   {k:'tat_cog',a:'tat',b:['cog'],regs:['AS','EU'],kind:'congested',via:'mrs',ms:16,loss:0.02},
   {k:'gnt_ntt_as',a:'gnt',b:['ntt'],regs:['AS','CN'],kind:'detour',via:'sjc',ms:48,loss:0.015},
-  {k:'lvl_dtk_eu',a:'lvl',b:['dtk'],regs:['EU'],kind:'congested',via:'fra',ms:8,loss:0.018}
+  {k:'lvl_dtk_eu',a:'lvl',b:['dtk'],regs:['EU'],kind:'congested',via:'fra',ms:8,loss:0.018},
+  // Model regional capacity pressure at paid-eyeball handoffs even when a carrier announces
+  // their routes. These simulation parameters are not measurements of specific facilities.
+  {k:'ntt_kr_access',a:'ntt',b:['ktt','skb','lgu'],regs:['AS'],kind:'congested',via:'icn',ms:6,loss:0.015},
+  {k:'lvl_us_access',a:'lvl',b:['cmc','vzn'],regs:['AM'],kind:'congested',via:'ash',ms:4,loss:0.01}
 ];
 // Regional interconnection density / peering reach quality (0..1) per carrier and region.
 const CARRIER_REG_Q={
@@ -85,13 +89,16 @@ function carrierRuleMatch(a,b,reg){
 }
 // Evaluate regional interconnection quality from transit carrier tNet to destination dstNet at exit city.
 // Checks direct carrier pair first, then destination's upstream customer cone (e.g. dwg -> skr -> iij -> ntt inherits cog <-> ntt).
-function carrierIcBetween(tNet,dstNet,city){
+function carrierIcBetween(tNet,dstNet,city,graph=routeCones()){
+  const {CONE_S,ANC}=graph;
   if(!tNet||!dstNet||tNet===dstNet||!NET[tNet]||!NET[dstNet]||!CITY[city])return null;
-  if(CONE_S[tNet]&&CONE_S[tNet].has(dstNet))return null; // Direct customer cone: zero peering friction
   const reg=carrierRegKey(city);
   // 1. Direct carrier-to-carrier rule
   const direct=carrierRuleMatch(tNet,dstNet,reg);
   if(direct)return {kind:direct.kind,ms:direct.ms,loss:direct.loss,via:direct.via,peer:dstNet,key:direct.k,cone:false};
+  // An explicit regional bottleneck also affects an advertised customer. Do not import unrelated
+  // rifts from that customer's *other* providers when this carrier can reach it in its own cone.
+  if(CONE_S[tNet]&&CONE_S[tNet].has(dstNet))return null;
   // 2. Destination sits inside a peer's upstream cone whose T1/T2 has a peering rift with tNet
   const anc=ANC[dstNet];
   if(anc&&anc.length){
@@ -124,12 +131,12 @@ function carrierIcBetween(tNet,dstNet,city){
 }
 const IC_CACHE=new Map();
 function icReset(){IC_CACHE.clear();}
-function icArrays(city,tNet){
-  const k=city+'|'+tNet;
+function icArrays(city,tNet,graph=routeCones()){
+  const k=city+'|'+tNet+'|'+graph.era;
   let A=IC_CACHE.get(k);if(A)return A;
   const n=NET_IDS.length,ms=new Float64Array(n),loss=new Float64Array(n),via=new Int16Array(n).fill(-1),kind=new Uint8Array(n);
   for(let j=0;j<n;j++){
-    const r=carrierIcBetween(tNet,NET_IDS[j],city);
+    const r=carrierIcBetween(tNet,NET_IDS[j],city,graph);
     if(!r)continue;
     ms[j]=r.ms;loss[j]=r.loss;
     via[j]=r.via&&CIDX[r.via]!==undefined?CIDX[r.via]:-1;
@@ -163,3 +170,7 @@ function carrierIcBadgeHtml(tNet,city){
   }
   return h;
 }
+
+// Sparse interconnects have less headroom at peak. Keep a floor even for premium transit products:
+// free peering via a third party offers no guaranteed capacity at the far end.
+function carrierPeak(t,city){return Math.min(0.09,Math.max(TX_EVE,txEve(t))+(1-carrierRegQuality(t,city))*0.08);}

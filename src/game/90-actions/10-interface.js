@@ -51,7 +51,7 @@ const ACT={
  tab:({t})=>{UI.tab=t;UI.confirm=null;renderPanel();const sc=$('panelBody')?.querySelector('.scroll');if(sc)sc.scrollTop=0;},
  leftTab:({t})=>{const ch=UI.left!==t;UI.left=t;UI.leftOpen=true;renderLeft();if(ch)leftTop();},
  netFocus:({id})=>{if(!NET[id])return;$('dash').hidden=true;UI.netFocus=id;UI.nf='all';UI.left='nets';UI.leftOpen=true;UI.sel=null;renderPanel();renderLeft();const b=$('leftBody');if(b)b.scrollTop=0;},
- netFilter:({f})=>{UI.nf=f==='out'?'out':'all';listReset('nets');UI.nlQ='';UI.nlT='';UI.nlOpen=null;UI.netFocus=null;$('dash').hidden=true;UI.left='nets';UI.leftOpen=true;UI.sel=null;renderPanel();renderLeft();const b=$('leftBody');if(b)b.scrollTop=0;},
+ netFilter:({f,v})=>{const key=v||f;UI.nf=key==='out'||own(DP_ROUTES,key)?key:'all';listReset('nets');if(!v){UI.nlQ='';UI.nlT='';}UI.nlOpen=null;UI.leftTuck=false;UI.netFocus=null;$('dash').hidden=true;UI.left='nets';UI.leftOpen=true;UI.sel=null;renderPanel();renderLeft();const b=$('leftBody');if(b)b.scrollTop=0;},
  meetGo:({city})=>{if(!isCity(city))return;$('dash').hidden=true;ACT.focusCity({city});if(S.pops[city]){UI.tab='peer';renderPanel();}},
  toggleLeft:()=>{UI.leftOpen=!UI.leftOpen;renderLeft();},
  // A tablet tucks the left panel away by its handle; it stays tucked, with nothing selected too, until the toggle brings it back.

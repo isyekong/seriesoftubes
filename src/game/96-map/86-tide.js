@@ -117,11 +117,7 @@ function opsTideMap(ML,ks){
   if(m.r!==R||m.ml!==ML){
     m.r=R;m.ml=ML;m.hour=-1;
     const d=opsTideDate(v),p=m.plot=opsTidePlot(d);
-    m.spans=ML.LG.map(group=>{
-      const a=opsTideHours();
-      for(const l of group)opsTideAdd(a,p.span(l),1);
-      return a;
-    });
+    m.spans=ML.LG.map(group=>spanHours(group,p.data,group[0].a).curve);
     m.sites=Object.entries(p.cities).map(([c,a])=>[CITY[c],a,Math.max(...a)]);
     opsTideMapRead(v);
   }

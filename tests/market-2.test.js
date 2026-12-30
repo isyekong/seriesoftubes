@@ -56,11 +56,14 @@ test('under Selective a network over the bar peers at once and one under it is d
   assert.deepEqual(J(ev, 'S.tx.dl.map(e=>[e.net,e.k])'), [[small, 'peer']]);
   // Closed refuses them all: each one that asks is declined, none waits, and a declined one keeps quiet.
   ev("S.ppol='closed';S.day++"); feed(ev);
-  for (const id of ids) decide(ev, id);
+  // The larger customer cones can fill the bounded log and evict yesterday's refusal.
+  decide(ev, small);
+  assert.deepEqual(J(ev, 'S.tx.dl.map(e=>[e.net,e.d])'), [[small, ev('S.day') - 1]], 'yesterday’s refusal is not repeated');
+  for (const id of ids.slice(1)) decide(ev, id);
   assert.deepEqual(asks(ev), []);
   const dl = J(ev, 'S.tx.dl.map(e=>e.net)');
-  assert.ok(dl.length > ev('TX_ASK') && dl.filter(id => id === small).length === 1, 'more than could ever wait, each once');
-  assert.equal(J(ev, `S.tx.dl.find(e=>e.net==='${small}').d`), ev('S.day') - 1, 'the one declined yesterday did not ask again');
+  assert.ok(dl.length > ev('TX_ASK') && dl.length <= ev('TX_DL') && new Set(dl).size === dl.length, 'more than could ever wait, each once');
+  assert.equal(ev(`S.tx.m['${small}'].na`), ev('S.day+TX_NO_ASK-1'), 'cooldown survives log eviction');
   assert.deepEqual(errors, []);
 });
 
@@ -141,16 +144,24 @@ test('a city without room for a network\'s Gbps gets no prospect from it, and ge
   // Level 6, where a network asks for all it needs (TX_BUY).
   ev("S.lvl=6;S.transit=[];ACT.buyTransit({city:'fra',net:'cog',tier:1});ACT.buyTransit({city:'fra',net:'lvl',tier:1});compute()");
   assert.ok(ev("sfOf(R,'fra')") >= ev('TX_SF'), 'served in full');
-  const id = ev("(()=>{const s=txSpare('fra');return NETS.find(n=>txKind(n)&&txCity(n)==='fra'&&txBwAt(n)>s&&txCan(n)&&txLedger(n).g.tx===null&&" +
-    "(1-txQuote('fra',txBwAt(n),n.id)/txLedger(n).pay)>Math.max(0,thrIn(n.id))).id})()");
-  assert.ok(id, 'a network there that your price would win needs more than the city has room for');
+  // The expanded customer cones include large buyers. Pick one needing both 800G ports
+  // explicitly, so the test is independent of which affordable network is first in NETS.
+  const id = ev("NETS.find(n=>txKind(n)&&txCity(n)==='fra'&&txBwAt(n)===2*PORT[3].g&&txCan(n)&&" +
+    "(1-txQuote('fra',txBwAt(n),n.id)/txLedger(n).pay)>Math.max(0,thrIn(n.id)))?.id");
+  assert.ok(id, 'a 1.6T buyer there that your price would win');
+  assert.ok(ev(`txLedger(NET['${id}']).buy>txSpare('fra')`));
+  assert.equal(ev(`txLedger(NET['${id}']).g.tx`), null);
   assert.equal(ev(`txLedger(NET['${id}']).fit`), false);
   ev(`txDecide(NET['${id}'],S.day)`);
   assert.equal(ev(`S.offers.some(o=>o.net==='${id}')`), false, 'no prospect');
   assert.equal(ev(`txQual().some(x=>x.n.id==='${id}')`), false, 'nor is it counted as one');
   assert.ok(ev(`txCitySec('fra',S.pops.fra).includes(tr('city_panel.tx_room',{g:fmtG(txSpare('fra'))}))`), 'the city says how much room it has');
-  // A bigger port: room for it, and on its next decision it comes.
+  // Each order upgrades the existing port. With only 800G + 100G the buyer still cannot fit.
   ev("ACT.buyTransit({city:'fra',net:'cog',tier:3});compute()");
+  assert.equal(ev(`txLedger(NET['${id}']).fit`), false);
+  assert.equal(ev(`txQual().some(x=>x.n.id==='${id}')`), false);
+  ev("ACT.buyTransit({city:'fra',net:'lvl',tier:3});compute()");
+  assert.ok(ev(`txLedger(NET['${id}']).buy<=txSpare('fra')`));
   assert.equal(ev(`txLedger(NET['${id}']).fit`), true);
   ev(`txDecide(NET['${id}'],S.day)`);
   assert.equal(ev(`S.offers.filter(o=>o.type==='tcust'&&o.net==='${id}').length`), 1, 'a prospect once capacity is added');

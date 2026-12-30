@@ -36,13 +36,15 @@ function ocnPathPlan(o,waves){
   }
   for(const x of rules){
     const ci=CIDX[x.a],key=ocnPathKey(x),prefix='path_'+key+'_',byKind=paths[key]={out:monitor(prefix+'o'),back:monitor(prefix+'r')};
-    const mix=r.tide.mix[x.a]||{},all=opsTideMix(x.a,mix);
-    const selected=new Float64Array(24);
-    for(const k in mix)if(ocnPathKind(k)===x.kind)opsTideAdd(selected,opsTideCurve(x.a,k),mix[k]);
+    const origin=r.tide.origins[x.a],mix=r.tide.mix[x.a]||{};
+    const access={};
+    for(const k in mix)access[k]=Math.max(0,mix[k]-(origin?.mix[k]||0));
     const out=reachable(ci,x.out),alt=reachable(ci,x.alt),back=reachable(ci,x.back),ret=reachable(ci,x.ret);
-    function rowPlan(row,group){
+    function rowPlan(row,group,m=access){
+      const all=opsTideMix(x.a,m),selected=new Float64Array(24);
+      for(const k in m)if(ocnPathKind(k)===x.kind)opsTideAdd(selected,opsTideCurve(x.a,k),m[k]);
       const p=plans[row]||(plans[row]={portions:[],free:new Float64Array(24).fill(1)});
-      const portion=new Float64Array(24),reverse=new Float64Array(24);
+      const portion=new Float64Array(24);
       const claimed=new Float64Array(24);
       if(group)for(const part of group.parts)if(ocnPathKind(part.kind)===x.kind)opsTideAdd(claimed,part.curve,part.g);
       for(let h=0;h<24;h++){
@@ -51,12 +53,13 @@ function ocnPathPlan(o,waves){
         if(group&&group.union[h])share=(claimed[h]+Math.max(0,group.union[h]-group.asked[h])*share)/group.union[h];
         share=Math.min(p.free[h],share);
         p.free[h]-=share;
-        portion[h]=share*OCN_PATH_OUT[x.kind];reverse[h]=share-portion[h];
+        portion[h]=share;
       }
-      p.portions.push({fraction:portion,trace:byKind.out,first:out,next:alt},
-        {fraction:reverse,trace:byKind.back,first:back,next:ret});
+      p.portions.push({tx:1,fraction:portion,trace:byKind.out,first:out,next:alt},
+        {tx:0,fraction:portion,trace:byKind.back,first:back,next:ret});
     }
     rowPlan(ci,null);
+    if(origin?.row)rowPlan(origin.row,null,origin.mix);
     if(clients)for(let i=0;i<clients.groups.length;i++)if(clients.groups[i].ci===ci)rowPlan(nc+i,clients.groups[i]);
   }
   // run() passes a bound sender so preferred and standby traffic goes
@@ -64,17 +67,19 @@ function ocnPathPlan(o,waves){
   function route(pass,send){
     if(!rules.length)return;
     for(let f=0;f<NF;f++){
-      const nr=FNJ[f],slot=clients?.slots[f],row=slot?nc+slot-1:FCI[f],plan=plans[row];
+      const nr=FNJ[f],slot=waves.slots?.[f],row=slot?nc+slot-1:FCI[f],plan=plans[row];
       if(!plan||NCN[nr]||FREM[f]<=1e-6||pass!==0&&FBZ[f]!==2-pass||!work[row])continue;
       const b=f*24;
       for(let h=0;h<24;h++)curve[h]=init[f]?need[b+h]:FREM[f]*times[24*row+h];
       init[f]=1;
       let failed=0;
       for(let i=0;i<plan.portions.length;i++){
-        const part=plan.portions[i];
+        // Class selection decides which hours use this policy. The flow
+        // already knows its endpoints' TX fraction; do not classify it again.
+        const part=plan.portions[i],weight=part.tx?o.FTX[f]:1-o.FTX[f];
         let sum=0,mask=0;
         for(let h=0;h<24;h++){
-          const amount=curve[h]*part.fraction[h];
+          const amount=curve[h]*part.fraction[h]*weight;
           if(amount>0){mask|=1<<h;sum+=amount;part.trace.asked[h]+=amount;}
           need[b+h]=amount;
         }
@@ -85,7 +90,7 @@ function ocnPathPlan(o,waves){
           const choices=backup?part.next:part.first;
           for(let j=0;j<choices.length&&FREM[f]>1e-7;j++){
             const t=choices[j];
-            if(t.ok[nr])send(f,t.x);
+            if(t.ok[nr])send(f,t.x,part.tx);
           }
         }
         failed+=FREM[f];active=null;
@@ -117,7 +122,7 @@ function ocnPathPlan(o,waves){
     for(let h=0;h<24;h++){
       const g=packet[h];
       if(!g){temp[h]=0;continue;}
-      const busy=ocnPathPeak(h),u=1-room[at+h]/profile.cap;
+      const busy=ocnPathPeak(h),u=1-Math.min(room[at+h],room[at+24*waves.ex+h])/profile.cap;
       const q=clamp((u-(busy&&profile.standard?.66:.8))/(busy&&profile.standard?.34:.2),0,1);
       const factor=busy?(profile.standard?1.72:profile.gt?1.24:1.04):profile.standard?.83:.98;
       const drop=Math.min(.92,base*factor+q*q*(profile.standard?.15:.085));

@@ -17,11 +17,11 @@ function opsPriorityControls(l){
     ${opsSelect(tr('ops.map.until_utc'),'tideWindow',{key:'to'},hours,b.to)}</div>
     <small class="hub-meta">${b.from===b.to?tr('ops.map.all_day'):b.from>b.to?tr('ops.map.ends_next_day'):''}</small>`;
 }
-function opsBusyWindow(l,a,capOverride){
+function opsBusyWindow(l,a,capOverride,threshold=.85){
   const cor=!a?opsCorridorTide(l,opsTideForecast(S.day+1)):null;
   const curve=a||(cor&&cor.count>1?cor.curve:opsTidePlot(S.day+1).span(l));
   const cap=capOverride||(cor&&cor.count>1?cor.cap:capOf(l));
-  const peak=Math.max(...curve),at=curve.indexOf(peak),high=h=>curve[(h+24)%24]>.85*cap;
+  const peak=Math.max(...curve),at=curve.indexOf(peak),high=h=>curve[(h+24)%24]>threshold*cap;
   let from=at,hours=1;
   while(hours<24&&high(from-1)){hours++;from=(from+23)%24;}
   while(hours<24&&high(from+hours))hours++;

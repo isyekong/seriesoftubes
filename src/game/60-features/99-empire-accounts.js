@@ -88,7 +88,7 @@ function empireAccounting(r=R){
     const price=transitMo(t,r.p95[t.id],r.txc?.[txKey(t)]||null),old=dynamic&&hubGrace()&&S.hub.legacy[t.id];
     add('transit',cities[t.city],0,old&&old.tier===t.tier&&old.n===(t.n||1)?Math.min(price,old.fee):price);
   }
-  for(const p of S.pni)add('pni',cities[p.city],0,pniMo(p,r.usePni[p.id]||0));
+  for(const p of S.pni)add('pni',cities[p.city],0,pniMo(p,r.p95Pni[p.id]||0));
   for(const k in S.ixp)add('ix',cities[ixCity(k)],0,ixMo(k));
   for(const t of S.nni||[])add('nni',cities[t.city],0,nniMo(t));
   for(const x of S.caches)add('caches',cities[x.city],0,cacheMo(x));

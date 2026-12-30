@@ -43,7 +43,8 @@ function omRoutedPlan(r,NN,NC,NE,flow,cacheNets,edgeNets,UT,E){
   if(!groups.length)return {jobs,groups,extra,slots};
   for(let f=0;f<FLB.n;f++){
     const j=index[FLB.ci[f]*NN+FLB.nj[f]];
-    if(!j)continue;
+    const origin=r.tide.origins[CITIES[FLB.ci[f]].id];
+    if(!j||FLB.tx[f]>.5||origin&&f>=origin.start&&f<origin.end)continue;
     const p=groups[j-1];
     p.flows.push(f);p.base+=FLB.rem[f];slots[f]=j;
   }
@@ -52,14 +53,19 @@ function omRoutedPlan(r,NN,NC,NE,flow,cacheNets,edgeNets,UT,E){
     const peak=p.peak=Math.max(p.base,...p.asked),delta=peak-p.base;
     r.demand+=delta;r.cityDem[c]+=delta;r.demTo[net]=(r.demTo[net]||0)+delta;extra[ci]+=delta;
     if(!popUp(c)||UT?.[ci])continue;
+    const tx=p.parts.reduce((n,a)=>n+a.g*OCN_PATH_OUT[ocnPathKind(a.kind)],0)/p.parts.reduce((n,a)=>n+a.g,0);
     if(p.base>0){
-      for(const f of p.flows)FLB.rem[f]*=peak/p.base;
+      for(const f of p.flows){
+        FLB.rem[f]*=peak/p.base;
+        const claimed=Math.min(1,Math.max(...p.asked)/peak);
+        FLB.tx[f]=FLB.tx[f]*(1-claimed)+tx*claimed;
+      }
     }else{
       // The same hit ceiling applies to ordinary and contracted content.
       // Live cache misses use a real PNI, exchange or paid transit port.
       const hit=cacheNets.has(net)?.85:edgeNets?.get(net)||0;
-      if(hit>0){slots[FLB.n]=i+1;flow(ci,nj,peak*hit,true,false);}
-      if(hit<1){slots[FLB.n]=i+1;flow(ci,nj,peak*(1-hit),false,false);}
+      if(hit>0){slots[FLB.n]=i+1;flow(ci,nj,peak*hit,true,false,tx);}
+      if(hit<1){slots[FLB.n]=i+1;flow(ci,nj,peak*(1-hit),false,false,tx);}
     }
   }
   return {jobs,groups,extra,slots};

@@ -31,8 +31,9 @@ const omFail=()=>({
 });
 function omContracts(){
   const m=S.hub.market,book=m.book.filter(omLive);
-  if(!book.length&&!opsPolicy().rules.length&&!m.closed.length)return '';
-  return `<section class="hub-card"><h3>${tr('ops.extra.commitments')} · ${book.length}</h3>
+  if(!m.lanes.length&&!book.length&&!opsPolicy().rules.length&&!m.closed.length)return '';
+  return `<section class="hub-card"><h3>${tr('ops.extra.commitments')} · ${book.length+m.lanes.length}</h3>
+   ${m.lanes.map(x=>hubKv(esc(omLaneName(x)),fmtG(x.g)+' · '+dateStr(x.until-1)+' · '+(omLaneLive(x)?pct(omLaneMoved(x,R)/x.g):dateStr(x.start)))).join('')}
    ${m.closed.map(x=>hubKv(dateStr(x.d)+' · '+esc(omCorridor(x.k))+' · '+(x.failed?tr('ops.sale.default'):tr('ops.sale.expired')),fmt$(-x.refund))).join('')}
    ${book.map(x=>hubKv((x.side==='client'?omName(x.t):x.side==='buy'?tr('ops.extra.lease'):omProd(x.t))+' · '+esc(omCorridor(x.k)),
       fmtG(x.g)+' · '+omRate(x.rate))+
@@ -53,6 +54,7 @@ function omExchange(ui){
     <div class="hub-grid"><section class="hub-card">
       ${omOpt('sort',tr('ops.extra.sort'),sort,ui)}
       ${opsSelect(tr('ops.extra.route'),'marketDraft',{key:'k'},list.map(({v,z})=>[v.k,omCorridor(v.k)+' · '+(ui.sort==='price'?omRate(z.spot):ui.sort==='load'?pct(v.use):fmtG(v.spare))]),v.k)}
+      ${S.links.filter(l=>edgeKey(l)===v.k).map(duplexOffer).join('')}
       ${hubKv(tr('ops.extra.street_price'),omRate(z.spot))}
       ${hubKv(tr('ops.extra.supply'),v.cut?tr('ops.extra.cut'):z.index>1.15?tr('ops.extra.tight'):z.index<.87?tr('ops.extra.surplus'):tr('ops.extra.balanced'))}
       ${h.length?`<small class="hub-meta">${tr('ops.extra.weekly_quotes')} · ${h.map(fmt$).join(' → ')} · ${delta>0?'+':''}${pct(delta)}</small>`:''}
@@ -135,3 +137,29 @@ function opsMarketAct(action,d={}){
   }
   return delegate();
 }
+
+// The offer is always recomputed when confirming. It cannot be replayed,
+// enlarged by editing the button, or placed twice on a single strand.
+const omLaneName=x=>cityName(x.a)+' → '+cityName(x.b);
+function duplexOffer(l){
+  if(!opsOn()||!hubUnlocked('market')||!l.own||l.kind!=='df')return '';
+  const x=S.hub.market.lanes.find(x=>x.link===l.id&&x.until>S.day);
+  if(x)return hubKv(esc(omLaneName(x)),fmtG(x.g)+' · '+dateStr(x.until-1));
+  if(!omLaneQuote(l,0)&&!omLaneQuote(l,1))return '';
+  return btn(tr('lane.offer'),'omLane',{id:l.id},'ghost sm');
+}
+Object.assign(ACT,{
+  omLane:({id,d,g,start})=>{
+    if(!opsOn()||chFrozen()||S.lost)return;
+    const l=S.links.find(l=>l.id===id);
+    if(!l)return;
+    const quotes=[omLaneQuote(l,0),omLaneQuote(l,1)];
+    if((d===0||d===1)&&quotes[d]&&quotes[d].g===g&&quotes[d].start===start){
+      S.hub.market.lanes.push(quotes[d]);closeModal();after();return;
+    }
+    const buttons=quotes.map((x,i)=>x?btn(esc(omLaneName(x))+' · '+fmtG(x.g)+' · '+hubMo(x.g*OM_LANE_RATE),
+      'omLane',{id,d:i,g:x.g,start:x.start},'sm'):'').join('');
+    openModal('<h2>'+tr('lane.offer')+'</h2><p>'+tr('lane.terms')+'</p><div class="btns">'+
+      (buttons||tr('ops.extra.no_headroom_check_your_reserve_and_endpoi'))+btn(tr('common.cancel'),'closeModal',{},'ghost')+'</div>');
+  }
+});

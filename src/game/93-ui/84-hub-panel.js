@@ -40,12 +40,18 @@ function hubCityTools(c){
 }
 const tideCompact=(l,a,capOverride)=>{const c=capOverride||capOf(l);return `<div class="tide-compact">${opsTideChart(a,a.indexOf(Math.max(...a)),c)}</div>`;};
 function opsTideLink(l){
-  if(!opsOn())return '';
-  if(!R.tide?.series||!hubUnlocked('tide'))return empireLineMenu(l);
+  if(!opsOn()||!R.tide?.series||!hubUnlocked('tide')){
+    const links=lpAll().filter(x=>edgeKey(x)===edgeKey(l)&&!linkDown(x)&&capOf(x)>0);
+    const total=links.reduce((g,x)=>g+capOf(x),0);
+    const group=links.length>1?`<details class="dp-group"><summary>${tr('ux.tide_view_cor',{cap:fmtG(total)})}</summary>${duplexMeters(l,total,spanLoads(links,l.a))}</details>`:'';
+    return duplexBasicLink(l)+group+empireLineMenu(l);
+  }
   const k=edgeKey(l),part=hubPanelTab(),cor=opsCorridorTide(l,R.tide),multi=cor.count>1;
   const view=multi&&UI.tideLinkView==='link'?'link':multi?'corridor':'link';
   const singleCurve=R.tide.series.load[l.id]||opsTideHours(),singleCap=capOf(l);
   const curve=view==='corridor'?cor.curve:singleCurve,cap=view==='corridor'?cor.cap:singleCap;
+  const hours=view==='corridor'?cor.hours:R.tide.series.loadDir[l.id];
+  const dirs=view==='corridor'?cor.dirs:spanLoads([l],l.a);
   const peak=Math.max(...curve),pkIdx=curve.indexOf(peak),when=opsTideHH(pkIdx),market=hubUnlocked('market');
   const z=opsTideZone(l.a),locWhen=opsTideHH((pkIdx+z+24)%24),tzLbl=`UTC${z>=0?'+'+z:z}`;
   const pctTxt=cap>0?` (${pct(peak/cap)})`:'';
@@ -65,9 +71,11 @@ function opsTideLink(l){
   return `<div class="hub-span">
     <div class="hub-row"><strong>${title} · ${when} UTC (${locWhen} ${tzLbl})</strong><span>${fmtG(peak)}${cap>0?` / ${fmtG(cap)}${pctTxt}`:''}</span></div>
     ${viewBar}
+    ${duplexMeters(l,cap,dirs,hours)}
     ${tideCompact(l,curve,cap)}
     ${l2Note}
     <div class="hub-actions">
+      ${duplexActions(l,dirs,market)}
       ${toggle('ledger',tr('ops.accounts.title'))}
       ${toggle('compare',tr('ops.map.tomorrow_s_plan'))}
       ${market?toggle('trade',tr('ops.map.lease_sell')):''}

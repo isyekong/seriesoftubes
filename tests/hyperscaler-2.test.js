@@ -344,10 +344,10 @@ test('#453 with Auto-TE and spill rules, the haul spills to the way round and th
   const fp = ev('R.load.fp'), fa = ev('R.load.fa||0'), ap = ev('R.load.ap||0');
   assert.ok(fp <= 90 + 1e-6, 'the direct wave stays under the last spill mark: ' + fp);
   assert.ok(fa >= 10 - 1e-6 && near(fa, ap), 'the rest goes round through Amsterdam: ' + fa + ' / ' + ap);
-  assert.ok(near(fp + fa, 100), 'nothing doubled: ' + (fp + fa));
+  assert.ok(near(fp + fa, 90), '90G outbound: ' + (fp + fa));
   assert.ok(ev('R.teMoved') > 0, 'counted as moved by TE');
   // What crosses each link is still told as the haul, by its own label.
-  assert.ok(near(haulOn(ev, 'fp'), fp) && near(haulOn(ev, 'fa'), fa), 'the haul is what the links carry');
+  assert.ok(near(haulOn(ev, 'fp') * .9, fp) && near(haulOn(ev, 'fa') * .9, fa) && near(haulOn(ev, 'fp') + haulOn(ev, 'fa'), 100), 'the haul is what the links carry');
   assert.match(ev("R.egDesc['cx:par'].lab"), /par|Paris/i);
   // The same answer twice: no hysteresis to flap on.
   const once = ev('JSON.stringify(R.load)');
@@ -355,7 +355,7 @@ test('#453 with Auto-TE and spill rules, the haul spills to the way round and th
   assert.equal(ev('JSON.stringify(R.load)'), once);
   // Auto-TE off: back to the shortest path.
   ev('S.te.on=false;compute()');
-  assert.ok(near(ev('R.load.fp'), 100));
+  assert.ok(near(ev('R.load.fp'), 90) && near(haulOn(ev, 'fp'), 100));
   assert.deepEqual(errors, []);
 });
 })();
@@ -782,17 +782,17 @@ test('replication is carved on what interactive traffic left, and never pushes i
   ev('S.lvl=2'); // no data lake yet: this counts the haul and the copies alone
   cut(ev, ['fa', 'ap']);
   const fr = J(ev, 'R.hs.cc.FR');
-  assert.ok(near(fr.want, 100) && near(fr.got, 100), 'the haul fills the 100G wave');
+  assert.ok(near(fr.want, 100) && near(fr.got, 100), 'the haul takes 90G out and 10G back');
   const rep = J(ev, 'R.hs.rep.fra');
   assert.equal(rep.b, 'par', 'the replica is the other region until the player picks one');
   assert.ok(near(rep.base, 0.3 * 400), '30% of what its users ask for: ' + rep.base);
-  assert.equal(rep.got, 0, 'nothing left for replication');
+  assert.ok(near(rep.got, 10) && near(ev('R.hs.rep.par.got'), 90), 'replication can use only the 10G and 90G left in its own direction');
   const withBulk = inter(ev);
   ev('CX_BULK.length=0;compute()');
   assert.deepEqual(inter(ev), withBulk, 'interactive traffic is the same with or without bulk');
   ev('CX_BULK.push(hsBulk);S.links.find(l=>l.id===\'fp\').tier=3;compute()');
   assert.ok(near(ev('R.hs.rep.fra.got'), 120) && near(ev('R.hs.rep.par.got'), 120), 'room for both directions on 800G');
-  assert.ok(near(ev('R.load.fp'), 100 + 240), 'the haul and both copies on the link: ' + ev('R.load.fp'));
+  assert.ok(near(ev('R.load.fp'), 90 + 120) && near(ev('R.loadDir.fp[1]'), 10 + 120), 'the 90/10 haul and one copy each way');
   assert.ok(near(ev('R.hs.cc.FR.got'), 100));
   assert.deepEqual(J(ev, 'R.hs.rep.fra.paths'), [{ ns: ['fra', 'par'], share: 1 }]);
   assert.ok(ev('R.hs.btw') >= 240 - 1e-6, 'everything between regions tonight');
@@ -810,7 +810,7 @@ test('the player picks a replica; the backlog grows when the backbone is thin, m
   cut(ev, ['fa', 'ap']);
   ev('hsTrafficDay(S.day)');
   const lag1 = ev("S.hs.lag['fra>par']");
-  assert.ok(near(lag1, 120 * ev('TB_DAY'), 1e-3), 'a day of 120 Gbps unsent: ' + lag1);
+  assert.ok(near(lag1, 110 * ev('TB_DAY'), 1e-3), 'a day of 110 Gbps unsent: ' + lag1);
   assert.ok(near(ev("hsLagAt('fra')"), lag1, 1e-3));
   ev('compute();hsTrafficDay(S.day)');
   assert.ok(near(ev("S.hs.lag['fra>par']"), 2 * lag1, 1e-3), 'and grows day by day');

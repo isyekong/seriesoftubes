@@ -9,16 +9,18 @@ const { load } = require('./harness');
 
 const J = (ev, x) => JSON.parse(ev(`JSON.stringify(${x})`));
 
-test("txPair() gives the traffic and ratio fedPair() would give for the same traffic and mixes, without Multimode", () => {
+test("txPair() estimates both directions before peering and conserves demand without Multimode", () => {
   const { ev, errors } = load();
   ev("beginGame('Market','fra',{mode:'normal',preset:'oncall',rules:{mods:['wholesale']}});if(UI.pendGame)ACT.pitchSkip();S.biz.push({id:uid(),city:'fra',name:'Host',type:'host',bw:40,rate:1,since:S.day,te:S.day+365,mood:100,reqs:[]});compute()");
   assert.equal(ev('!!S.fed'), false, 'no Multimode state');
-  assert.deepEqual(J(ev, 'txMyMix()'), J(ev, 'fedMixNow()'), 'the same mix without transit customers');
+  assert.equal(ev('txPoolFrac(R)'), 0.9, 'the only customer is a hosting source');
   const ids = J(ev, "NETS.filter(n=>!n.fed&&(R.demTo[n.id]||0)>0.05).map(n=>n.id)");
   assert.ok(ids.length > 20);
   for (const id of ids) {
-    const a = J(ev, `txPair(NET['${id}'])`), b = J(ev, `fedPair({...NET['${id}'],fmix:[txCont(NET['${id}'])]})`);
-    for (const k of ['in', 'out', 'mbps', 'ratio']) assert.equal(a[k], b[k], `${id} ${k}`);
+    const a = J(ev, `txPair(NET['${id}'])`), d = ev(`R.demTo['${id}']*1000`);
+    assert.equal(a.measured, false);
+    assert.ok(Math.abs(a.in+a.out-d)<1e-8, id);
+    assert.ok(Math.abs(a.out/d-0.9)<1e-8, id);
   }
   assert.deepEqual(errors, []);
 });
@@ -39,20 +41,20 @@ function setup(ev) {
     S.peers['tng@ams']=true;S.pni.push({id:'pk',city:'fra',net:'tng',tier:1,ready:0});compute()`);
   assert.equal(ev("ixSessions('ams').has('tng')"), true);
 }
-// Your content share (per mille), with one hosting customer sized for it; then a month of its traffic at g Gbps.
-const mix = (ev, c) => ev(`S.biz=S.biz.filter(b=>b.name!=='Host');{const e=Object.values(R.cityEye).reduce((a,b)=>a+b,0);
-  if(${c})S.biz.push({id:uid(),city:'fra',name:'Host',type:'host',bw:e*${c}/(1000-${c}),rate:1,since:S.day,te:S.day+365,mood:100,reqs:[]});}txMyMix().content`);
-const decide = (ev, id, g) => ev(`compute();R.demTo['${id}']=${g};txDecide(NET['${id}'],S.day)`);
+// Drive a measured peer reading with a chosen TX fraction. The separate
+// commercial volume test still uses the network's total market demand.
+const mix = (ev, c) => ev(`window.__share=${c}/1000`);
+const decide = (ev, id, g) => ev(`compute();R.demTo['${id}']=${g};
+  R.peerDir['${id}']=[${g}*(1-__share),${g}*__share];txDecide(NET['${id}'],S.day)`);
 
-test('a restrictive Tier 1 you send mostly content gives notice; an eyeball-heavy player keeps peering', () => {
+test('a restrictive Tier 1 gives notice in either direction outside 3:1', () => {
   const { ev, errors } = load();
   setup(ev);
   ev("S.pni.push({id:'pl',city:'fra',net:'lvl',tier:1,ready:0});compute()");
-  mix(ev, 0);
+  mix(ev, 500);
   decide(ev, 'lvl', 40);
-  assert.equal(ev("!!S.tx.m.lvl"), false, 'eyeballs receive more than they send');
-  // Its 2:1 times TX_DRIFT: notice from about 350 per mille of your traffic being content.
-  mix(ev, 400);
+  assert.equal(ev("!!S.tx.m.lvl"), false, 'the delivered directions balance');
+  mix(ev, 100);
   decide(ev, 'lvl', 40);
   const e = J(ev, 'S.tx.m.lvl');
   assert.equal(e.gw, 'ratio');
@@ -66,8 +68,8 @@ test('a small swing does nothing, nor does an open or a small network however fa
   setup(ev);
   mix(ev, 750);
   decide(ev, 'tng', 40);
-  assert.equal(ev("txOff(NET.tng,true)"), 'ratio', 'over its 4:1');
-  assert.equal(ev("!!S.tx.m.tng"), false, 'but not by half again: no notice');
+  assert.equal(ev("txOff(NET.tng,true)"), null, '3:1 remains within this selective network’s 4:1 limit');
+  assert.equal(ev("!!S.tx.m.tng"), false, 'no notice at 3:1');
   mix(ev, 950);
   for (const id of J(ev, "[ixMembers('ams').find(id=>NET[id].pol==='open'&&NET[id].share>=TX_BIG&&!merged(id)),NETS.find(n=>n.pol==='selective'&&(n.type==='t2'||n.type==='t1')&&n.share<TX_BIG&&!n.fed).id]")) {
     ev(`S.pni.push({id:'p_${id}',city:'fra',net:'${id}',tier:1,ready:0})`);
@@ -127,7 +129,7 @@ const J = (ev, x) => JSON.parse(ev(`JSON.stringify(${x})`));
 // Frankfurt with a PNI with Level Tree and with Gin & Transit (a small Tier 1), sending nine times the content you pull.
 function setup(ev) {
   ev(`beginGame('Settle','fra',{mode:'normal',preset:'oncall',rules:{mods:['wholesale']}});if(UI.pendGame)ACT.pitchSkip();S.cash=1e9;S.lvl=6;S.nextFail=S.nextEvent=1e9;for(const g of GOALS)S.done[g.id]=0;
-    ACT.launchBB({city:'fra'});S.pops.fra.rgen=3;ACT.buyTransit({city:'fra',net:'cog',tier:1});for(const id of ['lvl','gnt'])S.pni.push({id:'p'+id,city:'fra',net:id,tier:2,ready:0});compute();
+    ACT.launchBB({city:'fra'});S.pops.fra.rgen=5;S.pops.fra.bb.d=50;ACT.buyTransit({city:'fra',net:'cog',tier:1});for(const id of ['lvl','gnt'])S.pni.push({id:'p'+id,city:'fra',net:id,tier:2,ready:0});compute();
     {const e=Object.values(R.cityEye).reduce((a,b)=>a+b,0);S.biz.push({id:uid(),city:'fra',name:'Host',type:'host',bw:e*9,rate:1,since:S.day,te:S.day+3650,mood:100,reqs:[]});}compute()`);
 }
 // A decision while you carry t Tbps of internet traffic.
@@ -179,7 +181,7 @@ test('paying for the traffic over the ratio ends a notice or a dispute; it is bi
   assert.equal(ev("!!txSettled('lvl')"), false);
   assert.equal(ev("txNotice('lvl').ga-S.day"), ev('TX_NOTICE'), "a month's notice again");
   // The bill ends by itself once the traffic fits.
-  ev("ACT.txSettle({net:'lvl'});S.biz=S.biz.filter(b=>b.name!=='Host')");
+  ev("ACT.txSettle({net:'lvl'});S.biz[0].bw=S.pops.fra.bb.d");
   decide(ev, 'lvl', 1);
   assert.equal(ev("!!S.tx.m.lvl"), false);
   assert.deepEqual(errors, []);
@@ -200,8 +202,12 @@ function setup(ev) {
     ACT.launchBB({city:'fra'});ACT.buildPop({city:'ams'});S.pops.ams.rgen=3;ACT.buyIx({city:'ams',tier:1});S.pops.fra.rgen=3;ACT.buyTransit({city:'fra',net:'cog',tier:2});compute()`);
 }
 // An AMS-IX member that buys transit, peering with you, of a personality: the game's salt is tried in a fixed order.
-function member(ev, k) {
-  const id = ev(`(()=>{for(let i=0;i<50;i++){S.tx.sl='salt'+i;const id=ixMembers('ams').find(id=>txDepKind(NET[id])&&NET[id].pol==='open'&&txPers(id).k==='${k}');if(id)return id;}})()`);
+function member(ev, k, priced = false) {
+  // The expanded customer cones change the order of eligible members.
+  // Select the economic case under test as well as the personality.
+  const commercial = priced ? `&&(()=>{const gain=txLedger(NET[id]).g.tx,needed=thrIn(id)-TX_MOOD.dep/400;
+    return gain!=null&&gain>needed&&gain<needed+TX_GRUDGE;})()` : '';
+  const id = ev(`(()=>{for(let i=0;i<50;i++){S.tx.sl='salt'+i;const id=ixMembers('ams').find(id=>txDepKind(NET[id])&&NET[id].pol==='open'&&txPers(id).k==='${k}'${commercial});if(id)return id;}})()`);
   assert.ok(id, k);
   ev(`S.peers['${id}@ams']=true;compute()`);
   assert.equal(ev(`ixSessions('ams').has('${id}')`), true);
@@ -246,7 +252,7 @@ test('a price hunter you depeer comes to buy transit the same day; a touchy one 
   for (const k of ['hunt', 'touchy']) {
     const { ev, errors } = load();
     setup(ev);
-    const id = member(ev, k);
+    const id = member(ev, k, true);
     // At the street price its saving beats what it needs even after the depeer's mood (TX_MOOD.dep, before it fades).
     assert.ok(ev(`txLedger(NET['${id}']).g.tx>thrIn('${id}')-TX_MOOD.dep/400`), `${k}: your price would win it`);
     assert.equal(ev(`S.offers.some(o=>o.net==='${id}')`), false);
@@ -341,7 +347,10 @@ test('asked about one network, sessions, members and who reaches you for free ar
       for(const c in S.ixp){if(ixMember(c,id)!==ixMembers(c).includes(id))bad.push([p,id,c,'member']);if(ixSesHas(c,id)!==ixSessions(c).has(id))bad.push([p,id,c,'session']);}}}
     return {bad,free};})()`);
   assert.deepEqual(r.bad, []);
-  assert.ok(r.free.open > r.free.selective && r.free.selective > r.free.closed && r.free.closed > 10, JSON.stringify(r.free));
+  // Former islands now have upstreams. Closed admits only exceptions,
+  // Tier 1 peers without upstreams and permitted PNIs.
+  assert.equal(ev("S.ppol='closed';[...txFree()].every(id=>!NET[id].up?.length||S.tx.ovr[id]?.k==='peer'||S.pni.some(p=>p.net===id&&txPniUse(p)))"),true);
+  assert.ok(r.free.open > r.free.selective && r.free.selective > r.free.closed && r.free.closed > 0, JSON.stringify(r.free));
   assert.deepEqual(errors, []);
 });
 })();

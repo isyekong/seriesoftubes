@@ -9,7 +9,7 @@ function transitTrial(ids){
   if(!S||!R)return null;
   const rm=ids?S.transit.filter(t=>ids.includes(t.id)):S.transit.slice();
   if(!rm.length)return null;
-  const save=S,live=R,hot=UI.hotMap,cache=TE_CACHE;
+  const save=S,live=R,hot=UI.hotMap,cache=TE_CACHE,gen=RW.gen;
   const rmSet=new Set(rm.map(t=>t.id));
   const monthlySave=rm.reduce((a,t)=>a+transitMo(t,(live.p95&&live.p95[t.id])||0),0);
   const etfTotal=rm.reduce((a,t)=>a+etfT(t),0);
@@ -41,10 +41,11 @@ function transitTrial(ids){
     }
     const lostG=affectedPops.reduce((a,x)=>a+x.drop,0);
     const safe=lostNets.length===0&&lostG<0.1&&lostTwoup.length===0&&reachAfter>=0.99;
-    const wouldBeTier1=!ids&&safe&&isTier1();
-    return {count:rm.length,ids:rm.map(t=>t.id),monthlySave,etfTotal,reachBefore,reachAfter,lostNets,affectedPops,lostTwoup,lostG,safe,wouldBeTier1};
+    const independent=t1Independent(),cert=t1Service();
+    const wouldBeTier1=!ids&&safe&&(t1Global()?t1Today()&&t1Held():isTier1());
+    return {count:rm.length,ids:rm.map(t=>t.id),monthlySave,etfTotal,reachBefore,reachAfter,lostNets,affectedPops,lostTwoup,lostG,safe,wouldBeTier1,independent,cert};
   }finally{
-    S=save;R=live;UI.hotMap=hot;TE_CACHE=cache;
+    S=save;R=live;UI.hotMap=hot;TE_CACHE=cache;RW.gen=gen;
   }
 }
 
@@ -63,6 +64,7 @@ function transitImpactModal(opts){
   if(v.etfTotal>0)h+=`<div class="kv"><span>${tr('qol.ti_etf_total')}</span><b style="color:var(--bad)">−${fmt$(v.etfTotal)}</b></div>`;
   h+=`<div class="kv"><span>${tr('qol.ti_reach_delta')}</span><b>${reachPct(v.reachBefore)} → ${reachPct(v.reachAfter)}</b></div>`;
   h+=`<div class="kv"><span>${tr('qol.ti_traffic_loss')}</span><b${v.lostG>0.05?' style="color:var(--bad)"':''}>${v.lostG>0.05?'−'+fmtG(v.lostG):'0 Gbps'}</b></div></div>`;
+  if(t1Global())h+='<p class="meta"><b>'+tr('cert.title')+' · '+(v.independent?tr('cert.pass'):tr('cert.onhold'))+'</b><br>'+t1QualityLabel(v.cert)+'<br>'+t1ScaleLabel(v.cert)+'<br>'+tr('cert.test_after')+'</p>';
   if(v.lostNets.length){
     h+=`<h4 class="sub4">${trn('qol.ti_lost_nets',v.lostNets.length)}</h4>`;
     h+=v.lostNets.slice(0,6).map(x=>`<div class="kv"><span>${esc(netName(x.id))}</span><b>${x.dem>0.01?fmtG(x.dem):pct(x.share)}</b></div>`).join('');
@@ -86,31 +88,33 @@ function transitImpactModal(opts){
 // Plan 1-click missing Tier 1 PNI orders (#427).
 function t1PeerPlan(){
   if(!S||!R)return {orders:[],blocked:[],totalCost:0};
-  const need=t1Need(),miss=need.filter(n=>txOn()?!t1PniOk(n):!S.pni.some(p=>p.net===n.id&&pniOn(p)));
+  const need=t1Need(),miss=need.filter(n=>t1Global()?!t1PniOk(n):!S.pni.some(p=>p.net===n.id&&pniOn(p)));
   const orders=[],blocked=[],usedExtra=new Map();
   let totalCost=0;
   for(const n of miss){
-    if(S.pni.some(p=>p.net===n.id))continue; // already pending on order
+    const {needPops,needRegs}=t1PeerStatus(n);
+    const existing=S.pni.filter(p=>p.net===n.id&&n.pops.includes(p.city)).map(p=>p.city);
+    const cities=new Set(existing),regions=new Set(existing.map(t1Reg));
+    if(t1Global()?cities.size>=needPops&&regions.size>=needRegs:existing.length)continue;
     const tier=Math.max(0,pniMin(n.id));
     const slotNeed=PORT_SLOT(tier);
     const shared=Object.keys(S.pops).filter(c=>n.pops.includes(c)&&popUp(c));
     if(!shared.length){blocked.push({net:n,why:tr('qol.t1_no_shared_pop')});continue;}
-    let best=null,lastWhy='';
-    for(const c of shared.sort((a,b)=>((R.cityDem&&R.cityDem[b])||0)-((R.cityDem&&R.cityDem[a])||0))){
+    let lastWhy='';
+    for(const c of shared.sort((a,b)=>Number(regions.has(t1Reg(a)))-Number(regions.has(t1Reg(b)))||((R.cityDem&&R.cityDem[b])||0)-((R.cityDem&&R.cityDem[a])||0))){
+      if(cities.has(c)||regions.has(t1Reg(c))&&cities.size+1>=needPops&&regions.size<needRegs)continue;
       const chk=peerOk(n.id,'pni',c);
       if(!chk.ok){lastWhy=chk.why;continue;}
       if(!portOk(c,tier)){lastWhy=tr('actions.your_router_can_t_take_a',{port:PORT[tier].n});continue;}
       const ex=usedExtra.get(c)||0;
       if(portsUsed(c)+ex+slotNeed>portsMax(c)+1e-9){lastWhy=tr('city_panel.every_port_is_taken_add_a');continue;}
       const cost=Math.round(1500+PORT[tier].setup/2);
-      best={net:n,city:c,tier,cost,slotNeed};
-      break;
+      orders.push({net:n,city:c,tier,cost,slotNeed});
+      usedExtra.set(c,ex+slotNeed);totalCost+=cost;
+      cities.add(c);regions.add(t1Reg(c));
+      if(!t1Global()||cities.size>=needPops&&regions.size>=needRegs)break;
     }
-    if(best){
-      orders.push(best);
-      usedExtra.set(best.city,(usedExtra.get(best.city)||0)+best.slotNeed);
-      totalCost+=best.cost;
-    }else blocked.push({net:n,why:lastWhy||tr('qol.t1_not_eligible')});
+    if(!cities.size||t1Global()&&(cities.size<needPops||regions.size<needRegs))blocked.push({net:n,why:lastWhy||tr('qol.t1_not_eligible')});
   }
   return {orders,blocked,totalCost};
 }

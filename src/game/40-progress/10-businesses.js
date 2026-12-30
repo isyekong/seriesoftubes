@@ -1,3 +1,6 @@
+// Direction is relative to the player's border. Each weight splits a
+// single amount of user work. Reserved circuits are priced per circuit.
+const DUPLEX_TX={eye:.15,dia:.45,fabip:.45,scrub:.45,emerg:.45,tender:.45,isp:.2,edu:.2,provedor:.2,host:.9,stream:.9,game:.8,cgame:.8,metav:.8,event:.8,esport:.8,gpu:.75,ingest:.15};
 /* ================= BUSINESSES ================= */
 const BIZ_T={
  dia:{l:tr('common.enterprise_dia'),opts:[1,2,5,10],rate:600},

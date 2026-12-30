@@ -265,6 +265,8 @@ const API_CMD={
   doc:'Grow a circuit. Needs headroom at both ends.'},
  cancelVxc:{args:[['id','entityId']],confirm:'double',quote:a=>({setup:etfL(S.links.find(x=>x.id===a.id))}),
   doc:'Cancel a circuit; any remote IX ports it reached go with it. In its first month it owes the month.'},
+ handoffPolicy:{args:[['net','netId'],['cold','boolean']],watch:['coldPeer'],
+  doc:'Choose a peering partner’s customer handoff. Cold potato carries traffic nearer to the destination across your backbone. Hot potato uses the nearest peering site.'},
  setPref:{args:[['kind','connKind'],['id','entityId'],['v','egress']],watch:['transit.#id','pni.#id'],
   doc:'Egress preference for one exit: high sends more traffic that way, low keeps it for backup.'},
  siteSet:{args:[['k','connKind'],['id','entityId'],['s','site']],watch:['transit.#id','pni.#id'],
@@ -1008,7 +1010,7 @@ const API_VIEW={
  toggleLeft:{args:[],doc:'Open or close the left drawer.'},
  tuckLeft:{args:[],doc:'Tablets: tuck the left drawer away until it is opened again.'},
  netFocus:{args:[['id','netId']],doc:'Focus one network in the left drawer.'},
- netFilter:{args:[['f','netFilter']],doc:'All networks, or only the out-of-reach ones.'},
+ netFilter:{args:[['f','netFilter']],doc:'Filter networks by route availability, IP transit, customer cone or direct peering and caches.'},
  meetGo:{args:[['city','cityId']],doc:'Go to a city and open where to meet networks there.'},
  phoneTab:{args:[['t','leftTab']],doc:'Phone tab bar: switch bottom-sheet tab.'},
  logOpen:{args:[['id','entityId']],doc:'Open the thing a notification refers to.'},
@@ -1248,6 +1250,7 @@ const API_WHY={
   cloud:'cloud accounts and cloud saves are the player\'s choice',
 };
 const API_DENY={
+  t1Test:'browser',t1Open:'browser',omLane:'desk',
   oceanDraft:'desk',
   fxHall:'fed',fxSync:'fed',fxNav:'fed',fxEdit:'fed',fxSend:'fed',fxConfirm:'fed',
   empireShare:'browser',

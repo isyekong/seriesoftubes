@@ -44,7 +44,16 @@ const linkUse=(l,c)=>{const df=l.kind==='df'&&!(l.ready>S.day),mw=df?mwG(l):0,us
   return `<div class="meta">${m.map(x=>`<span class="optn">${x}</span>`).join(' · ')}</div>`;};
 // Sorted by route, parallel links sit together under one line with the route's total: links up, their load and
 // capacity, as on a link's panel (routeTotal). Only routes with two or more links in the list get one (#538).
-const rtGroups=ls=>{const g={};for(const r of ls){const t=g[r.rt]=g[r.rt]||{n:0,up:0,ld:0,cp:0};t.n++;if(!r.down){t.up++;t.ld+=R.load[r.id]||0;t.cp+=r.cap;}}return g;};
+function rtGroups(ls){
+  const g={};
+  for(const r of ls){
+    const t=g[r.rt]||={n:0,up:0,cp:0,links:[],a:r.l.a};
+    t.n++;
+    if(!r.down){t.up++;t.links.push(r.l);t.cp+=r.cap;}
+  }
+  for(const t of Object.values(g))t.ld=Math.max(...spanLoads(t.links,t.a));
+  return g;
+}
 const rtHead=(g,r,i,a)=>{if(!g||(i&&a[i-1].rt===r.rt))return '';const t=g[r.rt];if(t.n<2)return '';const u=t.cp?t.ld/t.cp:0;
   const ps=routePlaneStats(r.l.a,r.l.b),sp=ps.split?` · <span class="optn">${tr('link_panels.plane_ip_short')} ${fmtG(ps.ipLd)}/${fmtG(ps.ipCap)} · ${tr('link_panels.plane_l2_short')} ${fmtG(ps.l2Ld)}/${fmtG(ps.l2Cap)}</span>`:'';
   return `<div class="row rthead"><div class="grow"><div class="nm">${trn('link_panels.route_total',t.n,{a:esc(cityName(r.l.a)),b:esc(cityName(r.l.b))})}</div><div class="meta">${tr('dashboard.used_of',{used:fmtG(t.ld),cap:fmtG(t.cp)})}${sp}</div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div></div><b class="num lpct">${pct(u)}</b></div>`;};
@@ -76,7 +85,7 @@ function rtrActs(c,pu){const p=S.pops[c];if(p.rupDay===S.day)return `<span class
 const dashMeter=(txt,f)=>`<div class="optn">${txt}</div><div class="bar ${barCls(f)}"><i style="width:${Math.min(100,f*100)}%"></i></div>`;
 const fsTxt=r=>r.fsC?tr('ddos.fs_used',{used:r.fsU,cap:r.fsC}):tr('ddos.fs_no_tcam');
 function asBox(){const kv=(k,v)=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-  return `<div class="panel2" id="asSec" style="margin-top:12px"><h3>${tr('common.your_as')}</h3><div class="askv">${kv(tr('common.as_number'),'AS'+S.asn)}${kv(tr('common.prefixes'),`${Math.max(1,Math.ceil(Object.keys(S.pops).length/3))} × /22 IPv4, 1 × /32 IPv6`)}${kv(tr('common.bgp_sessions'),R.sessions)}${kv(tr('common.upstreams'),new Set(S.transit.map(t=>t.net)).size)}${kv(tr('common.reach'),pct(reachSolo()))}${fedLostOn()?kv(tr('dashboard.reach_with_players'),pct(R.reach)):''}${kv(tr('common.customers'),tr('dashboard.n_businesses',{n:S.biz.length}))}</div></div>`;}
+  return `<div class="panel2" id="asSec" style="margin-top:12px"><h3>${tr('common.your_as')}</h3><div class="askv">${kv(tr('common.as_number'),'AS'+S.asn)}${kv(tr('common.prefixes'),`${Math.max(1,Math.ceil(Object.keys(S.pops).length/3))} × /22 IPv4, 1 × /32 IPv6`)}${kv(tr('common.bgp_sessions'),R.sessions)}${kv(tr('common.upstreams'),new Set(S.transit.map(t=>t.net)).size)}${fedLostOn()?kv(tr('dashboard.reach_with_players'),pct(R.reach)):''}${kv(tr('common.customers'),tr('dashboard.n_businesses',{n:S.biz.length}))}</div>${duplexReach()}${btn(tr('duplex.routes'),'netFilter',{f:'all'},'ghost sm')}</div>`;}
 // Your AS first, then every POP: router type and count, capacity, forwarding load, router ports and Flowspec rules in use,
 // and the intern's next step. Filtered by city or region; a table on a wide screen, one row per POP on a phone.
 function routersTab(){const cs=Object.keys(S.pops),pu=portsAt(cs),F=UI.rtrF||{};

@@ -260,7 +260,7 @@ test('Cloudflare Cache serves cacheable Cloudflare traffic locally and overflow 
   assert.equal(ev('R.useCache[S.caches[0].id]'), ev('CACHE_CAP'), 'first box fills to 100G');
   assert.ok(Math.abs(ev('R.useT[S.transit[0].id]') - (transit - 100)) < 1e-6);
   ev(box);
-  assert.ok(Math.abs(ev('Object.values(R.useCache).reduce((a,b)=>a+b,0)') - 170) < 1e-6, '85% is cacheable, the rest still needs an external exit');
+  assert.ok(Math.abs(ev('Object.values(R.useCacheDir).flat().reduce((a,b)=>a+b,0)') - 170) < 1e-6, '85% is cacheable, the rest still needs an external exit');
   ev("ACT.rmCache({id:S.caches[0].id});ACT.rmCache({id:S.caches[0].id})");
   assert.ok(Math.abs(ev('R.useT[S.transit[0].id]') - transit) < 1e-6, 'removal returns traffic to transit');
   assert.deepEqual(errors, []);
@@ -729,7 +729,7 @@ test('balanced caches keep serving when either site fails', t => {
   ev("Object.assign(S.pops.fra,{site2:true,routers:2,rgen:RG_TOP,bb:{d:5000}});S.caches=[{id:'one',city:'fra',net:'ggl'},{id:'two',city:'fra',net:'ggl'}];compute();ACT.utilityKit({city:'fra',cost:utilityKit('fra').cost})");
   for (const site of ['a', 'b']) {
     ev(`S.inc=[{id:'site-failure',type:'site',ref:'fra',site:'${site}',until:S.day+2}];compute()`);
-    assert.ok(ev('Object.values(R.useCache).reduce((a,b)=>a+b,0)') > 0);
+    assert.ok(ev('Object.values(R.useCacheDir).flat().reduce((a,b)=>a+b,0)') > 0);
     assert.equal(ev(`S.caches.filter(c=>(c.site||'a')==='${site}').every(c=>!R.useCache[c.id])`), true);
   }
   assert.deepEqual(errors, []);

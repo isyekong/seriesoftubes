@@ -11,9 +11,10 @@ module.exports = `
   // An IX port counts as a hair further than a PNI in the same place (#298).
   const tie=e=>e.k==='ix'?PNI_TIE:0;
   for(const pass of PASSES)for(const rank of RANKS){
+    if(directed&&rank===(TR?2.9:2.92))directed.route(pass,boundSend);
     for(F=0;F<NF;F++){fci=FCI[F];fnj=FNJ[F];const n=NET_IDS[fnj];
       if(FREM[F]<=1e-6||(rank===0&&!FCA[F])||(pass===1&&!FBZ[F])||(pass===2&&FBZ[F]))continue;
-      Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);vis++;
+      setMix(FTX[F]);Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);vis++;
       const candidates=E.filter(e=>USED[e.xi]<CAPX[e.xi]&&e.ok(n)&&
         ((TR?eff(e,n):base(e,n))===rank||(dr(e,fci,n)||-1)===rank)&&
         (rank!==DIRECT_RANK[1][1]&&rank!==DIRECT_RANK[2][1]||CIDX[e.city]===fci)&&Dv[CIDX[e.city]]<Infinity&&!gone(e.xi))

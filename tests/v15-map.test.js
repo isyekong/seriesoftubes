@@ -76,7 +76,10 @@ test('Map scrubbing uses read-only hourly vectors, live and archive stay on the 
 test('Persistent busy hours on parallel links yield a single actionable map marker',t=>{
   const {ev}=setup(t);
   ev(`S.links.push({...S.links[0],id:'fp2'});compute();
-    for(const l of S.links){const a=opsTideForecast(S.day+1).series.load[l.id];a.fill(0);a[0]=a[23]=.96*capOf(l);}
+    for(const l of S.links){
+      const s=opsTideForecast(S.day+1).series;
+      for(const a of [s.load[l.id],...s.loadDir[l.id]]){a.fill(0);a[0]=a[23]=.96*capOf(l);}
+    }
     hubMapSignals();hubMapSignals();`);
   assert.equal(ev("hubPeakAlert().hours"),2);
   assert.equal(ev("$('hubSignals').querySelectorAll('.signal-compare').length"),1);

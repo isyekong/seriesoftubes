@@ -73,10 +73,10 @@ function ddosLoad(X){const {E,okBy,R2}=X;R2.ddos=[];R2.haul=[];R2.tgtF={};R2.bbF
    attacks cost everyone else (collateral) and the target. X.lost(ci,g,bz,e) takes served traffic away again. */
 function ddosAfter(recs,X){const {E,R2}=X;if(!recs)return;const lostC={};let lost=0;
   for(const m of recs)if(m.wx)wrSnapAfter(m);
-  for(const e of E){if(!(e.J>0))continue;const L=e.used,fac=Math.min(1,e.cap/(e.J+L));
-    if(fac<1&&e.byC)for(const [ci,v] of e.byC){const x=v[0]*(1-fac),y=v[1]*(1-fac);X.lost(ci,x,y,e);lostC[ci]=(lostC[ci]||0)+x;lost+=x;}
+  for(const e of E){if(!(e.J>0))continue;const L=e.rx,fac=Math.min(1,e.cap/(e.J+L));
+    if(fac<1&&e.byC)for(const [ci,v] of e.byC){const x=v[2]*(1-fac),y=v[3]*(1-fac);X.lost(ci,x,y,e);lostC[ci]=(lostC[ci]||0)+x;lost+=x;}
     if(fac<0.97){R2.ddosHot[e.city]=1;}
-    e.fac=fac;e.used=Math.min(e.cap,L+e.J);}
+    e.fac=fac;e.rx=Math.min(e.cap,L+e.J);e.used=Math.max(e.rx,e.tx);}
   const tot=recs.reduce((n,m)=>n+(m.offline?0:m.attack.gbps),0)||1;
   for(const m of recs){if(m.offline)continue;const a=m.attack,ci=CIDX[a.city],tb=ddosTb(a,R2),dem=R2.cityDem[a.city]||0;
     // The target's own traffic lost at the ports is not collateral.

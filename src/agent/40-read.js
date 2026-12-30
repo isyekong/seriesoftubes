@@ -105,7 +105,7 @@ function apiStatus(){
     name:S.name,asn:S.asn,home:apiCityName(S.home),mode:S.mode,rules:S.rules&&S.rules.preset,
     day:S.day,date:dateStr(S.day),cash:Math.round(S.cash),level:S.lvl||0,
     tier:tierLabel(),whyNotTier1:t1?null:apiText(t1Why()),
-    tier1:txOn()?apiTier1():undefined,
+    tier1:t1Global()||txOn()?apiTier1():undefined,
     goal:goal?{title:apiText(goal.t),what:apiText(goalD(goal))}:null,
     monthly:{revenue:Math.round(R.revMo),cost:Math.round(R.costMo),profit:Math.round(R.revMo-R.costMo),revenueBy:k(R.rev),costBy:k(R.cost)},
     traffic:{demandGbps:apiR1(R.demand),servedGbps:apiR1(R.served),reach:apiR1((R.reach||0)*100)+'%',peeringSessions:R.sessions},
@@ -117,14 +117,24 @@ function apiStatus(){
     ...(apiWrOpen()?{warRoom:apiWrOpen()}:{}),
   };}
 
-// Wholesale: Tier 1 held (49-transit-policy.js): days held of the month, the grace left, transit's share and the cities
-// still over transit, and the tenders only a Tier 1 may sign (signed, the open offer, the day the cure ends).
-function apiTier1(){const t=S.tx.t1,held=isTier1(),o=S.offers.find(t1bIs);
+// Global Tier 1 certification. Return unrounded ratios for automation. Read the last
+// resilience result for this topology, leaving the failure drill to an explicit player action.
+function apiTier1(){const t=S.tx.t1,held=isTier1(),o=S.offers.find(t1bIs),global=t1Global();
   return {held,days:t.r,need:T1_HOLD,grace:held?T1_GRACE-t.m:null,missedInARow:t.m,holdsToday:t1Today(),why:held&&!t.m?null:apiText(t1Why()),
-    transitShare:apiR1(txTShare()*100)+'%',transitShareMax:T1_TX*100+'%',served:apiR1(t1Sf()*100)+'%',servedNeed:T1_SF*100+'%',
+    transitShare:apiR1(txTShare()*100)+'%',transitShareMax:(txOn()?T1_TX*100:0)+'%',served:apiR1((global?t1Sf():t1TenderSf())*100)+'%',servedNeed:(global?T1_SF:T1_TENDER_SF)*100+'%',
+    checks:global?apiTier1Checks():undefined,
     citiesLeft:t1Cities().map(x=>({city:apiCityName(x.c),gbps:apiR1(x.g)})),
-    tenders:{signed:S.biz.filter(t1bIs).map(b=>({name:b.name,city:apiCityName(b.city),gbps:b.bw,monthly:Math.round(bizMo(b))})),max:T1B_MAX,
-      offer:o?{id:o.id,name:o.name,city:apiCityName(o.city),gbps:o.bw,expires:dateStr(o.exp)}:null,cureEnds:t1Cure()?dateStr(t.l+T1B_CURE):null}};}
+    tenders:txOn()?{signed:S.biz.filter(t1bIs).map(b=>({name:b.name,city:apiCityName(b.city),gbps:b.bw,monthly:Math.round(bizMo(b))})),max:T1B_MAX,
+      offer:o?{id:o.id,name:o.name,city:apiCityName(o.city),gbps:o.bw,expires:dateStr(o.exp)}:null,cureEnds:t1Cure()?dateStr(t.l+T1B_CURE):null}:undefined};}
+function apiTier1Checks(){
+  const q=t1Service(),retained=t1Resilience(),partners=t1Need().map(n=>({net:n.id,...t1PeerStatus(n)}));
+  return {
+    backbone:{ok:partners.every(p=>p.ok),partners},
+    independence:{ok:t1Independent(),coverage:t1Reach(),minimum:T1_REACH},
+    delivery:{ok:q.quality,fraction:q.sf,regional:q.regional,peak:q.peak,weakestRegion:q.weak,peakRegion:q.busy,minimum:T1_SF,regionalMinimum:T1_REG},
+    scale:{ok:q.scale,activePops:q.pops,regions:q.regions,servedGbps:q.g,minimumGbps:T1_VOLUME},
+    resilience:{ok:retained!==null&&retained>=T1_N1,retained,minimum:T1_N1}};
+}
 // Wholesale: what a PNI's network pays you on it (its share, your fee) or the day it stops using it (49-paid-peering.js).
 const apiPniTerms=p=>!txOn()?{}:{sharedByThem:p.sh||undefined,feePerMonth:p.fee||undefined,...('q' in p?{[p.q<=S.day?'unusedSince':'stopsUsingOn']:dateStr(p.q)}:{})};
 // Wholesale: how the network sees you, as its panel says it (txSees()).

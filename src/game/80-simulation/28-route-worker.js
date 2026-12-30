@@ -138,14 +138,17 @@ function rwGzBack(){const q=[...RW.gzq.values()];RW.gzq.clear();for(const x of q
 /* R as plain data. R.ef and R.fl are lazy getters, sent as the pieces they are built from (R.efp, R.flc, see efBuild()
    and flDefine() in 30-compute.js), their typed arrays moved, not copied. Exits become their ids (all R.fl reads), and an
    attack record names its attack in S by id. */
-const FL_COLS=['FREM','FCI','FNJ','FCA','FBZ','FGT','FGI','FGP','FGH','FTI','FII'];
+const FL_COLS=['FTX','FREM','FCI','FNJ','FCA','FBZ','FGT','FGI','FGP','FGH','FTI','FII'];
 function rwPack(R){const o={};for(const k in R)o[k]=k==='ef'?0:k==='ddos'?R.ddos.map(m=>({...m,attack:m.attack?m.attack.id:null,ports:null})):R[k];
   const p=R.efp,c={...R.flc,E:R.flc.E.map(e=>e.id)},L=rwLOut(p.L),tr=[p.ACN.buffer,p.ACD.buffer,...L.tr];for(const k of FL_COLS)tr.push(c[k].buffer);
   // Cities share one contiguous buffer per metric. Transfer once, including
   // frozen observations for ports removed earlier today.
   if(R.tide){
     const buffers=new Set();
-    for(const rows of Object.values(R.tide.series))for(const a of Object.values(rows))if(a.buffer)buffers.add(a.buffer);
+    for(const rows of Object.values(R.tide.series))for(const a of Object.values(rows)){
+      if(a.buffer)buffers.add(a.buffer);
+      else if(Array.isArray(a))for(const v of a)if(v?.buffer)buffers.add(v.buffer);
+    }
     for(const b of buffers)tr.push(b);
   }
   return {o,p:{...p,L:L.o,flc:c},tr};}
@@ -174,12 +177,12 @@ const rwEfgIn=o=>{const efg={};for(const k in o)efg[k]=new EgSums(o[k]);return e
 // or replace the worker’s last normal routing. Post one option at a time so
 // a save or a resumed game can run between scenarios.
 const RW_PREVIEWS=new Map();
-function rwPreview(p,mode){
+function rwPreview(p,mode,s=S,read=R){
   const w=rwOn()&&rwStart();if(!w)return null;
   const preview=++RW.seq;
   return new Promise(done=>{
     RW_PREVIEWS.set(preview,done);
-    try{w.postMessage({preview,p,mode,S,load:R.load,l2route:R.l2route,efg:rwEfgOut(R.efg)});}
+    try{w.postMessage({preview,p,mode,S:s,load:read.load,l2route:read.l2route,efg:rwEfgOut(read.efg)});}
     catch(e){RW_PREVIEWS.delete(preview);done(null);}
   });
 }
@@ -197,7 +200,7 @@ function rwServe(m){if(m.gz!==undefined){gzB64(m.txt).then(data=>postMessage({gz
   try{S=m.S;R=emptyR();R.load=m.load||{};R.l2route=m.l2route||{};
     if(m.efg===0){if(!RW.last||RW.last.seq!==m.wseq)throw new Error('route worker: no R.efg for answer '+m.wseq);Object.defineProperty(R,'efg',{value:RW.last.efg});}
     else if(m.efg)Object.defineProperty(R,'efg',{value:rwEfgIn(m.efg)});
-    if(m.preview!==undefined){postMessage({preview:m.preview,answer:careerPreview(m.p,m.mode)});return;}
+    if(m.preview!==undefined){postMessage({preview:m.preview,answer:m.mode==='t1'?t1FailurePreview(m.p):careerPreview(m.p,m.mode)});return;}
     // A sales trial (offerTrial()) or the intern's fiber test (opsDarkTrial()): its answer only. What the worker keeps
     // for the next routing (RW.last, RW.desc) stays.
     if(m.trial){const t=performance.now(),ok=m.trial.metro?qlMetroTrial(m.trial):m.trial.dark?opsDarkTrial(m.trial):!!offerTrial(m.trial.b,m.trial.hx);postMessage({seq:m.seq,ok,ms:performance.now()-t});return;}

@@ -51,7 +51,7 @@ const txPolPreview=(p,bar)=>txPolPrev({p,bar});
    (txCan, and their ledger sends them to you: txBuys()); mo: g at the average transit price paid now (null without
    transit). */
 function txPrev(set,undo){
-  const ses=()=>{const s=new Map();for(const c in S.ixp)s.set(c,ixSessions(c));return {s,p:S.pni.filter(txPniUse)};},
+  const {CONE}=routeCones(),ses=()=>{const s=new Map();for(const c in S.ixp)s.set(c,ixSessions(c));return {s,p:S.pni.filter(txPniUse)};},
     free=m=>{const f=new Set(),add=id=>{for(const x of CONE[id]||[id])f.add(x);};for(const s of m.s.values())for(const id of s)add(id);for(const q of m.p)if(pniOn(q))add(q.net);return f;};
   const a=ses();let b;try{set();b=ses();}finally{undo();}
   let end=0,back=0;for(const [c,s] of a.s){const t=b.s.get(c);for(const id of s)if(!t.has(id))end++;for(const id of t)if(!s.has(id))back++;}

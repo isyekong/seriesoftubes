@@ -156,12 +156,12 @@ test('puzzle data: every puzzle is valid, carries traffic, its references earn t
 
 test('stars come from traffic: capacity, latency caps, best effort and N-1 under load', () => {
   const { ev, errors } = load();
-  // Connected is not delivered: a 10G wave for 30G of London eyeballs gets 10G there.
+  // Connected is not delivered: the 85% downstream share fills the 10G wave first.
   ev("pzBegin(pzDef('eurotrip'))");
   build(ev, [['ams', 'lon', 'nshuttle', 0], ['ams', 'fra', 'land', 1]]);
   let e = evalP(ev);
-  assert.ok(!e.goal && Math.abs(e.flows[0].g - 10) < 0.1, `10G of 30G (${e.flows[0].g})`);
-  assert.match(ev("document.getElementById('pzBox').textContent"), /Eyeballs in London(9\.\d|10\.0) Gbps \/ 30\.0 Gbps/);
+  assert.ok(!e.goal && Math.abs(e.flows[0].g * .85 - 10) < 0.1, `10G down of 30G (${e.flows[0].g})`);
+  assert.match(ev("document.getElementById('pzBox').textContent"), /Eyeballs in London11\.[78] Gbps \/ 30\.0 Gbps/);
   ev("ACT.pzTier({id:S.links[0].id,tier:1})");
   assert.ok(evalP(ev).goal, 'a 100G wave carries it');
   // N-1 under load: two trenches into Paris are connected after a cut, but one 100G wave cannot carry 150G.
@@ -169,8 +169,8 @@ test('stars come from traffic: capacity, latency caps, best effort and N-1 under
   build(ev, [['fra', 'par', 'land', 1], ['fra', 'par', 'land', 1, 1], ['fra', 'par', 'land', 1]]);
   e = evalP(ev);
   assert.ok(e.goal && !e.n1, 'still connected after a cut, but short');
-  assert.equal(Math.round(e.worst.g), 50, 'cutting the trench with two waves leaves 100G for 150G: 50G drop');
-  assert.match(ev("document.getElementById('pzBox').textContent"), /If Frankfurt ⇄ Paris is cut, 50\.\d Gbps is lost on the way to Paris/);
+  assert.ok(Math.abs((150 - e.worst.g) * .85 - 100) < .5, 'one wave left, downstream caps delivery at 100/.85');
+  assert.match(ev("document.getElementById('pzBox').textContent"), /If Frankfurt ⇄ Paris is cut, 32\.\d Gbps is lost on the way to Paris/);
   build(ev, [['fra', 'par', 'land', 1, 2]]);
   assert.ok(evalP(ev).n1, 'two waves in each trench: either one carries Paris alone');
   // A latency cap: Grace Hopscotch is too slow for the traders; the eyeballs are best effort and may drop on a cut.
@@ -240,7 +240,7 @@ test('routers in a puzzle: ports, wave sizes and capacity as in the main game, p
   const panel = ev("document.getElementById('panelBody').textContent");
   assert.match(panel, /2 × Rusty Router 9000/);
   assert.match(panel, /Ports9 of 16 used/);
-  assert.match(panel, /Router load90\.0 Gbps \/ 800 Gbps/);
+  assert.match(panel, /Router load106 Gbps \/ 800 Gbps/);
   // Capacity: a Rusty Router moves 400G. Three 400G waves on Sonic routers bring 1.2T, but a Rusty-sized POP would
   // stop at 400G of the 500G London wants.
   ev("pzBegin(pzDef('edgelord'))");
@@ -266,7 +266,7 @@ test('the whole world is open: an off-plan city can get a POP and links, and it 
   ev("ACT.pzLinkTo({a:'bru',b:'par'});ACT.pzVia({v:'land'});ACT.pzLink({tier:1})");
   ev("ACT.pzLinkTo({a:'bru',b:'fra'});ACT.pzVia({v:'land'});ACT.pzLink({tier:1})");
   const e = evalP(ev);
-  assert.ok(e.spend > sp && Math.round(e.flows[0].g) === 100, 'Paris gets 100G through Brussels');
+  assert.ok(e.spend > sp && Math.round(e.flows[0].g * .85) === 100, 'Paris gets 100G down through Brussels');
   assert.equal(ev("pzKind('pek')"), null, 'cities that need a licence stay out');
   ev("pzBegin(pzDef('nofra'));ACT.pzPop({city:'fra'})");
   assert.equal(ev('!!S.pops.fra'), false, 'a city to avoid stays off limits');

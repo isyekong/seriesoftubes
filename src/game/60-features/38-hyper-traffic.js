@@ -77,11 +77,11 @@ function hsBulk(R2,X){const H=S.hs,out=R2.hs;if(!out)return;const rep={},jobs={}
     const b={id,bw:want,route:mode==='scenic'?'scenic':'normal',latMax:0},routes=mode==='diverse'?hsDiverse(X,Ai,Bi):X.routes(A,B,b),ek='l2:'+id;
     if(!R2.egDesc[ek])R2.egDesc[ek]={lab,city:A,k:'l2'};
     const T=routes.every(x=>x.path.every(e=>e.w!==Infinity))?te():null;
-    if(T){const x=T(A,B,b,routes);r.got=x.amt;r.ms=x.amt>1e-9?x.lat:0;r.te=true;r.paths=(R2.l2route[id+'>'+A+'>'+B]||[]).map(p=>({ns:hsFrom(p.ns,A),share:p.share}));return r;}
+    if(T){const x=T(A,B,b,routes,null,1);r.got=x.amt;r.ms=x.amt>1e-9?x.lat:0;r.te=true;r.paths=(R2.l2route[id+'>'+A+'>'+B]||[]).map(p=>({ns:hsFrom(p.ns,A),share:p.share}));return r;}
     let left=want;const got=new Map();
     // Each path takes its share first, then whatever is still wanted where room is left.
-    for(const pass of [0,1])for(const x of routes){let a=pass?left:Math.min(left,want*x.share);for(const e of x.path)a=Math.min(a,e.res);for(const i of x.ni)if(X.HAS[i])a=Math.min(a,X.NRES[i]);
-      if(!(a>1e-9))continue;for(const i of x.ni)if(X.HAS[i])X.nodeTake(i,a);for(const e of x.path){e.res-=a;e.ld+=a;X.carry(e,ek,X.NN+1,Bi,a);}left-=a;got.set(x,(got.get(x)||0)+a);
+    for(const pass of [0,1])for(const x of routes){let a=pass?left:Math.min(left,want*x.share);for(let k=0;k<x.path.length;k++)a=Math.min(a,duplexHaulRoom(x.path[k],x.ni[k],x.ni[0]===Ai?1:0));for(const i of x.ni)if(X.HAS[i])a=Math.min(a,X.NRES[i]);
+      if(!(a>1e-9))continue;for(const i of x.ni)if(X.HAS[i])X.nodeTake(i,a);duplexHaul(x.path,x.ni,Ai,1,a);for(const e of x.path)X.carry(e,ek,X.NN+1,Bi,a);left-=a;got.set(x,(got.get(x)||0)+a);
       if(LK&&id.startsWith('hs:lake'))for(let i=1;i<x.ni.length;i++){const p=CITIES[x.ni[i-1]].id,q=CITIES[x.ni[i]].id,k=p<q?p+'|'+q:q+'|'+p;LK[k]=(LK[k]||0)+a;}}
     for(const [x,a] of got){r.paths.push({ns:hsFrom(x.ni.map(i=>CITIES[i].id),A),share:a/want});r.ms=Math.max(r.ms,x.path.reduce((s,e)=>s+e.lat,0)+x.path.length*0.05);}
     r.got=want-left;return r;};

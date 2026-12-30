@@ -1,5 +1,6 @@
 /* ---------- Wholesale: the transit policy, Tier 1 held, Tier 1 tenders ----------
-   Everything here asks txOn() first: a classic game keeps "no transit at all" as its Tier 1 and never steps transit.
+   The five certification checks apply to both backbone modes. Wholesale allows up to 2% paid transit.
+   Classic requires zero upstream ports. The intern and tender market are Wholesale only.
    The NOC intern carries the transit setting (S.tx.pp.tr) out inside its transit order (tpDay(), 95-standing-orders.js):
    backup first, then under Go transit-free cancelled, two cities a week, each watched and put back where service falls.
    Tier 1 is a state held for a month with a fortnight's grace (S.tx.t1, t1Day()); while it is held, ministries, banks
@@ -13,7 +14,7 @@
 const TP_N=2,TP_SF=0.97,TP_WATCH=14,TP_BAD=2,TP_WAIT=60,TP_CUST=0.95,TP_LOW=0.9,TP_LOW_D=3,TP_REACH=0.99,TP_PREP=7,TP_ROOM=1.2;
 // Tier 1 held: at most T1_TX of the traffic leaving the network over transit, T1_SF of it served; a city is
 // transit-free at T1_CITY of what leaves there, or under 1 Gbps.
-const T1_TX=0.02,T1_SF=0.97,T1_CITY=0.05;
+const T1_TX=0.02,T1_SF=0.98,T1_CITY=0.05;
 /* Tier 1 tenders: $T1B_RATE a Gbps, the first T1B_FIRST
    days after Tier 1 is first held, then every T1B_EVERY, one open at a time (T1B_DAYS to answer), at most T1B_MAX signed;
    a T1B_CURE-day cure once Tier 1 is lost. The first T1B_GOV names are ministries and a fund (any city); the rest are
@@ -42,7 +43,11 @@ function tpRoom(c){const d=S.day,sp=(cap,u)=>Math.max(0,cap-(u||0));let x=0;
   return x;}
 // A city's transit peak (each port's highest day of the last n, t.hist), and what it carries today.
 const tpPeak=(ts,n=30)=>ts.reduce((a,t)=>a+Math.max(0,...(t.hist||[]).slice(-n)),0);
-const tpUse=ts=>ts.reduce((a,t)=>a+(R.useT[t.id]||0),0);
+const t1PortTotal=(key,id)=>{
+  const v=R[key+'Dir']?.[id];
+  return v?v[0]+v[1]:R[key]?.[id]||0;
+};
+const tpUse=ts=>ts.reduce((a,t)=>a+t1PortTotal('useT',t.id),0);
 const tpCarry=ts=>ts.some(t=>t.pref!=='low'&&!(t.down>S.day));
 /* Why a city may not step now ('' when it may): watched or waiting, it or a city next door served under TP_SF (the
    watch counts them all, so a neighbour already under would put the step back at once), an incident near, a PNI here
@@ -59,7 +64,7 @@ function tpWhy(c,ts,adj,inc,cancel,xh){const x=S.tx.tw[c],d=S.day;
 function tpCands(v,cs,adj,inc){const xh=opsP('transit','x'),L=[];
   for(const c of cs){const ts=S.transit.filter(t=>t.city===c);if(!ts.length)continue;const up=ts.some(t=>t.pref!=='low');
     // Under Go transit-free the last transit goes only while everyone is reached without it.
-    if(!up&&(v!=='free'||!(R.reachNT>0.999)))continue;if(!tpWhy(c,ts,adj,inc,!up,xh))L.push([c,ts,up,tpUse(ts)]);}
+    if(!up&&(v!=='free'||!(t1Reach()>=T1_REACH)))continue;if(!tpWhy(c,ts,adj,inc,!up,xh))L.push([c,ts,up,tpUse(ts)]);}
   return L.sort((a,b)=>a[3]-b[3]||(a[0]<b[0]?-1:1));}
 // The smallest port the city's router takes that carries g Gbps, else its biggest.
 const tpTier=(c,g)=>{const ok=PORT.map((P,i)=>i).filter(i=>portShown(i)&&portOk(c,i));return ok.find(i=>PORT[i].g>=g)??ok.at(-1);};
@@ -131,7 +136,7 @@ function tpNote(){const v=S.tx.pp.tr;
 function tpPrev(V){const v=S.tx.pp.tr;if(!R||!R.useT)return;
   if(v==='keep'){const n=S.transit.filter(t=>t.tp).length;if(n)V.note.push(trn('transit_policy.prev_keep',n));return;}
   const L=tpCands(v,Object.keys(S.pops),tpAdj(),tpIncs());
-  if(!L.length)V.note.push(v==='free'&&!(R.reachNT>0.999)&&S.transit.length&&S.transit.every(t=>t.pref==='low')?tr('transit_policy.prev_reach'):tr('transit_policy.prev_none',{p:pct(TP_SF)}));
+  if(!L.length)V.note.push(v==='free'&&!(t1Reach()>=T1_REACH)&&S.transit.length&&S.transit.every(t=>t.pref==='low')?tr('transit_policy.prev_reach'):tr('transit_policy.prev_none',{p:pct(TP_SF)}));
   else{const pk=t=>Math.max(0,...(t.hist||[])),mo=realEco()?txSaved(L.flatMap(([,ts])=>ts.map(t=>[t,pk(t),pk(t)]))):L.reduce((a,[,ts])=>a+ts.reduce((s,t)=>s+transitMo(t,pk(t)),0),0);
     V.note.push(trn('transit_policy.prev_step',L.length,{mo:fmt$(mo),list:esc(L.slice(0,3).map(x=>cityName(x[0])).join(', '))}));}
   if(!opsHired())V.note.push(tr('transit_policy.no_intern'));}
@@ -144,40 +149,77 @@ function tpCityLine(c){if(!txOn()||S.tx.pp.tr==='keep'||!S.pops[c]||!R||!R.useT)
   else if(!ts.length)t=x&&x.g?tr('transit_policy.city_free',{p:pct(TP_CUST),n:TP_LOW_D}):'';
   else{const up=ts.some(t=>t.pref!=='low');
     if(!up&&S.tx.pp.tr!=='free')t=ts.some(t=>t.tp)?tr('transit_policy.city_backup'):'';
-    else if(!up&&!(R.reachNT>0.999))t=tr('transit_policy.city_reach');
+    else if(!up&&!(t1Reach()>=T1_REACH))t=tr('transit_policy.city_reach');
     else{const xh=opsP('transit','x'),w=tpWhy(c,ts,tpAdj(),tpIncs(),!up,xh);
       t=w==='term'?tr('transit_policy.city_term',{date:dateStr(Math.max(...ts.map(t=>t.tEnd||0)))}):w==='two'?tr('transit_policy.city_two'):w==='room'?tr('transit_policy.city_room',{x:xh+'×',g:fmtG(tpPeak(ts))}):w==='sf'?tr('transit_policy.city_sf',{p:pct(TP_SF)}):w==='nb'?tr('transit_policy.city_nb',{p:pct(TP_SF)}):w==='notice'?tr('transit_policy.city_notice'):w==='inc'?tr('transit_policy.city_inc'):tr('transit_policy.city_next');}}
   return t?`<p class="why">${t}</p>`:'';}
 
 // ---------- Tier 1 held ----------
-// Transit's share of what leaves the network: caches, PNIs, exchanges and transit (layer-2 circuits are not IP).
+// egT is delivered traffic (RX + TX), unlike per-port load, which is
+// max(RX,TX). Exclude reserved layer-2 circuits from the IP denominator.
 function txTShare(){const e=(R&&R.egT)||{},a=(e.c||0)+(e.p||0)+(e.ix||0)+(e.t||0);return a>0?Math.max(0,e.t||0)/a:0;}
-const t1PniOk=n=>!txDark(n.id)&&S.pni.some(p=>p.net===n.id&&pniOn(p));
-const t1Sf=()=>R&&R.demand>0?R.served/R.demand:1;
-// Today's check: every Tier 1 over a lit PNI that is not dark, everyone reached without transit, little transit, good service.
-function t1Today(){return !!R&&t1Need().every(t1PniOk)&&R.reachNT>0.999&&txTShare()<=T1_TX&&t1Sf()>=T1_SF;}
+// Brokers and boutiques can also run Wholesale. Keep their original tender
+// qualification apart from the global campaign and its manual N-1 drill.
+const T1_TENDER_SF=.97;
+const t1TenderPni=n=>!txDark(n.id)&&S.pni.some(p=>p.net===n.id&&pniOn(p));
+const t1TenderSf=()=>R?.demand>0?t1Sf():1;
+function t1Today(){
+  if(t1Global())return t1Ready()&&t1Resilience()>=T1_N1;
+  return txOn()&&!!R&&t1Need().every(t1TenderPni)&&R.reachNT>T1_REACH&&txTShare()<=T1_TX&&t1TenderSf()>=T1_TENDER_SF;
+}
 // Held: a month of days that held, and no more than the grace missed in a row since.
 const t1Held=()=>{const t=S&&S.tx&&S.tx.t1;return !!t&&t.r>=T1_HOLD&&t.m<=T1_GRACE;};
 /* Once at the day's end, in dayTick(): a day that holds counts towards the month and clears the misses; one that
    does not adds a miss, and past the grace both start again. The win is the goal t1 reading isTier1() (checkGoals()). */
-function t1Day(d){if(!txOn()||!R)return;const t=S.tx.t1,was=t1Held();
+function t1Day(d){
+  if(!R||!S.tx)return;
+  txClassicDay(d);
+  const global=t1Global();
+  if(!global&&!txOn())return;
+  const t=S.tx.t1,was=t1Held();
+  if(global&&!t.r&&!t.m&&!t.n1){
+    // No signature and no drill on a cold start. Once the four operational
+    // requirements are met, give one direct invitation to run the test.
+    if(!t.invited&&R.served>=T1_VOLUME&&t1Ready()){
+      t.invited=true;
+      toast(tr('cert.first'),'', [{l:tr('cert.details'),act:'t1Open',args:{}}]);
+    }
+    return;
+  }
   if(t1Today()){t.r=Math.min(T1_HOLD,t.r+1);t.m=0;}else if(++t.m>T1_GRACE){t.r=0;t.m=0;}
+  if(!txOn())return;
   const now=t1Held();if(was&&!now)t1Lost(d);else if(now&&!was&&t.l)t1Back();}
 // The cities that still send traffic over transit, the most first: over T1_CITY of what leaves there and 1 Gbps or more.
 // Worked out only when a panel or the agent asks.
 function t1Cities(){if(!R||!R.useT)return [];const m={},add=(c,k,v)=>{if(v>0&&m[c])m[c][k]+=v;};
-  for(const t of S.transit){const u=R.useT[t.id]||0;if(u>0)(m[t.city]||(m[t.city]={c:t.city,g:0,all:0})).g+=u;}
-  for(const p of S.pni)add(p.city,'all',R.usePni[p.id]||0);for(const k in S.ixp)add(ixCity(k),'all',R.useIx[k]||0);for(const y of S.caches)add(y.city,'all',R.useCache[y.id]||0);
+  for(const t of S.transit){const u=t1PortTotal('useT',t.id);if(u>0)(m[t.city]||(m[t.city]={c:t.city,g:0,all:0})).g+=u;}
+  for(const p of S.pni)add(p.city,'all',t1PortTotal('usePni',p.id));for(const k in S.ixp)add(ixCity(k),'all',t1PortTotal('useIx',k));for(const y of S.caches)add(y.city,'all',t1PortTotal('useCache',y.id));
   return Object.values(m).filter(x=>x.g>=1&&x.g>T1_CITY*(x.g+x.all)).sort((a,b)=>b.g-a.g||(a.c<b.c?-1:1));}
 const t1Pc=v=>new Intl.NumberFormat(LANG,{style:'percent',maximumFractionDigits:1}).format(v);
 const t1List=(l,n=3)=>l.slice(0,n).join(', ')+(l.length>n?' '+tr('hot_ports_and_rank.and_n_more',{n:l.length-n}):'');
 // Why not Tier 1 (or the grace left while it is), every part still missing with its numbers: clauses for "Because …".
-function t1WhyTx(){const t=S.tx.t1,out=[],miss=t1Need().filter(n=>!t1PniOk(n));
-  if(miss.length)out.push(tr('hot_ports_and_rank.no_pni_with_list',{list:miss.map(n=>esc(netName(n))).join(', ')}));
-  if(!(R.reachNT>0.999))out.push(tr('tier1.only_transit_reaches',{list:t1List(ntLost().map(n=>esc(netName(n))))}));
-  const sh=txTShare();if(sh>T1_TX){const cs=t1Cities(),v={p:t1Pc(sh),g:fmtG(R.egT.t||0),max:t1Pc(T1_TX)};
+function t1WhyTx(){
+  const global=t1Global(),t=S.tx.t1,out=[],miss=[],partial=[];
+  for(const n of t1Need()){
+    const label=esc(netName(n));
+    if(!global){if(!t1TenderPni(n))miss.push(label);continue;}
+    const s=t1PeerStatus(n);
+    if(!s.cities)miss.push(label);
+    else if(s.imbalance)partial.push(label+' · '+txRat(txPolicyRatio(n,txPair(n)))+' : 1 '+tr('cert.over'));
+    else if(!s.ok)partial.push(label+' · '+tr('cert.network',s));
+  }
+  if(miss.length)out.push(tr('hot_ports_and_rank.no_pni_with_list',{list:t1List(miss)}));
+  if(partial.length)out.push(t1List(partial));
+  if(global?t1Reach()<T1_REACH:!(R.reachNT>T1_REACH))out.push(tr('cert.reach',{p:t1Pct(t1Reach())}));
+  if(!txOn()&&S.transit.length)out.push(tr('hot_ports_and_rank.you_buy_transit_again'));
+  const sh=txTShare();if(txOn()&&sh>T1_TX){const cs=t1Cities(),v={p:t1Pc(sh),g:fmtG(R.egT.t||0),max:t1Pc(T1_TX)};
     out.push(cs.length?trn('tier1.cities_left',cs.length,{...v,list:t1List(cs.map(x=>esc(cityName(x.c))))}):tr('tier1.share_left',v));}
-  const sf=t1Sf();if(sf<T1_SF)out.push(tr('tier1.serves',{p:t1Pc(sf),need:pct(T1_SF)}));
+  if(global){
+    const q=t1Service(),n=t1Resilience();
+    if(!q.quality)out.push(t1QualityLabel(q));
+    if(!q.scale)out.push(t1ScaleLabel(q));
+    if(!(n>=T1_N1))out.push(t1DrillLabel(n));
+  }else if(t1TenderSf()<T1_TENDER_SF)out.push(tr('tier1.serves',{p:t1Pc(t1TenderSf()),need:pct(T1_TENDER_SF)}));
   if(t1Held()){if(t.m)out.push(trn('tier1.grace_left',T1_GRACE-t.m));}
   else if(!out.length)out.push(trn('tier1.in_n_days',T1_HOLD-t.r,{r:t.r,h:T1_HOLD}));
   else if(t.r)out.push(tr('tier1.paused',{r:t.r,h:T1_HOLD,m:t.m,g:T1_GRACE}));

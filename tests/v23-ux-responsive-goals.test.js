@@ -19,6 +19,9 @@ test('Multi-link corridor tide aggregates parallel links in hubPeakAlert, Link P
     const f=opsTideForecast(S.day+1);
     f.series.load.w1.fill(400);
     f.series.load.w2.fill(71);
+    for(const s of [R.tide.series,f.series]){
+      for(const id of ['w1','w2'])for(const dir of s.loadDir[id])dir.fill(s.load[id][0]);
+    }
     HUB_ALERT.delete(R);`);
 
   // 1. Corridor aggregator computes exact sum: 471 / 800 Gbps (~58.9%)
@@ -52,6 +55,7 @@ test('Multi-link corridor tide aggregates parallel links in hubPeakAlert, Link P
   ev(`const f=opsTideForecast(S.day+1);
     f.series.load.w1.fill(200); f.series.load.w2.fill(100);
     for(const h of [19,20,21]){f.series.load.w1[h]=400;f.series.load.w2[h]=320;}
+    for(const id of ['w1','w2'])for(const dir of f.series.loadDir[id])for(let h=0;h<24;h++)dir[h]=f.series.load[id][h];
     HUB_ALERT.delete(R);`);
   const al = JSON.parse(ev('JSON.stringify((()=>{const a=hubPeakAlert();return a&&{k:a.k,count:a.count,cap:a.cap,hours:a.hours,peak:+a.peak.toFixed(2),from:a.from};})())'));
   assert.deepEqual(al, { k: 'pek|tsn', count: 2, cap: 800, hours: 3, peak: 0.9, from: 19 });

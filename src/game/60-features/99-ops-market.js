@@ -32,7 +32,7 @@ const omSafeStats=x=>Object.fromEntries(Object.entries(omStats()).map(([k,v])=>[
 const omWeights=x=>omArray(x,5).map(n=>omNum(n,1));
 function opsMarketClean(raw,s){
   const m=raw&&typeof raw==='object'?raw:{},d=s?.day||0,q=omQ(d);
-  const o={reserve:[10,20,35].includes(m.reserve)?m.reserve:20,book:[],bids:{},tape:{},
+  const o={lanes:omLaneClean(m.lanes,s),reserve:[10,20,35].includes(m.reserve)?m.reserve:20,book:[],bids:{},tape:{},
     ...opsCompetitorClean(s,m),funded:[...new Set(omArray(m.funded,32).filter(k=>typeof k==='string'&&own(RV_ROSTER,k)))],
     period:omSafeStats(m.period),history:[],fatigue:omWeights(m.fatigue),war:null,day:Math.trunc(omNum(m.day,d,-1))};
   omTradeClean(o,m,d);
@@ -202,6 +202,10 @@ function omLedger(r){
     if(x.side==='buy'){cost+=x.rate*x.g;continue;}
     const l=x.side==='client'?omClientInvoice(x,r):omService(x,r,shared,stock);income+=l.income;cost+=l.cost;rows.push({x,...l});
   }
+  for(const x of S.hub.market.lanes)if(omLaneLive(x)){
+    const l=omLaneInvoice(x,r);
+    income+=l.income;cost+=l.cost;
+  }
   return {income,cost,rows};
 }
 function opsMarketFinance(r){const {income,cost}=omLedger(r);return {income,cost};}
@@ -310,6 +314,12 @@ function opsMarketDay(r){
   omCrisisDay(r,d);
   const h=m.period,L=omLedger(r),days=monLen(d);
   m.day=d;
+  m.lanes=m.lanes.filter(x=>x.until>d);
+  for(const x of m.lanes)if(omLaneLive(x)){
+    const moved=omLaneMoved(x,r),share=(S.loans||[]).reduce((a,v)=>a+(BANKS[v.bank].equity||v.bal>0?v.share||0:0),0);
+    h.asked+=x.g;h.moved+=moved;
+    x.pending={d,moved,share};
+  }
   h.days++;h.income+=L.income/days;h.cost+=L.cost/days;
   for(const l of L.rows){
     const x=l.x;
@@ -376,6 +386,12 @@ function omCloseHours(r){
     h.late+=Number(l.sla<.98&&l.asked>0)-Number(old.sla<.98&&old.asked>0);
     if(l.sla<h.low&&l.asked>0){h.low=l.sla;h.key=x.k;}
     rev+=dr;cost+=dc+dr*old.share;
+  }
+  for(const x of m.lanes)if(x.pending?.d===d){
+    const diff=omLaneMoved(x,r)-x.pending.moved,dr=diff*OM_LANE_RATE;
+    h.income+=dr/days;h.cost-=dr*.5/days;h.moved+=diff;
+    rev+=dr;cost+=dr*(x.pending.share-.5);
+    delete x.pending;
   }
   if(histToday()&&(rev||cost)){
     const row=S.hist.at(-1),delta=(rev-cost)/days;

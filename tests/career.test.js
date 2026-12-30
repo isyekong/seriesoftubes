@@ -13,7 +13,12 @@ function network(t){
 
 test('metro project names actual failed paths, opens the link planner and compares the same drill after investment',t=>{
   const {ev,errors}=network(t);
-  ev("ACT.qlTest({city:'ash'})");
+  // Give Boston a real single point of failure. The historical fixture
+  // now has enough local peer coverage to survive the Ashburn loss.
+  ev(`S.links=S.links.filter(l=>![l.a,l.b].includes('bos'));
+    S.links.push({id:'ashbos',a:'ash',b:'bos',kind:'wave',km:700,tier:3,mo:1000,ready:0,cut:0});
+    delete S.ixp.bos;S.caches=S.caches.filter(x=>x.city!=='bos');S.pni=S.pni.filter(p=>p.city!=='bos');
+    compute();ACT.qlTest({city:'ash'})`);
   assert.ok(ev("!!$('qlWork')&&QL_WORK.get(S).losses[0].paths.length>0"));
   assert.ok(ev("QL_WORK.get(S).losses.every(x=>x.post<x.pre*QL_KEEP)"));
   assert.ok(ev("document.querySelectorAll('#qlWork [data-act=qlBypass]').length>=2"));

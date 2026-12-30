@@ -14,12 +14,12 @@ function setup(opts = {}) {
 test('Frankfurt 400G separates useful, allowed and executable PNIs and only charges the reviewed subset', () => {
   const {ev,errors} = setup();
   const summary = () => JSON.parse(ev("JSON.stringify(procPniSummary('fra',pniRows('fra')))"));
-  assert.deepEqual(summary(), {valuable:31,allowed:8,fit:8,buy:3,cost:5250});
+  assert.deepEqual(summary(), {valuable:27,allowed:5,fit:5,buy:3,cost:5250});
   ev('S.cash=1e9');
-  assert.deepEqual(summary(), {valuable:31,allowed:8,fit:8,buy:7,cost:13750});
+  assert.deepEqual(summary(), {valuable:27,allowed:5,fit:5,buy:4,cost:7500});
   ev("S.cash=6000;ACT.procOpen({city:'fra',scope:'pni'})");
-  assert.equal(ev('PROC.cart.size'),7);
-  assert.equal(ev('PROC.basket.rows.filter(x=>x.code==="cash").length'),4);
+  assert.equal(ev('PROC.cart.size'),4);
+  assert.equal(ev('PROC.basket.rows.filter(x=>x.code==="cash").length'),1);
   const before = ev('JSON.stringify(S)');
   ev('ACT.procView({op:"simulate"})');
   assert.equal(ev('JSON.stringify(S)'),before);
@@ -28,8 +28,8 @@ test('Frankfurt 400G separates useful, allowed and executable PNIs and only char
   assert.equal(ev('S.cash'),750);
   assert.equal(ev('S.pni.length'),3);
   assert.equal(ev('S.proc.log[0].cost'),5250);
-  assert.equal(ev('PROC.cart.size'),4);
-  assert.equal(ev('R.served'),100);
+  assert.equal(ev('PROC.cart.size'),1);
+  assert.ok(Math.abs(ev('R.served') * .85 - 100) < 1e-6, 'before turn-up the IPT still carries 100G downstream');
   assert.deepEqual(errors,[]);
 });
 
@@ -136,22 +136,22 @@ test('NOC compares alternatives without editing the network, templates and remin
   assert.deepEqual(errors,[]);
 });
 
-test('the full Frankfurt budget buys all seven, and stale detail quotes require another selection', () => {
+test('the full Frankfurt budget buys all four, and stale detail quotes require another selection', () => {
   const {ev,errors} = setup({lang:'zh'});
-  ev("S.cash=13750;window.first=procCityPni('fra')[0];ACT.procOpen({a:first})");
+  ev("S.cash=7500;window.first=procCityPni('fra')[0];ACT.procOpen({a:first})");
   ev("S.cash--;ACT.procSelect({a:first,op:'add'})");
   assert.equal(ev('PROC.cart.size'),0);
   assert.match(ev("PROC.notice"),/条件或价格已变/);
   ev("ACT.procSelect({a:first,op:'add'})");
   assert.equal(ev('PROC.cart.size'),1);
-  ev("S.cash=13750;ACT.procOpen({city:'fra',scope:'pni'})");
-  assert.equal(ev('PROC.basket.approved.length'),7);
+  ev("S.cash=7500;ACT.procOpen({city:'fra',scope:'pni'})");
+  assert.equal(ev('PROC.basket.approved.length'),4);
   assert.equal(ev('PROC.basket.left'),0);
-  assert.match(ev("document.querySelector('.pc-footer').textContent"),/\$13,750/);
+  assert.match(ev("document.querySelector('.pc-footer').textContent"),/\$7,500/);
   ev("ACT.procBuy({nonce:PROC.nonce})");
-  assert.equal(ev('S.pni.length'),7);
+  assert.equal(ev('S.pni.length'),4);
   assert.equal(ev('S.cash'),0);
-  assert.equal(ev('R.served'),100);
+  assert.ok(Math.abs(ev('R.served') * .85 - 100) < 1e-6, 'before turn-up the IPT still carries 100G downstream');
   assert.equal(ev('PROC.cart.size'),0);
   assert.deepEqual(errors,[]);
 });

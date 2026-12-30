@@ -59,10 +59,12 @@ test('rolling port percentiles include 240 interval means, survive saves and wor
     return R.tide.ports.$tx.every((n,i)=>Math.abs((a[i*3]+a[i*3+1]+a[i*3+2])/3-n)<1e-6)})()`));
   ev(`for(let i=0;i<32;i++){
      S.day++;compute();S.transit[0].hist.push(R.useT.tx);S.transit[0].hist=S.transit[0].hist.slice(-30);
-     opsTideDay(R);S.hist.push({d:S.day,dem:R.demand,srv:R.served});
+     duplexDay(R,false);opsTideDay(R);S.hist.push({d:S.day,dem:R.demand,srv:R.served});
    }`);
   assert.equal(ev('S.hub.tide.ports.$tx.length'),241);
+  assert.ok(ev(`S.meterDir['T:tx'].slice(2).every(samples=>samples.length===240)`));
   const p=ev('R.p95.tx');
+  assert.ok(ev(`Math.abs(R.p95.tx-Math.max(...S.meterDir['T:tx'].slice(2).map(opsTideP95)))<.001`));
   assert.ok(p>1&&p<ev('Math.max(...S.transit[0].hist)'));
   assert.ok(Math.abs(p-ev('opsTideP95(S.hub.tide.ports.$tx.slice(1))'))<.001);
   ev('compute()');
@@ -73,8 +75,16 @@ test('rolling port percentiles include 240 interval means, survive saves and wor
   ev('S=migrate(JSON.parse(JSON.stringify(S)));compute()');
   assert.equal(ev('S.hub.tide.ports.$tx.length'),241);
   assert.equal(ev('R.p95.tx'),p);
+  assert.ok(ev(`S.meterDir['T:tx'].slice(2).every(samples=>samples.length===240)`));
   ev("S.hub.tide.band='broken';S.hub.tide.ports.$tx[5]=-1;S=migrate(JSON.parse(JSON.stringify(S)));compute()");
   assert.ok(ev("S.hub.tide.band==='day'&&!S.hub.tide.ports.$tx&&Number.isFinite(R.cost.transit)"));
+  // A port with both customer downloads and source uploads must chart hourly busy-side load.
+  ev("S.biz.push({id:'host',type:'host',city:'par',bw:50,rate:100,name:'Host',reqs:[],mood:80});compute()");
+  assert.ok(ev(`[S.day,S.day+1].every(day=>{
+    const plot=opsTidePlot(day),series=plot.data.series;
+    const busy=(curve,pair)=>curve.every((v,h)=>Math.abs(v-Math.max(pair[0][h],pair[1][h]))<1e-6);
+    return busy(plot.port(S.transit[0]),series.useTDir.tx)&&busy(plot.span(S.links[0]),series.loadDir.fiber);
+  })`));
   assert.deepEqual(errors,[]);
 });
 

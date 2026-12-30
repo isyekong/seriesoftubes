@@ -796,7 +796,7 @@ test('Go transit-free steps at most two cities a week, each through backup first
 test('a city is not ready while a city next door is under 97% or a network with a PNI there has given notice', () => {
   const { ev, errors } = load();
   net(ev);
-  ev("window.__sf={};const sf0=sfOf;sfOf=(r,c)=>__sf[c]??sf0(r,c)");
+  ev("window.__sf={};const sf0=sfBiz;sfBiz=(r,c)=>__sf[c]??sf0(r,c)");
   const why = c => ev(`tpWhy('${c}',S.transit.filter(t=>t.city==='${c}'),tpAdj(),tpIncs(),false,opsP('transit','x'))`);
   assert.equal(why('ams'), '');
   ev("__sf={par:0.95}");
@@ -810,7 +810,7 @@ test('a city is not ready while a city next door is under 97% or a network with 
   assert.deepEqual(errors, []);
 });
 
-test("a Wholesale game's Tier 1 goal describes the held state, for the player and the agent; a classic one is unchanged", () => {
+test("both Tier 1 goals list the common hold and mode-specific transit requirement", () => {
   const goal = mods => {
     const { ev, errors } = load({ agent: true });
     ev(`beginGame('G','fra',{mode:'normal',preset:'oncall',rules:{mods:${mods}}});if(UI.pendGame)ACT.pitchSkip();closeModal();for(const g of GOALS)if(g.id!=='t1')S.done[g.id]=0;delete S.done.t1;UI.left='goals';renderAll()`);
@@ -820,14 +820,15 @@ test("a Wholesale game's Tier 1 goal describes the held state, for the player an
     return r;
   };
   const w = goal("['wholesale']"), c = goal('[]');
-  for (const t of [w.what, w.list]) assert.match(t, /Hold Tier 1 for 30 days.*at most 2% of your traffic over transit and at least 97% served/);
-  for (const t of [c.what, c.list]) assert.match(t, /cancel every transit port/);
+  for (const t of [w.what, w.list,c.what,c.list]) assert.match(t, /99.9% transit-free reach, 98% delivery.*N-1 resilience for 30 days/);
+  for (const t of [w.what,w.list]) assert.match(t,/transit at or below 2%/);
+  for (const t of [c.what, c.list]) assert.match(t, /Cancel every transit port/);
 });
 
 test('the watch puts a step back and waits, twice as long the second time; a city under 90% gets transit back within budget', () => {
   const { ev, errors } = load();
   net(ev); hire(ev);
-  ev("S.tx.pp.tr='free';window.__sf={};const sf0=sfOf;sfOf=(r,c)=>__sf[c]??sf0(r,c)");
+  ev("S.tx.pp.tr='free';window.__sf={};const sf0=sfBiz;sfBiz=(r,c)=>__sf[c]??sf0(r,c)");
   const at = (d, sf = {}) => ev(`S.day=${d};__sf=${JSON.stringify(sf)};window.__X=opsShift();tpDay(__X)`);
   at(7);
   assert.equal(ports(ev).ams, 'b', 'Amsterdam steps to backup');
@@ -872,7 +873,7 @@ test('transit-free, a Tier 1 about to go dark has backup transit bought first, a
   days(ev, 14);
   assert.equal(ev('S.transit.length'), 0, 'Level Tree is back: the port goes');
   // Between 90 and 95% customers leave too; with an incident next door the repair ends it.
-  ev("window.__sf={lon:0.94};const sf0=sfOf;sfOf=(r,c)=>__sf[c]??sf0(r,c)");
+  ev("window.__sf={lon:0.94};const sf0=sfBiz;sfBiz=(r,c)=>__sf[c]??sf0(r,c)");
   const at = d => ev(`S.day=${d};tpDay(opsShift())`);
   ev("S.tx.tw.lon={w:0,b:0,f:0,g:80};S.inc.push({id:'cut1',type:'cut',ref:'l4',until:202})");
   for (let d = 197; d < 202; d++) at(d);
@@ -920,18 +921,32 @@ test("the card's transit row: picked through txPol with its preview, and no such
   assert.deepEqual(errors, []);
 });
 
-test('Tier 1 is held for a month at 97%: the reckless click does not win, the careful plan wins on the thirtieth day', () => {
+// Run the actual drill. Only the tender step of the market runs in this
+// fixture, matching the transit policy tests above.
+const certified = async (ev, wholesale=true) => {
+  require('./t1-backbone')(ev,wholesale);
+  // Retain a local broadband base, and a cold upstream in Wholesale.
+  // A suspended peer then tests the hold, not an unrelated SLA default.
+  // Use the commercial-traffic priority offered by RouteScript so a
+  // distant site's residential latency does not end a tender independently.
+  ev("S.core.lv=S.core.run=2;S.te={on:true,day:0,script:'protect customers',at:{}};S.scrubs=[{city:'fra',tier:1}];for(const c in S.pops)S.pops[c].bb={d:3,...repNew(c)};if(txOn())S.transit.push({id:'cold',city:'fra',net:'cog',tier:4,n:1,down:0,pref:'low',hist:[]});txDay=d=>t1bDay(d);compute()");
+  assert.equal(ev("teRules()?.protect"),true);
+  const result=await ev('t1Drill()');
+  assert.ok(result.rate>=0.85);
+  assert.equal(ev('t1Today()'),true,ev('t1Why()'));
+};
+
+test('Tier 1 is held for a month at 98%: the reckless click does not win, the careful plan wins on the thirtieth day', async () => {
   const reckless = load();
   net(reckless.ev, 0);
   reckless.ev('S.transit=[];compute()');
   days(reckless.ev, 31);
   assert.equal(reckless.ev('!!S.won||isTier1()'), false, 'every transit port cancelled at once, the PNIs too small');
   assert.ok(reckless.ev('t1Sf()') < 0.8);
-  assert.match(reckless.ev('t1Why()'), /your network serves \d+(\.\d)?%; Tier 1 asks 97%/);
+  assert.match(reckless.ev('t1Why()'), /24 h .*98%/);
   const { ev, errors } = load();
-  net(ev);
-  ev("for(const t of S.transit)t.pref='low';compute()");
-  assert.ok(ev('txTShare()') <= 0.02, 'backup ports carry next to nothing');
+  await certified(ev);
+  assert.ok(ev('txTShare()') <= 0.02);
   days(ev, 18);
   assert.match(ev('t1Why()'), /held 18 of 30 days: Tier 1 in 12 days/);
   days(ev, 11);
@@ -942,12 +957,12 @@ test('Tier 1 is held for a month at 97%: the reckless click does not win, the ca
   assert.deepEqual(reckless.errors, []);
 });
 
-test('brief lapses are forgiven: grace while held, a pause on the way, and the label (not the win) goes after 14 days', () => {
+test('brief lapses are forgiven: grace while held, a pause on the way, and the label (not the win) goes after 14 days', async () => {
   const { ev, errors } = load();
-  net(ev);
+  await certified(ev);
   const dark = on => ev(on ? "S.tx.ovr.lvl={k:'cut',d:S.day}" : 'delete S.tx.ovr.lvl');
   days(ev, 20);dark(true);days(ev, 2);dark(false);
-  assert.deepEqual(J(ev, 'S.tx.t1'), { r: 20, m: 2, l: 0 }, 'two days missed pause the count');
+  assert.deepEqual(J(ev, '(({r,m,l})=>({r,m,l}))(S.tx.t1)'), { r: 20, m: 2, l: 0 }, 'two days missed pause the count');
   days(ev, 9);
   assert.equal(ev('isTier1()'), false);
   days(ev, 1);
@@ -966,27 +981,26 @@ test('brief lapses are forgiven: grace while held, a pause on the way, and the l
   assert.deepEqual(errors, []);
 });
 
-test("why not Tier 1 names the cities, the share and the traffic left; a classic game keeps its rule", () => {
+test("why not Tier 1 names the cities, share and traffic left; a classic game also needs certification", () => {
   const { ev, errors } = load();
   net(ev);
-  // The biggest network the Tier 1s' cones miss: without its PNI, Frankfurt's transit carries its traffic.
-  ev("const x=S.pni.filter(p=>p.id[0]==='i').sort((a,b)=>NSH[b.net]-NSH[a.net])[0];S.pni=S.pni.filter(p=>p!==x);compute()");
+  // Remove a backbone PNI so its own routes fall back to Frankfurt transit.
+  ev("S.pni=S.pni.filter(p=>p.net!=='lvl');compute()");
   const why = ev('t1Why()');
-  assert.match(why, /only transit reaches/);
+  assert.match(why, /Transit-free reach/);
   assert.match(why, /1 city still sends [\d.]+% of your traffic \([\d.]+ (G|T)bps\) over transit: Frankfurt/);
-  assert.match(ev('t1Card()'), /Traffic over transit/);
+  assert.match(ev('t1Card()'), /Transit share/);
   const c = load();
   net(c.ev, 2, '[]');
   c.ev('S.transit=[];compute()');
-  assert.equal(c.ev('isTier1()'), true, 'a classic game is Tier 1 the day its last transit port goes');
+  assert.equal(c.ev('isTier1()'), false, 'cancelling the last transit port alone cannot certify a classic backbone');
   assert.deepEqual(c.errors, []);
   assert.deepEqual(errors, []);
 });
 
-test('a held Tier 1 gets a tender within a month, with the requirement met; nothing before it is held, nothing in a classic game', () => {
+test('a held Tier 1 gets a tender within a month, with the requirement met; nothing before it is held, nothing in a classic game', async () => {
   const { ev, errors } = load();
-  net(ev);
-  ev("for(const t of S.transit)t.pref='low'");
+  await certified(ev);
   days(ev, 29);
   assert.equal(ev('S.offers.some(t1bIs)||!!S.tx.tb'), false, 'held 29 days: no tender yet');
   days(ev, 31);
@@ -997,8 +1011,7 @@ test('a held Tier 1 gets a tender within a month, with the requirement met; noth
   assert.ok(o.bw >= 10 && o.bw <= 200 && ev(`txFits('${o.city}',${o.bw})`), 'a size the city has room for');
   assert.match(ev('reqList(S.offers.find(t1bIs))'), /✓<\/b> Only signs with a Tier 1 carrier/);
   const c = load();
-  net(c.ev, 2, '[]');
-  c.ev('S.transit=[];compute()');
+  await certified(c.ev, false);
   days(c.ev, 120);
   assert.equal(c.ev('isTier1()&&![...S.offers,...S.biz].some(x=>x.type==="tender")'), true, 'a classic Tier 1 never gets one');
   assert.deepEqual(c.errors, []);
@@ -1028,19 +1041,20 @@ test('tenders follow the seed, stop at six signed in seven years, and never come
   assert.equal(a.desk, false, 'never a sales desk kind');
 });
 
-test('losing Tier 1 withdraws the open tender and tells the customers once; they pay through the cure and stay or leave', () => {
-  const setup = () => {
+test('losing Tier 1 withdraws the open tender and tells the customers once; they pay through the cure and stay or leave', async () => {
+  const setup = async () => {
     const g = load();
-    net(g.ev);
-    g.ev("for(const t of S.transit)t.pref='low';S.tx.t1={r:30,m:0,l:0};compute()");
+    await certified(g.ev);
+    g.ev("S.tx.t1.r=30;compute()");
     g.ev("S.day=10;for(let i=0;i<3;i++){S.tx.tb=S.day;t1bDay(S.day);const o=S.offers.find(t1bIs);S.offers=S.offers.filter(x=>x!==o);S.biz.push(offerCustomer(o));}");
     g.ev("S.biz.push({id:'dia1',name:'Plain DIA',type:'dia',city:'fra',bw:1,rate:600,reqs:[],mood:100,since:S.day});S.tx.tb=S.day;t1bDay(S.day);S.log=[]");
     assert.equal(g.ev('S.offers.filter(t1bIs).length+S.biz.filter(t1bIs).length'), 4, 'three signed and one open');
+    assert.ok(g.ev("S.biz.filter(t1bIs).every(b=>reqOk(b))"),'all unrelated SLA conditions met');
     g.ev("S.tx.ovr.lvl={k:'cut',d:S.day}");
     days(g.ev, 15);
     return g;
   };
-  const { ev, errors } = setup();
+  const { ev, errors } = await setup();
   const lost = ev('S.day');
   assert.equal(ev('isTier1()||S.offers.some(t1bIs)'), false, 'the label went and the open tender with it');
   assert.equal(ev('S.tx.t1.l'), lost);
@@ -1050,7 +1064,7 @@ test('losing Tier 1 withdraws the open tender and tells the customers once; they
   ev('delete S.tx.ovr.lvl');days(ev, 30);
   assert.equal(ev('isTier1()&&S.tx.t1.l'), 0, 'Tier 1 again within the cure');
   assert.equal(ev('S.biz.filter(t1bIs).length'), 3, 'and they stay');
-  const g = setup();
+  const g = await setup();
   g.ev(`while(S.day<${lost}+T1B_CURE-1)dayTick()`);
   assert.equal(g.ev('S.biz.filter(t1bIs).length'), 3, 'they pay through the cure');
   assert.ok(g.ev('S.biz.filter(t1bIs).every(b=>REQS.tier1.ok(b))'), 'the requirement met all along: no mood lost over it');

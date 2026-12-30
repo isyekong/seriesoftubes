@@ -79,7 +79,7 @@ function hubMoney(r,V,C){
 function hubDay(r){
   if(!opsOn()||S.hub.last>=S.day)return;
   S.hub.last=S.day;
-  S.hub.posted={d:S.day,ports:Object.fromEntries(S.transit.map(t=>[t.id,[t.tier,t.n||1,txKey(t),r.p95[t.id]||0]]))};
+  S.hub.posted={d:S.day,peers:hubMeteredPeers(r),ports:Object.fromEntries(S.transit.map(t=>[t.id,[t.tier,t.n||1,txKey(t),r.p95[t.id]||0]]))};
   empireDay(r);
   opsTideDay(r);
   worldTrendDay(r);

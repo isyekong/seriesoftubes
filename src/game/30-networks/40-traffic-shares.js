@@ -35,14 +35,35 @@ function cacheName(n){
    Set, and DOWN[id] holds the cone without the network itself (empty for most).
    CONE_DIR[id] holds direct customers (1-hop), CONE_IND[id] holds indirect downstream-of-downstream customers (2+ hops),
    and CONE_DEPTH[id] records max downstream depth. */
-const CONE={},CONE_S={},DOWN={},CONE_DIR={},CONE_IND={},CONE_DEPTH={};
-{const dn={};for(const n of NETS)for(const u of n.up||[])(dn[u]||(dn[u]=[])).push(n.id);
- for(const n of NETS){const dist=new Map([[n.id,0]]),q=[n.id];let maxD=0;
-   while(q.length){const u=q.shift(),du=dist.get(u);for(const y of dn[u]||[])if(!dist.has(y)){dist.set(y,du+1);if(du+1>maxD)maxD=du+1;q.push(y);}}
-   const all=[...dist.keys()];CONE[n.id]=all;CONE_S[n.id]=new Set(all);DOWN[n.id]=all.slice(1);
-   CONE_DIR[n.id]=all.filter(x=>dist.get(x)===1);CONE_IND[n.id]=all.filter(x=>dist.get(x)>=2);CONE_DEPTH[n.id]=maxD;}}
-// ANC[id]: every network whose cone holds it, nearest upstream first (who brings it along, for the panels).
-const ANC={};for(const n of NETS){const o=[],q=(n.up||[]).slice();while(q.length){const u=q.shift();if(o.includes(u)||!NETS.some(x=>x.id===u))continue;o.push(u);q.push(...(NETS.find(x=>x.id===u).up||[]));}ANC[n.id]=o;}
+// Older campaigns required fewer Tier 1 peers. Model the later arrivals as
+// downstream when calculating routes for those saves only. These simulated
+// adjacencies never change the public catalog, peering terms or player ASNs.
+const EARLY_UP={
+  skl:['tly','tat'],att:['lvl','ntt'],dtk:['tly','lvl'],
+  tng:['tly','tat'],gnt:['lvl','tly'],pcc:['ntt','tat']
+};
+function customerCones(era=0){
+  const up=n=>era&&T1_SINCE[n.id]>era?EARLY_UP[n.id]:n.up;
+  const CONE={},CONE_S={},DOWN={},CONE_DIR={},CONE_IND={},CONE_DEPTH={};
+  {const dn={};for(const n of NETS)for(const u of up(n)||[])(dn[u]||(dn[u]=[])).push(n.id);
+   for(const n of NETS){const dist=new Map([[n.id,0]]),q=[n.id];let maxD=0;
+     while(q.length){const u=q.shift(),du=dist.get(u);for(const y of dn[u]||[])if(!dist.has(y)){dist.set(y,du+1);if(du+1>maxD)maxD=du+1;q.push(y);}}
+     const all=[...dist.keys()];CONE[n.id]=all;CONE_S[n.id]=new Set(all);DOWN[n.id]=all.slice(1);
+     CONE_DIR[n.id]=all.filter(x=>dist.get(x)===1);CONE_IND[n.id]=all.filter(x=>dist.get(x)>=2);CONE_DEPTH[n.id]=maxD;}}
+  // ANC[id]: every network whose cone holds it, nearest upstream first (who brings it along, for the panels).
+  const ANC={};for(const n of NETS){const o=[],q=(up(n)||[]).slice();while(q.length){const u=q.shift();if(o.includes(u)||!NET[u])continue;o.push(u);q.push(...(up(NET[u])||[]));}ANC[n.id]=o;}
+  return {CONE,CONE_S,DOWN,CONE_DIR,CONE_IND,CONE_DEPTH,ANC,up,era};
+}
+const LIVE_CONES=customerCones(),{CONE,CONE_S,DOWN,CONE_DIR,CONE_IND,CONE_DEPTH,ANC}=LIVE_CONES;
+let EARLY_CONES=null;
+function routeCones(){
+  if(!S||S.t1v>=6||!t1Global()||S.pz||S.ar)return LIVE_CONES;
+  const era=S.t1v||1;
+  if(!EARLY_CONES||EARLY_CONES.era!==era||EARLY_CONES.fed!==FEDN.h){
+    EARLY_CONES=customerCones(era);EARLY_CONES.fed=FEDN.h;
+  }
+  return EARLY_CONES;
+}
 // The networks a PNI with each network reaches: its customer cone. CONE_RANK: where routing tries a peer's cone.
 const PNI_NETS=CONE,CONE_RANK=2.5;
 /* PNIs and IX ports are both peering (#298): traffic leaves at the nearest one, not over the ocean to a PNI. At the same

@@ -121,12 +121,12 @@ test('the haul: users far from the region ride the backbone, and lose what it ca
   assert.ok(near(o.got, 40));
   assert.ok(near(ev('R.hs.door.ams.got'), 40));
   const link = ev("S.links[0].id");
-  assert.ok(ev(`R.load['${link}']`) >= 40 - 1e-6, 'the haul is on the link');
+  assert.ok(near(ev(`R.loadDir['${link}'][0]`), 36) && near(ev(`R.loadDir['${link}'][1]`), 4), 'the full 40G haul runs 90/10 on this link');
   // More than the link carries: the rest is lost, and quality shows it.
   const cap = ev('capOf(S.links[0])');
   ev(`S.hs.cc.NL.d=${cap + 60};compute()`);
   const o2 = J(ev, 'R.hs.cc.NL');
-  assert.ok(o2.got <= cap + 1e-6 && o2.got < o2.want - 50, `got ${o2.got} of ${o2.want}`);
+  assert.ok(near(o2.got * .9, cap) && o2.got < o2.want, `got ${o2.got} of ${o2.want}`);
   assert.ok(ev("hsQ(R,'NL')") < 0.9);
   assert.match(ev('hsCard()'), /Backbone to Amsterdam full/);
   // Cut the link: Amsterdam is no front door for Frankfurt any more, and the users come home the long way.

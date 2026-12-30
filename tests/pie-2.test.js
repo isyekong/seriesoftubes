@@ -288,7 +288,8 @@ const { load } = require('./harness');
 const t1Club = (ev) => {
   ev("ACT.start({});if(UI.pendGame)ACT.pitchSkip();S.cash=1e11;S.lvl=6;for(const g of GOALS)S.done[g.id]=0;delete S.done.t1;ACT.launchBB({city:'fra'});S.pops.fra.bb.d=500");
   ev("S.transit=[];S.ixp={};S.peers={};S.pni=[];S.grace=null;for(const n of t1Need())S.pni.push({id:'p'+n.id,net:n.id,city:'fra',tier:2});S.nextFail=1e9;S.nextEvent=1e9;compute()");
-  // and peer directly with the networks in nobody's cone (peering-1.test.js)
+  // This test starts on the day the 30-day hold has just been certified.
+  ev('S.tx.t1.r=T1_HOLD');
   ev("for(const n of NETS)if(!R.reachable[n.id]){if(!S.pops[n.pops[0]])S.pops[n.pops[0]]={day:0,bb:null,boost:0,down:0,routers:1,gen:false};S.pni.push({id:'i'+n.id,net:n.id,city:n.pops[0],tier:0});}compute()");
 };
 const won = (ev) => { t1Club(ev); ev('checkGoals()'); };

@@ -29,10 +29,10 @@ const host = "S.biz.find(b=>b.id==='h')";
 test('players you cannot reach still cost service, and customers say why', () => {
   const { ev, errors } = setup();
   const lost = ev('fedLost()');
-  // Only the players are missing: the same network solo serves Frankfurt in full.
+  // With no players, only the cross-border leg in the public customer cone loses traffic.
   const sf = ev(`bizSf(${host})`);
   ev('globalThis.__fedn=S.fedn;S.fedn=null;compute()');
-  assert.ok(ev(`bizSf(${host})`) > 0.999, 'solo, the customer is served in full');
+  assert.ok(ev(`R.gfwLost > 0 && Math.abs(bizSf(${host}) + R.gfwLost / R.demand - 1) < 1e-9`), 'solo, the only loss is the mainland crossing');
   ev('S.fedn=__fedn;compute()');
   assert.ok(Math.abs(ev(`bizSf(${host})`) - sf) < 1e-9);
   assert.ok(lost > 0.05, `the players take ${lost} of the traffic`);

@@ -36,7 +36,7 @@ function* dayPreRun(){
   yield DAY_REST;
   if(!S.phpDone&&d>45&&Math.random()<1/400)catDo('world',elephant);
   if(R&&R.teMoved)S.stats.teMax=Math.max(S.stats.teMax||0,R.teMoved);
-  {const t1=!!S.won&&isTier1();if(S.t1Now&&!t1)ntc('goal',tr('day_tick.you_are_no_longer_tier_1',{why:t1Why()}),'bad');S.t1Now=t1;}
+  {const t1=(t1Global()||!!S.won)&&isTier1();if(S.t1Now&&!t1)ntc('goal',tr('day_tick.you_are_no_longer_tier_1',{why:t1Why()}),'bad');S.t1Now=t1;}
   // Real optics: the day after a save first loads with the new reach, one notice if any fiber will run slower when its grace ends.
   if(optRw()&&d===S.reachGrace-REACH_GRACE+1){const sl=S.links.filter(l=>l.kind==='df'&&rchOld(l)&&(l.ch||[]).some(c=>optG(c,{...l,id:0})<optG(c,l)));
     if(sl.length)ntc('build',trn('day_tick.old_reach_grace',sl.length,{d:S.reachGrace-d,day:dateStr(S.reachGrace)}),'bad',[{l:tr('common.open'),act:'selLink',args:{id:sl[0].id}}]);}
@@ -84,6 +84,7 @@ function* dayPost(d){
   const had=modeOn('lifeline')?new Set(S.offers):null;
   yield* catRun('inc',ddosNewsRun());ddosTrack();
   for(const t of S.transit){(t.hist=t.hist||[]).push(R.useT[t.id]||0);if(t.hist.length>30)t.hist.shift();}
+  duplexDay(R,false);
   t1Day(d);// Wholesale: Tier 1 held, a day at a time (49-transit-policy.js)
   const dCash=(R.revMo-R.costMo)/monLen(d);if(Number.isFinite(dCash))S.cash+=dCash;
   careerDay(d,dCash);

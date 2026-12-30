@@ -21,7 +21,10 @@ function announceSelection(){
   if(s.type==='city'&&isCity(s.id))announce(cityName(s.id));
   else if(s.type==='link'){
     const l=S.links.find(x=>x.id===s.id);
-    if(l)announce(`${cityName(l.a)} → ${cityName(l.b)} · ${fmtG(R.load[l.id]||0)} / ${fmtG(capOf(l))}`);
+    if(l){
+      const d=spanLoads([l],l.a),a=cityName(l.a),b=cityName(l.b);
+      announce(`${a} → ${b} · ${fmtG(d[0])}, ${b} → ${a} · ${fmtG(d[1])} / ${fmtG(capOf(l))}`);
+    }
   }
 }
 // Record only navigation choices, never an arbitrary form, payment, or rendered HTML.

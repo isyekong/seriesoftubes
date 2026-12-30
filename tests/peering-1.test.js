@@ -43,6 +43,8 @@ test('at its own POP a carrier\'s port takes the traffic bound for that carrier,
 
 test('when the carrier\'s own port is full, the rest spills onto the other transit ports', () => {
   const { ev, lvl, tly, errors } = newYork(0);   // a 10G Level Tree port
+  // The second port must also cover the regional and CDN customers it now announces.
+  ev(`S.transit.find(t=>t.id==='${tly}').tier=3;compute()`);
   assert.ok(ev(`R.useT['${lvl}']`) > 9.99, 'the small port is full');
   assert.ok(via(ev, lvl, 'lvl') > 9, 'mostly with Level Tree traffic');
   assert.ok(via(ev, tly, 'lvl') > 1, 'and the rest of Level Tree\'s traffic goes out of Tell-Ya');
@@ -466,7 +468,7 @@ test('#298 traffic leaves at the nearest peering, not over the Atlantic to a PNI
     assert.ok(nyc > 0, 'New York sends NetChill traffic out at its own IX');
     assert.ok(pni > 0, 'Frankfurt and London still use the London PNI');
     near(ev('R.load.ln||0'), 0, 'nothing crosses the Atlantic');
-    near(nyc + pni, ev('R.netEg.nfx.p+R.netEg.nfx.ix'), 'all of it is served by peering');
+    near(ev('R.useIxDir.nyc.concat(R.usePniDir.pl).reduce((a,v)=>a+v,0)'), ev('R.netEg.nfx.p+R.netEg.nfx.ix'), 'all of it is served by peering');
     // Backup only still means backup only: the PNI takes nothing while the IX has room.
     ev("S.pni[0].pref='low';compute()");
     near(ev('R.usePni.pl||0'), 0, 'a backup-only PNI waits');
@@ -507,11 +509,9 @@ test('cones are built once at load and hold customers of customers', () => {
   assert.equal(ev("NETS.filter(n=>n.tail).every(n=>ANC[n.id].some(u=>NET[u].type==='t1'))"), true, 'from a Tier 1, directly or through a carrier');
   assert.equal(ev("NET.tail45.up.join()"), 'mag', 'Auckland has no Tier 1: Hobbit Hole buys from a carrier that is there');
   assert.equal(ev("NETS.filter(n=>n.tail).map(n=>n.up.join('+')).join()"), ev("NETS.filter(n=>n.tail).map(n=>tailUp(n.seed||n.name,n.pops).join('+')).join()"), 'stable: picked by seed');
-  // Australia's big ISPs buy only from Australian carriers, so a Tier 1 PNI is no back door to them.
-  assert.equal(ev("['opt','tpr','abb','npt','lpt','lnt','pnt','stb','blg','inp'].some(id=>t1Need().some(t=>CONE_S[t.id].has(id)))"), false);
-  // The smaller ones that buy from a Tier 1 or a carrier of one do come along, and these are exactly the ones.
-  const au = "NETS.filter(n=>n.type==='eye'&&n.pops.length&&n.pops.every(c=>CITY[c].au)&&t1Need().some(t=>CONE_S[t.id].has(n.id))).map(n=>n.id).sort().join()";
-  assert.equal(ev(au), 'ddo,ext,spn,tail44', 'Dodo, Exetel, SpinTel, Spirit Telecom');
+  // Australian ISPs can be reached through their regional carriers' own upstreams.
+  assert.equal(ev("['opt','tpr','abb','npt','lpt','lnt','pnt','stb','blg','inp'].every(id=>t1Need().some(t=>CONE_S[t.id].has(id)))"), true);
+  assert.equal(ev("NETS.filter(n=>n.type==='eye'&&n.pops.length&&n.pops.every(c=>CITY[c].au)).every(n=>t1Need().some(t=>CONE_S[t.id].has(n.id)))"), true);
   assert.equal(ev("[NET.tail44.name,NET.tail44.up.join(),NET.ddo.up.join(),NET.spn.up.join(),NET.ext.up.join(),NET.voc.up.join(),NET.spl.up.join()].join('|')"), 'Spirit Telecom|cog|voc|voc|spl|ntt,tly|tly');
   assert.deepEqual(errors, []);
 });
@@ -538,18 +538,13 @@ test('a transit-free network with PNIs to every Tier 1 reaches the long tail thr
   assert.deepEqual(errors, []);
 });
 
-test('a network in nobody\'s cone still needs reaching directly', () => {
+test('a single-city Tier 1 club reaches Comcast but cannot certify a global backbone', () => {
   const { ev, errors } = load();
   t1Club(ev);
-  // Comecast buys from no one: no Tier 1 PNI reaches it
-  assert.equal(ev("(NET.cmc.up||[]).length"), 0);
-  assert.equal(ev("R.reachable.cmc"), false);
+  assert.equal(ev("NET.cmc.up.length>=2&&R.reachable.cmc&&!!R.cone.cmc"), true);
+  assert.ok(ev("R.reachIndependent") > 0.999, `reach ${ev('R.reachIndependent')}`);
   assert.equal(ev("isTier1()"), false);
-  assert.match(ev('t1Why()'), /nobody you peer with sells transit to/);
-  // peer with every island directly and the win comes
-  ev("for(const n of NETS)if(!R.reachable[n.id])S.pni.push({id:'i'+n.id,net:n.id,city:n.pops[0],tier:0});for(const n of NETS)if(n.pops.length&&!S.pops[n.pops[0]])S.pops[n.pops[0]]={day:0,bb:null,boost:0,down:0,routers:1,gen:false};compute()");
-  assert.ok(ev("R.reach") > 0.999, `reach ${ev('R.reach')}`);
-  assert.equal(ev("isTier1()"), true);
+  assert.ok(ev("t1Why().includes(netName('ntt'))"), 'NTT still needs diverse handoffs');
   assert.deepEqual(errors, []);
 });
 
@@ -562,6 +557,7 @@ test('players you cannot reach do not cost you customers, covenants or the reach
   ev(`S.fedn=fednClean({nets:[${net('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ', 'Alice Net')},${net('bbcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ', 'Bob Net')}]});compute()`);
   assert.ok(ev("R.reach") < 0.99, 'the players carry demand you cannot reach');
   assert.ok(ev("reachSolo()") > 0.999, 'without them you still reach everyone');
+  assert.ok(ev("R.reachIndependent===R.reachNT&&R.reachNT>.999"), 'player-only networks do not affect certification');
   ev("S.biz.push({id:'h',name:'Host',type:'host',city:'fra',bw:1,rate:100,reqs:[],mood:0.5,day:0});compute()");
   assert.doesNotMatch(ev("bizWhy(S.biz.find(b=>b.id==='h')).join(' ')"), /whole internet/, 'no reach complaint');
   ev("renderAll()");
@@ -589,8 +585,10 @@ test('a peer\'s cone comes after direct peering and before transit, so peering w
   }
   // an IX session also brings the member's customers along
   assert.equal(ev("ixSessions('fra').has('gsl')"), true);
-  const down = ev("DOWN.gsl.find(id=>!t1Need().some(t=>CONE_S[t.id].has(id))&&!ixSessions('fra').has(id))||''");
-  if (down) assert.equal(ev(`R.reachable.${down}`), true, `${down} comes along with Glowball Sakura Lager's session`);
+  ev("S.pni=[];S.transit=[];compute()");
+  const down = ev("DOWN.gsl.find(id=>!ixSessions('fra').has(id))");
+  assert.ok(down);
+  assert.equal(ev(`R.reachable.${down}&&!!R.cone.${down}`), true, `${down} comes along with the IX session`);
   assert.deepEqual(errors, []);
 });
 
@@ -599,14 +597,15 @@ test('old saves keep their win: cones only ever add reach', () => {
   t1Club(ev);
   ev("for(const n of NETS)if(!R.reachable[n.id]){if(!S.pops[n.pops[0]])S.pops[n.pops[0]]={day:0,bb:null,boost:0,down:0,routers:1,gen:false};S.pni.push({id:'i'+n.id,net:n.id,city:n.pops[0],tier:0});}compute()");
   ev("S.won=true;S.done.t1=S.day;S.t1Now=true");
-  // a save from before 2.0, with an older Tier 1 set and no record of cones, loads and is still Tier 1
+  // A historical win remains on record while current status requires active certification.
   ev("const o=JSON.parse(JSON.stringify(S));o.t1v=2;S=migrate(o);compute()");
   assert.equal(ev("S.won"), true);
-  assert.equal(ev("isTier1()"), true);
-  assert.equal(ev("tierLabel()"), 'Tier 1');
+  assert.equal(ev("S.done.t1!==undefined"), true);
+  assert.equal(ev("isTier1()"), false);
+  assert.notEqual(ev("tierLabel()"), 'Tier 1');
   // and reach with cones is never lower than reach without: every exit still reaches what it did
   const before = ev("R.reach");
-  ev("for(const id of NET_IDS){CONE_S[id]=new Set([id]);DOWN[id]=[];}compute()");
+  ev("for(const id of NET_IDS){CONE_S[id]=new Set([id]);DOWN[id]=[];}RC.on=false;compute()");
   assert.ok(ev("R.reach") <= before + 1e-9, 'switching cones off can only lose reach');
   assert.deepEqual(errors, []);
 });

@@ -1021,4 +1021,15 @@
 :where(:root.dark) .setup-tag.cls{background:var(--soft);color:var(--ink2)}
 :where(:root.dark) .setup-chk{background:var(--paper);color:transparent}
 :where(:root.dark) .setup-card.on .setup-chk,:where(:root.dark) .setup-row.on .setup-chk{background:var(--me);color:#fff}
+:where(:root.dark) .dp-lane small,:where(:root.dark) .dp-port,:where(:root.dark) .dp-group summary{color:var(--ink2)}
+:where(:root.dark) .dp-port b{color:var(--ink)}
+:where(:root.dark) .dp-reach>*{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .dp-reach span{color:var(--ink2)}
+:where(:root.dark) .dp-route{color:var(--ink2)}
+:where(:root.dark) .dp-route select{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .nic-row .dp-port,:where(:root.dark) .nic-row .dp-port b{color:inherit}
+:where(:root.dark) .t1-check,:where(:root.dark) .t1-carrier{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .t1-check{color:var(--ink2)}
+:where(:root.dark) .t1-check b{color:var(--ink)}
+:where(:root.dark) .t1-check.passed b{color:color-mix(in srgb,var(--eye) 58%,var(--ink))}
 /* Inline styles in the game's HTML. */

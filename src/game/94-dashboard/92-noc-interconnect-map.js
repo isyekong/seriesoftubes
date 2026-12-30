@@ -34,9 +34,13 @@ function nocIcRender(){
   for(const t of S.transit){
     let o=tMap.get(t.net);
     if(!o)tMap.set(t.net,o={id:t.net,ports:[],use:0,cap:0,p95:0,down:0,minQ:1,warns:[]});
-    const cap=lagCap(PORT[t.tier].g,t.n),u=R.useT[t.id]||0,rq=carrierRegQuality(t.net,t.city);
-    o.ports.push(t);o.use+=u;o.cap+=cap;o.p95+=R.p95[t.id]||0;if(t.down>S.day)o.down++;if(rq<o.minQ)o.minQ=rq;
+    const cap=lagCap(PORT[t.tier].g,t.n),rq=carrierRegQuality(t.net,t.city);
+    o.ports.push(t);o.cap+=cap;o.p95+=R.p95[t.id]||0;if(t.down>S.day)o.down++;if(rq<o.minQ)o.minQ=rq;
     for(const w of carrierCityWarnings(t.net,t.city))if(!o.warns.some(x=>x.key===w.key&&x.city===t.city))o.warns.push({...w,city:t.city});
+  }
+  for(const o of tMap.values()){
+    o.ids=o.ports.map(p=>p.id);
+    o.use=Math.max(...duplexRead('useTDir',o.ids));
   }
   const tList=[...tMap.values()].sort((a,b)=>b.use-a.use||b.cap-a.cap);
   const tHtml=tList.length?tList.map(o=>{
@@ -45,6 +49,7 @@ function nocIcRender(){
     const warnLines=o.warns.slice(0,2).map(w=>`<div class="nic-warn">⚠️ ${esc(cityName(w.city))}: ${esc(w.kind==='detour'?tr('ic.warn_detour',{peers:w.peers.slice(0,2).map(netName).join('/'),via:cityName(w.via),ms:w.ms*2}):tr('ic.warn_congested',{peers:w.peers.slice(0,2).map(netName).join('/'),p:Math.round(w.loss*100)}))}</div>`).join('');
     return `<div class="nic-row"><div class="nic-top"><b>${esc(netName(o.id))} <span class="nw-s">AS${NET[o.id].asn}</span></b><span class="nic-badge ${gCls}">${esc(tr('ic.reg_grade',{g}))}</span></div>
       <div class="nw-s">${esc(cities)} · ${o.ports.length}× · P95 ${esc(fmtG(o.p95))}</div>
+      ${duplexPort('t',o.ids)}
       <div class="nw-bar"><i style="width:${Math.min(100,f*100).toFixed(1)}%;background:${o.down?NW_COL.bad:nwCol(f)}"></i></div>
       <div class="nic-foot num"><span>${esc(fmtG(o.use))} / ${esc(fmtG(o.cap))}</span><b style="color:${o.down?NW_COL.bad:nwCol(f)}">${o.down?esc(tr('noc.legend_down')):pct(f)}</b></div>${warnLines}</div>`;
   }).join(''):`<p class="nw-empty">${esc(tr('noc.no_transit_yet'))}</p>`;
@@ -60,6 +65,7 @@ function nocIcRender(){
     const tag=o.mine?(o.dpi!==null?(o.dpi>=0?`★ ${CN_DPI_TIERS[o.dpi].n}`:'★ DPI OFF'):'★ Self IX'):(o.rs?'RS ON':'Bilateral');
     return `<div class="nic-row"><div class="nic-top"><b>${esc(ixName(o.x))} <span class="nw-s">${esc(cityName(o.c))}</span></b><span class="nic-badge ${o.mine?'ok':o.rs?'info':'warn'}">${esc(tag)}</span></div>
       <div class="nw-s">${o.ses} BGP · ${o.mem} ${esc(tr('noc.members'))}${o.topM?` · ${esc(o.topM)}`:''}</div>
+      ${duplexPort('ix',o.x)}
       <div class="nw-bar"><i style="width:${Math.min(100,o.f*100).toFixed(1)}%;background:${nwCol(o.f)}"></i></div>
       <div class="nic-foot num"><span>${esc(fmtG(o.u))} / ${esc(fmtG(o.cap))}</span><b style="color:${nwCol(o.f)}">${pct(o.f)}</b></div></div>`;
   }).join(''):`<p class="nw-empty">${esc(tr('noc.no_ix_yet'))}</p>`;
@@ -70,6 +76,7 @@ function nocIcRender(){
     return {p,cap,u,f:cap>0?u/cap:0,pol:P.pol,fee:P.pol==='paid'&&!paidFree(NET[p.net],p.city)?P.paidFee:0};
   }).sort((a,b)=>b.u-a.u);
   const pniHtml=pniList.length?pniList.slice(0,12).map(o=>`<div class="nic-row"><div class="nic-top"><b>${esc(netName(o.p.net))} <span class="nw-s">${esc(cityName(o.p.city))}</span></b><span class="nic-badge ${o.pol==='paid'?'warn':'ok'}">${esc(npolL(o.pol))}${o.fee?` ${fmt$(o.fee)}`:''}</span></div>
+    ${duplexPort('p',o.p.id)}
     <div class="nw-bar"><i style="width:${Math.min(100,o.f*100).toFixed(1)}%;background:${nwCol(o.f)}"></i></div>
     <div class="nic-foot num"><span>${esc(fmtG(o.u))} / ${esc(fmtG(o.cap))} (${(o.p.n||1)>1?o.p.n+'×':''}${esc(pniPN(o.p))})</span><b style="color:${nwCol(o.f)}">${pct(o.f)}</b></div></div>`).join(''):`<p class="nw-empty">${esc(tr('noc.no_pni_yet'))}</p>`;
 
@@ -204,9 +211,7 @@ function nocBigMapRender(){
   // Links
   let gLinks='',gDetours='',gIx='',gPops='',gLabs='';
   if(L.links){
-    const by=new Map();
-    for(const l of S.links){const k=edgeKey(l);let e=by.get(k);if(!e)by.set(k,e={k,a:l.a,b:l.b,load:0,cap:0,up:0});if(!linkDown(l)&&!l.standby){e.up++;e.load+=(R.load&&R.load[l.id])||0;e.cap+=capOf(l)||0;}}
-    const E=[...by.values()],fl=new Set(E.filter(e=>e.load>0&&e.up).sort((a,b)=>b.load-a.load).slice(0,60).map(e=>e.k));
+    const E=nwSpans(),fl=new Set(E.filter(e=>e.load>0&&e.up).sort((a,b)=>b.load-a.load).slice(0,60).map(e=>e.k));
     for(const e of E){
       const A0=CITY[e.a],B0=CITY[e.b],dx=wrapDx(A0.x,B0.x),bx=A0.x+dx,u=e.cap>0?e.load/e.cap:0,len=Math.hypot(dx,B0.y-A0.y);
       const arc=o=>`M${Math.round(A0.x+o)} ${Math.round(A0.y)}Q${Math.round(A0.x+o+dx/2)} ${Math.round((A0.y+B0.y)/2-len*0.09)} ${Math.round(bx+o)} ${Math.round(B0.y)}`;

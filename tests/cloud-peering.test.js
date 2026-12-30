@@ -28,11 +28,15 @@ test('cloud origin delivery conserves demand and only separate IX and PNI orders
   assert.equal(ev("peerOk('msf','pni','ash').ok"),false,'regional block still applies');
   ev("S.ixp.fra=1;compute();ACT.peer({net:'fbk',city:'fra'});ACT.pni({city:'fra',net:'msf',tier:1})");
   assert.ok(ev("!!S.peers['fbk@fra']&&R.nt.fbk"));
-  near(ev('R.useIx.fra'),60);
+  // Origin delivery is source traffic. The contract is 60G in total, the port shows the busy side.
+  near(ev('R.useIxDir.fra.reduce((a,x)=>a+x,0)'),60);
+  near(ev('R.useIx.fra'),54);
+  near(ev('R.useIxDir.fra[1]'),54);
   assert.ok(ev("S.pni.some(p=>p.net==='msf')"));
   ev("S.pni.find(p=>p.net==='msf').ready=0;compute()");
   assert.ok(ev('R.nt.msf'));
-  near(ev("R.usePni[S.pni.find(p=>p.net==='msf').id]"),60);
+  near(ev("R.usePniDir[S.pni.find(p=>p.net==='msf').id].reduce((a,x)=>a+x,0)"),60);
+  near(ev("R.usePni[S.pni.find(p=>p.net==='msf').id]"),54);
   ev("ACT.hsOrigin({net:'fbk',on:false})");
   near(ev('R.demTo.fbk'),0);
   near(ev('R.demTo.msf'),60);

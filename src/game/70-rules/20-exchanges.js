@@ -69,7 +69,7 @@ function ixCap(c){return ixLagF(c)*(S.myIx[c]?myIxCapG(c)*(myIxLive(c)?1:0):live
    its reach (txReach(), 49-paid-peering.js) everywhere but on an exchange you run. S.peers keeps their entries, so
    loosening the policy (or a customer leaving) brings the sessions back. PNIs are the player's own exception and are not
    filtered; nor is a network let in or whose peering request the player accepted despite the policy (S.tx.ovr, k 'peer'). */
-const txRefuses=(id,x)=>{if(!txOn())return false;const n=NET[id];if(!n)return false;if(txCust(id))return true;
+const txRefuses=(id,x)=>{if(!txOn())return txDark(id);const n=NET[id];if(!n)return false;if(txCust(id))return true;
   if(txDark(id))return true;// in a dispute with you, or depeered by you (48-peering-disputes.js)
   const o=S.tx.ovr[id];if(o&&o.k==='peer')return false;// your exception: let in, or a request you accepted (46-net-asks.js)
   const p=ppol();if(p==='mine')return !(x&&S.myIx[x])&&txReach(n);
@@ -79,7 +79,7 @@ const txRefuses=(id,x)=>{if(!txOn())return false;const n=NET[id];if(!n)return fa
 // takes out the networks they turn away).
 const rsPol=()=>ppol()==='open'||(ppol()==='selective'||ppol()==='mine')&&txOn();
 // One member's session with you at an exchange. tx and rs are the exchange's: txOn(), and its route server under your policy.
-function ixSes(c,id,tx,rs){const n=NET[id];if(tx&&txRefuses(id,c))return false;const np=netPolAt(n,c).pol;
+function ixSes(c,id,tx,rs){const n=NET[id];if(tx?txRefuses(id,c):S.tx?.m[id]&&txDark(id))return false;const np=netPolAt(n,c).pol;
   return !!(S.peers[id+'@'+c]&&!snub(id,c)&&!(isRemote(c)&&noRemote(id))||rs&&np==='open'||S.myIx[c]&&(np==='open'||np==='selective'));}
 function ixSessions(c){
   const s=new Set(); if(S.ixp[c]===undefined)return s;

@@ -1,11 +1,11 @@
 // tr() with one placeholder, remembered: compute() labels every port, PNI and cache on every run.
 const LABS=new Map();function labOf(s,k,v){const key=s+'|'+v;let o=LABS.get(key);if(o===undefined)LABS.set(key,o=tr(s,{[k]:v}));return o;}
 // Who carries a network reached only through a cone (kept out of compute(), whose size the JIT is sensitive to).
-function coneBy(L,id){let by=null;for(const e of L){if(e.k==='p')return e.net;if(!by&&e.k==='ix'&&e.dir)by=ANC[id].find(u=>e.dir.has(u))||null;}return by||1;}
+function coneBy(L,id,anc=ANC){let by=null;for(const e of L){if(e.k==='p')return e.net;if(!by&&e.k==='ix'&&e.dir)by=anc[id].find(u=>e.dir.has(u))||null;}return by||1;}
 // Scratch columns compute() gathers its flows in, kept between calls: it copies out what it keeps, so no R shares them.
-const FLB={n:0,cap:0,rem:null,ci:null,nj:null,ca:null,bz:null};
+const FLB={n:0,cap:0,rem:null,ci:null,nj:null,ca:null,bz:null,tx:null,src:null};
 function flbGrow(){const c=Math.max(4096,FLB.cap*2),g=(A,o)=>{const a=new A(c);if(o)a.set(o);return a;};
-  FLB.rem=g(Float64Array,FLB.rem);FLB.ci=g(Int32Array,FLB.ci);FLB.nj=g(Int32Array,FLB.nj);FLB.ca=g(Uint8Array,FLB.ca);FLB.bz=g(Uint8Array,FLB.bz);FLB.cap=c;}
+  FLB.rem=g(Float64Array,FLB.rem);FLB.ci=g(Int32Array,FLB.ci);FLB.nj=g(Int32Array,FLB.nj);FLB.ca=g(Uint8Array,FLB.ca);FLB.bz=g(Uint8Array,FLB.bz);FLB.tx=g(Float64Array,FLB.tx);FLB.src=g(Uint8Array,FLB.src);FLB.cap=c;}
 // R.efg[link]: what each egress put on that link, read by scenic routing the next day (t.g gives each egress its slot in t.v).
 class EgSums{constructor(t){this.t=t;}get(k){const s=this.t.g.get(k);return s===undefined?undefined:this.t.v[s];}}
 /* R.ef and R.efg from what routing added up per edge (L: [link id, edge index, its sums t]), and R.fl from the flow
@@ -18,10 +18,10 @@ function efBuild(R2,L,ACN,ACD,NKN,NC,NN){const efg={};for(const [id,i,t] of L){l
 // R.fl: the flows as objects, made only when something asks (38-pni-value.js). E: the exits FTI and FII point into.
 function flDefine(R2,c){const {NF,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN}=c;let fl=null;Object.defineProperty(R2,'flc',{value:c});
   Object.defineProperty(R2,'fl',{get(){if(!fl){fl=new Array(NF);for(let i=0;i<NF;i++){const ci=FCI[i],j=FNJ[i];
-    fl[i]={c:CITIES[ci].id,n:NET_IDS[j],rem:FREM[i],cache:FCA[i]===1,junk:false,bz:FBZ[i]===1,ci,cn:CNB[ci],ncn:NCN[j],nj:j,nr:j,gt:FGT[i],gi:FGI[i],gp:FGP[i],gh:FGH[i],ti:FTI[i]<0?null:E[FTI[i]].id,ii:FII[i]<0?null:E[FII[i]].id};}}return fl;}});}
+    fl[i]={c:CITIES[ci].id,n:NET_IDS[j],txShare:c.FTX[i],rem:FREM[i],cache:FCA[i]===1,junk:false,bz:FBZ[i]===1,ci,cn:CNB[ci],ncn:NCN[j],nj:j,nr:j,gt:FGT[i],gi:FGI[i],gp:FGP[i],gh:FGH[i],ti:FTI[i]<0?null:E[FTI[i]].id,ii:FII[i]<0?null:E[FII[i]].id};}}return fl;}});}
 /* Every exit has the same fields in the same order, whatever its kind, so the routing loop reads them from one object shape
    (exits of six shapes made each property read there a slow lookup). */
-function mkEx(k,id,city,cap,rank,pref,lab,ok,nets,net){return {k,net,id,city,lab,cap,used:0,rank,pref,ok,nets,dir:null,clean:false,prem:false,carry:false,prep:false,sac:false,pnc:false,
+function mkEx(k,id,city,cap,rank,pref,lab,ok,nets,net){return {k,net,id,city,lab,cap,used:0,rx:0,tx:0,peerJ:null,peak:null,cold:null,rank,pref,ok,nets,dir:null,clean:false,prem:false,carry:false,prep:false,sac:false,pnc:false,
   ek:'',J:0,byC:null,desc:null,dup:false,told:false,hp:1,dt:0,ci:0,cn:false,ts:-1,ho:null,hoL:null,hoC:null,eve:0,xi:0,kx:EXK.indexOf(k),fac:undefined};}
 // The exit kinds by number (mkEx's kx), for what routing adds up per kind in typed arrays.
 const EXK=['t','ix','p','c'];
@@ -33,7 +33,8 @@ function compute(){RW.gen++;fedNetsSync();
   const edges={},EA=[],TRX=teRules(),live=[];let NE=0,OWN=null,SBY=false;R2.bizDem={};R2.bizSrv={};
   for(const l of lpAll()){const ai=CIDX[l.a],bi=CIDX[l.b];if(linkDown(l)||!adj[ai]||!adj[bi])continue;live.push(l);const key=l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a;let e=edges[key];
     // Links on standby add capacity that fills only after the others (#122).
-    if(!e){e=edges[key]={id:key,a:l.a,b:l.b,ai,bi,i:NE++,km:l.km,cap:0,ipcap:0,l2cap:0,l2pure:0,l2ld:0,scap:0,w:Infinity,l2w:Infinity,lat:Infinity,l2lat:Infinity,slat:Infinity,l2slat:Infinity,links:[],res:0,ld:0,tr:null,pl:0,jk:0,f:TRX&&TRX.avoid.has(key)?60:1};EA.push(e);adj[ai].push([bi,e]);adj[bi].push([ai,e]);}
+    if(!e){const a=l.a<l.b?l.a:l.b,b=a===l.a?l.b:l.a;
+      e=edges[key]={id:key,a,b,ai:CIDX[a],bi:CIDX[b],i:NE++,km:l.km,cap:0,ipcap:0,l2cap:0,l2pure:0,l2ld:0,scap:0,w:Infinity,l2w:Infinity,lat:Infinity,l2lat:Infinity,slat:Infinity,l2slat:Infinity,links:[],res:0,ld:0,res0:0,res1:0,ld0:0,ld1:0,tr:null,pl:0,jk:0,f:TRX&&TRX.avoid.has(key)?60:1};EA.push(e);adj[ai].push([bi,e]);adj[bi].push([ai,e]);}
     const c=capOf(l),lt=linkLat(l),lw=linkW(l,key)*e.f;e.cap+=c;e.links.push(l);
     if(!l.l2Only){e.ipcap+=c;e.w=Math.min(e.w,lw);if(l.standby)e.slat=Math.min(e.slat,lt);else e.lat=Math.min(e.lat,lt);}else e.l2pure+=c;
     if(!l.noL2){e.l2cap+=c;e.l2w=Math.min(e.l2w,lw);if(l.standby)e.l2slat=Math.min(e.l2slat,lt);else e.l2lat=Math.min(e.l2lat,lt);}
@@ -59,7 +60,8 @@ function compute(){RW.gen++;fedNetsSync();
   // Sender pays (Gangnam Style Peering): no carrier hands traffic to the Korean incumbents for you, only a paid PNI does.
   const snd=scnRule('sender');
   // Stages with loops run as functions of their own (see rankPass below), here the exits.
-  const E=(()=>{const E=[];
+  const cones=routeCones();
+  const E=(()=>{const E=[],{CONE,CONE_S,DOWN}=cones;
   for(const t of S.transit){if(!popUp(t.city)||t.down>day||!liveN(t.city,t.site,t.n))continue;
     // AS-path prepending (#96) moves part of the port to a last-resort exit of its own.
     const cap=Math.min(liveCap(PORT[t.tier].g,t.city,t.site,t.n)*lagF(t),TRX&&TRX.cap[t.net]!==undefined?TRX.cap[t.net]:Infinity),pf=TRX&&TRX.prep[t.net]?PREPEND_F[TRX.prep[t.net]]:0;
@@ -71,14 +73,16 @@ function compute(){RW.gen++;fedNetsSync();
     let all=set;for(const id of set)if(DOWN[id].length){if(all===set)all=new Set(set);for(const x of DOWN[id])all.add(x);}
     const x=mkEx('ix',c,ct,ixCap(c),2,(S.ixPref&&S.ixPref[c])||'normal',labOf(N_('common.ix_peering'),'ix',ixName(c)),n=>all.has(n),all);x.dir=all===set?null:set;E.push(x);}
   const txd=txOn();// Wholesale: a PNI with a network dark to you (48-peering-disputes.js), or one it stopped using (49-paid-peering.js), carries nothing
-  for(const p of S.pni){if(!pniOn(p)||txd&&!txPniUse(p)||!popUp(p.city)||!liveN(p.city,p.site,p.n))continue;R2.sessions++;
+  for(const p of S.pni){if(!pniOn(p)||(txd?!txPniUse(p):txDark(p.net))||!popUp(p.city)||!liveN(p.city,p.site,p.n))continue;R2.sessions++;
     const x=mkEx('p',p.id,p.city,liveCap(pniG(p),p.city,p.site,p.n)*lagF(p)*(p.sacrif?0.5:1),2,p.pref||'normal',labOf(N_('common.pni_with_net'),'net',netName(p.net)),n=>CONE_S[p.net].has(n),CONE[p.net],p.net);x.sac=!!p.sacrif;x.pnc=!!(NET[p.net].cn||NET[p.net].cnGw);E.push(x);}
   for(const c of S.caches){if(!popUp(c.city)||siteDown(c.city,c.site||'a')||!cacheOkAt(NET[c.net],c.city))continue;E.push(mkEx('c',c.id,c.city,cacheG(c),0,'normal',labOf(N_('common.name_cache'),'name',cacheName(c.net)),n=>n===c.net,[c.net]));}
   if(fx)fxExits(E);
   if(S.fed)fedExits(E);// deals with other players (89-fedplay-deals.js)
   if(txOn())txExits(E);// transit customers' ports (44-transit-exits.js)
+  // Sender pays excludes indirect IX, PNI and wholesale routes as well as transit.
+  if(snd)for(const e of E){const f=e.ok;e.ok=id=>(!NET[id].kr||e.k==='p'&&e.net===id)&&f(id);}
   // After an update adds networks, a free courtesy route reaches the new ones you have no other way to (#46).
-  R2.graceNets=0;if(S.grace&&S.grace.until>day){const gs=new Set(S.grace.nets.filter(n=>NET[n]&&!E.some(e=>e.k!=='c'&&e.ok(n)))),hc=popUp(S.home)?S.home:pops.find(popUp);
+  R2.graceNets=0;if(S.grace&&S.grace.until>day){const gs=new Set(S.grace.nets.filter(n=>NET[n]&&!(snd&&NET[n].kr)&&!E.some(e=>e.k!=='c'&&e.ok(n)))),hc=popUp(S.home)?S.home:pops.find(popUp);
     R2.graceNets=gs.size;if(gs.size&&hc)E.push(mkEx('ix','~grace',hc,1e9,2,'normal',tr('compute.courtesy_route_to_new_networks'),n=>gs.has(n),gs));}
   return E;})();
   const rp=ev.rpki&&ev.rpki.until>day?new Set(ev.rpki.nets):null;if(rp)for(const e of E){if(e.k==='c')continue;const o=e.ok;e.ok=n=>!rp.has(n)&&o(n);}
@@ -87,7 +91,8 @@ function compute(){RW.gen++;fedNetsSync();
   const {IPD,IPP,IGWS,key:ipKey}=cnIpRoutes(pops,remote,adj,EA,SDi,R2,E,PX);
   // Even with identical IGP weights a dark domestic span may change which exits a POP can use.
   const BHK=(PX&&PX.bh.length?PX.bh.map(e=>e.bh.city+'>'+e.bh.land).join(','):'')+ipKey;
-  const XK=RCON?rcExitKey(GK,E,(depeer?1:0)+'|'+leak+'|'+(snd?1:0)+'|'+(rp?ev.rpki.nets.join(','):'')+'|'+(TRX?TRX.key:'')+'|'+BHK):null,XC=XK!==null&&RC.xk===XK?RC.x:null;
+  const coldKeys=Object.keys(S.coldPeer||{}).sort();
+  const XK=RCON?rcExitKey(GK,E,(depeer?1:0)+'|'+leak+'|'+(snd?1:0)+'|'+(rp?ev.rpki.nets.join(','):'')+'|'+(TRX?TRX.key:'')+'|'+BHK+'|'+cones.era+'|'+coldKeys.join(',')):null,XC=XK!==null&&RC.xk===XK?RC.x:null;
   // coneOf: does exit e reach network n only through a peer's customer cone (#85)?
   const coneOf=(e,n)=>e.k==='p'?e.net!==n:!!e.dir&&!e.dir.has(n);
   // ok() cannot change during one compute, so ask each exit once per network, not once per flow and rank.
@@ -100,30 +105,42 @@ function compute(){RW.gen++;fedNetsSync();
   const strict=ev.gfw>day,EXGFW=new Float64Array(E.length),PNIJ=new Int32Array(E.length),E_PREM=new Uint8Array(NE),E_BORDER=new Uint8Array(NE),PREM_LOSS=gfwLoss(true,strict);
   for(const e of EA){if(e.links.some(l=>l.premium&&!l.l2Only))E_PREM[e.i]=1;if(CN_MAINLAND[e.ai]!==CN_MAINLAND[e.bi])E_BORDER[e.i]=1;}
   if(PX)for(const e of PX.bh)if(CN_MAINLAND[e.ai]!==CN_MAINLAND[e.bi])E_BORDER[e.i]=1;
+  const peerRows=XC?XC.reach.peerRows:[];
+  R2.coneCost=new Float64Array(NET_IDS.length*5);
   const ekN={},TSL=new Map();(()=>{for(const e of E){e.ek=e.k+':'+e.id;ekN[e.ek]=(ekN[e.ek]||0)+1;}
   // dup: shares its key with another exit (a hand-edited save), so R.egDesc shows whichever pushed last.
   // Real economics: carriers hand content over at the big hubs and fill up toward it every evening (22-handoff.js).
   const eco=realEco();
-  for(let i=0;i<E.length;i++){const e=E[i];e.xi=i;e.J=0;e.byC=null;e.desc=null;e.dup=ekN[e.ek]>1;e.told=false;e.hp=e.pref==='high'?0:1;e.dt=e.k==='ix'?PNI_TIE:0;e.ci=CIDX[e.city];e.cn=cnCity(e.city);e.ts=-1;if(e.k==='t'){let t=TSL.get(e.id);if(t===undefined)TSL.set(e.id,t=TSL.size);e.ts=t;if(eco){const H=hoArrays(e.city,e.net);e.ho=H.ms;e.hoL=H.loss;e.hoC=H.to;e.eve=txEve(e.net);}else{e.ho=null;e.hoL=null;e.hoC=null;e.eve=0;}}
+  for(let i=0;i<E.length;i++){const e=E[i];e.xi=i;e.J=0;e.byC=null;e.desc=null;e.dup=ekN[e.ek]>1;e.told=false;e.hp=e.pref==='high'?0:1;e.dt=e.k==='ix'?PNI_TIE:0;e.ci=CIDX[e.city];e.cn=cnCity(e.city);e.ts=-1;if(e.k==='t'){let t=TSL.get(e.id);if(t===undefined)TSL.set(e.id,t=TSL.size);e.ts=t;if(eco){const H=hoArrays(e.city,e.net,false,cones);e.ho=H.ms;e.hoL=H.loss;e.hoC=H.to;e.eve=txEve(e.net);}else{e.ho=null;e.hoL=null;e.hoC=null;e.eve=0;}}
     EXGFW[i]=e.k==='t'&&opsOn()?ocnTransitLoss(e.prem,strict,e.net):gfwLoss(e.prem||e.pnc,strict,e.net);
     if(e.k==='p')PNIJ[i]=LOC_NIX.get(e.net)??NET_IDS.indexOf(e.net);
+    if(e.k==='ix'||e.k==='p'){
+      if(!XC)peerRows[i]=hoPeerRow(e,cones);
+      Object.assign(e,peerRows[i]);
+    }
     if(XC)continue;
     // Index loops or forEach (same order): for…of here made an iterator result per exit and network.
     const ns=e.nets||NET_IDS;if(Array.isArray(ns)){for(let q=0;q<ns.length;q++)okAdd(e,ns[q]);}else ns.forEach(n=>okAdd(e,n));}
   if(XC)rcReachPut(XC,R2);else for(const n of NETS){let any=false,nt=false;for(const e of okBy[n.id])if(e.rank>0){any=true;if(e.k!=='t'){nt=true;break;}}R2.reachable[n.id]=any;if(any)R2.reach+=NSH[n.id];if(nt){R2.nt[n.id]=1;R2.reachNT+=NSH[n.id];
     // Reached without transit only through the customers of networks you peer with (#85). R.cone[id]: the peer that
     // carries it, the first PNI's network or else the nearest upstream that is a member of an exchange you are on.
-    if(!okBy[n.id].some(e=>(e.k==='p'||e.k==='ix')&&!coneOf(e,n.id)))R2.cone[n.id]=coneBy(okBy[n.id],n.id);}}})();
+    if(!okBy[n.id].some(e=>(e.k==='p'||e.k==='ix')&&!coneOf(e,n.id)))R2.cone[n.id]=coneBy(okBy[n.id],n.id,cones.ANC);}}})();
+  hoIndependent(R2,okBy);
   const RCH=XK!==null&&!XC?rcReachTake(R2):null;
+  if(!XC&&coldKeys.length){
+    for(let j=0;j<NET_IDS.length;j++)hoPickCold(okBy[NET_IDS[j]],j);
+    for(const e of E)if(e.cold)peerRows[e.xi].cold=e.cold;
+  }
+  if(RCH)RCH.peerRows=peerRows;
   const cacheNets=new Set(S.caches.filter(c=>popUp(c.city)&&cacheOkAt(NET[c.net],c.city)).map(c=>c.net));
   // Edge nodes this network hosts for a Hyperscaler player: their static share may leave there (89-fedplay-hyper.js).
   const edgeNets=S.fed?hsfEdgeNets():null;
   const viral=(ev.viral>day?1.25:1)*(ev.php&&ev.php>day?0.7:1);
   /* Flows are columns, not objects (tens of thousands of them on a big network): flow F starts in city FCI[F] for network
      index FNJ[F] and has FREM[F] left to place. Gathered in FLB here, then copied into this call's own columns below. */
-  FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),NCNG=NETS.map(n=>!!n.cnGw),flow=(ci,j,rem,cache,bz)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
+  FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),NCNG=NETS.map(n=>!!n.cnGw),flow=(ci,j,rem,cache,bz,tx=DUPLEX_TX.host,origin=tx>.5)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.tx[k]=tx;FLB.src[k]=origin?1:0;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
   // Customer demand per city, added up in S.biz order (what filtering S.biz for each city would give).
-  const bizBw={};for(const b of S.biz){const T=BIZ_T[b.type];if(!T.l2&&!T.fiber&&!T.cloud&&(!T.event||eventLive(b))){if(T.orbit){const g=PX&&PX.gs[b.id],gx=g&&PX.gx[b.id];if(gx)for(const [c,v] of gx)bizBw[c]=(bizBw[c]||0)+v;else if(g)bizBw[g]=(bizBw[g]||0)+PX.term[b.id];continue;}const v=bizBw[b.city];bizBw[b.city]=(v===undefined?0:v)+b.bw;}}
+  const pools=duplexMix(PX);
   if(opsOn())opsTideBegin(R2);
   const firms=R2.tide?industryDemand(R2):null;
   const growth=R2.tide?worldTrendDemand(R2):null;
@@ -131,9 +148,11 @@ function compute(){RW.gen++;fedNetsSync();
   const shArr=new Map(),shSum=new Map(),DEMTO=new Float64Array(NN),loc=scnRule('local');
   const XBORDER_HUBS=new Set(['hkg','sin','tok','icn','lax','nyc','lon','fra','ams','syd']);
   (()=>{for(const c of Object.keys(S.pops)){
-    const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const baseEye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);let eye=baseEye,biz=bizBw[c]??0;
+    const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const baseEye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);const pool=pools[c],baseBiz=pool?pool.source+pool.access:0;
+    let eye=baseEye,biz=baseBiz;
     if(firms)biz+=firms[ci];
     if(growth)biz+=growth[ci];
+    const offeredBiz=biz;
     if(R2.tide)[eye,biz]=opsTideLoad(R2.tide,c,baseEye,biz);
     const d0=eye+biz;
     // Goggle video is throttled in Russia (#70): people there get half of it, so they ask for half. It is not
@@ -147,12 +166,10 @@ function compute(){RW.gen++;fedNetsSync();
     if(!popUp(c))continue;
     R2.cityBlocked=R2.cityBlocked||{};
     const mtuH=ev.pmtud&&ev.pmtud.until>day?ev.pmtud:null,kr=CITY[c].kr;
-    for(let j=0;j<NN;j++){const n=NETS[j],a=(loc&&!R2.reachable[n.id]?0:d0)*ls[j]*thr(n.id)*(mtuH&&mtuH.net===n.id?mtuH.f:1)*(kr&&ev.krroute>day&&n.id==='fbk'?0.8:1);if(a<=0)continue;
-      // With `protect customers`, the business part first, then the rest (no arrays: this runs per city and network).
-      const bf=d0>0?biz/d0:0,sp=!!(TRX&&TRX.protect&&bf>0),cn2=cacheNets.has(n.id),ef=edgeNets!==null&&!cn2?edgeNets.get(n.id)||0:0;
-      for(let q=0;q<(sp?2:1);q++){const x=sp?(q?a*(1-bf):a*bf):a,bz=sp&&!q;if(x<=0)continue;if(cn2){flow(ci,j,x*0.85,true,bz);flow(ci,j,x*0.15,false,bz);}
-      else if(ef>0){flow(ci,j,x*ef,true,bz);flow(ci,j,x*(1-ef),false,bz);}
-      else flow(ci,j,x,false,bz);}}
+    const source=Math.min(biz,R2.tide?.origins[c]?.peak??pool?.source??0),access=d0-source;
+    const local=offeredBiz-(pool?.source||0),scale=local>0?(biz-source)/local:0;
+    const tx=access>0?clamp((eye*DUPLEX_TX.eye+scale*((pool?.up||0)+DUPLEX_TX.dia*(offeredBiz-baseBiz)))/access,0,1):0;
+    duplexFlows(flow,pool,ci,tx,access,source,eye,biz,ls,thr,loc,R2,mtuH,kr,cacheNets,edgeNets,!!TRX?.protect);
     R2.bizDem[c]=biz*d/(d0||1);R2.bizSrv[c]=0;
   }})();
   // A charter's own users and tenants (37-content-core.js): its flows, and the haul jobs that bring them to where they leave.
@@ -162,7 +179,7 @@ function compute(){RW.gen++;fedNetsSync();
   const clients=R2.tide?omRoutedPlan(R2,NN,NC,NE,flow,cacheNets,edgeNets,UT,E):null;
   // What each flow got by kind of exit (FGT transit, FGI exchange, FGP PNI elsewhere, FGH PNI with that network here) and
   // the last transit and exchange exit it used (FTI, FII: an index into E, -1 for none). Fresh each call: R.fl reads them.
-  const NF=FLB.n,FREM=FLB.rem?FLB.rem.slice(0,NF):new Float64Array(0),FCI=FLB.ci?FLB.ci.slice(0,NF):new Int32Array(0),FNJ=FLB.nj?FLB.nj.slice(0,NF):new Int32Array(0),FCA=FLB.ca?FLB.ca.slice(0,NF):new Uint8Array(0),FBZ=FLB.bz?FLB.bz.slice(0,NF):new Uint8Array(0),
+  const NF=FLB.n,FTX=FLB.tx?FLB.tx.slice(0,NF):new Float64Array(0),FREM=FLB.rem?FLB.rem.slice(0,NF):new Float64Array(0),FCI=FLB.ci?FLB.ci.slice(0,NF):new Int32Array(0),FNJ=FLB.nj?FLB.nj.slice(0,NF):new Int32Array(0),FCA=FLB.ca?FLB.ca.slice(0,NF):new Uint8Array(0),FBZ=FLB.bz?FLB.bz.slice(0,NF):new Uint8Array(0),
     FGT=new Float64Array(NF),FGI=new Float64Array(NF),FGP=new Float64Array(NF),FGH=new Float64Array(NF),FTI=new Int32Array(NF).fill(-1),FII=new Int32Array(NF).fill(-1);
   /* While routing, each edge keeps its own room (res) and load (ld). Routers only exist in POPs (HAS): their room,
      load and served traffic are kept per city index. What crosses each edge (R.ef) is added up by egress, and in
@@ -259,14 +276,15 @@ function compute(){RW.gen++;fedNetsSync();
     if(P){let r=0;for(const x of P)if(!x.l.l2Only)r+=Math.max(0,x.c-x.put);e.res=r;}
     else e.res=Math.max(0,e.ipcap-Math.max(0,(e.l2ld||0)-(e.l2pure||0)));
     e.cap=e.ipcap;}
+  duplexOpen(edges);
   /* Floods ride the backbone ahead of everyone's traffic (25-ddos-flood.js). haul: up to g from city A to POP B over the
      shortest path, as far as links and routers have room. What a scrubbing center sends back is the target's own clean
      traffic, counted apart from the junk (#289). */
   const msOf=(A,B)=>{const Bi=CIDX[B],Ai=CIDX[A];return SPD[B]&&SPD[B][Ai]<Infinity?walkI(SPP[B],Bi,Ai).path.reduce((n,e)=>n+e.lat,0):0;};
   let JK=0;const haul=(A,B,g,ek,from,clean)=>{if(!(g>0))return 0;const Ai=CIDX[A],Bi=CIDX[B];if(!SPD[B]||!(SPD[B][Ai]<Infinity))return 0;
-    const {path,ni}=walkI(SPP[B],Bi,Ai);let amt=g;for(const l of path)amt=Math.min(amt,l.res);for(const i of ni)if(HAS[i])amt=Math.min(amt,NRES[i]);amt=Math.max(0,amt);if(amt<=1e-9)return 0;
+    const {path,ni}=walkI(SPP[B],Bi,Ai);let amt=g;for(let k=0;k<path.length;k++)amt=Math.min(amt,duplexHaulRoom(path[k],ni[k],1));for(const i of ni)if(HAS[i])amt=Math.min(amt,NRES[i]);amt=Math.max(0,amt);if(amt<=1e-9)return 0;
     if(!R2.egDesc[ek])R2.egDesc[ek]={lab:clean?labOf(N_('compute.scrubbed_traffic_from_city'),'city',cityName(A)):labOf(N_('compute.attack_entering_in_city'),'city',cityName(from)),city:B,k:'l2'};
-    for(const i of ni)if(HAS[i])nodeTake(i,amt);for(const l of path){l.res-=amt;l.ld+=amt;if(!clean){l.jk=(l.jk||0)+amt;JK=1;}carry(l,ek,clean?NN+2:NN,Bi,amt);}return amt;};
+    for(const i of ni)if(HAS[i])nodeTake(i,amt);duplexHaul(path,ni,Ai,1,amt);for(const l of path){if(!clean){l.jk=(l.jk||0)+amt;JK=1;}carry(l,ek,clean?NN+2:NN,Bi,amt);}return amt;};
   const pathOf=(A,B)=>{const Ai=CIDX[A],Bi=CIDX[B];if(!SPD[B]||!(SPD[B][Ai]<Infinity))return null;return walkI(SPP[B],Bi,Ai).path;};
   const DD=ddosLoad({E,okBy,R2,autoBh:!!(TRX&&TRX.blackhole),haul,ms:msOf,spd:SPD,path:pathOf});
   // The charter's cold potato (37-content-core.js): each job rides the backbone from its site (o) to the POP where it leaves
@@ -277,24 +295,24 @@ function compute(){RW.gen++;fedNetsSync();
     if(hTE&&J.x>0&&J.o!==J.v&&path.length&&path.every(e=>e.w!==Infinity)){const ek='cx:'+J.v;if(!R2.egDesc[ek])R2.egDesc[ek]={lab:labOf(N_('compute.backbone_to_city'),'city',cityName(J.v)),city:J.v,k:'l2'};
       ms=path.reduce((n,e)=>n+e.lat,0);let far=0;
       const put=(r,a)=>{const f=a/J.x;let m=0;for(const e of r.path){m+=e.lat;for(let k=J.lo;k<J.hi;k++){const x=FREM[k]*f;if(x>0)carry(e,ek,FNJ[k],Vi,x);}}if(m>far)far=m;};
-      amt=hTE(J.v,J.o,{id:ek,bw:J.x,route:'normal',latMax:0},[{path,ni,share:1}],put).amt;
+      amt=hTE(J.v,J.o,{id:ek,bw:J.x,route:'normal',latMax:0},[{path,ni,share:1}],put,1-DUPLEX_TX.host).amt;
       const f=amt/J.x;for(let k=J.lo;k<J.hi;k++)FREM[k]*=f;J.got=amt;J.ms=far||ms;continue;}
-    for(const l of path){amt=Math.min(amt,l.res);ms+=l.lat;}for(const i of ni)if(HAS[i])amt=Math.min(amt,NRES[i]);amt=Math.max(0,amt);
+    for(let k=0;k<path.length;k++){amt=Math.min(amt,duplexHaulRoom(path[k],ni[k],DUPLEX_TX.host));ms+=path[k].lat;}for(const i of ni)if(HAS[i])amt=Math.min(amt,NRES[i]);amt=Math.max(0,amt);
     const f=J.x>0?amt/J.x:0,ek='cx:'+J.v;if(!R2.egDesc[ek])R2.egDesc[ek]={lab:labOf(N_('compute.backbone_to_city'),'city',cityName(J.v)),city:J.v,k:'l2'};
-    for(const i of ni)if(HAS[i])nodeTake(i,amt);for(const l of path){l.res-=amt;l.ld+=amt;}
+    for(const i of ni)if(HAS[i])nodeTake(i,amt);duplexHaul(path,ni,CIDX[J.o],DUPLEX_TX.host,amt);
     for(let k=J.lo;k<J.hi;k++){const a=FREM[k]*f;if(a>0)for(const l of path)carry(l,ek,FNJ[k],Vi,a);FREM[k]=a;}J.got=amt;J.ms=ms;}
   R2.teMoved=R2.teMoved||0;const teCache=new Map(),SPILL=TR&&TR.spill?TR.spill:1,TT=TR&&TR.tiers.length?TR.tiers:null;
   /* A network in a peer's customer cone, reached through that peer (#85): after every network you peer with directly
      (its AS path is one hop longer) and before transit. */
-  const base=(e,n)=>e.pref==='low'?4:e.rank>0&&e.rank<3&&coneOf(e,n)?CONE_RANK:e.rank;
+  const base=(e,n)=>e.pref==='low'?4:e.rank>0&&e.rank<3&&coneOf(e,n)?(e.cold?.has(n)?HO_COLD_RANK:CONE_RANK):e.rank;
   // LOCAL_PREF on an upstream moves it ahead of or behind the other transits, never ahead of peering (#96).
   const eff=(e,n)=>{let r=base(e,n);if(TR){if(e.k==='t'&&TR.up[e.net])r=TR.up[e.net]==='prefer'?2.9:3.5;if(e.prep)r=4.4;if(e.k!=='c'&&TR.drain.has(e.city))r=4.6;const o=TR.net[n];if(o){if(o.prefer===e.k)r=0.5;else if(o.avoid===e.k)r=4.5;}}return r;};
   // A carrier's own port for traffic bound for it or for its customers (25-direct-egress.js): tried before plain transit, but
   // never over RouteScript or a port set to backup, which keep the say they had, and not from a POP with a Prefer-marked
   // transit port (PREFC), where Prefer keeps it. Such a port is also an ordinary transit exit (rank 3), so POPs without one of
   // its own can still use it. DSEL: for each direct rank, the networks that have an exit there.
-  const DIR=directSetup(E,NC),PREFC=DIR.prefc,dirOf=DIR.dirOf,DSEL=new Map();
-  const RANKS=TR?[0,0.5,1,2,CONE_RANK,2.9,2.92,2.93,2.94,2.95,3,3.5,4,4.4,4.5,4.6]:[0,1,2,CONE_RANK,2.92,2.93,2.94,2.95,3,4];
+  const DIR=directSetup(E,NC,cones),PREFC=DIR.prefc,dirOf=DIR.dirOf,DSEL=new Map();
+  const RANKS=TR?[0,0.5,1,2,HO_COLD_RANK,CONE_RANK,2.9,2.92,2.93,2.94,2.95,3,3.5,4,4.4,4.5,4.6]:[0,1,2,HO_COLD_RANK,CONE_RANK,2.92,2.93,2.94,2.95,3,4];
   // With `protect customers`, business flows take every rank first; home users get what is left.
   // Passes by FBZ: 0 every flow, 1 business only, 2 the rest.
   const PASSES=TR&&TR.protect?[1,2]:[0];
@@ -311,13 +329,16 @@ function compute(){RW.gen++;fedNetsSync();
   /* What each kind of exit served, in all (EGT) and per network (NEA, by network index and kind): numbers in typed arrays,
      where a sum by key would box every new value. EGO and NEO keep the order each first got traffic, which is the order
      R.egT and R.netEg list them in; both are written back after routing. NEG: each network's R.netEg record. */
-  const EGT=new Float64Array(4),EGO=[],NEA=new Float64Array(NN*4),NEO=[],NEG=[];
+  const EGT=new Float64Array(4),EGO=[],NEA=new Float64Array(NN*5),NEO=[],NEG=[];
   const waves=R2.tide?tideChannels(R2,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients):null;
-  ROUTE.run({waves,E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
+  ROUTE.run({waves,FTX,FSRC:FLB.src,E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi:IPD,SPi,IPP,ALONE,TR,base,eff},PASSES,RANKS,RSET);
-  if(waves)waves.commit();
-  if(clients)Object.assign(clients,{before:SRV.slice(),E,okBy,IPD,IPP,SPi});
+  hoSummarize(R2);
+  if(waves){waves.commit();waves.before=SRV.slice();}
+  if(clients)Object.assign(clients,{before:waves.before,E,okBy,IPD,IPP,SPi});
   for(const i of NORD)R2.nodeLoad[CITIES[i].id]=NLOAD[i];
+  // Count delivered access traffic separately. Origin uploads cannot use third-party caches.
+  R2.accessEg={};for(const j of NEO)R2.accessEg[NET_IDS[j]]=NEA[NN*4+j];
   for(const k of EGO)R2.egT[EXK[k]]=EGT[k];for(const j of NEO){const ne=NEG[j];for(let k=0;k<4;k++)ne[EXK[k]]=NEA[j*4+k];}
   // The charter reads what its hauls got (37-content-core.js).
   if(CH)cxPost(R2,CH);
@@ -340,17 +361,14 @@ function compute(){RW.gen++;fedNetsSync();
   // R.ef is read for the link you inspect: each edge's record is put together the first time it is asked for. Scenic
   // routing only needs the egress amounts, so R.efg keeps those as they are (not listed, so R reads the same).
   efBuild(R2,EL.map(l=>[l.id,l.i,l.tr]),ACN,ACD,NKN,NC,NN);
-  // Active links fill first, by capacity; standby links take what is left over. Links with a metric of their own or split planes: l2Loads().
-  for(const k in edges){const e=edges[k];if(e.links.length===1){R2.load[e.links[0].id]=e.ld||0;continue;}
-    const P=L2K.get(e)||((OWN&&OWN.has(e))||(PLANE&&e.links.some(l=>l.l2Only||l.noL2))?l2Links(e):null);if(P){l2Loads(e,P,R2);continue;}
-    const ld=e.ld||0,ac=e.cap-e.scap,a=Math.min(ld,ac),sp=ld-a;for(const l of e.links){const c=capOf(l);R2.load[l.id]=l.standby?(e.scap>0?sp*c/e.scap:0):(ac>0?a*c/ac:0);}}
+  if(!waves)for(const k in edges)duplexBundle(R2,edges[k],L2K);
   for(const e of TORD){const m=R2.tNet[e.id]={},b=e.ts*NN;for(const j of TNK[e.ts])m[NET_IDS[j]]=TNA[b+j];}
   R2.peerShare=R2.served>0?R2.peered/R2.served:0;
-  for(const e of E){if(e.k==='t')R2.useT[e.id]=(R2.useT[e.id]||0)+e.used;else if(e.k==='ix')R2.useIx[e.id]=e.used;else if(e.k==='p')R2.usePni[e.id]=e.used;else R2.useCache[e.id]=e.used;}})();
+  if(!waves)duplexPorts(R2,E);})();
   if(waves)opsTideFinish(R2,E,waves,edges,L2K,L2C);
   computeMoney(R2,PX);
   // R.fl: from this call's own columns, made into objects only when something asks.
-  flDefine(R2,{NF,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
+  flDefine(R2,{NF,FTX,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
   computeQoe(R2);
   R=R2;FX_BUILD=null;UI.hotMap=hotByCity();
 }
@@ -367,11 +385,12 @@ function computeMoney(R2,PX=null){
   if(S.roadm)C.optical+=osMoAll();
   C.links=S.links.reduce((a,l)=>a+(l.mo||0),0);
   C.nni=(S.nni||[]).reduce((a,x)=>a+nniMo(x),0);
-  const htd=histToday();for(const t of S.transit)R2.p95[t.id]=p95(t,R2.useT[t.id]||0,htd,R2.tide);const txc=realEco()?(R2.txc=txDeals(R2.p95)):null;C.transit=S.transit.reduce((a,t)=>a+transitMo(t,R2.p95[t.id],txc&&txc[txKey(t)]||null),0);
+  duplexBilling(R2);
+  const txc=realEco()?(R2.txc=txDeals(R2.p95)):null;C.transit=S.transit.reduce((a,t)=>a+transitMo(t,R2.p95[t.id],txc&&txc[txKey(t)]||null),0);
   const vp=typeof verticalProfile==='function'?verticalProfile(S,R2):null;
   if(vp&&vp.active&&vp.divContent>0)C.transit=Math.round(C.transit*(1-vp.offloadPct));
   C.ix=Object.keys(S.ixp).reduce((a,c)=>a+ixMo(c),0);
-  C.pni=S.pni.reduce((a,p)=>a+pniMo(p,R2.usePni[p.id]||0),0);
+  C.pni=S.pni.reduce((a,p)=>a+pniMo(p,R2.p95Pni[p.id]||0),0);
   C.caches=cachesMo();
   C.loans=(S.loans||[]).reduce((a,l)=>a+(BANKS[l.bank].equity?0:l.model==='transit'?Math.round((C.transit||0)*(l.cut||0.3)):l.pay)+loanFees(l),0);
   C.extras=(S.cnLic&&S.cnLic.state==='ok'&&!S.cnLic.native?CN_JV_MO:0)+scrubMo()+Object.keys(S.pops).filter(ruCity).length*RU_BOX_MO+Object.values(S.pops).reduce((a,p)=>a+siteMo(p),0)+(S.te?TE_MO:0)+(S.ops&&S.ops.intern?INTERN_MO:0)+salesMo()+optxMo()+caiMo()+pstMo()+(vp&&vp.antitrust&&vp.divContent>0?Math.round((C.pni||0)*vp.surcharge):0);

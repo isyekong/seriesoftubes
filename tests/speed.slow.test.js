@@ -43,7 +43,10 @@ test('what crosses each link adds up, and is put together when it is looked at',
   assert.ok(ev("Object.keys(R.ef).length") > 5, 'traffic on many links');
   // every push adds the same amount to one egress, one network and one source city
   const bad = ev(`Object.keys(R.ef).filter(k=>{const r=R.ef[k],s=o=>Object.values(o).reduce((a,b)=>a+b,0),n=s(r.net);
-    const load=S.links.filter(l=>edgeKey(l)===k).reduce((a,l)=>a+(R.load[l.id]||0),0);
+    // Each IP flow splits across the two directions. A symmetric circuit
+    // books its whole rate in both, but is counted only once in R.ef.
+    const reserved=Object.keys(r.eg).filter(id=>id.startsWith('l2:')).reduce((a,id)=>a+r.eg[id],0);
+    const load=S.links.filter(l=>edgeKey(l)===k).reduce((a,l)=>a+s(R.loadDir[l.id]||[]),0)-reserved;
     return Math.abs(n-s(r.eg))>1e-6*(1+n)||Math.abs(n-s(r.dst))>1e-6*(1+n)||Math.abs(n-load)>1e-6*(1+n);}).join()`);
   assert.equal(bad, '', 'per network, per egress, per source city and the link load agree');
   assert.equal(ev("const k=Object.keys(R.ef)[0];R.ef[k]===R.ef[k]"), true, 'the same record every time');
@@ -326,19 +329,20 @@ function plainCompute(ev) {
   let core = csrc
     .replace('if(!lst.hi&&!lst.mx&&ALONE[fci])', 'if(false)')
     .replace('if(!GN){\n        // One scan', 'if(false){\n        // One scan')
-    .replace('if(P.dead)return 0;', '').replaceAll('if(!(r>1e-6)){P.dead=1;return 0;}', '')
-    .replace('if(!P.dead)room-=push(', 'room-=push(').replace(/const gone=x=>\{[^\n]*\};/, 'const gone=x=>false;')
+    .replace('if(P.dead&&RX&&TX)return 0;', '').replace('if(RX&&TX)P.dead=1;', '').replace('P.dead=1;', '')
+    .replace('if(!P.dead||!RX||!TX)room-=push(', 'room-=push(').replace(/const gone=x=>\{[^\n]*\};/, 'const gone=x=>false;')
     // ...and every exit is called, even one whose path is full with no detour (dud()).
     .replace(/const dud=x=>\{[^\n]*\};/, 'const dud=x=>false;')
-    .replace('if(TEF[key]===1)return null;const c0=teCache.get(key);', 'const c0=teCache.get(key);if(c0===false)return null;')
-    .replace('const d=teSearch(src,dst);', 'const d=dijkstraTo(adj,src,wW,(v,e)=>e.res<=1e-3||(HAS[v]&&NRES[v]<=1e-3)||(CORE&&OUT[v]&&v!==dst),dst);')
-    .replace('const d=dijkstraTo(adj,src,wW,', 'const {D:D0,P:P0}=dijkstra(adj,src,wW,').replace(',dst);\n    if(d===Infinity', ',dst),d=D0[dst];\n    if(d===Infinity')
+    .replace('if(noHours(key))return null;', '')
+    // dijkstra's skip callback receives the neighbour, so the opposite
+    // endpoint identifies the direction of travel on this span.
+    .replace('const d=teSearch(src,dst);', 'const {D:D0,P:P0}=dijkstra(adj,src,wW,(v,e)=>!spanOk(e,v===e.ai?e.bi:e.ai,0)||(HAS[v]&&!nodeOk(v))||(CORE&&OUT[v]&&v!==dst),dst),d=D0[dst];')
     .replace('walkP(DJ.P,src,dst)', 'walkP(P0,src,dst)');
   // ...and the group split and sorting written the plain way, with array copies, as before they were made allocation-free
   const sg = core.indexOf('const ROOM=[],sendGroup='), sd = core.indexOf('const sortD=');
   assert.ok(sg > 0 && sd > sg, 'found the group sender and the sort');
   core = core.slice(0, sg) + `const ROOM=[],sendGroup=(g0,i0=0,i1=g0.length)=>{const g=g0.slice(i0,i1);for(const x of g)VISX[x]=vis;
-    if(g.length>1){const room=g.map(x=>Math.max(0,CAPX[x]-USED[x])),tot=room.reduce((a,b)=>a+b,0),want=FREM[F];if(tot>1e-6)g.forEach((x,k)=>send(x,want*room[k]/tot));}
+    if(g.length>1){const room=g.map(x=>Math.max(0,WAVES?CAPX[x]-USED[x]:portRoom(x))),tot=room.reduce((a,b)=>a+b,0),want=FREM[F];if(tot>1e-6)g.forEach((x,k)=>send(x,want*room[k]/tot));}
     for(const x of g){if(FREM[F]<=1e-6)break;send(x,FREM[F]);}};\n  ` + core.slice(sd).replace(/^const sortD=\(a,n=a\.length\)=>\{[^\n]*\};/, 'const sortD=(a,n=a.length)=>{const t=a.slice(0,n).sort(byDist);for(let i=0;i<n;i++)a[i]=t[i];};');
   assert.notEqual(src, plain); assert.notEqual(csrc, core);
   assert.equal((core.match(/if\(false\)/g) || []).length, 2, 'both shortcuts were found and switched off');
@@ -346,7 +350,7 @@ function plainCompute(ev) {
   assert.ok(!core.includes('P.dead'), 'the full-path mark was switched off');
   assert.ok(core.includes('const dud=x=>false;'), 'every exit of a group is called');
   assert.ok(plain.includes('RCON=false') && !plain.includes('RC.on'), 'the kept routing tables were switched off');
-  assert.ok(!core.includes('TEF[key]===1') && !core.includes('dijkstraTo(') && !core.includes('const d=teSearch(') && core.includes('if(c0===false)return null;'), "Auto-TE's shortcuts were switched off");
+  assert.ok(!core.includes('if(noHours(key))') && !core.includes('dijkstraTo(') && !core.includes('const d=teSearch(') && core.includes('dijkstra(adj,src,wW,') && core.includes('walkP(P0,src,dst)'), "Auto-TE's shortcuts were switched off");
   assert.ok(core.includes('const sortD=(a,n=a.length)=>{const t=a.slice(0,n).sort(byDist);') && core.includes('g.forEach('), 'the plain group split and sort are in');
   ev('window.__plainC=' + plain.replace(/^function compute/, 'function') + ';window.__plainR=(' + core.replace(/^function routeCore/, 'function') + ')();');
   ev('window.__plain=function(){const r=ROUTE;ROUTE=__plainR;try{__plainC();}finally{ROUTE=r;}};');
@@ -366,7 +370,7 @@ test('fast routing gives exactly the same result as the plain path it replaces',
     for(const n of NETS.filter(n=>n.cache))for(const c of cs.slice(0,15))for(const k of [1,2])S.caches.push({id:'c'+k+n.id+c,city:c,net:n.id,site:'a'});
     if(S.pni[3])S.pni[3].pref='high';if(S.transit[1])S.transit[1].pref='low';S.te={on:true,day:0};S.core={lv:2,run:2,legacy:true};S.nextFail=1e9;S.nextEvent=1e9;`);
   const sig = () => ev(`JSON.stringify({served:R.served,demand:R.demand,reach:R.reach,peered:R.peered,teMoved:R.teMoved,egT:R.egT,
-    srv:Object.keys(R.citySrv).sort().map(c=>[c,R.citySrv[c]]),load:S.links.map(l=>R.load[l.id]||0),node:Object.keys(R.nodeLoad).sort().map(c=>[c,R.nodeLoad[c]]),
+    srv:Object.keys(R.citySrv).sort().map(c=>[c,R.citySrv[c]]),load:S.links.map(l=>R.load[l.id]||0),dir:[R.loadDir,R.useTDir,R.useIxDir,R.usePniDir,R.useCacheDir,R.peerDir],node:Object.keys(R.nodeLoad).sort().map(c=>[c,R.nodeLoad[c]]),
     t:Object.keys(R.useT).sort().map(k=>[k,R.useT[k]]),p:Object.keys(R.usePni).sort().map(k=>[k,R.usePni[k]]),ix:Object.keys(R.useIx).sort().map(k=>[k,R.useIx[k]]),c:Object.keys(R.useCache).sort().map(k=>[k,R.useCache[k]])})`);
   for (let day = 0; day < 4; day++) {
     // the last two days run a RouteScript: spill keeps headroom on every link (push with a reserve), plus preferences
@@ -392,7 +396,7 @@ test('Auto-TE routes around a full link exactly like the plain path', () => {
     L('fra','ams',0);L('fra','bru',3);L('bru','ams',3);
     S.transit=[];const t=NETS.find(n=>n.price&&n.pops.includes('ams')&&n.type==='t1');ACT.buyTransit({city:'ams',net:t.id,tier:3});
     S.ixp={};S.pni=[];S.caches=[];S.te={on:true,day:0};S.core={lv:2,run:2,legacy:true};S.nextFail=1e9;S.nextEvent=1e9;`);
-  const sig = () => ev('JSON.stringify({served:R.served,teMoved:R.teMoved,egT:R.egT,load:S.links.map(l=>R.load[l.id]||0),node:R.nodeLoad,t:R.useT})');
+  const sig = () => ev('JSON.stringify({served:R.served,teMoved:R.teMoved,egT:R.egT,load:S.links.map(l=>R.load[l.id]||0),dir:[R.loadDir,R.useTDir,R.useIxDir,R.usePniDir,R.useCacheDir,R.peerDir],node:R.nodeLoad,t:R.useT})');
   for (const script of ['', 'spill at 70%', 'spill at 80% within 5 ms\nspill at 90% within 20 ms']) {
     ev(`S.te.script=${lit(script)}`);
     ev('compute()'); const fast = sig();
@@ -435,7 +439,7 @@ test('Auto-TE detours route like the plain path on crowded meshes with POPs outs
       S.ixp={};S.pni=[];S.caches=[];S.biz=[];S.te={on:true,day:0};S.core={lv:3,run:2};S.nextFail=1e9;S.nextEvent=1e9;`);
     assert.ok(ev('coreOn()&&coreTE()'), 'the core rules apply and Auto-TE runs');
     outs += ev('Object.keys(S.pops).filter(c=>!inCore(c)).length');
-    const sig = () => ev('JSON.stringify({served:R.served,teMoved:R.teMoved,egT:R.egT,load:S.links.map(l=>R.load[l.id]||0),node:R.nodeLoad,t:R.useT,f:R.fl.map(f=>[f.got,f.via])})');
+    const sig = () => ev('JSON.stringify({served:R.served,teMoved:R.teMoved,egT:R.egT,load:S.links.map(l=>R.load[l.id]||0),dir:[R.loadDir,R.useTDir,R.useIxDir,R.usePniDir,R.useCacheDir,R.peerDir],node:R.nodeLoad,t:R.useT,f:R.fl.map(f=>[f.got,f.via])})');
     for (const load of [0.3, 0.8, 1.6, 3]) {
       ev(`for(const c in S.pops)S.pops[c].bb.d=CITY[c].P*${load}`);
       ev('compute()'); const fast = sig(); moved += ev('R.teMoved');

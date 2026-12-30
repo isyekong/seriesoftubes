@@ -65,8 +65,8 @@ test('domestic Tencent traffic cannot use Hong Kong as a primary path or an Auto
     ev(wave('local', 'swa', 'szx', 0, 220));
     for (const script of ['', 'spill at 80% within 5 ms']) {
       ev(`S.te.script=${lit(script)};compute()`);
-      assert.equal(ev("R.ef['swa|szx'].net.tcs"), 10);
-      assert.equal(ev('R.usePni.cloud'), 10);
+      assert.ok(Math.abs(ev("R.ef['swa|szx'].net.tcs")-10/.85)<1e-9);
+      assert.ok(Math.abs(ev('R.usePni.cloud')-10)<1e-9);
       assert.equal(ev('R.gfwCross'), 0);
       assert.equal(loadOn(ev, 'east') + loadOn(ev, 'west'), 0);
       assert.deepEqual(traceHops(ev(`traceroute('${src}',{net:'tcs'})`)), [src, dst]);
@@ -87,11 +87,17 @@ test('a 10G IGW backhaul caps public IP in both directions but leaves the 100G L
     for (const [on, script] of [[false, ''], [true, ''], [true, 'spill at 80% within 5 ms']]) {
       ev(`S.te.on=${on};S.te.script=${lit(script)};compute()`);
       near(ev('R.useT.exit'), 10, 'R.useT.exit');
-      near(ev('R.gfwCross'), 10, 'R.gfwCross');
-      assert.ok(ev(`R.citySrv.${src}>0&&R.citySrv.${src}<10`));
+      near(ev('R.gfwCross'), 10/.85, 'R.gfwCross');
+      // Crossing after a gateway spur must retain the direction of the first span.
+      const busy = src==='ctu'?1:0;
+      for (const id of ['main','border']) {
+        near(ev(`R.loadDir.${id}[${busy}]`),10,id+' download');
+        near(ev(`R.loadDir.${id}[${1-busy}]`),10*.15/.85,id+' upload');
+      }
+      assert.ok(ev(`R.citySrv.${src}>0&&R.citySrv.${src}<10/.85`));
       for (const id of ['main', 'border', 'gateway']) near(loadOn(ev, id), 10, id);
-      near(ev('R.nodeLoad.gzh'), 10, 'nodeLoad.gzh');
-      near(ev('R.nodeLoad.szx'), 10, 'nodeLoad.szx');
+      near(ev('R.nodeLoad.gzh'), 10/.85, 'nodeLoad.gzh');
+      near(ev('R.nodeLoad.szx'), 10/.85, 'nodeLoad.szx');
       assert.equal(ev('R.teMoved'), 0);
       near(ev(`R.latFar.${src}.ms`), rtt, 'rtt');
     }
@@ -103,7 +109,7 @@ test('a 10G IGW backhaul caps public IP in both directions but leaves the 100G L
   near(loadOn(ev, 'main'), 110, 'main+l2');
   near(loadOn(ev, 'border'), 110, 'border+l2');
   near(loadOn(ev, 'gateway'), 10, 'gateway+l2');
-  near(ev('R.nodeLoad.gzh'), 10, 'gzh+l2');
+  near(ev('R.nodeLoad.gzh'), 10/.85, 'gzh+l2');
   ev('S.transit=[];compute()');
   assert.equal(got(ev, 'leased'), 100);
   assert.equal(loadOn(ev, 'main'), 100);
@@ -121,7 +127,7 @@ test('after crossing the border, a gateway route cannot re-enter the mainland on
   assert.equal(ev('R.citySrv.gzh'), 0);
   assert.equal(ev("traceroute('gzh',{net:'cog'}).asPath"), null);
   ev(wave('outside', 'hkg', 'tok', 0, 4000) + 'compute()');
-  assert.equal(ev('R.useT.exit'), 10);
+  assert.ok(Math.abs(ev('R.useT.exit')-10)<1e-9);
   assert.equal(loadOn(ev, 'return'), 0);
   assert.deepEqual(traceHops(ev("traceroute('gzh',{net:'cog'})")), ['gzh', 'szx', 'hkg', 'tok']);
   assert.deepEqual(traceHops(ev("traceroute('gzh',{city:'tok'})")), ['gzh', 'szx', 'hkg', 'swa', 'tok']);
@@ -393,7 +399,7 @@ test('broadband backhauled to transit far away is slow, and slow is bad service'
   assert.deepEqual(errors, []);
 });
 
-test('the penalty is on a curve, and traffic that needs no transit is never penalised', () => {
+test('the latency curve also applies to remote IX backhaul', () => {
   const { ev, errors } = load();
   assert.equal(ev('latLoss(15)'), 0);
   assert.equal(ev('latLoss(20)'), 0);
@@ -401,11 +407,11 @@ test('the penalty is on a curve, and traffic that needs no transit is never pena
   assert.ok(Math.abs(ev('latLoss(50)') - 0.2) < 1e-9);
   assert.equal(ev('latLoss(51)'), 0.5);
   setup(ev);
-  // London reaches an open network over peering in New York: far, but no transit, so no penalty
+  // A transatlantic IX is still a long backhaul even with free peering.
   ev("const x=ixIdsIn('nyc')[0];ACT.buyIx({city:x,tier:1,signed:true});ACT.rs({city:x});compute()");
   assert.ok(ev("Object.keys(R.netEg).some(n=>R.netEg[n].ix>0)"), 'traffic over the IX');
-  assert.equal(ev('R.latF.lon'), undefined);
-  assert.equal(ev("sfOf(R,'lon')"), ev("clamp(R.citySrv.lon/R.cityDem.lon,0,1)"));
+  assert.ok(ev("R.latF.lon<=0.5+1e-9&&R.latFar.lon.ms>50"));
+  assert.ok(ev("sfOf(R,'lon') < R.citySrv.lon/R.cityDem.lon"));
   assert.deepEqual(errors, []);
 });
 })();

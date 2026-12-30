@@ -13,7 +13,7 @@ function deskSchedule(){
   const events=[],end=S.day+30,soon=d=>d>S.day&&d<=end;
   for(const p of S.pni){
     if(!soon(p.ready)&&!soon(p.up?.ready))continue;
-    const copy={...p},use=R.usePni[p.id]||0;
+    const copy={...p},use=R.p95Pni[p.id]||0;
     let before=pniMo(p,use);
     for(const d of [p.ready,p.up?.ready].filter(soon)){
       copy.ready=0;if(copy.up&&copy.up.ready===d)pniUpDone(copy);

@@ -1,9 +1,80 @@
 // The last 29 days plus today. Once dayTick() has written today into t.hist (S.hist then ends on today too), that
 // sample is today's own: leave it out, or every recompute later that day counts today twice and drops a day.
 const histToday=()=>{const H=S.hist,l=H&&H[H.length-1];return !!l&&l.d===S.day;};
-function p95(t,cur,today=histToday(),tide=null){
-  if(tide)return opsTideBill(t,tide.ports['$'+t.id],today);
-  const a=t.hist||[],n=Math.max(0,a.length-(today&&a.length?1:0)),h=a.slice(Math.max(0,n-29),n).concat([cur]).sort((a,b)=>a-b);return h[Math.max(0,Math.ceil(.95*h.length)-1)];}
+// Keep the legacy scalar daily maxima for charts. Each meter stores
+// [last day, samples per day, RX[], TX[]]. The current day is replaceable:
+// pausing, resizing a port or loading a save cannot advance the window.
+function duplexEachPort(s,visit){
+  for(const t of s.transit)visit('T',t.id,t);
+  for(const p of s.pni)visit('Pni',p.id,null);
+  for(const c in s.ixp)visit('Ix',c,null);
+}
+function duplexMeterClean(s){
+  const clean={};
+  duplexEachPort(s,(kind,id)=>{
+    const key=kind+':'+id,a=s.meterDir?.[key];
+    if(!Array.isArray(a)||a.length!==4||![s.day,s.day-1].includes(a[0])||![1,8].includes(a[1]))return;
+    const ok=v=>Array.isArray(v)&&v.length>0&&v.length<=30*a[1]&&v.length%a[1]===0&&v.every(x=>Number.isFinite(x)&&x>=0&&x<1e10);
+    if(ok(a[2])&&ok(a[3])&&a[2].length===a[3].length)clean[key]=a;
+  });
+  return clean;
+}
+function duplexSamples(r,kind,id){
+  const a=r.tide?.series?.['use'+kind+'Dir']?.[id];
+  if(r.tide){
+    if(!a)return [Array(8).fill(0),Array(8).fill(0)];
+    return kind==='T'?r.tide.portsDir['$'+id]:a.map(duplexSample);
+  }
+  const p=r['use'+kind+'Dir'][id];
+  return [[p?.[0]||0],[p?.[1]||0]];
+}
+function duplexDay(r,closing){
+  const keep={};
+  duplexEachPort(S,(kind,id,t)=>{
+    const key=kind+':'+id,old=S.meterDir?.[key];
+    // Ports bought after the morning settlement start tomorrow.
+    if(closing&&old?.[0]!==S.day)return;
+    const pair=duplexSamples(r,kind,id),step=pair[0].length;
+    const a=keep[key]=[S.day,step,[],[]];
+    for(let d=0;d<2;d++){
+      if(old?.[1]===step&&old[0]>=S.day-1){
+        const past=old[2+d],end=past.length-(old[0]===S.day?step:0);
+        a[2+d]=past.slice(Math.max(0,end-29*step),end);
+      }
+      for(const x of pair[d])a[2+d].push(Math.round(x*1000)/1000);
+    }
+    if(closing&&t?.hist?.length)t.hist[t.hist.length-1]=Math.max(...pair[0],...pair[1]);
+  });
+  S.meterDir=keep;
+}
+// Never take P95 of a series of maxima. Scalar samples predating duplex
+// stand for the same observation in each direction, at their original time.
+function duplexP95(pair,a,t,today){
+  const step=pair[0].length,legacy=t?.hist||[],n=Math.max(0,legacy.length-(today?1:0));
+  const end=a?.[1]===step&&a[0]>=S.day-1?a[2].length-(a[0]===S.day?step:0):0;
+  const days=Math.min(29,t?n:end/step),past=step===8&&t?S.hub?.tide.ports['$'+t.id]:null;
+  if(!days)return Math.max(...pair[0],...pair[1]);
+  let charge=0;
+  const v=new Float64Array((days+1)*step);
+  for(let d=0;d<2;d++){
+    v.set(pair[d]);
+    for(let i=1;i<=days;i++){
+      const offset=end-i*step,j=past?past.length-(past[0]-S.day+i+1)*8:-1;
+      if(offset>=0)for(let h=0;h<step;h++)v[i*step+h]=a[d+2][offset+h];
+      else if(j>=1&&j+8<=past.length)for(let h=0;h<8;h++)v[8*i+h]=past[j+h];
+      else v.fill(legacy[n-i]||0,i*step,(i+1)*step);
+    }
+    charge=Math.max(charge,v.sort()[Math.ceil(.95*v.length)-1]);
+  }
+  return charge;
+}
+function duplexBilling(r){
+  const today=histToday();
+  duplexEachPort(S,(kind,id,t)=>{
+    const a=S.meterDir?.[kind+':'+id],pair=duplexSamples(r,kind,id);
+    r[kind==='T'?'p95':'p95'+kind][id]=duplexP95(pair,a,t,today);
+  });
+}
 const gulfPair=(a,b)=>!!((CITY[a].qa&&(CITY[b].gcc||CITY[b].uae))||(CITY[b].qa&&(CITY[a].gcc||CITY[a].uae)));
 // A link a closed border has taken dark ('runet', 'gulf' or ''): no repair for it, so the panels name it instead (#329).
 const borderShut=l=>S.ev.runet>S.day&&ruCity(l.a)!==ruCity(l.b)?'runet':S.ev.gulf>S.day&&gulfPair(l.a,l.b)?'gulf':'';

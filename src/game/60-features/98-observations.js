@@ -1,6 +1,7 @@
 // Capture the elapsed prefix only on a change. Normal clock ticks and scrubbing
 // never copy a large network's hour arrays into the save.
 const HUB_SERIES=['load','nodeLoad','useIx','usePni','useT','useCache','cityDem','citySrv','hub'];
+const HUB_DIR=['loadDir','useTDir','useIxDir','usePniDir','useCacheDir'];
 function hubObservationClean(s,o){
   if(o?.d!==s.day||!Number.isInteger(o.h)||o.h<1||o.h>24)return null;
   const clean=a=>Array.isArray(a)&&a.length===o.h&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1e10);
@@ -11,6 +12,11 @@ function hubObservationClean(s,o){
     for(const [key,row] of Object.entries(o.series?.[k]||{})){
       if(journalKey(key)&&clean(row))series[k][key]=row;
     }
+  }
+  for(const k of HUB_DIR){
+    const dest=series[k]={};
+    for(const [key,pair] of Object.entries(o.series?.[k]||{}))
+      if(journalKey(key)&&Array.isArray(pair)&&pair.length===2&&pair.every(clean))dest[key]=pair;
   }
   const bands=Array.from({length:o.h},(_,i)=>['day','night','auto'].includes(o.bands?.[i])?o.bands[i]:'day');
   return {d:s.day,h:o.h,total:o.total,series,bands};
@@ -27,6 +33,11 @@ function hubObserve(h=Math.floor(acc*24/DAY_MS)){
       if(journalKey(key)&&a.some((v,i)=>i<h&&v>0))keep[key]=Array.from(a.subarray?a.subarray(0,h):a.slice(0,h));
     }
   }
+  for(const k of HUB_DIR){
+    const keep=series[k]={};
+    for(const [key,a] of Object.entries(t.series[k]||{}))
+      if(journalKey(key)&&a.some(row=>row.some((v,i)=>i<h&&v>0)))keep[key]=a.map(row=>Array.from(row.slice(0,h)));
+  }
   const bands=S.hub.observed?.bands?.slice(0,h)||[];
   while(bands.length<h)bands.push(t.band||'day');
   S.hub.observed={d:S.day,h,series,bands,total:Array.from(t.total.slice(0,h))};
@@ -42,6 +53,16 @@ function hubObserved(t){
     for(const [id,row] of Object.entries(dest)){
       const old=src[id];
       for(let i=0;i<o.h;i++)row[i]=old?.[i]||0;
+    }
+  }
+  for(const k of HUB_DIR){
+    const dest=t.series[k]||={},src=o.series[k]||{},scalar=k.slice(0,-3);
+    for(const id of Object.keys(t.series[scalar])){
+      const pair=dest[id]||=duplexHours();
+      for(let d=0;d<2;d++){
+        const row=src[id]?.[d]||o.series[scalar][id];
+        for(let i=0;i<o.h;i++)pair[d][i]=row?.[i]||0;
+      }
     }
   }
   for(let i=0;i<o.h;i++)t.total[i]=o.total[i];
@@ -65,6 +86,7 @@ function hubCloseHours(){
   if(R?.tide)ocnAwardDay(R);
   const h=S.hub;
   hubTransitClose();
+  if(histToday()&&R?.tide)duplexDay(R,true);
   // Replace the current day's eight samples if an action changed the remaining
   // hours after the provisional billing pass. Never append a second day.
   if(R?.tide?.ports)for(const [id,row] of Object.entries(R.tide.ports)){
@@ -107,6 +129,14 @@ function hubPeakAlert(){
 // The morning pass posts a provisional transit bill. Correct only the volume
 // delta on unchanged contracts at close, before the rolling window advances.
 // Repricing the full portfolio here would charge a new port a day early.
+// Paid peers have their own physical meter, never an IPT commit. Keep
+// just usage-rated ports in the provisional invoice, keyed to the order.
+function hubMeteredPeers(r){
+  const peers={};
+  for(const p of S.pni)if(netPolAt(p.net,p.city).perG&&pniOn(p)&&!txDark(p.net))
+    peers[p.id]=[p.net,p.tier,p.n||1,r.p95Pni[p.id]||0];
+  return peers;
+}
 function hubTransitClose(){
   const h=S.hub,posted=h.posted;
   if(!posted||posted.d!==S.day)return;
@@ -121,7 +151,13 @@ function hubTransitClose(){
     ports.push(t);
     if(Math.abs(b[3]-after[t.id])>.00001)changed=true;
   }
-  if(!changed)return;
+  let peerDelta=0;
+  if(posted.peers)for(const p of S.pni){
+    const b=posted.peers[p.id];
+    if(!b||b[0]!==p.net||b[1]!==p.tier||b[2]!== (p.n||1))continue;
+    peerDelta+=pniMo(p,R.p95Pni[p.id]||0)-pniMo(p,b[3]);
+  }
+  if(!changed&&!peerDelta)return;
   const price=values=>{
     const groups=realEco()?txDeals(values,ports):null;
     let sum=0;
@@ -131,7 +167,7 @@ function hubTransitClose(){
     }
     return sum;
   };
-  const delta=price(after)-price(before),row=S.hist.at(-1);
+  const delta=price(after)-price(before)+peerDelta,row=S.hist.at(-1);
   S.cash-=delta/monLen(S.day);
   row.cost=Math.round(row.cost+delta);
   row.cash=Math.round(row.cash-delta/monLen(S.day));
@@ -144,5 +180,11 @@ function hubPosted(s,bill){
     if(Array.isArray(b)&&b[0]===t.tier&&b[1]===(t.n||1)&&typeof b[2]==='string'&&b[2].length<=100&&
         Number.isFinite(b[3])&&b[3]>=0&&b[3]<=PORT[t.tier]?.g*(t.n||1)+1e-5)ports[t.id]=b.slice(0,4);
   }
-  return {d:s.day,ports};
+  const peers={};
+  if(bill.peers)for(const p of s.pni){
+    const b=bill.peers[p.id];
+    if(Array.isArray(b)&&b[0]===p.net&&b[1]===p.tier&&b[2]===(p.n||1)&&
+       Number.isFinite(b[3])&&b[3]>=0&&b[3]<=PORT[p.tier]?.g*(p.n||1)+1e-5)peers[p.id]=b.slice(0,4);
+  }
+  return {d:s.day,ports,peers};
 }

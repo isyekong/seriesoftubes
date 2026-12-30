@@ -6,11 +6,14 @@
    carry before routing (nodeTake(), carry()), run() the rest, then run() routes every pass. The code is the same
    code; only where it lives changed (tests/routing-reference.slow.test.js, tests/speed.slow.test.js, scripts/route-fuzz.js). */
 function routeCore(){
+  // Reuse the numeric intrinsics inside the per-flow loops. In particular
+  // no global proxy lookup on every span in a headless simulation.
+  const {min,max,abs}=Math;
   // The day's state, set by nodes() and run(). (TR, base and eff, the ranks, are for the reference loop of the tests.)
   let NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD,
     E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi,SPi,ALONE,TR,base,eff,
-    WAVES=null,NX=0,USED=null,CAPX=null,CIX=null,HPX=null,DTX=null,VISX=null,TEF=null,EP=0;
+    WAVES=null,NX=0,FTX,FSRC,TX=0,RX=0,PEERS,USED=null,TXD,RXD,CAPX=null,CIX=null,HPX=null,DTX=null,VISX=null,TEF=null,EP=0;
   // The flow being routed, and from its POP: distances, arriving edges and the paths walked so far, by city index.
   // F: its index; fci, fnj: its city and network index. BRX: BRJ with each list as a list object of one shape (lx()).
   let F=0,fci=0,fnj=0,Dv=null,Pv=null,PP=null,vis=0,GN=0,walked=[],BRX=[];const G=[],REST=[];
@@ -25,19 +28,43 @@ function routeCore(){
   // Takes egress eg off an edge again (l2Standby()), as if it had never been there.
   const drop=(l,eg,nr,ci,a)=>{const t=l.tr;t.g.delete(eg);const off=(A,S,k,L,x)=>{A[k]-=a;if(S[k]&&!(A[k]>1e-9)){A[k]=0;S[k]=0;L.splice(L.indexOf(x),1);}};
     off(ACN,SEN,l.i*NKN+nr,t.n,nr);off(ACD,SED,l.i*NC+ci,t.d,ci);if(!t.g.size){l.tr=null;EL.splice(EL.indexOf(l),1);}};
+  // Positivity of the two residuals is independent of the ratio for
+  // ordinary mixed flows. A directional China leg only needs its own side.
+  const setMix=t=>{TX=t;RX=1-t;};
+  const limit=(e,u,keep)=>{
+    if(!e.links.length)return e.res-keep;
+    const a=u===e.ai?TX:RX,b=1-a;
+    return min(a?(e.res0-keep)/a:Infinity,b?(e.res1-keep)/b:Infinity);
+  };
+  const portRoom=x=>min(TX?(CAPX[x]-TXD[x])/TX:Infinity,RX?(CAPX[x]-RXD[x])/RX:Infinity);
+  const spanOk=(e,u,keep)=>{
+    if(!WAVES)return limit(e,u,e.cap*keep)>1e-3;
+    const j=e.i,k=j+WAVES.NE,a=u===e.ai?TX:RX;
+    const m=!e.links.length?WAVES.mask[j]:a===1?WAVES.mask[j]:a===0?WAVES.mask[k]:WAVES.mask[j]&WAVES.mask[k];
+    if(!(m&WAVES.open[F]))return false;
+    if(!keep)return true;
+    const reserved=e.cap*keep;
+    for(let h=0;h<24;h++)if((m&WAVES.open[F])&(1<<h)){
+      if(e.links.length?(a===0||WAVES.room[j*24+h]>reserved)&&(a===1||WAVES.room[k*24+h]>reserved):WAVES.room[j*24+h]>reserved)return true;
+    }
+    return false;
+  };
+  const nodeOk=i=>WAVES?(WAVES.mask[2*WAVES.NE+i]&WAVES.open[F])!==0:NRES[i]>1e-3;
+  const exitHours=x=>WAVES.open[F]&(RX?WAVES.mask[WAVES.nx+x]:TIDE_ALL)&(TX?WAVES.mask[WAVES.nx+NX+x]:TIDE_ALL);
   // Mainland detours, including latency tiers, use the same domestic and gateway walks as the primary route.
   // They have their own searches, leaving teSearch's resumable heap to foreign-to-foreign routes. Either
   // endpoint may be outside the core since a leg can be searched in reverse.
   const cnDetour=(src,dst,wf,keep)=>{
-    if((HAS[src]&&NRES[src]<=1e-3)||(HAS[dst]&&NRES[dst]<=1e-3))return null;
+    if((HAS[src]&&!nodeOk(src))||(HAS[dst]&&!nodeOk(dst)))return null;
     return cnIpDetour(adj,src,dst,IGWS,wf,(v,e)=>
-      e.w===Infinity||e.res<=e.cap*keep+1e-3||(HAS[v]&&NRES[v]<=1e-3)||(CORE&&OUT[v]&&v!==src&&v!==dst));};
-  // TEF[src*NC+dst]: 1 once no detour exists for that pair (capacity only shrinks, so there never will be one again).
+      e.w===Infinity||!spanOk(e,CNB[src]?(v===e.ai?e.bi:e.ai):v,keep)||(HAS[v]&&!nodeOk(v))||(CORE&&OUT[v]&&v!==src&&v!==dst));};
+  // TEF[src*NC+dst]: hours known to have no detour for that pair (capacity only shrinks, so there never will be one again).
   // Most calls are those: a byte read, not a Map lookup. The kept path is still valid while every edge and node on it has room.
-  const noDetour=key=>{teCache.set(key,false);TEF[key]=1;return null;};
-  const altPath=(src,dst,base)=>{const key=src*NC+dst;if(TEF[key]===1)return null;const c0=teCache.get(key);
-    if(c0){let ok=true;const p=c0.path,ni=c0.ni;for(let k=0;k<p.length;k++)if(!(p[k].res>1e-3)){ok=false;break;}
-      if(ok)for(let k=0;k<ni.length;k++){const i=ni[k];if(HAS[i]&&!(NRES[i]>1e-3)){ok=false;break;}}
+  const noDetour=key=>{if(TX&&RX){teCache.set(key,false);TEF[key]|=WAVES?WAVES.open[F]:TIDE_ALL;}return null;};
+  const noHours=key=>TX&&RX&&((WAVES?WAVES.open[F]:TIDE_ALL)&~TEF[key])===0;
+  const altPath=(src,dst,base)=>{const key=src*NC+dst;if(noHours(key))return null;const c0=teCache.get(key);
+    if(c0){let ok=true;const p=c0.path,ni=c0.ni;for(let k=0;k<p.length;k++)if(!spanOk(p[k],(c0.from||ni)[k],0)){ok=false;break;}
+      if(ok)for(let k=0;k<ni.length;k++){const i=ni[k];if(HAS[i]&&!nodeOk(i)){ok=false;break;}}
       if(ok)return c0;}
     if(CNB[src]||CNB[dst]){const r=cnDetour(src,dst,wW,0);if(!r||r.d>REACH*base+60)return noDetour(key);
       teCache.set(key,r.P);return r.P;}
@@ -55,8 +82,8 @@ function routeCore(){
      that run out of room (capacity only shrinks while routing, so none comes back), and another search in DJ moves its
      mark. An exit out of the core is let into a graph of its own (OUT[dst]): that search neither resumes nor is resumed.
      On a big network nearly all detours of a flow are found from one search (extreme: 3.6 M heap steps a routing → 0.17 M). */
-  let TEO=null,TEN=null,TEE=null,LRs=-1,LRe=-1,LRg=-1,LRD=null,LRu=-1,LRm=0;
-  const teSearch=(src,dst)=>{const n=TEO.length-1,core=CORE,cut=!!(core&&OUT[dst]),go=LRs===src&&LRe===EP&&LRg===DJ.g&&LRD===DJ.D&&!cut;
+  let TEO=null,TEN=null,TEE=null,LRs=-1,LRmask=0,LRe=-1,LRg=-1,LRD=null,LRu=-1,LRm=0;
+  const teSearch=(src,dst)=>{const n=TEO.length-1,core=CORE,cut=!!(core&&OUT[dst]),go=TX>0&&RX>0&&LRs===src&&(!WAVES||LRmask===WAVES.open[F])&&LRe===EP&&LRg===DJ.g&&LRD===DJ.D&&!cut;
     let g,m=0,u=-1;
     if(go){g=LRg;if(DJ.done[dst]===g)return DJ.D[dst];m=LRm;u=LRu;}
     else{if(DJ.n!==n||DJ.g>2e9){DJ.n=n;DJ.D=new Float64Array(n);DJ.P=new Array(n);DJ.S=new Int32Array(n);DJ.done=new Int32Array(n);DJ.g=0;}g=++DJ.g;}
@@ -65,7 +92,7 @@ function routeCore(){
       if(m===cap){cap*=2;const a=new Float64Array(cap),b=new Int32Array(cap);a.set(hd);b.set(hu);hd=DJ.hd=a;hu=DJ.hu=b;}
       let i=m++;hd[i]=0;hu[i]=src;while(i>0){const p=(i-1)>>1;if(hd[p]<=hd[i])break;const td=hd[p],tu=hu[p];hd[p]=hd[i];hu[p]=hu[i];hd[i]=td;hu[i]=tu;i=p;}}
     for(;;){
-      if(u>=0&&!(u!==src&&NO_TRANSIT[u])){const d=D[u];for(let k=TEO[u],K=TEO[u+1];k<K;k++){const v=TEN[k],e=TEE[k];if(e.res<=1e-3||(HAS[v]&&NRES[v]<=1e-3)||(core&&OUT[v]&&v!==dst))continue;
+      if(u>=0&&!(u!==src&&NO_TRANSIT[u])){const d=D[u];for(let k=TEO[u],K=TEO[u+1];k<K;k++){const v=TEN[k],e=TEE[k];if(!spanOk(e,u,0)||(HAS[v]&&!nodeOk(v))||(core&&OUT[v]&&v!==dst))continue;
         const nd=d+e.w;if(nd<(ST[v]===g?D[v]:Infinity)){D[v]=nd;ST[v]=g;P[v]=e;
           if(m===cap){cap*=2;const a=new Float64Array(cap),b=new Int32Array(cap);a.set(hd);b.set(hu);hd=DJ.hd=a;hu=DJ.hu=b;}
           let i=m++;hd[i]=nd;hu[i]=v;while(i>0){const p=(i-1)>>1;if(hd[p]<=hd[i])break;const td=hd[p],tu=hu[p];hd[p]=hd[i];hu[p]=hu[i];hd[i]=td;hu[i]=tu;i=p;}}}}
@@ -74,63 +101,124 @@ function routeCore(){
       if(m){hd[0]=hd[m];hu[0]=hu[m];let i=0;for(;;){const l=2*i+1,r=l+1;let k=i;if(l<m&&hd[l]<hd[k])k=l;if(r<m&&hd[r]<hd[k])k=r;if(k===i)break;const td=hd[k],tu=hu[k];hd[k]=hd[i];hu[k]=hu[i];hd[i]=td;hu[i]=tu;i=k;}}
       if(DN[u]===g||d>(ST[u]===g?D[u]:Infinity)){u=-1;continue;}DN[u]=g;if(u===dst)break;}
     // An exit out of the core that was found sits in the heap of its own graph; one never found was never let in.
-    if(cut&&u>=0)LRs=-1;else{LRs=src;LRe=EP;LRg=g;LRD=D;LRu=u;LRm=m;}
+    if(cut&&u>=0||!TX||!RX)LRs=-1;else{LRs=src;LRmask=WAVES?WAVES.open[F]:0;LRe=EP;LRg=g;LRD=D;LRu=u;LRm=m;}
     return ST[dst]===g?D[dst]:Infinity;};
   /* The routing loops work on exits by number (xi, their index in E): what they read for every exit they look at sits in
      columns, USED, CAPX, CIX, HPX, DTX and VISX, and the lists they scan hold numbers (lst.x, lst.xat). Scanning objects of
      thirty fields each read one cache line per exit; the columns keep a list's exits side by side. The objects are only
      read for an exit that takes traffic (push()), and e.used is written back once routing is done (run()). */
   // An exit the flow can still try: not visited yet, not full when the flow started, reachable, and not on a saturated path.
-  const usable=x=>VISX[x]!==vis&&USED[x]<CAPX[x]&&(!WAVES||(WAVES.open[F]&WAVES.mask[WAVES.nx+x]))&&Dv[CIX[x]]<Infinity&&!gone(x),byDist=(a,b)=>HPX[a]-HPX[b]||Dv[CIX[a]]-Dv[CIX[b]]+(DTX[a]-DTX[b]);
+  const usable=x=>VISX[x]!==vis&&USED[x]<CAPX[x]&&(!WAVES||exitHours(x))&&Dv[CIX[x]]<Infinity&&!gone(x),byDist=(a,b)=>HPX[a]-HPX[b]||Dv[CIX[a]]-Dv[CIX[b]]+(DTX[a]-DTX[b]);
   // Push up to `want` along one path to exit e; returns what fitted. Index loops: for…of allocates an iterator until optimised. Capacity only shrinks while routing, so a
   // path with one full link or node fits nothing for the rest of this pass: mark it, and later tries cost nothing
   // (most tries are into paths that filled up earlier).
-  const push=(x,P,want,keep=0)=>{if(P.dead)return 0;const e=E[x];const path=P.path,ni=P.ni;let amt=want;
+  const push=(x,P,want,keep=0)=>{if(P.dead&&RX&&TX)return 0;const e=E[x];const path=P.path,ni=P.ni,from=P.from||ni;let amt=want;
     const PN=path.length,last=ni.length-1;
-    if(WAVES)amt=WAVES.take(F,fci,x,P,want,FREM[F],keep);
+    if(WAVES)amt=WAVES.take(F,fci,x,P,want,FREM[F],keep,TX);
     else{
-    for(let k=0;k<PN;k++){const l=path[k],r=l.res;if(!(r>1e-6)){P.dead=1;return 0;}amt=Math.min(amt,r-l.cap*keep);}
-    for(let k=0;k<=last;k++){const i=ni[k];if(!HAS[i])continue;const r=NRES[i];if(!(r>1e-6)){P.dead=1;return 0;}const w=k&&k<last?PASS[i]:1;amt=Math.min(amt,r/w);}}
+    if(CAPX[x]-USED[x]<amt)amt=min(amt,portRoom(x));
+    for(let k=0;k<PN;k++){
+      const l=path[k];
+      // The smaller residual bounds both individual weights. Only a
+      // potentially binding span needs the two directional divisions.
+      if(!keep&&l.res>=amt&&amt>1e-6)continue;
+      const r=limit(l,from[k],0);
+      if(!(r>1e-6)){if(RX&&TX)P.dead=1;return 0;}
+      amt=min(amt,keep?limit(l,from[k],l.cap*keep):r);
+    }
+    for(let k=0;k<=last;k++){const i=ni[k];if(!HAS[i])continue;const r=NRES[i];if(!(r>1e-6)){P.dead=1;return 0;}const w=k&&k<last?PASS[i]:1;amt=min(amt,r/w);}}
     if(!(amt>0)||!WAVES&&amt<=1e-6)return 0;
-    for(let k=0;k<=last;k++){const i=ni[k];if(HAS[i])nodeTake(i,WAVES?NRES[i]-WAVES.floor[WAVES.NE+i]:k&&k<last?amt*PASS[i]:amt);}
+    for(let k=0;k<=last;k++){const i=ni[k];if(HAS[i])nodeTake(i,WAVES?NRES[i]-WAVES.floor[2*WAVES.NE+i]:k&&k<last?amt*PASS[i]:amt);}
     const ek=e.ek,nr=fnj,ci=fci;if(!e.told||e.dup){R2.egDesc[ek]=e.desc||(e.desc={lab:e.lab,city:e.city,k:e.k});e.told=true;}
     let border=false;
-    for(let k=0;k<PN;k++){const l=path[k],o=l.res;l.res=WAVES?WAVES.floor[l.i]:o-amt;if(o>1e-3&&l.res<=1e-3)EP++;if(!WAVES)l.ld+=amt;carry(l,ek,nr,ci,amt);if(E_BORDER[l.i])border=true;}
-    if(WAVES)USED[x]=WAVES.mask[WAVES.nx+x]?CAPX[x]-WAVES.ceiling[WAVES.nx+x]:CAPX[x];
-    else USED[x]+=amt;
+    for(let k=0;k<PN;k++){
+      const l=path[k],prior=l.res;
+      if(WAVES){
+        l.res0=WAVES.floor[l.i];l.res1=l.links.length?WAVES.floor[l.i+WAVES.NE]:l.res0;
+      }else{
+        const f=from[k]===l.ai;
+        const ab=l.links.length?amt*(f?TX:RX):amt,ba=l.links.length?amt*(f?RX:TX):amt;
+        l.res0=max(0,l.res0-ab);l.res1=max(0,l.res1-ba);
+        l.ld0+=ab;l.ld1+=ba;l.ld=max(l.ld0,l.ld1);
+      }
+      l.res=min(l.res0,l.res1);
+      if(prior>1e-3&&l.res<=1e-3)EP++;
+      carry(l,ek,nr,ci,amt);if(E_BORDER[l.i])border=true;
+    }
+    if(WAVES){
+      const k=WAVES.nx+x;
+      USED[x]=WAVES.mask[k]&WAVES.mask[k+NX]?CAPX[x]-min(WAVES.ceiling[k],WAVES.ceiling[k+NX]):CAPX[x];
+      EP=WAVES.revision;
+    }else{
+      TXD[x]+=TX*amt;RXD[x]+=RX*amt;
+      USED[x]=max(TXD[x],RXD[x]);
+    }
+    const peer=e.kx===2?PNIJ[x]:e.kx===1&&e.peerJ?e.peerJ[nr]:-1;
+    if(peer>=0&&PEERS[peer]){
+      const p=PEERS[peer],g=WAVES?WAVES.volume:amt;
+      p[0]+=RX*g;p[1]+=TX*g;
+    }
     FREM[F]-=amt;
     {let ok=amt;const kx=e.kx,cf=CNB[ci],ce=e.cn,cn=NCN[nr],bz=FBZ[F]===1;
-      if(gfwCrosses(cf,ce,cn,kx===0,border,NCNG[nr])){let loss=EXGFW[x];
-        for(let k=0;k<PN;k++)if(E_PREM[path[k].i]){loss=Math.min(loss,PREM_LOSS);break;}
+      // An offshore handoff to a carrier can still cross into the mainland inside
+      // its customer cone. A direct session at the destination's offshore POP does not.
+      const via=peer>=0&&peer!==nr;
+      if(gfwCrosses(cf,ce,cn,kx===0||via,border,NCNG[nr])){let loss=EXGFW[x];
+        for(let k=0;k<PN;k++)if(E_PREM[path[k].i]){loss=min(loss,PREM_LOSS);break;}
         if(WAVES&&WAVES.cn)loss=WAVES.cn.loss(x,loss,P);
         R2.gfwLost+=amt*loss;R2.gfwCross+=amt;ok=amt*(1-loss);}
       if(WAVES)WAVES.record(ci,ok/amt,F,e,P);
       SRV[ci]+=ok;R2.served+=ok;if(bz)R2.bizSrv[CITIES[ci].id]+=ok;if(e.rank<=2)R2.peered+=ok;if(kx===0){const k=e.ts*NN+nr;if(!TNS[k]){TNS[k]=1;if(!TNK[e.ts]){TNK[e.ts]=[];TORD.push(e);}TNK[e.ts].push(nr);}TNA[k]+=ok;}
-        // Backhaul to transit: users notice the round trip to the exit. Up to 20 ms (about 1,500 km) is free, then
-        // it gets worse, and past 50 ms broadband and internet services count as bad service (#…). Under sender pays,
-        // Korean users notice any exit far away, transit or not, and much sooner.
-        // Content bought through transit is fetched where the carrier hands it over (22-handoff.js): that leg has its own, bounded loss.
-        if(kx===0||snd&&CITIES[ci].kr){const kl=snd&&CITIES[ci].kr,ho=e.ho===null?0:e.ho[nr];
-          if(path.length||ho>0){let ms=0;if(path.length){ms=P.ms;if(ms<0){ms=0;for(let k=0;k<PN;k++)ms+=path[k].lat;P.ms=ms;}}const rtt=2*ms,lim=kl?KR_LAT_OK:LAT_OK;
-            if(rtt>lim){LATP[ci]+=ok*(kl?krLatLoss(rtt):latLoss(rtt));if(!P.fg){P.fg=0;FARL.push(P,ci,e.ci);}P.fg+=ok;}
-            if(ho>0){HOL[ci]+=ok*e.hoL[nr];const all=rtt+2*ho;
-              if(rtt<=lim&&all>lim){const to=e.hoC[nr],hk=ci*NC+to,o=HOM.get(hk);if(o){o.g+=ok;if(all>o.ms)o.ms=all;}else HOM.set(hk,{src:ci,to,g:ok,ms:all});}}}
-          // Evening congestion on the carrier's ports to the big content networks.
-          if(e.eve>0&&HBG[nr]===1){EVL[ci]+=ok*e.eve;}}if(EGT[kx]===0&&!EGO.includes(kx))EGO.push(kx);EGT[kx]+=ok;if(!NEG[nr]){NEG[nr]=R2.netEg[NET_IDS[nr]]={c:0,p:0,ix:0,t:0};NEO.push(nr);}NEA[nr*4+kx]+=ok;
+      // Users notice the backhaul to a remote PNI/IX just like transit. Sender pays
+      // retains its stricter Korean threshold on any backhaul, including a remote cache.
+      if(kx!==3||snd&&CITIES[ci].kr){
+        const kl=snd&&CITIES[ci].kr;
+        const ho=(kx===0||via)&&e.ho?e.ho[nr]:0;
+        if(path.length||ho>0){
+          let ms=0;
+          if(path.length){
+            ms=P.ms;
+            if(ms<0){ms=0;for(let k=0;k<PN;k++)ms+=path[k].lat;P.ms=ms;}
+          }
+          const rtt=2*ms,lim=kl?KR_LAT_OK:LAT_OK;
+          if(rtt>lim){
+            LATP[ci]+=ok*(kl?krLatLoss(rtt):latLoss(rtt));
+            if(!P.fg){P.fg=0;FARL.push(P,ci,e.ci);}P.fg+=ok;
+          }
+          if(ho>0){
+            HOL[ci]+=ok*e.hoL[nr];const all=rtt+2*ho;
+            if(rtt<=lim&&all>lim){
+              const to=e.hoC[nr],hk=ci*NC+to,o=HOM.get(hk);
+              if(o){o.g+=ok;if(all>o.ms)o.ms=all;}else HOM.set(hk,{src:ci,to,g:ok,ms:all});
+            }
+          }
+        }
+        // Only an indirect delivery uses a carrier's congested third-party port.
+        const eve=HBG[nr]===1?(kx===0?e.eve:via?(e.peak?e.peak[nr]:e.eve):0):0;
+        if(eve>0)EVL[ci]+=ok*eve;
+        if(via&&ok>0){
+          const v=R2.coneCost,i=5*nr;
+          v[i]+=ok;v[i+1]+=ok*2*ho;v[i+2]+=ok*(e.hoL?e.hoL[nr]:0);v[i+3]+=ok*eve;
+          if(v[i+4]===0)v[i+4]=peer+1;else if(v[i+4]!==peer+1)v[i+4]=-1;
+        }
+      }
+      if(EGT[kx]===0&&!EGO.includes(kx))EGO.push(kx);EGT[kx]+=ok;if(!NEG[nr]){NEG[nr]=R2.netEg[NET_IDS[nr]]={c:0,p:0,ix:0,t:0};NEO.push(nr);}NEA[nr*4+kx]+=ok;if(FSRC[F]===0)NEA[NN*4+nr]+=ok;
       // Where each flow left (the PNI list asks what a PNI here would take over, #175).
-      if(e.J>0||kx===0&&R2.tide){const m=e.byC||(e.byC=new Map()),v=m.get(ci);if(v){v[0]+=ok;if(bz)v[1]+=ok;}else m.set(ci,[ok,bz?ok:0]);}
+      if(e.J>0||kx===0&&R2.tide){const m=e.byC||(e.byC=new Map()),v=m.get(ci);if(v){v[0]+=ok;v[2]+=ok*RX;if(bz){v[1]+=ok;v[3]+=ok*RX;}}else m.set(ci,[ok,bz?ok:0,ok*RX,bz?ok*RX:0]);}
       if(kx===0){FGT[F]+=ok;FTI[F]=e.xi;}else if(kx===1){FGI[F]+=ok;FII[F]=e.xi;}else if(kx===2){if(e.ci===ci&&PNIJ[x]===nr)FGH[F]+=ok;else FGP[F]+=ok;}}
     return amt;
   };
   // Shortest path first. With Auto-TE, whatever does not fit spills onto up to two alternate paths
   // with free capacity, as long as they are no more than twice as long.
   const send=(x,want)=>{
-    let room=WAVES?Math.min(want,FREM[F]):Math.min(want,FREM[F],CAPX[x]-USED[x]);if(room<=1e-6)return;const ci=CIX[x];
+    let room=min(want,FREM[F]);
+    if(!WAVES&&room>CAPX[x]-USED[x])room=min(room,portRoom(x));
+    if(room<=1e-6)return;const ci=CIX[x];
     const P=PP[ci]||(PP[ci]=walkP(Pv,fci,ci));if(TT&&ci!==fci){room=tiers(x,P,room,ci);if(room<=1e-6)return;}
-    if(!P.dead)room-=push(x,P,room,TE&&SPILL<1?1-SPILL:0);
-    if(TE&&room>1e-6&&FREM[F]>1e-6&&USED[x]<CAPX[x]&&ci!==fci)for(let k=0;k<2&&room>1e-6;k++){const P=altPath(fci,ci,Dv[ci]);if(!P)break;const m=push(x,P,WAVES?room:Math.min(room,CAPX[x]-USED[x]));if(m<=1e-6)break;room-=m;R2.teMoved+=m;}
+    if(!P.dead||!RX||!TX)room-=push(x,P,room,TE&&SPILL<1?1-SPILL:0);
+    if(TE&&room>1e-6&&FREM[F]>1e-6&&(WAVES?exitHours(x):portRoom(x)>1e-6)&&ci!==fci)for(let k=0;k<2&&room>1e-6;k++){const P=altPath(fci,ci,Dv[ci]);if(!P)break;const m=push(x,P,WAVES?room:min(room,portRoom(x)));if(m<=1e-6)break;room-=m;R2.teMoved+=m;}
   };
-  const boundSend=(f,x)=>{
+  const boundSend=(f,x,tx)=>{setMix(tx);
     F=f;fci=FCI[f];fnj=FNJ[f];
     Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);
     // A bound offshore port has one checked domestic gateway walk.
@@ -150,20 +238,20 @@ function routeCore(){
     const g=++TSG,D=TSD,P=TSP,ST=TSS;let m=0;D[src]=0;ST[src]=g;TH[0]=0;THU[0]=src;m=1;
     while(m){let best=0;for(let i=1;i<m;i++)if(TH[i]<TH[best])best=i;const d=TH[best],u=THU[best];m--;TH[best]=TH[m];THU[best]=THU[m];
       if(d>D[u])continue;if(u===dst)break;if(u!==src&&NO_TRANSIT[u])continue;
-      for(let k=TEO[u],K=TEO[u+1];k<K;k++){const v=TEN[k],e=TEE[k];if(e.w===Infinity||!(e.res>e.cap*keep+1e-3)||(HAS[v]&&NRES[v]<=1e-3)||(core&&OUT[v]&&v!==dst))continue;
+      for(let k=TEO[u],K=TEO[u+1];k<K;k++){const v=TEN[k],e=TEE[k];if(e.w===Infinity||!spanOk(e,u,keep)||(HAS[v]&&!nodeOk(v))||(core&&OUT[v]&&v!==dst))continue;
         const nd=d+e.lat;if(nd>lim||!(nd<(ST[v]===g?D[v]:Infinity)))continue;D[v]=nd;ST[v]=g;P[v]=e;TH[m]=nd;THU[m]=v;m++;}}
     return ST[dst]===g?walkP(P,src,dst):null;};
-  const tierPath=(t,keep,src,dst,lim)=>{const key=(src*NC+dst)*TT.length+t,c=TC.get(key);if(c===false)return null;
-    if(c){let ok=true;const p=c.path,ni=c.ni;for(let k=0;k<p.length;k++)if(!(p[k].res>p[k].cap*keep+1e-3)){ok=false;break;}
-      if(ok)for(let k=0;k<ni.length;k++){const i=ni[k];if(HAS[i]&&!(NRES[i]>1e-3)){ok=false;break;}}
+  const tierPath=(t,keep,src,dst,lim)=>{const key=(src*NC+dst)*TT.length+t,c=TC.get(key);if(c===false&&RX&&TX)return null;
+    if(c){let ok=true;const p=c.path,ni=c.ni;for(let k=0;k<p.length;k++)if(!spanOk(p[k],(c.from||ni)[k],keep)){ok=false;break;}
+      if(ok)for(let k=0;k<ni.length;k++){const i=ni[k];if(HAS[i]&&!nodeOk(i)){ok=false;break;}}
       if(ok)return pathMs(c)<=lim?c:null;}
     const Q=CNB[src]||CNB[dst]?cnDetour(src,dst,wLat,keep)?.P:tierSearch(src,dst,keep,Infinity);
-    TC.set(key,Q||false);return Q&&pathMs(Q)<=lim?Q:null;};
+    if(Q||!WAVES&&RX&&TX)TC.set(key,Q||false);return Q&&pathMs(Q)<=lim?Q:null;};
   const tiers=(x,P,room,ci)=>{for(let t=0;t<TT.length&&room>1e-6;t++){const T=TT[t],keep=1-T.at;
       room-=push(x,P,room,keep);
       if(room<=1e-6||FREM[F]<=1e-6||!(USED[x]<CAPX[x]))break;
       const Q=tierPath(t,keep,fci,ci,pathMs(P)+T.ms);if(!Q||Q.path===P.path)continue;
-      const m=push(x,Q,Math.min(room,CAPX[x]-USED[x]),keep);if(m>1e-6){room-=m;R2.teMoved+=m;}}
+      const m=push(x,Q,min(room,portRoom(x)),keep);if(m>1e-6){room-=m;R2.teMoved+=m;}}
     return room;};
   // Exits with the same preference and the same IGP distance form an ECMP group: spread the flow over
   // them by free capacity (like several transits in one city), then top up in order if one fills.
@@ -177,12 +265,12 @@ function routeCore(){
      (seven in eight sends on a big network): they keep their share of a group's room, but are not called.
      With tide routing an exhausted hour is only a reason to skip a send on the very same walk and mask
      revision. Auto-TE always gets its chance to find a detour, even if that walk fits none of this flow. */
-  const dud=x=>{const ci=CIX[x],P=PP[ci];if(WAVES){const m=WAVES.open[F]&WAVES.mask[WAVES.nx+x];if(!m||!TE&&P&&WAVES.paths[ci]===P&&WAVES.checked[ci]===WAVES.revision&&!(WAVES.lanes[ci]&m))return true;}return P!==undefined&&P.dead===1&&(!TE||ci===fci||TEF[fci*NC+ci]===1);};
+  const dud=x=>{const ci=CIX[x],P=PP[ci];if(WAVES){const m=exitHours(x);if(!m||!TE&&P&&WAVES.paths[ci]===P&&WAVES.checked[ci]===WAVES.revision&&!(WAVES.lanes[ci]&m))return true;}return P!==undefined&&P.dead===1&&(!TE||ci===fci||noHours(fci*NC+ci));};
   const ROOM=[],sendGroup=(g,i0=0,i1=g.length)=>{
     if(i1===i0+1){const x=g[i0];VISX[x]=vis;if(FREM[F]>1e-6&&!dud(x))send(x,FREM[F]);return;}
     let live=false;for(let k=i0;k<i1;k++){const x=g[k];VISX[x]=vis;if(!live&&!dud(x))live=true;}
     if(!live)return;
-    if(i1-i0>1){let tot=0;for(let k=i0;k<i1;k++){const x=g[k],r=Math.max(0,CAPX[x]-USED[x]);ROOM[k-i0]=r;tot+=r;}const want=FREM[F];if(tot>1e-6)for(let k=i0;k<i1;k++)if(!dud(g[k]))send(g[k],want*ROOM[k-i0]/tot);}
+    if(i1-i0>1){let tot=0;for(let k=i0;k<i1;k++){const x=g[k],r=max(0,WAVES?CAPX[x]-USED[x]:portRoom(x));ROOM[k-i0]=r;tot+=r;}const want=FREM[F];if(tot>1e-6)for(let k=i0;k<i1;k++)if(!dud(g[k]))send(g[k],want*ROOM[k-i0]/tot);}
     for(let k=i0;k<i1;k++){if(FREM[F]<=1e-6)break;if(!dud(g[k]))send(g[k],FREM[F]);}};
   // Stable, in place: short lists by insertion (no garbage), long ones by the built-in sort. Both are stable with the
   // same comparison, so the order is the same either way.
@@ -196,12 +284,12 @@ function routeCore(){
     for(F=0;F<NF;F++){fnj=FNJ[F];fci=FCI[F];
       if(FREM[F]<=1e-6||DS[fnj]===0||PREFC[fci]===1||(pass!==0&&FBZ[F]!==(pass===1?1:0)))continue;
       let lst=BR[fnj];if(!lst)continue;if(lst.cs){lst=lst.cs[COMP[fci]];if(!lst)continue;}
-      Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);vis++;
+      setMix(FTX[F]);Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);vis++;
       REST.length=0;
       if(LOC){const here=lst.xat.get(fci);if(!here)continue;for(let h=0;h<here.length;h++)if(usable(here[h]))REST.push(here[h]);}
       else{const L=lst.x;for(let li=0;li<L.length;li++)if(usable(L[li]))REST.push(L[li]);}
       sortD(REST);
-      for(let i=0;i<REST.length&&FREM[F]>1e-6;){let j=i+1;while(j<REST.length&&HPX[REST[j]]===HPX[REST[i]]&&Math.abs(Dv[CIX[REST[j]]]-Dv[CIX[REST[i]]]+(DTX[REST[j]]-DTX[REST[i]]))<1e-6)j++;sendGroup(REST,i,j);i=j;}}};
+      for(let i=0;i<REST.length&&FREM[F]>1e-6;){let j=i+1;while(j<REST.length&&HPX[REST[j]]===HPX[REST[i]]&&abs(Dv[CIX[REST[j]]]-Dv[CIX[REST[i]]]+(DTX[REST[j]]-DTX[REST[i]]))<1e-6)j++;sendGroup(REST,i,j);i=j;}}};
   /* One rank of one pass over every flow. Each hot loop of compute() sits in a function of its own: V8 optimises a small
      function quickly and keeps it, while compute() as a whole is too big to optimise cheaply (it would run unoptimised,
      boxing every number, and be compiled again and again in the background). The tables of a flow's city (distances,
@@ -210,7 +298,7 @@ function routeCore(){
     for(F=0;F<NF;F++){
       if(FREM[F]<=1e-6||(rank===0&&FCA[F]===0)||(pass!==0&&FBZ[F]!==(pass===1?1:0)))continue;
       fnj=FNJ[F];let lst=BR[fnj];if(!lst)continue;fci=FCI[F];if(lst.cs){lst=lst.cs[COMP[fci]];if(!lst)continue;}
-      Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);vis++;
+      setMix(FTX[F]);Dv=SDi[fci];Pv=SPi[fci];PP=walked[fci]||(walked[fci]=[]);vis++;
       /* Groups are tried nearest first, preferred exits before the rest, in the order a stable sort of the usable
          exits gives. Exits only fill up once tried, so the usable ones stay the same until then. Nearly every flow
          fits in its first group: find that one with a scan (nothing is visited yet), and sort only what is left
@@ -228,7 +316,9 @@ function routeCore(){
            empty one, no usable exit, stays empty). */
         const gc=lst.gc,c=gc[fci];
         if(c!==undefined&&allRoom(c)){if(!c.length)continue;for(let k=0;k<c.length;k++)G[GN++]=c[k];}else{
-        if(lst.ord){
+        // A first-group hit needs no sort. Populate the persistent order
+        // lazily, on the first spill only. Its source must stay unpruned.
+        if(lst.ord&&lst.ord[fci]){
         /* The list in this city's order, kept by the route cache (xOrder()): the first group is where it starts, past
            the exits that are full or on a full path. Those stay so for the rest of the routing, so the start (cur) only
            moves on. The group is the next exits of the same preference within 1e-6 of the first one's distance, in the
@@ -242,7 +332,7 @@ function routeCore(){
         for(let li=0,LN=L.length;li<LN;li++){const e=L[li];if(USED[e]>=CAPX[e]||gone(e)){full++;continue;}const d=Dv[CIX[e]]+DTX[e];if(d===Infinity)continue;const h=HPX[e];
           if(h<bh){bh=h;bd=d;GN=0;G[GN++]=e;}
           else if(h===bh){if(d<bd){bd=d;let k=0;for(let gi=0;gi<GN;gi++){const x=G[gi];if(Dv[CIX[x]]+DTX[x]-d<1e-6)G[k++]=x;}GN=k;G[GN++]=e;}else if(d-bd<1e-6)G[GN++]=e;}}
-        if(full*4>=L.length&&full){let k=0;for(let li=0;li<L.length;li++){const e=L[li];if(USED[e]<CAPX[e])L[k++]=e;}L.length=k;}
+        if(!lst.ord&&full*4>=L.length&&full){let k=0;for(let li=0;li<L.length;li++){const e=L[li];if(USED[e]<CAPX[e])L[k++]=e;}L.length=k;}
         if(bh>1){gc[fci]=NOG;continue;}
         if(GN>1)sortD(G,GN);gc[fci]=G.slice(0,GN);}}}
       sendGroup(G,0,GN);
@@ -258,7 +348,7 @@ function routeCore(){
         if(rn>24)REST.length=rn;
         sortD(REST,rn);}
       for(let i=0;i<rn&&FREM[F]>1e-6;){
-        let j=i+1;while(j<rn&&HPX[REST[j]]===HPX[REST[i]]&&Math.abs(Dv[CIX[REST[j]]]-Dv[CIX[REST[i]]]+(DTX[REST[j]]-DTX[REST[i]]))<1e-6)j++;
+        let j=i+1;while(j<rn&&HPX[REST[j]]===HPX[REST[i]]&&abs(Dv[CIX[REST[j]]]-Dv[CIX[REST[i]]]+(DTX[REST[j]]-DTX[REST[i]]))<1e-6)j++;
         sendGroup(REST,i,j);i=j;
       }
     }};
@@ -280,13 +370,21 @@ function routeCore(){
     nodes(o){({NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD}=o);},
     run(o,PASSES,RANKS,RSET){({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
         TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi,SPi,ALONE,TR,base,eff}=o);
-      WAVES=o.waves||null;NX=E.length;USED=new Float64Array(NX);CAPX=new Float64Array(NX);CIX=new Int32Array(NX);HPX=new Uint8Array(NX);DTX=new Float64Array(NX);VISX=new Int32Array(NX);
+      WAVES=o.waves||null;NX=E.length;FTX=o.FTX;FSRC=o.FSRC;
+      TXD=new Float64Array(NX);RXD=new Float64Array(NX);
+      PEERS=new Array(NN);
+      for(const e of E){
+        if(e.kx===2){const j=PNIJ[e.xi];PEERS[j]=R2.peerDir[e.net]||=[0,0];}
+        else if(e.kx===1&&e.peerJ)for(let j=0;j<NN;j++)if(e.peerJ[j]===j)
+          PEERS[j]=R2.peerDir[NET_IDS[j]]||=[0,0];
+      }
+      USED=new Float64Array(NX);CAPX=new Float64Array(NX);CIX=new Int32Array(NX);HPX=new Uint8Array(NX);DTX=new Float64Array(NX);VISX=new Int32Array(NX);
       for(let x=0;x<NX;x++){const e=E[x];USED[x]=e.used;CAPX[x]=e.cap;CIX[x]=e.ci;HPX[x]=e.hp;DTX[x]=e.dt;}
       // Seed both allocation loops with today's constrained IP paths. Unrestricted pairs still walk SPi on demand.
       F=0;fci=0;fnj=0;Dv=null;Pv=null;PP=null;vis=0;GN=0;walked=o.IPP||[];EP=0;LRs=-1;LRD=null;
       TC=TT?new Map():null;
       if(TE){const n=adj.length;TEO=new Int32Array(n+1);let k=0;for(let u=0;u<n;u++){TEO[u]=k;const a=adj[u];if(a)k+=a.length;}TEO[n]=k;
-        TEN=new Int32Array(k);TEE=new Array(k);k=0;for(let u=0;u<n;u++){const a=adj[u];if(a)for(let j=0;j<a.length;j++){TEN[k]=a[j][0];TEE[k]=a[j][1];k++;}}}TEF=TE?new Uint8Array(NC*NC):null;
+        TEN=new Int32Array(k);TEE=new Array(k);k=0;for(let u=0;u<n;u++){const a=adj[u];if(a)for(let j=0;j<a.length;j++){TEN[k]=a[j][0];TEE[k]=a[j][1];k++;}}}TEF=TE?new Int32Array(NC*NC):null;
       const W=new Map();BRX=new Array(BRJ.length);for(let j=0;j<BRJ.length;j++){const m=BRJ[j],b={};for(const r in m)b[r]=lx(m[r],W);BRX[j]=b;}
       const directed=WAVES&&(WAVES.cn=ocnPathPlan(o,WAVES));
       for(const pass of PASSES)for(const rank of RANKS){
@@ -296,9 +394,11 @@ function routeCore(){
         rankPass(rank,pass);
       }
       if(directed)directed.finish();
-      for(let x=0;x<NX;x++)E[x].used=USED[x];
+      if(!WAVES)for(let x=0;x<NX;x++){
+        const e=E[x];e.tx=TXD[x];e.rx=RXD[x];e.used=USED[x];
+      }
       // Nothing of this day is kept: the next run() sets its own.
-      WAVES=E=R2=BRJ=BRX=SDi=SPi=teCache=TEF=TEE=TC=null;TSD=TSP=null;walked=[];}};
+      FSRC=FTX=PEERS=WAVES=E=R2=BRJ=BRX=SDi=SPi=teCache=TEF=TEE=TC=null;TSD=TSP=null;walked=[];}};
 }
 // The core in use (a test can put the plain one in its place: tests/speed.slow.test.js).
 let ROUTE=routeCore();

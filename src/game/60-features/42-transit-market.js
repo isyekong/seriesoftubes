@@ -1,5 +1,5 @@
 /* ---------- Wholesale: named networks buy transit from you ----------
-   A Normal game's challenge option. Everything here asks txOn() first, so a classic game never takes these paths.
+   A Normal game's challenge option. Both modes persist the Tier 1 hold, notices and ratio settlements here.
    A Hyperscaler sells cloud only (M7): picked after the start, it switches the option off. */
 const txOn=()=>modeOn('wholesale')&&!hyper();
 // The wholesale rule: how far under the street price you sell. The bar: the share of traffic under which Selective refuses.
@@ -43,8 +43,10 @@ function txFix(s){const o=txObj(s.tx),n=txNew(),day=s.day|0,ws=txSaveOn(s),ok=k=
   // A mood back at 0 with every day past is no entry at all.
   for(const [k,e] of Object.entries(txObj(o.m))){if(!ok(k)||!e||typeof e!=='object')continue;const x={md:int(e.md,-100,100,0)};
     if(e.gu>day&&TX_GW.includes(e.gw)){x.gu=int(e.gu,day+1,day+1e4,day+1);x.gw=e.gw;if(e.ga>day)x.ga=int(e.ga,day+1,x.gu,day+1);}
+    if(x.gw==='ratio'&&e.over>0)x.over=clamp(num(e.over),0,1e8);
+    if(x.gw==='ratio'&&e.ratio>0){x.ratio=clamp(num(e.ratio),0,1e5);x.rx=e.rx===true;}
     if(e.na>day)x.na=int(e.na,day+1,day+1e4,day+1);if(day-e.sg<TX_WAR_HOLD)x.sg=int(e.sg,day-TX_WAR_HOLD+1,day,day);
-    if(ws&&e.sr>0)x.sr=txC(clamp(num(e.sr),0.01,1e5));if(x.md||x.gu||x.na||'sg' in x||x.sr)n.m[k]=x;}
+    if((ws||s.mode==='normal'&&!s.scn)&&e.sr>0)x.sr=txC(clamp(num(e.sr),0.01,1e5));if(x.md||x.gu||x.na||'sg' in x||x.sr)n.m[k]=x;}
   // A cut stays only where its seller still sells.
   for(const [k,e] of Object.entries(txObj(o.war))){const [sl,c,z]=k.split('|');if(z!==undefined||!isNet(sl)||!isCity(c)||!sellsAt(NET[sl],c)||!e||typeof e!=='object')continue;
     const x={n:int(e.n,0,99,0),d:int(e.d,0,day,0),p:Math.round(clamp(num(e.p),0,TX_WAR_MAX)*100)/100};if(x.n||x.p)n.war[k]=x;}
@@ -71,6 +73,10 @@ function txFix2(s,o,n,day,ws,ok){const p=txObj(o.pp),P=n.pp;
   // Tier 1 held: a save from before that has won holds it already, and can lose it only by the grace rule.
   const t=o.t1&&typeof o.t1==='object'&&!Array.isArray(o.t1)?o.t1:null;
   n.t1={r:t?int(t.r,0,T1_HOLD,0):ws&&s.won===true?T1_HOLD:0,m:t?int(t.m,0,T1_GRACE+1,0):0,l:t&&t.l>0&&t.l<=day?Math.round(t.l):0};
+  if(t?.invited===true)n.t1.invited=true;
+  const q=t?.n1;
+  if(q&&typeof q.sig==='string'&&/^1-\d{1,10}-\d{1,10}$/.test(q.sig)&&Number.isFinite(q.rate)&&q.rate>=0&&q.rate<=1&&q.count>0)
+    n.t1.n1={sig:q.sig,rate:q.rate,count:int(q.count,1,1e6,1),unit:typeof q.unit==='string'?q.unit.slice(0,128):'',n:int(q.n,1,1e6,1),day:int(q.day,0,day,0)};
   n.tb=int(o.tb,0,day+365,0);n.po=int(o.po,-1,day,-1);
   // A tender is offered only while Tier 1 is held (its customers stay through the cure, 49-transit-policy.js).
   if(!(n.t1.r>=T1_HOLD&&n.t1.m<=T1_GRACE))s.offers=s.offers.filter(b=>!(BIZ_T[b.type]&&BIZ_T[b.type].t1));

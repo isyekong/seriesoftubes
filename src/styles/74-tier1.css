@@ -1,0 +1,18 @@
+#hud .t1-rank{text-align:start;align-items:flex-start;cursor:pointer;font:inherit}
+#hud .t1-rank:disabled{cursor:default;opacity:1}
+.t1-checks,.t1-carriers{display:grid;gap:7px;margin-block:10px}
+.t1-check,.t1-carrier,.t1-peer{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.t1-check,.t1-carrier{background:var(--soft);border-radius:12px;padding:9px 11px}
+.t1-check{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.t1-check b{font-size:14px;color:var(--ink)}
+.t1-check.passed b{color:color-mix(in srgb,var(--eye) 58%,var(--ink))}
+.t1-peer{margin-block:6px}
+.t1-peer button{max-width:100%;white-space:normal;margin-block:6px}
+.t1-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.t1-heading h2{font-size:clamp(19px,4vw,27px);margin:0}
+.t1-heading .x{flex:none}
+#t1Cert .t1-checks,#t1Cert .t1-carriers{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+#t1Cert .t1-check:last-child{grid-column:1/-1}
+@media(min-width:640px){
+  #modal.t1-modal #modalCard{width:min(790px,94vw)}
+}

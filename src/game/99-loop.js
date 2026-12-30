@@ -18,6 +18,7 @@ function frame(now){
   // The panels catch up on the frame after a day, so one frame does not carry both the day's simulation and them.
   if(UI.panelsDue){NOC.dirty=true;UI.panelsDue=false;if(!pressing){renderPanel();renderLeft();if(!$('dash').hidden)renderDash();renderBank();if(!$('modal').hidden&&$('modal').className==='pie')pieModal(true);}renderHint();wrRender();if(S&&S.rv)rvAsk();}
   if(NOC.peer)nocPump(now);
+  if(R?.tide&&(UI.sel?.type==='city'||!$('dash').hidden))duplexClock(now);
   if(HUB_ATLAS?.playing)hubAtlasStep(dt);
   if(S&&!S.lost&&!modalStops()&&UI.speed&&!pzOn())runClock(dt);
   if((UI.speed||pzOn())&&!(S&&S.lost))animT+=dt; /* paused = frozen dots, waves and clouds */

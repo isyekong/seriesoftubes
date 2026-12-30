@@ -35,11 +35,13 @@ function cnIpSearch(adj,IGWS,wf,skip,dish=-1){
 // A gateway on a spur is visited out and back. Count both legs for latency and traceroute, but
 // charge each physical edge and router just once. Keep the same fields and order as walkP().
 function cnIpPath(src,dst,walk){
-  const path=[],ni=[src];let ms=0,u=src;
-  for(const e of walk){ms+=e.lat;if(!path.includes(e))path.push(e);
+  // On returning from a spur, the next edge starts at the junction again. ni deliberately
+  // contains that router only once, so it cannot also index traversal directions.
+  const path=[],ni=[src],from=[];let ms=0,u=src;
+  for(const e of walk){ms+=e.lat;if(!path.includes(e)){path.push(e);from.push(u);}
     u=e.ai===u?e.bi:e.ai;if(u!==dst&&!ni.includes(u))ni.push(u);}
   if(dst!==src)ni.push(dst);
-  return {path,ni,dead:0,ms,fg:0};
+  return {path,ni,from,dead:0,ms,fg:0};
 }
 function cnIpDetour(adj,src,dst,IGWS,wf,skip){
   const {d,path}=cnIpSearch(adj,IGWS,wf,skip).route(src,dst);

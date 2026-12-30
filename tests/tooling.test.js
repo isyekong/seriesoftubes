@@ -632,8 +632,19 @@ test('reads the world and the network: networks, cities, search, traceroute, pee
   const h = T('hot_spots', { limit: 3 });
   assert.equal(h.transitPorts[0].carrier, 'Cogent');
   assert.ok(h.biggestTrafficStillOnTransit.length > 0);
+  const before = s.game.ev('JSON.stringify(S.tx.t1)');
   const st = T('status');
   assert.match(st.whyNotTier1, /you buy transit/);
+  assert.equal(st.tier1.transitShareMax, '0%');
+  assert.equal(st.tier1.tenders, undefined);
+  const checks = st.tier1.checks;
+  assert.equal(checks.backbone.partners.length, s.game.ev('t1Need().length'));
+  assert.equal(checks.independence.coverage, s.game.ev('R.reachIndependent'));
+  assert.equal(checks.independence.ok, false);
+  assert.equal(checks.delivery.fraction, s.game.ev('t1Service().sf'));
+  assert.equal(checks.scale.ok, false);
+  assert.equal(checks.resilience.retained, null);
+  assert.equal(s.game.ev('JSON.stringify(S.tx.t1)'), before, 'reading status leaves the drill and certification untouched');
   assert.ok(st.monthly.costBy.transit > 0);
   assert.deepEqual(s.errors(), []);
 });
@@ -657,7 +668,9 @@ test('a Wholesale game: founded next to a public exchange, it is upgraded and re
   assert.equal(T('state', { path: 'myIx.fra~you.name' }), 'Tubes Exchange');
   assert.equal(T('state', { path: 'myIx.fra' }), null, 'nothing under the bare city');
   assert.throws(() => T('act', { action: 'myIxUp', args: { city: 'ams~you' } }), /ixId/, 'an exchange you do not run');
-  assert.ok(T('status').tier1, 'status has the Tier 1 block in a Wholesale game');
+  const tier1 = T('status').tier1;
+  assert.equal(tier1.transitShareMax, ev('T1_TX*100') + '%');
+  assert.ok(tier1.tenders && tier1.checks, 'Wholesale retains tender details alongside certification');
   assert.deepEqual(s.errors(), []);
 });
 
@@ -665,6 +678,7 @@ test('saves go out and come back, and a bug report save loads as the game loads 
   const s = createSession(), T = tools(s);
   T('act', { action: 'launchBB', args: { city: 'fra' } });
   T('advance', { days: 12 });
+  assert.equal(T('act', { action: 'handoffPolicy', args: { net: 'lvl', cold: true } }).outcome, 'applied');
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tubes-mcp-')), 'save.json');
   const out = T('export_save', { path: file });
   assert.ok(out.bytes > 1000);
@@ -676,6 +690,9 @@ test('saves go out and come back, and a bug report save loads as the game loads 
   const back = T('load_save', { path: file });
   assert.equal(back.day, 12);
   assert.equal(back.cash, cash);
+  assert.deepEqual(T('state', { path: 'coldPeer' }), { lvl: true }, 'handoff policy survives save migration');
+  assert.equal(T('act', { action: 'handoffPolicy', args: { net: 'lvl', cold: false } }).outcome, 'applied');
+  assert.deepEqual(T('state', { path: 'coldPeer' }), {});
   assert.throws(() => T('load_save', { json: '{"nope":1}' }), /does not look like/);
   assert.throws(() => T('load_save', {}), /either path or json/);
   // the big benchmark network, as a stand-in for a player's late-game save
@@ -811,6 +828,7 @@ test('every declared argument is one the action really reads', () => {
     // uses the command's live quote/filter and must not provide a UI confirmation token.
     fpReq: ['review'], fpRenew: ['review'], pniAll: ['review'], batchCityIx: ['quote'], batchCityCache: ['quote'],
     connBatchPref: ['filter'], connBatchCarry: ['filter'], connBatchHot: ['filter','review'],
+    netFilter: ['v'], // The in-panel select sends its value via data-chg. The API uses f.
     procOpen: ['a','scope','problem','resume','filter','viaHub'], procView: ['a','op'],
   };
   // What each action destructures, from its source (in the page the actions are wrapped for puzzle mode).

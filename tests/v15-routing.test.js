@@ -42,10 +42,13 @@ test('civil offsets and date rollovers preserve the work of every flexible job a
 
 test('a shared corridor routes more work across time zones than at coincident peaks, including IX and PNI spills',t=>{
   const {ev}=setup(t);
+  // The bridge now constrains RX (85% of these households' demand).
+  // Two local peaks need to exceed 100G RX for this spill fixture.
+  ev('S.pops.nyc.bb.d=S.pops.tok.bb.d=69;compute()');
   const spread=ev('R.served');
   assert.ok(ev('R.demand>100&&R.load.bridge<100&&R.served>100'));
   assert.ok(ev(`allHours((s,h)=>near(s.load.bridge[h],s.load.a[h]+s.load.b[h])&&
-    near(s.useT.tx[h],s.load.bridge[h])&&near(s.nodeLoad.par[h],s.useT.tx[h])&&
+    near(s.useT.tx[h],s.load.bridge[h])&&near(s.nodeLoad.par[h],s.useTDir.tx[0][h]+s.useTDir.tx[1][h])&&
     s.citySrv.tok[h]<=s.cityDem.tok[h]+1e-7)`));
   ev(`S.pops.bos.bb=S.pops.tok.bb;delete S.pops.tok.bb;compute()`);
   assert.ok(ev('near(R.load.bridge,100)'));
@@ -55,7 +58,7 @@ test('a shared corridor routes more work across time zones than at coincident pe
   assert.ok(ev('R.useIx.par>0&&R.usePni.peer>0&&R.useT.tx<90'));
   assert.ok(ev(`allHours((s,h)=>s.load.bridge[h]<=100.000001&&
     near(s.load.bridge[h],s.useT.tx[h]+s.usePni.peer[h]+s.useIx.par[h])&&
-    near(s.load.bridge[h],s.nodeLoad.fra[h]))`));
+    near(s.loadDir.bridge[0][h]+s.loadDir.bridge[1][h],s.nodeLoad.fra[h]))`));
   assert.ok(ev(`R.tide.ports.$tx.every((v,i)=>near(v,R.tide.series.useT.tx.slice(i*3,i*3+3).reduce((a,x)=>a+x,0)/3))`));
   assert.ok(ev('near(R.p95.tx,opsTideP95(R.tide.ports.$tx))'));
 });

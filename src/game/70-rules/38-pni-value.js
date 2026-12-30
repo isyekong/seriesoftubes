@@ -23,13 +23,19 @@ function pniFlows(c){const X=pniIdx(),F=X.fl,C=R.flc;
   // An R without columns (an old one): every POP at once, in one pass over the flows.
   if(!X.all){X.all=true;for(const f of R.fl||[])if(!f.junk)add(F[f.c]||(F[f.c]={}),f.n,f.rem,f.gt,f.gi,f.gp,f.gh,f.ti,f.ii);}
   return F[c]||(F[c]={});}
+// The first announced route can differ from the one actually used. An idle cone
+// has only its advertised peer. A split delivery has no single partner to name.
+function coneCarrier(id){
+  const actual=R.coneCost?.[id];
+  return actual?NET[actual.peer]||null:NET[R.cone[id]]||coneVia(id);
+}
 // One status, most direct first. c: the POP you are looking at (null: anywhere). Wholesale: a PNI to a network that is
 // dark to you (48-peering-disputes.js) carries nothing, so it is not how you reach it.
 function pniStat(id,c){const X=pniIdx(),ps=txDark(id)?[]:X.pn[id]||[],h=c?ps.find(p=>p.city===c):null;
   if(h)return {k:'here',p:h};
   const el=[...new Set(ps.filter(p=>pniOn(p)).map(p=>p.city))];if(el.length)return {k:'else',cities:el};
   if(X.ix[id])return {k:'ix',ixs:X.ix[id]};
-  if(R.cone[id])return {k:'cone',by:NET[R.cone[id]]||coneVia(id)};
+  if(R.cone[id])return {k:'cone',by:coneCarrier(id)};
   return {k:R.reachable[id]?'t':'none'};}
 const pniList=a=>a.length>2?tr('pni_list.list_more',{list:a.slice(0,2).join(', '),n:a.length-2}):a.join(', ');
 const PNI_ICON={here:'🔗',else:'🔗',ix:'🤝',cone:'🧺',t:'💸',none:'🚫'};

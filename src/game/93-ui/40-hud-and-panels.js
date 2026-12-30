@@ -37,7 +37,13 @@ function renderHUD(){
   $('hTrafBar').style.background=R.demand&&R.served/R.demand<0.9?'var(--bad)':'var(--ok)';
   {const r=reachSolo(),h=$('hReach'),x=fedLostOn(),w=$('hReachX');h.textContent=reachPct(r);h.style.color=r<0.99?'var(--bad)':'var(--eye)';
     // Players you cannot reach are left out of the big number: the small one counts them (89-fedplay-unreached.js).
-    w.hidden=!x;w.textContent=x?'👥 '+reachPct(R.reach):'';w.style.color=x&&fedLost()>=FEDL_WARN?'var(--bad)':'';h.parentNode.title=x?tr('hud_and_panels.reach_with_players',{p:reachPct(R.reach),q:pct(fedLost())}):'';}
+    w.hidden=!x;w.textContent=x?'👥 '+reachPct(R.reach):'';w.style.color=x&&fedLost()>=FEDL_WARN?'var(--bad)':'';h.parentNode.title=x?tr('hud_and_panels.reach_with_players',{p:reachPct(R.reach),q:pct(fedLost())}):tr('duplex.routes');}
+  const rank=$('hTier').parentElement;
+  rank.disabled=!t1Global();
+  const historic=S.won&&!rank.disabled;
+  rank.title=rank.disabled?'':(historic?tr('cert.record')+' · ':'')+tr('cert.title')+' · '+tr('cert.held',S.tx.t1);
+  const tracking=!rank.disabled&&(S.tx.t1.r||S.tx.t1.invited||S.tx.t1.n1);
+  rank.querySelector('.lbl').textContent=(historic?'🏆 ':'')+(tracking?'T1 · '+S.tx.t1.r+'/'+T1_HOLD:tr('common.rank'));
   $('hTier').textContent=tierText()+' · '+tr('hud_and_panels.lv_n',{n:S.lvl||1});
   {const P=scnProg(),hs=$('hScn');hs.hidden=!P;if(P){const sc=S.scn;$('hScnVal').textContent=sc.done?tr('common.done'):sc.failed?tr('common.time_s_up'):`${Math.round(P.f*100)}% · ${tr('ui.n_d_left',{n:Math.max(0,sc.days-S.day)})}`;}}
   $('hDate').textContent=dateStr(S.day);

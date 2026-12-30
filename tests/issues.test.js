@@ -333,8 +333,8 @@ test('#111 #121 #12 the road to Tier 1: what is missing, and where to meet each 
   // #111: the goal card lists the missing Tier 1 PNIs and the networks out of reach
   ev("UI.left='goals';UI.leftOpen=true;UI.sel=null;renderLeft()");
   assert.match(body(), /Road to Tier 1/);
-  assert.match(body(), new RegExp(`PNIs with every Tier 1\\s*0 / ${ev('t1Need().length')}`));
-  assert.match(body(), /Transit ports to cancel\s*1/);
+  assert.match(body(), new RegExp(`0/${ev('t1Need().length')} carriers`));
+  assert.match(body(), /1 transit ports remaining/);
   assert.match(body(), new RegExp(ev('t1Need()[0].name')));
   assert.match(body(), /Tier 1s only take a PNI from a network with/);
   assert.match(body(), /out of reach/);
@@ -361,10 +361,10 @@ test('#111 #121 #12 the road to Tier 1: what is missing, and where to meet each 
   // the NOC to-do list has a way to the network's entry
   ev("for(const c of Object.keys(S.pops))ACT.launchBB({city:c});for(let i=0;i<3;i++)dayTick();$('dash').hidden=false;UI.dtab='traffic';renderDash()");
   assert.match(dom.window.document.getElementById('dash').innerHTML, /data-act="netFocus"/);
-  // Tier 1 reached: the card goes away
+  // Reach alone is insufficient without multi-region PNIs and a completed drill.
   ev("S.transit=[];for(const n of t1Need())S.pni.push({id:'t'+n.id,net:n.id,city:n.pops[0],tier:0});compute();R.reach=1;R.reachNT=1;for(const n of NETS)R.reachable[n.id]=R.nt[n.id]=1;UI.left='goals';renderLeft()");
-  assert.equal(ev('isTier1()'), true);
-  assert.doesNotMatch(body(), /Road to Tier 1/);
+  assert.equal(ev('isTier1()'), false);
+  assert.match(body(), /N-1 not tested/);
   // phones: the same views in the bottom sheet
   dom.window.innerWidth = 360; ev("ACT.netFilter({f:'out'});renderAll&&renderAll()");
   assert.deepEqual(errors, []);

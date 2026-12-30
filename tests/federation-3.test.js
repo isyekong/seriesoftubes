@@ -31,7 +31,7 @@ const solo = (ev) => {
   assert.equal(ev('S.fedLw'), false, 'the NOC warning is cleared');
   assert.equal(ev('NETS.filter(n=>n.fed).length'), 0);
   assert.equal(ev('fedLost()'), 0);
-  assert.ok(ev("bizSf(S.biz.find(b=>b.id==='h'))") > 0.999, 'the customer is served in full again');
+  assert.ok(ev("R.gfwLost > 0 && Math.abs(bizSf(S.biz.find(b=>b.id==='h')) + R.gfwLost / R.demand - 1) < 1e-9"), 'no loss to players remains after leaving, only the mainland crossing');
   assert.ok(ev('R.reach') > 0.999, '100% reach');
 };
 

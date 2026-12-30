@@ -14,7 +14,7 @@ function ixBlock(c,multi){const city=ixCity(c),C=CITY[city],ix=ixName(c),X=XIXM[
     else if(S.ixp[c]===undefined){h+=`<p class="lead">${tr('link_panels.ix_is_a_shared_switch_one',{ix:esc(ix),list:(()=>{const m=ixMembers(c),big=m.filter(id=>!NET[id].tail),t=m.length-big.length;return (big.map(id=>esc(netName(id))).join(', ')||tr('common.nobody_yet'))+(t?trn('link_panels.plus_n_small_network',t):'');})()})}</p>${S.pops[city]?'':REMOTE_WARN}${X?`<p class="note">${esc(X.blurb)} ${X.freeTo!==undefined?tr('link_panels.ports_up_to_port_are_free',{port:PORT[X.freeTo].n}):tr('link_panels.ports_at_p_of_the_usual',{p:Math.round(ixMul(c)*100)})}</p>`:''}${CITY[city].ixCheap?`<p class="note">${tr('link_panels.run_by_a_nonprofit_public_prices')}</p>`:''}${isDk(c)?`<p class="note">${tr('link_panels.run_by_de_kicks_group_no')}</p>`:''}${modeOn('outcast')?`<p class="why">${tr('sold_out.outcast_blocks_public_ix_peering')} ${tr('link_panels.outcast_found_your_own')}</p>`:`<div class="btns">${PORT.map((P2,i)=>btn(isDk(c)?tr('link_panels.port_port_price_on_request',{port:P2.n}):tr('link_panels.port_port_price',{port:P2.n,price:portMo(ixPortMo(c,i))}),'buyIx',{city:c,tier:i},pnVet()?'sm':'',(!isDk(c)&&S.cash<ixPortMo(c,i))||(!!S.pops[city]&&!portOk(city,i))||(!S.pops[city]&&i>1))).join('')}</div>`}`;}
     else{const mine=!!S.myIx[c],u=R.useIx[c]||0,cap=ixCap(c),uPct=cap>0?u/cap:0,set=ixSessions(c),xdown=S.ev.ixdown&&S.ev.ixdown[c]>S.day;
       const cnMine=mine&&myIxCn(c),dpi=cnMine?myIxDpiTier(c):null,dpiOff=cnMine&&dpi<0;
-      h+=`<div class="kv"><span>${mine?tr('link_panels.your_own_fabric_name',{name:myFab(c).n}):lagName(S.ixp[c],(S.ixn||{})[c])}${xdown?` · <b style="color:var(--bad)">${tr('common.fabric_outage')}</b>`:dpiOff?` · <b style="color:var(--bad)">${tr('china.dpi_offline_tag')}</b>`:''}</span><b>${fmtG(u)}</b></div><div class="bar ${dpiOff?'bad':barCls(uPct)}"><i style="width:${dpiOff?0:Math.min(100,uPct*100)}%"></i></div>${prefCtl('ix',c,S.ixPref&&S.ixPref[c])}${S.pops[city]?siteCtl('ix',c,city):''}`;
+      h+=`<div class="kv"><span>${mine?tr('link_panels.your_own_fabric_name',{name:myFab(c).n}):lagName(S.ixp[c],(S.ixn||{})[c])}${xdown?` · <b style="color:var(--bad)">${tr('common.fabric_outage')}</b>`:dpiOff?` · <b style="color:var(--bad)">${tr('china.dpi_offline_tag')}</b>`:''}</span><b>${fmtG(u)}</b></div><div class="bar ${dpiOff?'bad':barCls(uPct)}"><i style="width:${dpiOff?0:Math.min(100,uPct*100)}%"></i></div>${duplexPort('ix',c)}${prefCtl('ix',c,S.ixPref&&S.ixPref[c])}${S.pops[city]?siteCtl('ix',c,city):''}`;
       if(isDk(c)&&S.dk){const ad=S.dk.add[c]||[],rt=S.dk.ret[c];h+=`<p class="note">${rt&&rt>S.day?tr('link_panels.de_kicks_personalised_pricing_p_of',{p:Math.round(dkMult(c)*100),n:rt-S.day}):tr('link_panels.de_kicks_personalised_pricing_p_of_3d4f',{p:Math.round(dkMult(c)*100)})}</p>`;
         for(const x of ad)h+=`<div class="row"><div class="grow"><div class="nm">${esc(x.n)} <span class="tag paid">${tr('common.auto_enrolled')}</span></div><div class="meta">${esc(x.blurb)} · ${tr('common.price_mo',{price:fmt$(x.mo)})}</div></div>${btn(UI.confirm==='dk'+c+x.n?tr('link_panels.lose_exclusive_benefits'):tr('common.opt_out'),'dkOptOut',{city:c,n:x.n},'ghost sm')}</div>`;}
       if(isRemote(c))h+=`<p class="note">${trn('link_panels.remote_port_via_a_reseller_1',ixMembers(c).filter(noRemote).length)}</p>`;
@@ -125,10 +125,10 @@ function overlapSwitcher(curType,curId){
   return `<section class="lsw"><div class="meta">${hint}</div><div class="btns">${pills}</div></section>`;
 }
 function vxcPanel(l){
-  const load=R.load[l.id]||0,cap=VXC[l.vt].g,u=load/cap,down=linkDown(l),f=FAB[l.prov];
+  const load=R.load[l.id]||0,cap=VXC[l.vt].g,down=linkDown(l),f=FAB[l.prov];
   let h=`<div class="ph lph"><div><div class="eyebrow">${tr('link_panels.virtual_circuit_name_km_km',{name:esc(f.name),km:l.km.toLocaleString()})}${panelClock()}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${qlWorkLink()}${overlapSwitcher('link',l.id)}`;
-  h+=borderSection(l)+empireLineMenu(l);if(down&&!borderShut(l))h+=`<section><h3 style="color:var(--bad)">${tr('common.fabric_outage')}</h3><p class="lead">${tr('link_panels.name_is_down_nothing_you_can',{name:esc(f.name)})}</p></section>`;
-  h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('link_panels.name_circuit',{name:VXC[l.vt].n})}</span>${exactCapacity(load,cap)}</div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>
+  h+=borderSection(l);if(down&&!borderShut(l))h+=`<section><h3 style="color:var(--bad)">${tr('common.fabric_outage')}</h3><p class="lead">${tr('link_panels.name_is_down_nothing_you_can',{name:esc(f.name)})}</p></section>`;
+  h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('link_panels.name_circuit',{name:VXC[l.vt].n})}</span>${exactCapacity(load,cap)}</div>${opsTideLink(l)}
   <div class="kv"><span>${tr('common.monthly')}</span><b>${tr('common.price_mo',{price:fmt$(l.mo)})}</b></div>${!S.pops[l.b]?`<p class="note">${tr('link_panels.remote_peering_leg_into_ix',{ix:esc(CITY[l.b].ix)})}</p>`:''}
   <div class="btns">${VXC.map((V,t)=>t>l.vt?btn(`${V.n} <small>${tr('common.price_mo',{price:fmt$(vxcMo(l.km,l.sub,t))})}</small>`,'upVxc',{id:l.id,t},'sm'):'').join('')}</div></section>
   ${trafficSection(l)}${metricSection(l)}
@@ -163,18 +163,21 @@ function carryCtl(t){if(Object.keys(S.pops).length<2||!S.transit.some(x=>x.net!=
 function routePlaneStats(a,b){
   const k=edgeKey({a,b}),ls=pairLinks(a,b).filter(x=>x.kind!=='vxc').concat(lpOn()?lpIx().rt.filter(x=>edgeKey(x)===k):[]).filter(x=>!linkDown(x));
   const rec=R.ef&&R.ef[k],split=ls.some(x=>x.border||x.l2Only||x.noL2);
-  let totLd=0,totCp=0,ipCap=0,l2Cap=0,l2PureCap=0,ipLinks=0,l2Links=0,l2PutSum=0,ipLoadSum=0;
+  const totLd=Math.max(...spanLoads(ls,a));
+  let totCp=0,ipCap=0,l2Cap=0,l2PureCap=0,ipLinks=0,l2Links=0,l2PutSum=0;
   for(const x of ls){
     const c=capOf(x),ld=(R.load&&R.load[x.id])||0,lp=(R.l2put&&R.l2put[x.id])||0;
-    totLd+=ld;totCp+=c;
+    totCp+=c;
     if(x.l2Only){l2Cap+=c;l2PureCap+=c;l2Links++;l2PutSum+=ld;}
-    else if(x.noL2){ipCap+=c;ipLinks++;ipLoadSum+=ld;}
-    else{ipCap+=c;l2Cap+=c;ipLinks++;l2Links++;l2PutSum+=lp;ipLoadSum+=Math.max(0,ld-lp);}
+    else if(x.noL2){ipCap+=c;ipLinks++;}
+    else{ipCap+=c;l2Cap+=c;ipLinks++;l2Links++;l2PutSum+=lp;}
   }
   const efL2=(rec&&rec.net&&rec.net.l2vpn)||0;
   const efTot=rec&&rec.net?Object.values(rec.net).reduce((s,v)=>s+v,0):0;
   const efIp=Math.max(0,efTot-efL2);
-  const l2Ld=rec?efL2:l2PutSum,ipLd=rec?efIp:ipLoadSum;
+  // ef.net records one unit of work across both directions. It is a
+  // source breakdown, not utilization. Keep the busy side for heat warnings.
+  const l2Ld=rec?efL2:l2PutSum,ipLd=Math.max(0,totLd-l2Ld);
   return {ls,split,totLd,totCp,ipLd,ipCap,l2Ld,l2Cap,l2PureCap,ipLinks,l2Links,hasBoth:efL2>0.01&&efIp>0.01};
 }
 // One line (how much, the biggest source) that unfolds into the picture and the three biggest sources; the rest (more
@@ -187,7 +190,7 @@ function trafficSection(l,noCheck){
   const nets=Object.entries(rec.net).sort((a,b)=>b[1]-a[1]);
   const col=id=>id==='junk'?'#FF4D5E':id==='l2vpn'?'#7B61FF':id==='scrub'?'#22C47A':NET[id].col,nm=id=>id==='junk'?tr('common.ddos_junk'):id==='l2vpn'?tr('common.l2vpn_customers'):id==='scrub'?tr('common.scrubbed_traffic'):netName(id);
   const egs=Object.entries(rec.eg).sort((a,b)=>b[1]-a[1]);
-  const ps=routePlaneStats(l.a,l.b),u=ps.totCp>0?tot/ps.totCp:0;
+  const ps=routePlaneStats(l.a,l.b),u=ps.totCp>0?ps.totLd/ps.totCp:0;
   if(!ps.split&&!ps.hasBoth){
     const hot=()=>{if(u<0.8||!egs.length)return '';const d=R.egDesc[egs[0][0]];return `<p class="why">${tr('link_panels.biggest_feeder_egress_in_city_set',{egress:esc(d.lab),city:cityName(d.city)})}</p>`;};
     return pre+pnSec('traf',T,{sum:`${fmtG(tot)}${nets.length?` · ${esc(nm(nets[0][0]))} ${pct(nets[0][1]/tot)}`:''}`,flags:u>=0.8&&egs.length?[['restrictive',pct(u)]]:[],tot:nets.length,body:m=>{if(m===1)return hot();
@@ -212,7 +215,7 @@ function trafficSection(l,noCheck){
   }
   const ipDst=Object.entries(ipDstMap).filter(([,v])=>v>0.01).sort((a,b)=>b[1]-a[1]);
   const l2Dst=Object.entries(l2DstMap).filter(([,v])=>v>0.01).sort((a,b)=>b[1]-a[1]);
-  const ipU=ps.ipCap>0?ipTot/ps.ipCap:(ipTot>0.01?1:0),l2U=ps.l2Cap>0?l2Tot/ps.l2Cap:(l2Tot>0.01?1:0),hotU=Math.max(u,ipU,l2U);
+  const ipU=ps.ipCap>0?ps.ipLd/ps.ipCap:(ipTot>0.01?1:0),l2U=ps.l2Cap>0?l2Tot/ps.l2Cap:(l2Tot>0.01?1:0),hotU=Math.max(u,ipU,l2U);
   const hot=()=>{const out=[];
     if(ipU>=0.8&&ipEgs.length){const d=R.egDesc[ipEgs[0][0]];if(d)out.push(`<p class="why">${tr('link_panels.plane_ip_hot',{egress:esc(d.lab),city:cityName(d.city),pct:pct(ipU)})}</p>`);}
     if(l2U>=0.8&&l2Items.length){const top=l2Items[0],lab=top.biz?bizName(top.biz):(top.desc?top.desc.lab:top.k);out.push(`<p class="why">${tr('link_panels.plane_l2_hot',{name:esc(lab),pct:pct(l2U)})}</p>`);}
@@ -221,7 +224,7 @@ function trafficSection(l,noCheck){
   const pf=['all','ip','l2'].includes(UI.trPlane)?UI.trPlane:'all';
   const order=l.l2Only?['l2','ip']:['ip','l2'];
   const renderIp=()=>{
-    let s=`<div class="tplane tplane-ip"><div class="tplane-hd"><span class="tpbadge ip">${tr('link_panels.plane_ip_title')}</span>${!l.l2Only?` <span class="tag st on">${tr('link_panels.this_link_plane')}</span>`:''}<b class="tplane-val">${fmtG(ipTot)}${ps.ipCap>0?` / ${fmtG(ps.ipCap)}`:''}</b></div>`;
+    let s=`<div class="tplane tplane-ip"><div class="tplane-hd"><span class="tpbadge ip">${tr('link_panels.plane_ip_title')}</span>${!l.l2Only?` <span class="tag st on">${tr('link_panels.this_link_plane')}</span>`:''}<b class="tplane-val">${fmtG(ps.ipLd)}${ps.ipCap>0?` / ${fmtG(ps.ipCap)}`:''}</b></div>`;
     if(ps.ipCap>0)s+=`<div class="bar ${barCls(ipU)}"><i style="width:${Math.min(100,ipU*100)}%"></i></div>`;
     if(ipTot>0.01&&ipNets.length){
       s+=`<div class="stack" data-plane="ip">${ipNets.map(([id,v])=>`<i style="width:${v/ipTot*100}%;background:${col(id)}" title="${esc(nm(id))} · ${fmtG(v)} (${pct(v/ipTot)})"></i>`).join('')}</div>`;
@@ -361,7 +364,7 @@ function layPanel(l){const d=S.day,st=layStart(l),q=layQuote(l),km=Math.round(la
 const dfLowLatRows=l=>{if(!l.straight&&!l.hc)return '';const ms=o=>linkLat({...l,...o}),f=v=>tr('link_panels.saves_ms_one_way',{ms:v<10?v.toFixed(2):v.toFixed(1)});
   return (l.straight?`<div class="kv"><span>${tr('link_panels.straight_build')}</span><b>${f(ms({straight:false})-ms({}))}</b></div>`:'')+(l.hc?`<div class="kv"><span>${tr('link_panels.hollow_core_fiber')}</span><b>${f(ms({hc:false})-ms({}))}</b></div>`:'');};
 function dfPanel(l){
-  const load=R.load[l.id]||0,cap=dfCap(l),u=cap?load/cap:0,bld=l.ready>S.day,A=cityName(l.a),B=cityName(l.b),inc=S.inc.find(i=>i.ref===l.id||cutHits(l,i.ref)),ah=linkAmps(l),amps=ah.n,sysD=DF_SYS[l.sys];
+  const load=R.load[l.id]||0,cap=dfCap(l),bld=l.ready>S.day,A=cityName(l.a),B=cityName(l.b),inc=S.inc.find(i=>i.ref===l.id||cutHits(l,i.ref)),ah=linkAmps(l),amps=ah.n,sysD=DF_SYS[l.sys];
   // Past the early game the latency is in the header, next to the length, instead of a row of its own.
   const v=pnVet(),rw=optRw(),lat=tr('common.ms_ms_one_way',{ms:linkLat(l).toFixed(1)}),cn=linkOwnName(l);
   let h=`<div class="ph lph"><div><div class="eyebrow">${cn?esc(cn)+' · ':''}${tr('link_panels.dark_fiber_kind_km_km',{kind:l.own?tr('link_panels.your_own_build'):tr('common.leased_iru'),km:l.km.toLocaleString()})}${v?` · ${linkLat(l).toFixed(1)} ms`:''}${panelClock()}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${qlWorkLink()}${overlapSwitcher('link',l.id)}`;
@@ -369,7 +372,7 @@ function dfPanel(l){
     h+=`<section><h3>${l.own?tr('common.under_construction'):tr('common.being_spliced')}</h3><div class="kv"><span>${l.own?tr('link_panels.permits_trenching_splicing'):tr('common.iru_handover')}</span><b>${tr('common.n_days_left',{n:l.ready-S.day})}</b></div><div class="bar me"><i style="width:${done*100}%"></i></div>${l.own&&l.sub?layPanel(l):l.own&&(crewSteps(l)||!pnVet())?`<div class="btns">${btn(tr('link_panels.hire_extra_crews_price_30_days',{price:fmt$(crewCost(l))}),'crews',{id:l.id},'sm',!crewSteps(l)||S.cash<crewCost(l))}${btn(trn('link_panels.all_crews_done_in_n_days_price',Math.max(1,crewFloor(l)-S.day),{price:fmt$(crewSteps(l)*crewCost(l))}),'crews',{id:l.id,all:1},'sm',!crewSteps(l)||S.cash<crewSteps(l)*crewCost(l))}</div>${!crewSteps(l)&&l.ready>S.day+1?`<p class="note">${tr('link_panels.crews_can_halve_a_build_at_most')}</p>`:''}`:l.own&&!l.sub&&l.ready>S.day+1?`<p class="note">${tr('link_panels.crews_can_halve_a_build_at_most')}</p>`:''}${pnNote('opt',`<p class="note">${tr('link_panels.you_can_pre_install_optics_now')}</p>`)}</section>`;}
   else if(inc&&linkDown(l))h+=`<section><h3 style="color:var(--bad)">${tr('common.dark_6bf5')}</h3><p class="lead">${esc(inc.msg)}</p>${shipNote(inc)}${inc.cost?btn(`${esc(inc.fix||tr('common.rush_repair'))} ${fmt$(inc.cost)}`,'fixInc',{id:inc.id},'red',S.cash<inc.cost):''}</section>`;
   h+=borderSection(l);
-  h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${rw?tr('link_panels.x_of_y_ghz_lit',{x:ghzUsed(l).toLocaleString(),y:ghzMax(l).toLocaleString()}):tr('link_panels.n_of_max_channels_lit',{n:(l.ch||[]).length,max:chMax(l)})}${soldSlots(l)?` · ${rw?tr('link_panels.g_ghz_sold_as_alien_waves',{g:soldGhz(l).toLocaleString()}):tr('link_panels.n_sold_as_alien_waves',{n:soldSlots(l)})}`:''}${mwG(l)?` · ${tr('market.g_sold_as_managed',{g:fmtCap(mwG(l))})}`:''}</span><b>${bld?'':`${fmtG(load)} / ${fmtG(cap)}`}</b></div>${sysWaveNote(l)}${bld?'':`<div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>`}${bld?empireLineMenu(l):routeTotal(l)+opsTideLink(l)}
+  h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${rw?tr('link_panels.x_of_y_ghz_lit',{x:ghzUsed(l).toLocaleString(),y:ghzMax(l).toLocaleString()}):tr('link_panels.n_of_max_channels_lit',{n:(l.ch||[]).length,max:chMax(l)})}${soldSlots(l)?` · ${rw?tr('link_panels.g_ghz_sold_as_alien_waves',{g:soldGhz(l).toLocaleString()}):tr('link_panels.n_sold_as_alien_waves',{n:soldSlots(l)})}`:''}${mwG(l)?` · ${tr('market.g_sold_as_managed',{g:fmtCap(mwG(l))})}`:''}</span><b>${bld?'':`${fmtG(load)} / ${fmtG(cap)}`}</b></div>${sysWaveNote(l)}${bld?empireLineMenu(l):routeTotal(l)+opsTideLink(l)}
   ${pwrOn(l)?`<div class="kv"><span>${tr('link_panels.repeater_power_up_to_t_a_pair',{t:fmtCap(subPairCap(l))})}</span><b>${fmtCap(Math.min(pwrSum(l),pwrMax(l)))} / ${fmtCap(pwrMax(l))}</b></div>`:''}${rw&&dfOver(l)?`<p class="why">${tr('action_helpers.over_budget_since_the_optical_rework')}</p>`:''}${litSplit(l,load,cap)}
   ${seatPanel(l)}${l.own&&l.sub?`<div class="kv"><span>${tr('common.cable_design')}</span><b>${tr((SEA_DESIGNS[l.seaDesign]||SEA_DESIGNS.standard).n)}</b></div>`:''}
   ${v?'':`<div class="kv"><span>${tr('common.latency')}</span><b>${lat}</b></div>`}${dfLowLatRows(l)}<div class="kv"><span>${l.own?tr('link_panels.right_of_way_upkeep'):tr('common.iru_lease')} + ${tr('link_panels.n_amp_huts',{n:amps})}</span><b title="${fmt$(l.mo)} + ${fmt$(ah.mo)}">${tr('common.price_mo',{price:fmt$(l.mo+ah.mo)})}</b></div>${!bld&&!(l.ch||[]).length?`<p class="why">${tr('link_panels.this_fiber_is_dark_add_optics')}</p>`:''}</section>`;
@@ -441,7 +444,7 @@ function linkPanel(id){pnState();
   let h=`<div class="ph lph"><div><div class="eyebrow">${l.cable?esc(CAB[l.cable].name):l.sub?tr('common.subsea_cable'):tr('common.terrestrial_fiber')} · ${l.km.toLocaleString()} km${panelClock()}</div><h2>${lkEnds(l)}</h2></div><button class="x" data-act="closePanel" aria-label="${tr('common.close')}">×</button></div><div class="scroll">${qlWorkLink()}${overlapSwitcher('link',l.id)}`;
   if(cut)h+=`<section><h3 style="color:var(--bad)">${tr('common.cut_2e50')}</h3><p class="lead">${inc?esc(inc.msg):''} ${inc&&shipSea(inc)?'':tr('link_panels.back_in_n_days',{n:l.cut-S.day})}</p>${shipNote(inc)}${inc&&inc.cost?btn(`${esc(inc.fix||tr('common.rush_repair'))} ${fmt$(inc.cost)}`,'fixInc',{id:inc.id},'red',S.cash<inc.cost):''}</section>`;
   h+=borderSection(l);
-  h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('link_panels.name_wave',{name:LT[l.tier].n})}</span>${exactCapacity(load,cap)}</div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>${routeTotal(l)}${opsTideLink(l)}
+  h+=`<section><h3>${tr('common.capacity')}</h3><div class="kv"><span>${tr('link_panels.name_wave',{name:LT[l.tier].n})}</span>${exactCapacity(load,cap)}</div>${routeTotal(l)}${opsTideLink(l)}
   <div class="kv"><span>${tr('common.latency')}</span><b>${tr('common.ms_ms_one_way',{ms:linkLat(l).toFixed(1)})}</b></div>${l.cnProv&&cnWaveProvName(l.cnProv)?`<div class="kv"><span>${tr('china.wave_carrier')}</span><b>${esc(cnWaveProvName(l.cnProv))}</b></div>`:''}${l.cable?`<div class="kv"><span>${tr('common.cable_system')}</span><b>${esc(CAB[l.cable].name)}</b></div>${cabViaNote(l.cable,l.a,l.b)}`:''}${l.border?`${cnChannelInfo(l.a,l.b)}<div class="kv"><span>${tr('link_panels.china_border_crossing')}</span><b>${l.l2Only?tr('link_panels.l2_only_crossing'):(x=>l.premium?tr('link_panels.premium_about_pct_loss',x):tr('link_panels.regular_about_pct_loss',x))({pct:Math.round(gfwLoss(l.premium,S.ev.gfw>S.day)*100)})}</b></div>${cnBorderModeUi(l)}${l.l2Only?`<p class="note">${tr('link_panels.l2_only_panel_note')}</p>`:`<div class="kv"><span>${tr('link_panels.border_traffic_plane')}</span><b>${l.noL2?tr('link_panels.ip_only_tag'):tr('link_panels.ip_and_l2_tag')}</b></div><div class="btns" style="margin-top:4px">${btn(l.noL2?tr('link_panels.allow_l2_btn'):tr('link_panels.block_l2_btn'),'toggleNoL2',{id:l.id},l.noL2?'ghost sm':'sm')}</div>`}`:''}
   ${fw?`<div class="kv"><span>${tr('fedplay.wave_from',{net:esc(fw.name)})}</span><b>${tr('common.price_mo',{price:fmt$(fw.terms.monthly)})}</b></div>`:`<div class="kv"><span>${tr('common.wave_lease')}</span><b>${tr('common.price_mo',{price:fmt$(l.mo)})}</b></div>`}${u>=0.9?cktFull(l)?`<p class="note">${tr('link_panels.full_with_circuits_route_has_room')}</p>`:`<p class="why">${tr('link_panels.congested_upgrade_it_or_add_a')}</p>`:''}
   <div class="btns">${fw||modeOn('autarky')?'':LT.map((T,i)=>{const q=waveQuote(l,i),sw=subWaveWhy(i,l.km,l.sub),so=i>l.tier&&!sw&&soldOut(l.a,l.b,i,l.cable,l.cnProv),ok=waveOk(l.a,l.b,i);return i>l.tier&&waveShown(i)?ok&&!sw&&!so?waveButton(l,q):btn(`${T.n} <small>${sw?tr('common.too_far_for_this_cable'):so?tr('link_modal.sold_out_for_n_days',{n:Math.max(1,so.until-S.day)}):tr('link_panels.needs_what',{what:esc(waveNeed(i))})}</small>`,'upLink',{id:l.id,tier:i},'sm',true):'';}).join('')}${l.sub&&(subMaxTier(l.km)<LT.length-1||waveCar(l.tier,l.km)<waveCar(l.tier))?`<p class="note">${tr('common.km_km_of_cable_carries_at',{km:Math.round(l.km).toLocaleString(),g:fmtCap(subCarrier(l.km))})}${l.tier>subMaxTier(l.km)?' '+tr('link_panels.your_wave_was_sold_before_the'):''}</p>`:''}</div></section>
@@ -468,7 +471,7 @@ function svgChart(rows,stackKeys,lines,fmtY,id){
 // Exchange members as sets, rebuilt once per routing pass: hints are asked for many networks at a time.
 let IXMR=null,IXMC={};const ixHas=(x,id)=>{if(IXMR!==R){IXMR=R;IXMC={};}return (IXMC[x]||(IXMC[x]=new Set(ixMembers(x)))).has(id);};
 // Who brings a network along (#85): the nearest of its upstreams, then theirs; null if it sits in nobody's cone.
-function coneVia(id){const a=ANC[id];if(!a||!a.length)return null;const t1=a.find(u=>NET[u].type==='t1');return NET[t1||a[0]];}
+function coneVia(id){const a=routeCones().ANC[id];if(!a||!a.length)return null;const t1=a.find(u=>NET[u].type==='t1');return NET[t1||a[0]];}
 // Outcast (#555): only exchanges you founded count, and they have no route server, so open peers get the PNI and session hints.
 function offTransitHint(id,city,explain=true){const n=NET[id],out=modeOn('outcast'),has=x=>ixHas(x,id)&&(!out||!!S.myIx[x]),P=netPolAt(n,city);if(n.type==='t1'&&P.pol==='restrictive')return tr('link_panels.tier_1_only_a_pni_and');
   // Wholesale: a customer buys rather than peers; a network your policy refuses gets no session, so no route server either.
@@ -504,7 +507,8 @@ function brListHtml(l,fc){if(osEnd(l))return `<p class="note">${osNoSale(l)}</p>
 const sibUse=x=>{const c=capOf(x),ld=(R.load&&R.load[x.id])||0,d=linkDown(x),u=c?ld/c:0;return `<div class="meta">${tr('dashboard.used_of',{used:fmtG(ld),cap:fmtG(c)})}${d?'':' · '+pct(u)}</div><div class="bar ${d?'bad':barCls(u)}"><i style="width:${d?100:Math.min(100,u*100)}%"></i></div>`;};
 function routeTotal(l){const ps=routePlaneStats(l.a,l.b),ls=ps.ls;if(ls.length<2&&!ps.split)return '';
   const u=ps.totCp?ps.totLd/ps.totCp:0;
-  let h=ls.length>=2?`<div class="kv" style="margin-top:6px"><span>${trn('link_panels.route_total',ls.length,{a:cityName(l.a),b:cityName(l.b)})}</span><b>${fmtG(ps.totLd)} / ${fmtG(ps.totCp)}</b></div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>`:'';
+  const shownByTide=l.kind!=='lp'&&opsOn()&&R.tide?.series&&hubUnlocked('tide');
+  let h=ls.length>=2&&!shownByTide?`<div class="kv" style="margin-top:6px"><span>${trn('link_panels.route_total',ls.length,{a:cityName(l.a),b:cityName(l.b)})}</span><b>${fmtG(ps.totLd)} / ${fmtG(ps.totCp)}</b></div><div class="bar ${barCls(u)}"><i style="width:${Math.min(100,u*100)}%"></i></div>`:'';
   if(ps.split){
     const ipU=ps.ipCap>0?ps.ipLd/ps.ipCap:(ps.ipLd>0.01?1:0),l2U=ps.l2Cap>0?ps.l2Ld/ps.l2Cap:(ps.l2Ld>0.01?1:0);
     h+=`<div class="plane-bars">

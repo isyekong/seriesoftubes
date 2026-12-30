@@ -127,8 +127,8 @@
   </button>
   <button class="chip cashbtn" data-act="bank"><span class="lbl" data-i18n="common.cash_bank">Cash · Bank</span><span class="val num" id="hCash">$0</span><span class="sub num" id="hRate">—</span><span class="badge" id="hBank" hidden></span></button>
   <div class="chip hide-sm hide-md2"><div class="lbl" data-i18n="common.traffic_served">Traffic served</div><button class="val num" data-act="trafficExact" id="hTraffic">0</button><div class="minibar"><i id="hTrafBar" style="width:0"></i></div></div>
-  <div class="chip"><div class="lbl" data-i18n="common.reach">Reach</div><div class="val num" id="hReach">0%</div><div class="sub num" id="hReachX" hidden></div></div>
-  <div class="chip hide-sm hide-md"><div class="lbl" data-i18n="common.rank">Rank</div><div class="val" id="hTier">Tier 3</div></div>
+  <button type="button" class="chip dp-hud" data-act="netFilter" data-args='{"f":"all"}'><span class="lbl" data-i18n="common.reach">Reach</span><span class="val num" id="hReach">0%</span><span class="sub num" id="hReachX" hidden></span></button>
+  <button type="button" class="chip hide-sm hide-md t1-rank" data-act="t1Open"><span class="lbl" data-i18n="common.rank">Rank</span><span class="val" id="hTier">Tier 3</span></button>
   <button class="chip scn hide-sm" id="hScn" data-act="leftTab" data-args='{"t":"goals"}' hidden><span class="lbl" data-i18n="common.scenario">Scenario</span><span class="val num" id="hScnVal">—</span></button>
   <button class="chip cust hide-sm" id="hCust" data-act="custOpen" hidden><span class="lbl" data-i18n="common.customers">Customers</span><span class="val num" id="hCustVal">—</span></button>
   <button class="chip noc" id="hNoc" data-act="leftTab" data-args='{"t":"noc"}'><span class="lbl">NOC</span><span class="val num" id="hNocVal" data-i18n="common.all_quiet">All quiet</span><span class="badge" id="hNocNew" hidden></span></button>

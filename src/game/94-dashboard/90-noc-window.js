@@ -6,7 +6,7 @@
 const NOC_HB=3000,NOC_LOST=10000,NOC_GAP=1000;
 // What a click in the window does: changes only its own view, or runs in the game. Every button the dashboard draws is in one list.
 const NOC_LOCAL=['deskPlan','deskSearch','custOpen','dashMetric','dashPick','nocLinks','waveReview','chartToggle','connCity','connF','connHot','connNet','connSort','custCity','custF','custSort','dashClose','dashRow','dashSort','dashSpan','dashTab','ddosF','hsNocMore','hsNocSort','infraCity','infraF','infraHot','infraSort','listMore','myIxF','myIxReg','myIxReset','myIxSort','popsReg','popsSort','rtrCity','rtrFs','rtrReg','wrActSet','wrArm','wrClear','wrField','wrFocus','wrMatchAdd','wrMatchDel','wrPane','wrPlace','wrPoint','wrSend','wrTap','wrTutOff','wrUnit'];
-const NOC_GO=['optxOpen','bank','addCh','addPair','addRouter','applyCnIx','bulkSwapModel','buyIx','buyNni','buyTransit','cache','cancelAllTransit','connBatchCarry','connBatchHot','connBatchPref','connCancel','custGo','custRoute','dashLink','dashPop','ddosEngage','downIx','downP','downT','foundIx','fpLost','fpNet','goConn','hackback','hsColo','hsColoOut','hsNocGo','hsPlanGo','hsRegion','hsUtil','hsZone','ixRename','lagIx','lagNni','lagP','lagT','launchBB','leaseSwap','marketOpen','mktCfg','mktFloorLow','mktHold','mktPreset','mktRoute','myIxBatchPref','myIxBatchSite','myIxDpi','myIxDpiAll','myIxOpen','myIxUp','myIxUpAll','netFocus','opsOpen','pmOpen','pni','pniAllOpen','pniChase','popGo','rKeep','rgFav','rmCh','routingOpen','rtbh','setPref','siteSet','spareBuy','spareSell','taOpen','transitImpact','unrtbh','upLink','upRouter','utilities','wrAnycast','wrClose','wrCmd','wrDelAll','wrDelRule','wrDeploy','wrDivert','wrKnob','wrOpen','wrPause','wrPost','wrRtbh','wrSpeed'];
+const NOC_GO=['optxOpen','bank','addCh','addPair','addRouter','applyCnIx','bulkSwapModel','buyIx','buyNni','buyTransit','cache','cancelAllTransit','connBatchCarry','connBatchHot','connBatchPref','connCancel','custGo','custRoute','dashLink','dashPop','ddosEngage','downIx','downP','downT','foundIx','fpLost','fpNet','goConn','hackback','hsColo','hsColoOut','hsNocGo','hsPlanGo','hsRegion','hsUtil','hsZone','ixRename','lagIx','lagNni','lagP','lagT','launchBB','leaseSwap','marketOpen','mktCfg','mktFloorLow','mktHold','mktPreset','mktRoute','myIxBatchPref','myIxBatchSite','myIxDpi','myIxDpiAll','myIxOpen','myIxUp','myIxUpAll','netFilter','netFocus','opsOpen','pmOpen','pni','pniAllOpen','pniChase','popGo','rKeep','rgFav','rmCh','routingOpen','rtbh','setPref','siteSet','spareBuy','spareSell','t1Open','taOpen','transitImpact','unrtbh','upLink','upRouter','utilities','wrAnycast','wrClose','wrCmd','wrDelAll','wrDelRule','wrDeploy','wrDivert','wrKnob','wrOpen','wrPause','wrPost','wrRtbh','wrSpeed'];
 const NOC={win:false,id:null,ctl:null,st:null,stId:null,peer:false,until:0,dirty:false,sent:0,speed:1,hid:false,yoAt:0,gone:false};
 {const id=RW_IN?null:new URLSearchParams(location.search).get('noc');if(slotOkId(id)){NOC.win=true;NOC.id=id;}}
 if(!RW_IN)try{if(typeof BroadcastChannel==='function'){NOC.ctl=new BroadcastChannel('sot-noc');NOC.ctl.onmessage=e=>{const m=e.data;if(!m||typeof m!=='object'||!slotOkId(m.id))return;if(NOC.win)nocWinMsg(m);else nocGameMsg(m);};}}catch(e){}
@@ -21,7 +21,7 @@ function nocR(){const o={deskRoutes:deskRouteCopy()};for(const k in R)if(!NOC_SK
 // Half a day (its routing still in the worker) is never sent, like it is never saved: it stays due.
 function nocSend(now){if(!NOC.peer||!S||S.lost||pzOn()||RW.job||!UI.slot)return;
   try{if(NOC.stId!==UI.slot){if(NOC.st)NOC.st.close();NOC.stId=UI.slot;NOC.st=new BroadcastChannel('sot-noc:'+UI.slot);}
-    NOC.st.postMessage({S,R:nocR(),speed:nocClockSpeed(),hid:nocHid(),wr:nocWr()});NOC.dirty=false;NOC.sent=now;}
+    NOC.st.postMessage({S,R:nocR(),hour:duplexHour(),speed:nocClockSpeed(),hid:nocHid(),wr:nocWr()});NOC.dirty=false;NOC.sent=now;}
   catch(e){console.error('[tubes] NOC window',e);NOC.peer=false;}}
 // Every frame while a window is connected: at most one copy a second, whatever the game's speed.
 function nocPump(now){if(now>NOC.until){NOC.peer=false;return;}if(NOC.dirty&&now-NOC.sent>=NOC_GAP)nocSend(now);}
@@ -45,7 +45,7 @@ function nocWinMsg(m){if(m.id!==NOC.id)return;
   else if(m.t==='focus'){try{window.focus();}catch(e){}}
   else if(m.t==='res')for(const [h,k] of m.ts||[])toast(h,k);}
 function nocWinState(d){if(!d||!d.S||!d.R)return;S=d.S;R=Object.assign(emptyR(),d.R);const as=ddosAll(S,false);for(const m of R.ddos||[]){m.attack=as.find(a=>a.id===m.attack)||null;m.ports=new Map();}nocWrState(d.wr);
-  UI.started=true;NOC.speed=d.speed;NOC.hid=!!d.hid;NOC.gone=false;NOC.yoAt=performance.now();document.title=tr('common.noc_dashboard')+' · '+S.name;nocRender();}
+  UI.started=true;NOC.hour=d.hour;NOC.speed=d.speed;NOC.hid=!!d.hid;NOC.gone=false;NOC.yoAt=performance.now();document.title=tr('common.noc_dashboard')+' · '+S.name;nocRender();}
 // Not under a finger: a button that moves during a press never gets its click.
 // One retry at a time while a drag holds the board, however many states arrive meanwhile.
 let nocRT=0;
