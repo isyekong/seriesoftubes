@@ -61,19 +61,17 @@ function omWarPanel(k){
   if(!omWar(k))return '';
   const plan=omWarOptions(k);
   if(!plan)return '';
-  const {c,w,z,options}=plan,selected=OM_PICK.get(S);
-  const button=(x,confirm)=>opsBtn(confirm?tr('ops.war.confirm'):x.label,'marketCombat',{k,key:x.key,stamp:x.stamp,confirm},confirm?'pink sm':'sm',!!x.why);
+  const {c,w,z,options}=plan;
   const line=x=>{
     const detail=x.why?esc(x.why):
       x.picks?x.picks.map(q=>esc(omCorridor(q.k))+' · '+fmtG(q.g)+' × '+omRate(q.rate)+' · '+q.term+tr('ops.map.days')).join('<br>'):
       x.bid?esc(omName(x.t))+' · '+fmtG(x.bid.g)+' × '+omRate(x.bid.rate)+' · '+tr('ops.war.estimate')+' '+fmtG(x.g):
       x.key==='build'?tr('ops.war.replace')+' · '+x.days+tr('ops.map.days'):tr('ops.war.exit_detail')+' ('+x.bids.length+')';
-    const on=!x.why&&selected===x.stamp;
+    const active=z.choice===x.key;
     return `<article class="om-defense">
-      <div>${button(x,false)}${z.choice===x.key?' ✓':''}</div>
+      <div>${opsBtn(x.label,'marketCombat',{k,key:x.key,stamp:x.stamp},active?'pink sm':'sm',!!x.why)}${active?' ✓':''}</div>
       ${x.why?'':`<div class="hub-meta">${hubMo(Math.round(x.margin))} · ${pct(x.share)} · ${fmt$(x.credit)} · ${x.pressure}${tr('ops.map.days')}</div>`}
-      ${x.why||on?`<small class="hub-meta">${detail}</small>`:''}
-      ${on?`<div class="hub-actions">${button(x,true)}${opsBtn(tr('common.cancel'),'marketCombat',{k,key:'cancel'},'sm ghost')}</div>`:''}</article>`;
+      <small class="hub-meta">${detail}</small></article>`;
   };
   return `<section class="hub-card om-battle">
     <h3>${esc(c.name)} · −${pct(z.cut)}${z.waive?' · '+tr('ops.war.waive'):''}</h3>
@@ -88,13 +86,11 @@ function omWarPanel(k){
 }
 function omWarAct(action,d){
   if(action!=='marketCombat'||!opsOn()||!hubUnlocked('market')||chFrozen()||S.lost)return false;
-  const {k,key,stamp,confirm}=d;
+  const {k,key,stamp}=d;
   if(key==='cancel'){OM_PICK.delete(S);return false;}
   if(!OM_RESPONSES.includes(key)||!omRouteOk(k))return false;
   const plan=omWarOptions(k),x=plan?.options.find(x=>x.key===key);
   if(!x||x.why||stamp!==x.stamp){OM_PICK.delete(S);return false;}
-  if(!confirm){OM_PICK.set(S,stamp);return false;}
-  if(OM_PICK.get(S)!==stamp)return false;
   OM_PICK.delete(S);
   const {w,v,routes}=plan,m=S.hub.market;
   if(key==='build'){

@@ -107,7 +107,9 @@ function procDetails(p,a){
     ${procPrice(q)}
     ${held?.code==='stale'&&!q.why?`<p class="why">${held.why}</p>`:''}
     ${q.why?`<p class="why">${q.why}</p>`:''}
-    <div class="btns">${q.code==='approval'?btn(tr('proc.ask_quote'),'procView',{op:'negotiate',a},'pink'):q.code==='waiting'?'':btn(tr(selected?N_('proc.replace'):N_('proc.add')),'procSelect',{a:procIntent(q),op:'add'},'pink',!q.ok&&!fix)}
+    <div class="btns">${q.code==='approval'?btn(tr('proc.ask_quote'),'procView',{op:'negotiate',a},'pink'):q.code==='waiting'?'':
+      btn(tr(f.x?N_('proc.apply_now'):N_('proc.order_now')),'procBuy',{nonce:p.nonce,a:procIntent(q)},'pink',!q.ok)+
+      btn(tr(selected?N_('proc.replace'):N_('proc.add')),'procSelect',{a:procIntent(q),op:'add'},q.ok?'ghost sm':'sm',!q.ok&&!fix)}
     ${fix?btn(tr('proc.fix'),'procView',{op:'fix',a},'sm'):''}
     ${q.code==='ports'?btn(tr('proc.router'),'procView',{a:{k:'r',c:a.c,id:a.c,op:'router'}},'ghost sm'):''}
     ${selected?btn(tr('proc.drop'),'procSelect',{op:'drop',a},'ghost sm'):''}</div>
@@ -174,7 +176,7 @@ function procPlanHtml(p,b){
       <strong>${procKind(q.k)} · ${esc(procName(q))} · ${procAction(q)}</strong>
       <div class="pc-sub">${tr('proc.setup')} ${procMoney(q.cost)} · ${q.lead?tr('proc.typical',{d:q.lead}):tr('proc.now')}</div>
       ${m?procDelta(now,m):`<p class="why">${q.why}</p>`}
-      <div class="btns">${btn(tr('proc.details'),'procView',{a:item},'ghost sm')}${btn(tr('proc.add'),'procSelect',{a:item,op:'add'},'sm',!m)}</div></section>`).join('')}</div>`:''}`;
+      <div class="btns">${btn(tr(q.old?N_('proc.apply_now'):N_('proc.order_now')),'procBuy',{nonce:p.nonce,a:procIntent(q)},'pink sm',!m||!q.ok)}${btn(tr('proc.add'),'procSelect',{a:item,op:'add'},'ghost sm',!m)}${btn(tr('proc.details'),'procView',{a:item},'ghost sm')}</div></section>`).join('')}</div>`:''}`;
 }
 function procHistory(){
   const log=S.proc?.log||[];
@@ -223,8 +225,8 @@ function procDraw(first=false){
       ${p.detail?`<aside class="pc-detail" data-key="${esc(key)}">${procDetails(p,p.detail)}</aside>`:''}</div>
     <footer class="pc-footer"><div><b>${tr('proc.executable',{n:b.approved.length,total:b.rows.length})} · ${procMoney(b.cost)}</b>
        <div>${tr('proc.monthly')} ${procFmt(b.mo)} · ${tr('proc.remaining')} ${procMoney(b.left)}</div></div>
-       ${last?btn(tr('proc.confirm'),'procBuy',{nonce:p.nonce},'pink',!b.approved.length||!!p.detail):
-        btn(tr('proc.cart')+' · '+b.rows.length,'procView',{tab:'cart'},'pink')}</footer></div>`;
+       <div class="pc-footer-acts">${!last?btn(tr('proc.cart')+' · '+b.rows.length,'procView',{tab:'cart'},b.approved.length?'ghost':'pink'):''}
+       ${last||b.approved.length?btn(tr('proc.confirm'),'procBuy',{nonce:p.nonce},'pink',!b.approved.length):''}</div></footer></div>`;
   // A number field recreated for every keystroke moves the caret to its start in Chromium.
   // Reuse the focused field and the mobile keyboard while updating the totals and result rows.
   if(sel&&(el.dataset.procLimit||el.id==='procQuery')){

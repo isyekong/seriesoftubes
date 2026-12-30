@@ -66,13 +66,13 @@ function careerChoices(){
 function careerReport(k){
   const c=S.career||{},choices=careerChoices(),last=c.last,plan=c.plan;
   const view=CAREER_KINDS.map(kind=>{
-    const v=choices.find(q=>q.k===kind),active=v&&k===kind;
+    const v=choices.find(q=>q.k===kind),active=v&&(k===kind||plan?.k===kind);
     const head=`<h3>${careerTitle(kind)}</h3>`;
     if(!v)return `<section class="career">${head}<p>${tr('career.clear')}</p></section>`;
     return `<section class="career ${active?'selected':''}">${head}<b>${esc(v.label)}</b><p>${esc(v.info)}</p>
-    ${active?`<p>${tr('career.estimate',{cost:v.cost===null?tr('career.inspect_cost'):fmt$(v.cost)})}</p><p>${tr('career.plan_note')}</p>
-      ${btn(tr('career.confirm'),'careerPlan',{k,id:v.id,cost:v.cost},'pink')}`:
-      btn(tr('career.focus'),'careerOpen',{v:'report',k:kind},'ghost')}</section>`;
+    <p>${tr('career.estimate',{cost:v.cost===null?tr('career.inspect_cost'):fmt$(v.cost)})}</p>
+    ${active?`<p>${tr('career.plan_note')}</p>`:''}
+    ${btn(tr('career.confirm'),'careerPlan',{k:kind,id:v.id,cost:v.cost},active?'pink':'sm')}</section>`;
   }).join('');
   const prev=last?`<section class="career"><h3>${tr('career.comparison')} · ${careerTitle(last.k)} · ${dateStr(last.d)}</h3>
     ${careerLine(tr('common.cash'),careerDelta(last.cash))}${careerLine(tr('career.net'),careerDelta(last.net))}

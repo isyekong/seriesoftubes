@@ -16,7 +16,7 @@ function ocean(t){
   window.lightSea=()=>{const l=cable(),q=oceanStageOffer(l);ACT.hubDo({action:'oceanStage',d:{id:l.id,o:q.o,cost:q.cost}});return l.ch.length;};
   window.preSell=()=>{const l=cable(),u=hmDraft();u.link=l.id;u.plan='iru';u.g=100;
     const a=hmQuote(l,u.plan,u.g);if(!a||!a.ok)return false;
-    const d={id:l.id,stamp:a.stamp};hubCableAct('cableOrder',d);return hubCableAct('cableOrder',{...d,review:true});};
+    return hubCableAct('cableOrder',{id:l.id,stamp:a.stamp});};
   window.seaTick=d=>{S.day=d;oceanConstructionDay();compute();hubCableDay();oceanDay();};
   window.reloadSea=()=>{closeModal();S=sanitize(JSON.parse(JSON.stringify(S)));compute();};`);
   return g.ev;

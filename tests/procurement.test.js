@@ -416,3 +416,34 @@ test('PNI review allows returning an existing member in a sold-out market and re
   assert.equal(ev("S.cash"),before);
   assert.deepEqual(errors,[]);
 });
+
+test('city PNI rows, batch bars, NOC connections and procurement inspector all support direct one-click execution', t => {
+  const {ev,errors,dom}=setup({lang:'zh'});
+  t.after(()=>dom.window.close());
+  ev("S.cash=1e8;selectCity('fra');ACT.tab({t:'peer'})");
+  assert.ok(ev("document.querySelector('#panelBody [data-act=batchCityPni]')!==null"));
+  ev("UI.netQ='AS'+NET.dtk.asn;renderPanel()");
+  assert.ok(ev("document.querySelector('.pc-pni-quick')!==null"));
+  ev("document.querySelector('.pc-pni-quick').click()");
+  assert.equal(ev("S.pni.length"),1);
+  assert.equal(ev("S.pni[0].net"),'dtk');
+  assert.ok(ev("$('modal').hidden"));
+  ev(`S.pni[0].ready=0;compute();UI.netQ='';renderPanel();
+    ACT.inspectHot({city:'fra',k:'p',id:S.pni[0].id});
+    document.querySelector('#pni-spec-fra-dtk [data-pni-buy]').click()`);
+  assert.ok(ev("S.pni[0].up?.n===2||S.pni[0].n===2"));
+  assert.ok(ev("$('modal').hidden"));
+  ev(`UI.netQ='AS'+NET.akm.asn;renderPanel();
+    document.querySelector('[aria-controls="pni-offer-fra-akm"]').click();
+    document.querySelector('#pni-spec-fra-akm [data-pni-buy]').click()`);
+  assert.ok(ev("S.pni.some(p=>p.net==='akm')&&$('modal').hidden"));
+  ev(`UI.netQ='';ACT.procOpen({city:'fra',kind:'t'});
+    ACT.procView({a:{k:'t',c:'fra',id:'cog',op:'lag'}});
+    document.querySelector('.pc-detail [data-act=procBuy]').click()`);
+  assert.equal(ev("S.transit[0].n"),2);
+  ev(`ACT.procView({op:'back'});ACT.procSelect({a:{k:'r',c:'fra',id:'fra',op:'router'},op:'add'});
+    document.querySelector('.pc-footer [data-act=procBuy]').click()`);
+  assert.equal(ev("S.pops.fra.routers"),2);
+  assert.equal(ev("PROC.cart.size"),0);
+  assert.deepEqual(errors,[]);
+});

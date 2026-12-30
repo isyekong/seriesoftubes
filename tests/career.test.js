@@ -56,9 +56,8 @@ test('monthly review records one quote without spending or signing and compares 
   ev("UI.speed=0;S.biz.find(clOn).te=S.day+7;ACT.careerOpen({v:'report'})");
   assert.equal(ev("careerChoices().length"),3);
   const cash=ev("S.cash"),day=ev('S.day');
-  ev("document.querySelector('#modalCard [data-act=careerOpen][data-args*=hot]').click()");
   const price=ev('careerHot().cost');
-  ev("document.querySelector('#modalCard [data-act=careerPlan]').click()");
+  ev("document.querySelector('#modalCard [data-act=careerPlan][data-args*=hot]').click()");
   assert.equal(ev('S.career.plan.cost'),price);
   assert.equal(ev('S.cash'),cash);
   assert.equal(ev('S.day'),day);

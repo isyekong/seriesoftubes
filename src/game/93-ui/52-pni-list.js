@@ -41,10 +41,12 @@ function procPniInline(a,chk){
     <div class="btns pc-pni-sizes">${sizes}</div>`:'';
   const why=!allowed?esc(chk.why):stale?tr('proc.changed'):held?.why||shown.why;
   const eta=q.lead?`<div class="pc-sub">${esc(pniEta(a.id))} · ${tr('proc.typical',{d:q.lead})}</div>`:'';
-  const mark=' data-pni-choice="'+esc(a.id)+'"';
+  const mark=' data-pni-choice="'+esc(a.id)+'"',buyMark=' data-pni-buy="'+esc(a.id)+'"',quoteArg=JSON.stringify(procQuoteKey(q));
+  const buyNow=allowed?btn(tr(q.old?N_('proc.apply_now'):N_('proc.order_now'))+' · '+procAction(item)+(q.cost?' ('+procMoney(q.cost)+')':''),
+    'procSelect',{a:item,op:'cityBuy',quote:quoteArg},'pink sm',!q.ok,name,buyMark):'';
   const toggle=same?btn(tr('proc.drop'),'procSelect',{a:item,op:'cityDrop'},'ghost sm',false,name,mark):
     allowed?btn(tr(selected?N_('proc.replace'):N_('proc.add')),'procSelect',
-      {a:item,op:'cityAdd',quote:JSON.stringify(procQuoteKey(q))},'pink sm',!q.ok&&q.code!=='ports',name,mark):'';
+      {a:item,op:'cityAdd',quote:quoteArg},'ghost sm',!q.ok&&q.code!=='ports',name,mark):'';
   const review=selected?btn(tr('proc.cart')+' · '+p.cart.size,'procOpen',{tab:'cart'},'sm'):
     allowed?btn(tr('proc.title'),'procOpen',{a:item},'ghost sm'):chk.need?hsPeerAction(net):'';
   return `<div class="pc-pni-body" id="pni-spec-${c}-${a.id}">
@@ -53,7 +55,7 @@ function procPniInline(a,chk){
     ${spec}${q.v?procSources(q.v):''}${eta}
     ${q.cap?procLabel(tr('proc.capacity'),(q.prev?fmtG(q.prev)+' → ':'')+fmtG(q.cap)):''}
     ${procPrice(shown)}
-    ${toggle||review?`<div class="btns">${toggle}${review}</div>`:''}</div>`;
+    ${buyNow||toggle||review?`<div class="btns">${buyNow}${toggle}${review}</div>`:''}</div>`;
 }
 function procPniShort(c,n,v,chk){
   const a=procPniCandidate(c,{n,v}),q=procQuote(a);
@@ -63,14 +65,15 @@ function procPniShort(c,n,v,chk){
   const status=selected?'✓ '+tr('proc.cart')+' · '+procAction(selected):
     !q.ok?tr('proc.blocked'):q.paid?tr('proc.paid'):tr('proc.available');
   const note=v.worth?procExplain(v):'';
+  const quick=!open&&chk?.ok!==false&&q.ok?btn(procAction(a)+' · '+procMoney(q.cost),'pni',{city:c,net:n.id,tier:a.tier},'pink sm pc-pni-quick',false,netName(n)+' '+procAction(a)):'';
   return `<div class="row prow pc-pni">
-    <button type="button" class="pc-pni-summary" data-act="panelFold" data-args="${esc(JSON.stringify({k:key}))}"
+    <div class="pc-pni-head"><button type="button" class="pc-pni-summary" data-act="panelFold" data-args="${esc(JSON.stringify({k:key}))}"
       aria-expanded="${open}" aria-controls="${group}">
       <span class="pc-pni-title"><strong>${esc(netName(n))}</strong><b>${fmtG(v.want)}</b></span>
       <span class="pc-pni-meta"><span class="pc-pni-state${selected?' picked':''}">${status}</span>
         ${note?`<span class="pc-reason">${note}</span>`:''}</span>
       <span class="pc-pni-arrow" aria-hidden="true"></span>
-    </button>
+    </button>${quick}</div>
     <div id="${group}"${open?'':' hidden'}>${open?pniChip(n.id,c)+procPniInline(a,chk):''}</div>
   </div>`;
 }
@@ -78,7 +81,9 @@ function procPniShort(c,n,v,chk){
 // A live PNI shows its load and status. Open it for preferences and a link to the same quote as the catalog.
 function pniRow(c,n,pn,v,chk,fold){const shut=fold&&pn&&pniOn(pn)&&!pnOpen('p:'+pn.id),P=netPolAt(n,c);
   if(!pn&&!n.fed&&!pzOn())return procPniShort(c,n,v,chk);
-  if(shut)return `<div class="row prow crow">${logo(n)}<div class="grow"><div class="nm">${esc(netName(n))} <small>${(pn.n||1)>1?pn.n+'×':''}${pniPN(pn)}</small>${txPniTag(n.id)}</div>${pniShLine(n,pn)}${pnUse(R.usePni[pn.id]||0,lagCap(pniG(pn),pn.n))}${pn.up?`<div class="meta">${tr('city_panel.augment_on_order_port_about_n',{port:(pn.up.n>1?pn.up.n+'×':'')+(pn.up.g1?'1G':PORT[pn.up.tier].n),n:Math.max(0,pn.up.ready-S.day)})}</div>`:''}</div>${pnChg('p:'+pn.id,false,netName(n))}</div>`;
+  if(shut){const u=R.usePni[pn.id]||0,cap=lagCap(pniG(pn),pn.n),hotGrow=cap>0&&u/cap>=0.8&&!pn.up&&!msfNope(n.id,c)?procQuote(procGrowth({k:'p',c,id:n.id})):null;
+    const growBtn=hotGrow?.ok?(hotGrow.op==='lag'?btn('+1 LAG · '+procMoney(hotGrow.cost),'lagP',{id:pn.id,d:1},'pink sm'):btn('↑ '+procAction(hotGrow)+' · '+procMoney(hotGrow.cost),'pni',{city:c,net:n.id,tier:hotGrow.tier},'pink sm')):'';
+    return `<div class="row prow crow">${logo(n)}<div class="grow"><div class="nm">${esc(netName(n))} <small>${(pn.n||1)>1?pn.n+'×':''}${pniPN(pn)}</small>${txPniTag(n.id)}</div>${pniShLine(n,pn)}${pnUse(u,cap)}${pn.up?`<div class="meta">${tr('city_panel.augment_on_order_port_about_n',{port:(pn.up.n>1?pn.up.n+'×':'')+(pn.up.g1?'1G':PORT[pn.up.tier].n),n:Math.max(0,pn.up.ready-S.day)})}</div>`:''}</div>${growBtn}${pnChg('p:'+pn.id,false,netName(n))}</div>`;}
   let h=`<div class="row prow"${pn?` data-port="p:${esc(pn.id)}"`:''}>${logo(n)}<div class="grow"><div class="nm">${esc(netName(n))} <span class="tag ${P.pol}">${npolL(P.pol)}</span>${pn?txPniTag(n.id):''}${v&&v.worth?` <span class="tag worth">⭐ ${tr('pni_list.worth_it')}</span>`:''}</div>${pniShLine(n,pn)}<div class="pchips">${pniChip(n.id,c)}</div>${v?pniValLine(n,c,v):''}`;
   if(pn&&!pniOn(pn))h+=pniWait(pn,c);
   else if(pn){const u=R.usePni[pn.id]||0,cap=lagCap(pniG(pn),pn.n);h+=`<div class="kv"><span>${(pn.n||1)>1?`${pn.n}×${pniPN(pn)} LAG`:pniPN(pn)} PNI</span><b>${fmtG(u)}</b></div>${pn.up?`<div class="meta">${tr('city_panel.augment_on_order_port_about_n',{port:(pn.up.n>1?pn.up.n+'×':'')+(pn.up.g1?'1G':PORT[pn.up.tier].n),n:Math.max(0,pn.up.ready-S.day)})} ${btn(tr('common.chase_it'),'pniChase',{id:pn.id},'ghost sm')}</div>`:''}<div class="bar ${barCls(u/cap)}"><i style="width:${u/cap*100}%"></i></div>${shut?'':prefCtl('p',pn.id,pn.pref)}${shut?'':siteCtl('p',pn.id,c)}${shut?'':(pn.n||1)>=pniLagMax(c)&&(pn.n||1)<PNI_LAG_MAX*2&&!pn.up?`<div class="meta">${(pn.n||1)>=pniLagTop(S.pops[c])?tr('pni_list.lag_full_second_site',{n:pn.n||1,max:PNI_LAG_MAX*2}):tr('pni_list.lag_full_add_a_router',{n:pn.n||1,more:PNI_LAG_RT,max:pniLagTop(S.pops[c])})}</div>`:''}${shut?'':`<div class="btns">${!pzOn()&&!S.ar&&!n.fed?pn.up?'':procPniInline({k:'p',id:n.id,c,op:'lag'}):`${PORT.map((P2,i)=>!pn.up&&!msfNope(n.id,c)&&(i>pn.tier||(pn.g1&&i===0))?btn((a=>(pn.n||1)>1?tr('common.upgrade_all_to_port_cost_mo',a):tr('common.upgrade_port_cost_mo_mo',a))({port:P2.n,cost:fmt$((1500+P2.setup/2)*(pn.n||1)),mo:fmt$(pniPortUnitMo(i,c)*(pn.n||1))}),'pni',{city:c,net:n.id,tier:i},'sm',!portOk(c,i)||S.cash<(1500+P2.setup/2)*(pn.n||1)):'').join('')}${!pn.up&&!pn.g1&&pn.tier>pniMin(n.id)&&!msfNope(n.id,c)?btn(tr('link_panels.downgrade_port_price',{port:PORT[pn.tier-1].n,price:portMo(pniPortUnitMo(pn.tier-1,c)*(pn.n||1))})+etfSfx(etfDiff(etfP,pn,{tier:pn.tier-1})),'downP',{id:pn.id},'ghost sm'):''}${(pn.n||1)<pniLagMax(c)&&!pn.up&&!msfNope(n.id,c)?btn(tr('common.lag_member_cost_mo_mo',{cost:fmt$(1500+PORT[pn.tier].setup/2),mo:fmt$(pniPortUnitMo(pn.tier,c,pn.g1))}),'lagP',{id:pn.id,d:1},'sm',S.cash<1500+PORT[pn.tier].setup/2):''}${(pn.n||1)>1?btn(tr('common.member')+etfSfx(etfDiff(etfP,pn,{n:(pn.n||1)-1})),'lagP',{id:pn.id,d:-1},'ghost sm'):''}`}${(NET[n.id].cn||NET[n.id].cnGw)?btn(pn.sacrif?tr('common.sacrificial_choke'):tr('city_panel.make_sacrificial_contains_floods_1_2'),'sacrif',{id:pn.id},pn.sacrif?'green sm':'sm'):''}${btn(UI.confirm===pn.id?etfSure(etfP(pn),tr('common.really_remove')):tr('common.remove'),'cancelPni',{id:pn.id},'ghost sm')}</div>${etfLine(etfP(pn),pn)}`}`;}

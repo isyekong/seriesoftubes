@@ -49,12 +49,16 @@
 .pc-cart-row .btns{margin:0;justify-content:flex-end}
 .pc-footer{flex-shrink:0;padding:12px 20px;border-top:2px solid var(--line);background:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
 .pc-footer b{font-size:16px}
+.pc-footer-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .pc-body .b.pc-check{min-width:34px;min-height:34px;padding:5px;flex-shrink:0}
 .pc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 4px;overflow-wrap:anywhere}
 .pc-stats span{padding:6px 3px;border-radius:8px;background:var(--soft);text-align:center}
 .pc-stats b{display:block;font-size:17px;color:var(--ink)}
 .pc-stats span:last-child{box-shadow:inset 0 0 0 2px var(--ok)}
 .row.pc-pni{display:block;padding:3px 0}
+.pc-pni-head{display:flex;align-items:center;gap:6px}
+.pc-pni-head .pc-pni-summary{flex:1;min-width:0}
+.pc-pni-quick{flex-shrink:0;white-space:nowrap}
 .pc-pni-summary{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:4px 8px;width:100%;min-height:52px;padding:8px 6px;border:0;border-radius:9px;color:var(--ink);background:transparent;font:inherit;cursor:pointer;text-align:left}
 .pc-pni-summary:hover,.pc-pni-summary[aria-expanded=true]{background:var(--soft)}
 .pc-pni-summary:focus-visible,.pc-pni-body .b:focus-visible{outline:3px solid var(--me);outline-offset:1px}
@@ -65,7 +69,7 @@
 .pc-pni-state.picked{color:var(--ink);border-bottom:2px solid var(--me)}
 .pc-pni-arrow{grid-column:2;grid-row:1/3;justify-self:center;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .pc-pni-summary[aria-expanded=true] .pc-pni-arrow{transform:rotate(45deg)}
-.pc-pni>.pc-pni-summary+div:not([hidden]){border-left:2px solid var(--line);padding:6px 0 4px 9px;margin:3px 0 6px 6px}
+.pc-pni>.pc-pni-head+div:not([hidden]){border-left:2px solid var(--line);padding:6px 0 4px 9px;margin:3px 0 6px 6px}
 .pc-pni-body{width:100%;min-width:0;overflow-wrap:anywhere}
 .pc-pni-body .pc-sub,.pc-pni-body .why{margin:5px 0;font-size:12px;line-height:1.4}
 .pc-pni-body .pc-cost{padding:4px 8px;border:1px solid var(--line);margin:5px 0 8px}
@@ -88,7 +92,7 @@
  .pc-body .b.pc-check{min-height:42px;min-width:42px}
  .pc-pni-body .b{min-height:42px;min-width:42px}
  .pc-footer{padding:10px 12px max(12px,env(safe-area-inset-bottom));gap:6px;font-size:12px}
- .pc-footer b{font-size:14px}.pc-footer .b{max-width:43%;font-size:14px;min-height:44px}
+ .pc-footer b{font-size:14px}.pc-footer .b{font-size:13px;min-height:42px}
  .pc-row,.pc-cart-row{gap:7px;padding:10px 0}
  .pc-main strong{font-size:14px}.pc-right b{font-size:12px}
  .pc-cart-row{align-items:flex-start;flex-direction:column}

@@ -130,12 +130,10 @@ function subsea(t){
   terms.value='prepaid';terms.dispatchEvent(new terms.ownerDocument.defaultView.Event('change',{bubbles:true}));
   return {ev,el};
 }
-test('Submarine advances require staged optics, two-step confirmation and service on the actual reserved wave',t=>{
+test('Submarine advances require staged optics, confirm in one click and serve on the actual reserved wave',t=>{
   const {ev,el}=subsea(t);
   assert.equal(ev("hmQuote({...S.links[0],ch:[]},'prepaid',100).ok"),false);
   const cash=ev('S.cash');
-  el('cableOrder').click();
-  assert.equal(ev('S.cash'),cash);
   const args=JSON.parse(el('cableOrder').dataset.args);
   el('cableOrder').click();
   ev(`ACT.hubDo(${JSON.stringify(args)})`);
@@ -160,7 +158,7 @@ test('Submarine advances require staged optics, two-step confirmation and servic
 });
 test('Removing a delayed build returns unearned credit exactly once, even after a reload',t=>{
   const {ev,el}=subsea(t);
-  el('cableOrder').click();el('cableOrder').click();
+  el('cableOrder').click();
   const cash=ev('S.cash'),due=ev('hmActive()[0].due');
   const fee=ev('hmExit(hmActive()[0],S.day)');
   ev(`setCableReady(S.links[0],${due+5});S.day=${due};compute()`);

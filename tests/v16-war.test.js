@@ -18,8 +18,8 @@ function campaign(t,{rivals=false,sea=false}={}){
     window.mkt=()=>S.hub.market;
     window.zone=mkt().war.k;
     window.op=key=>omWarOptions(zone).options.find(r=>r.key===key);
-    window.submitResponse=(key,confirm=false,stamp=op(key).stamp)=>omWarAct('marketCombat',{k:zone,key,stamp,confirm});
-    window.pickResponse=key=>{submitResponse(key);return submitResponse(key,true);};
+    window.submitResponse=(key,stamp=op(key).stamp)=>omWarAct('marketCombat',{k:zone,key,stamp});
+    window.pickResponse=key=>submitResponse(key);
     window.reloadNetwork=()=>{S=migrate(JSON.parse(JSON.stringify(S)));compute();};`);
   return ev;
 }
@@ -37,17 +37,16 @@ test('Campaigns span six months and three markets with a one-month setup subsidy
   ev("mkt().war=omWarClean(S,{war:{k:zone,i:1,end:S.day+20,cut:.17,daily:2}})");
   assert.equal(ev('omWar(zone).cut'),.17);
 });
-test('Map combat cards require a fresh staged order, then reserve headroom and deliver on every eligible line',t=>{
+test('Map combat cards execute in one click with fresh quote stamps, reserve headroom and prevent replay',t=>{
   const ev=campaign(t);
   ev("hubMapSignals();window.signal=$('hubSignals').querySelector('.signal-trade');signal.click()");
   assert.ok(ev("$('modal').hidden&&hubPanelTab()==='trade'"));
   assert.equal(ev("document.querySelectorAll('.hub-sheet .om-defense').length"),6);
-  assert.ok(!ev("submitResponse('match',true)"));
-  ev(`window.fight=confirm=>[...document.querySelectorAll('.hub-sheet [data-act=hubInline]')].find(x=>{
-    const {action,d}=JSON.parse(x.dataset.args);return action==='marketCombat'&&d.key==='match'&&d.confirm===confirm;
-  });fight(false).click();`);
-  assert.equal(ev('omBook().length'),0);
-  ev("const sign=fight(true),signArgs=JSON.parse(sign.dataset.args);sign.click();ACT.hubInline(signArgs)");
+  assert.ok(!ev("submitResponse('match','stale')"));
+  ev(`window.fight=()=>[...document.querySelectorAll('.hub-sheet [data-act=hubInline]')].find(x=>{
+    const {action,d}=JSON.parse(x.dataset.args);return action==='marketCombat'&&d.key==='match';
+  });
+  const sign=fight(),signArgs=JSON.parse(sign.dataset.args);sign.click();ACT.hubInline(signArgs)`);
   assert.equal(ev('omBook().length'),3);
   assert.ok(ev("omBook().every(x=>x.side==='sell'&&omWar(x.k).choice==='match'&&R.l2[x.id]>0)"));
   assert.ok(ev("R.hubMoney.market.income>0&&[...omRoutes().values()].every(v=>v.sold>0&&v.sale>=0)"));

@@ -442,7 +442,7 @@ const API_CMD={
   doc:'Call a bank for a loan offer of this size, with a credit rating of AA or better (weird conditions apply). The terms follow from the rating, and the amount must fit the limit of a few months of revenue less current debt. Nothing is borrowed until you take the offer.'},
  declineLoan:{args:[['id','entityId']],
   doc:'Throw a loan offer away.'},
- repayLoan:{args:[['id','entityId']],confirm:'double',
+ repayLoan:{args:[['id','entityId']],
   quote:a=>{const l=S.loans.find(x=>x.id===a.id);return l?{setup:repayCost(l,BANKS[l.bank])}:{};},
   doc:'Repay a loan early, or buy an equity investor out.'},
 /* ---------- security, China, incidents ---------- */

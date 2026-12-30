@@ -32,19 +32,22 @@ test('Wave upgrade prices the new rate against the signed rent, pins its receipt
   assert.equal(ev('S.cash'), cash - args.quoted, 'an immediate second tap cannot pay again');
 });
 
-test('Large purchases can be cancelled and changed quotes must be reviewed again', t => {
+test('Large wave upgrades execute in one tap, reject stale quotes, and keep optional review toggle', t => {
   const { ev, doc } = desk(t, 1280);
   const args = JSON.parse(doc.querySelector('#linksSec [data-act=upLink]:enabled').dataset.args);
   ev(`S.cash=${2 * args.quoted};renderDash()`);
   const selector = `[data-link="${args.id}"]`;
-  const review = () => doc.querySelector(selector + ' [data-act=waveReview]').click();
-  review();
+  assert.equal(doc.querySelector(selector + ' [data-act=waveReview]'), null);
+  assert.ok(doc.querySelector(selector + ' [data-act=upLink]'));
+  ev(`ACT.waveReview({id:'${args.id}',tier:${args.tier}})`);
   assert.ok(doc.querySelector(selector + ' .wave-review [data-act=upLink]'));
-  review();
-  assert.equal(ev('S.cash'), 2 * args.quoted);
+  ev(`ACT.waveReview({id:'${args.id}',tier:${args.tier}})`);
   assert.equal(doc.querySelector(selector + ' .wave-review'), null);
   ev(`S.links.find(l=>l.id==='${args.id}').mo+=100;ACT.upLink(${JSON.stringify(args)})`);
   assert.equal(ev('S.cash'), 2 * args.quoted);
+  ev(`S.links.find(l=>l.id==='${args.id}').mo-=100;renderDash()`);
+  doc.querySelector(selector + ' [data-act=upLink]').click();
+  assert.equal(ev('S.cash'), args.quoted);
 });
 
 test('Delivery reports the actual rolling sample, separately from live QoE and paying customers', t => {

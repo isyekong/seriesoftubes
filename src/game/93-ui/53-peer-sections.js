@@ -49,9 +49,9 @@ function batchPeerBar(c,rows=pniRows(c)){const ixs=procIxAt(c),changes=procIxCha
   const hotIx=ixs.filter(x=>{const cap=ixCap(x);return cap>0&&(R.useIx[x]||0)/cap>=0.8;}).length,
     hotPni=pr.filter(r=>r.pn&&pniOn(r.pn)&&!r.pn.up&&r.use>=0.8).length,hotN=hotIx+hotPni;
   const bs=[ixAct?btn('⚡ '+tr('batch.city_ix_n',{n:ixAct}),'batchCityIx',{city:c,quote:JSON.stringify(changes)},'pink sm'):'',
-    orders.length?btn('⭐ '+tr('batch.city_pni_n',{n:plan.approved.length,cost:procMoney(plan.cost)}),'procOpen',{city:c,scope:'pni'},'sm'):'',
+    orders.length?btn('⭐ '+tr('batch.city_pni_n',{n:plan.approved.length,cost:procMoney(plan.cost)}),'batchCityPni',{city:c},'sm',!plan.approved.length):'',
     cReq.length?btn('📦 '+tr('batch.city_cache_n',{n:cReq.length})+' · '+tr('common.price_mo',{price:fmt$(cReq.reduce((m,x)=>m+cacheMo(x),0))}),'batchCityCache',{city:c,quote:procCacheKey(cReq)},'sm'):'',
-    hotN?btn('🔥 '+tr('batch.grow_hot_n',{n:hotN}),'procOpen',{city:c,scope:'peer'},'pink sm'):''].filter(Boolean);
+    hotN?btn('🔥 '+tr('batch.grow_hot_n',{n:hotN}),'batchCityPeerHot',{city:c},'pink sm'):''].filter(Boolean);
   return bs.length?`<div class="bbar"><span class="blab">${tr(netFiltered()||UI.pniF&&UI.pniF!=='all'?N_('proc.filtered'):N_('proc.city'))}</span>${bs.join('')}</div>`:'';}
 function peerTabHtml(c){const one=ixIdsIn(c).length<2,v=pnVet(),hc=!hyper(),S3=[peerIx(c),peerPni(c)].concat(hc?[peerCache(c)]:[]);
   return fpCityPartners(c)+netFilterHtml()+batchPeerBar(c,S3[1].rows)+(netFiltered()&&S3.every(s=>!s.hit)?netNone():'')+portNote(c)+pnSec('ix',one?tr('common.internet_exchange'):tr('common.internet_exchanges'),S3[0])+pnSec('pni',v?tr('common.pnis'):tr('city_panel.private_interconnects_pni'),S3[1])+(hc?pnSec('cache',v?tr('common.caches'):tr('common.embedded_caches'),S3[2]):'');}

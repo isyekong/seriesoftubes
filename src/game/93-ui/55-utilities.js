@@ -46,9 +46,9 @@ function lagSplitHtml(city){const q=lagSplitAll();if(!q)return '';const f=q.free
     ${f||a||q.full.length?'':`<p class="meta">${tr('utilities.split_all_done')}</p>`}
     <p class="note">${tr('utilities.split_one_site_note')}</p></section>`;}
 // Undersized cache boxes everywhere (#373): the list first, then one tap upgrades exactly that list.
-function cacheUpHtml(city){if(hyper())return '';const q=cacheUpAll();if(!q.n&&!q.full.length)return '';const ask=UI.confirm==='cacheUpAll',M=8;
-  const rows=q.list.slice(0,ask?q.list.length:M).map(x=>`<div class="kv"><span>${esc(cityName(x.city))}</span><b>${trn('common.n_box',x.n)} · +${tr('common.price_mo',{price:fmt$(x.mo)})}</b></div>`).join('');
+function cacheUpHtml(city){if(hyper())return '';const q=cacheUpAll();if(!q.n&&!q.full.length)return '';const M=8;
+  const rows=q.list.slice(0,M).map(x=>`<div class="kv"><span>${esc(cityName(x.city))}</span><b>${trn('common.n_box',x.n)} · +${tr('common.price_mo',{price:fmt$(x.mo)})}</b></div>`).join('');
   return `<section><h3>${tr('cache_up.title')}</h3><p class="lead">${tr('cache_up.note',{g:fmtG(CACHE_BIG)})}</p>
-    ${q.n?`<p class="meta">${trn('cache_up.quote',q.n,{cities:q.list.length,mo:fmt$(q.mo)})}</p>${rows}${!ask&&q.list.length>M?`<p class="meta">${trn('cache_up.more',q.list.length-M)}</p>`:''}
-    <div class="btns">${ask?btn(trn('cache_up.confirm',q.n,{mo:fmt$(q.mo)}),'cacheUpAll',{city,quote:q.key,ok:1},'pink')+btn(tr('common.cancel'),'cacheUpKeep',{city},'ghost'):btn(trn('cache_up.all',q.n),'cacheUpAll',{city},'pink')}</div>`:''}
+    ${q.n?`<p class="meta">${trn('cache_up.quote',q.n,{cities:q.list.length,mo:fmt$(q.mo)})}</p>${rows}${q.list.length>M?`<p class="meta">${trn('cache_up.more',q.list.length-M)}</p>`:''}
+    <div class="btns">${btn(trn('cache_up.confirm',q.n,{mo:fmt$(q.mo)}),'cacheUpAll',{city,quote:q.key,ok:1},'pink')}</div>`:''}
     ${q.full.length?`<p class="why">${trn('cache_up.no_ports',q.full.length,{cities:q.full.slice(0,6).map(c=>esc(cityName(c))).join(', ')})}</p>`:''}</section>`;}

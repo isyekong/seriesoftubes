@@ -75,9 +75,9 @@ Object.assign(ACT,{
  cacheUp:({city,net})=>{if(!S.pops[city]||hyper())return;const xs=cachesAt(city).filter(x=>x.net===net&&cacheSmall(x));if(!xs.length)return;
    const fit=cacheUpFit(city,xs);if(!fit.length){portGate(city,cacheUpPorts(city,xs));return;}
    const mo=cacheUpMo(fit);cacheUpSet(fit);toast(tr('cache_up.t_done',{n:fit.length,city:cityName(city),net:esc(netName(net)),g:fmtG(CACHE_BIG),mo:fmt$(mo)}),'good');sfx('build');after();},
- // Every undersized box on the network, after the list was shown (the first tap shows it, ok upgrades it).
- cacheUpAll:({quote,ok,city})=>{if(!S||hyper())return;const q=cacheUpAll();if(!q.n)return;
-   if(!ok){UI.confirm='cacheUpAll';sfx('click');utilitiesModal(city);return;}UI.confirm=null;
+ // Every undersized box on the network in one tap, checked against a stale quote when passed.
+ cacheUpAll:({quote,ok,city}={})=>{if(!S||hyper())return;const q=cacheUpAll();if(!q.n)return;
+   UI.confirm=null;if(ok===false)return;
    if(quote!==undefined&&q.key!==quote){utilitiesModal(city,tr('utilities.quote_changed'));return;}
    {const ids=new Set(q.list.flatMap(x=>x.ids));cacheUpSet(S.caches.filter(b=>ids.has(b.id)));}sfx('build');after();utilitiesModal(city,trn('cache_up.t_all',q.n,{mo:fmt$(q.mo)}));},
  cacheUpKeep:({city})=>{UI.confirm=null;sfx('click');utilitiesModal(city);},

@@ -8,9 +8,8 @@ const waveFees=q=>`${tr('desk.now')} ${fmt$(q.mo)} · ${tr('desk.rent')} ${deskS
 const deskWaveRoute=l=>cityName(l.a)+' ⇄ '+cityName(l.b);
 const waveKey=(id,i)=>id+'|'+i;
 function waveButton(l,q){
-  const id=l.id,tier=q.i,key=waveKey(id,tier),large=q.mo>=S.cash*0.15,review=large&&UI.waveCheck===key;
+  const id=l.id,tier=q.i,key=waveKey(id,tier),review=UI.waveCheck===key;
   const label=`↑ ${LT[tier].n} <small>${waveFees(q)}</small>`;
-  if(large&&!review)return btn(label+' ›','waveReview',{id,tier},'sm',S.cash<q.mo,tr('desk.verify'));
   const buy=btn(label,'upLink',{id,tier,quoted:q.mo,prior:q.prior},'sm',S.cash<q.mo);
   if(!review)return buy;
   return `<div class="wave-review"><b>${tr('desk.verify')}</b> · ${tr('common.cash')} ${fmt$(S.cash)} → ${fmt$(S.cash-q.mo)}

@@ -68,12 +68,10 @@ test('the Utilities sheet lists every undersized box first, then upgrades exactl
   setup(ev, 'Absolute Unit 3.2T');
   ev(boxes(4) + "ACT.utilities({city:'fra'})");
   assert.equal(ev('cacheUpAll().n'), 4);
-  ev("ACT.cacheUpAll({city:'fra'})");
-  assert.equal(ev('S.caches.filter(cacheSmall).length'), 4, 'the first tap only shows the list');
   assert.match(ev("$('modalCard').textContent"), /Frankfurt/);
   ev("ACT.cacheUpAll({city:'fra',ok:1,quote:'stale'})");
   assert.equal(ev('S.caches.filter(cacheSmall).length'), 4, 'a list that moved is not upgraded');
-  ev("ACT.cacheUpAll({city:'fra',ok:1,quote:cacheUpAll().key})");
+  ev("document.querySelector('#modalCard [data-act=\"cacheUpAll\"]').click()");
   assert.equal(ev('S.caches.filter(cacheSmall).length'), 0);
   // The intern's cache order, with Upgrade small boxes on.
   setup(ev, 'Absolute Unit 3.2T');

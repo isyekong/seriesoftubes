@@ -30,7 +30,7 @@ function hmClosePanel(x,l,u){
 function hmOfferPanel(l,u){
   const q=hmQuote(l,u.plan,u.g);
   if(!q)return `<section class="hub-card"><p>${tr('ops.extra.check_local_permits_and_regional_restrict')}</p></section>`;
-  const {x,stamp}=q,cash=hmCash(x),fee=hmFace(x)-cash,review=u.review===stamp;
+  const {x,stamp}=q,cash=hmCash(x),fee=hmFace(x)-cash;
   const message=q.max<u.g?(q.demand<u.g?tr('ops.extra.not_enough_demand_try_a_smaller_lot'):
     tr('ops.extra.pre_install_optics_with_sufficient_reach')):'';
   return `<section class="hub-card"><h3>${x.plan==='iru'?hmTerm('iru'):tr('ops.extra.pre_sell_36_months_of_capacity')}</h3>
@@ -44,9 +44,9 @@ function hmOfferPanel(l,u){
     ${hubKv(tr('ops.extra.full_monthly_rent'),hubMo(x.plan==='iru'?0:x.g*x.rate))}
     ${hubKv(tr('ops.extra.expected_receipts'),fmt$(x.plan==='iru'?cash:x.g*x.rate*HM_TERM-fee))}
     <p class="hub-meta">${x.plan==='iru'?tr('ops.ocean.settle'):cash?tr('ops.extra.six_months_up_front_less_an_8_fee_repaid'):tr('ops.extra.price_locked_more_slack_earns_less_rent_s')}</p>
+    ${x.plan!=='iru'?`<p class="hub-meta">${tr('ops.extra.reserves_this_cables_capacity_from_commis')}${S.hub.strict?tr('ops.extra.strict_terms_also_charge_50_of_rent_durin'):''}</p>`:''}
     ${message?`<p class="why">${message}</p>`:''}
-    ${review&&x.plan!=='iru'?`<p>${tr('ops.extra.reserves_this_cables_capacity_from_commis')}${S.hub.strict?tr('ops.extra.strict_terms_also_charge_50_of_rent_durin'):''}</p>`:''}
-    <div class="hub-actions">${opsBtn(review?tr('ops.extra.confirm_reservation'):tr('ops.extra.review_terms'),'cableOrder',{id:l.id,stamp,review},'sm pink',!q.ok||!!chFrozen())}${review?opsBtn(tr('common.cancel'),'cableKeep'):''}</div>
+    <div class="hub-actions">${opsBtn(tr('ops.extra.confirm_reservation'),'cableOrder',{id:l.id,stamp},'sm pink',!q.ok||!!chFrozen())}</div>
     </section>`;
 }
 function hubCablePanel(){return oceanDesk(hmSelection().l)+hmPanel();}
@@ -90,8 +90,6 @@ function hubCableAct(action,d={}){
   if(action==='cableOrder'){
     const q=hmQuote(l,u.plan,u.g);
     if(!q?.ok||d.stamp!==q.stamp)return false;
-    if(!d.review){u.review=q.stamp;return false;}
-    if(review!==q.stamp)return false;
     const x=q.x;x.received=hmCash(x);S.cash+=x.received;hmActive().push(x);u.link=id;
     return true;
   }

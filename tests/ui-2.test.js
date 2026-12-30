@@ -124,9 +124,7 @@ test('a running loan: how much is repaid as a bar, kept conditions folded, early
   ev("delete S.ixp.stg;ACT.bank({})");
   assert.ok(ev("document.querySelectorAll('#bankCard .bloan .bcov').length") > 0);
   ev("ACT.repayLoan({id:'l1'})");
-  assert.equal(ev('S.loans.length'), 1, 'repaying costs money: it still asks first');
-  ev("ACT.repayLoan({id:'l1'})");
-  assert.equal(ev('S.loans.length'), 0);
+  assert.equal(ev('S.loans.length'), 0, 'repaying executes in one click');
   assert.deepEqual(errors, []);
 });
 

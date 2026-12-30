@@ -56,9 +56,22 @@ function procSelectMany(p,items,scope){
   p.notice=tr('proc.add_scope',{n,scope});
   if(overflow)p.notice+=' '+tr('proc.list_limit',{n:PROC_LIMIT});
 }
-function procCommit(){
+function procCommit(single){
   if(!procLive())return;
-  const p=PROC,b=p.basket;if(p.tab!=='cart'||!b)return;
+  const p=PROC;
+  if(single){
+    if(!procValid(single)||procOfferChanged(p,single)){p.notice=tr('proc.changed');procDraw();return;}
+    const plan=procPlan([single],procBudget(p));
+    if(!plan.approved.length){p.notice=plan.rows[0]?.why||tr('proc.changed');procDraw();return;}
+    p.basket=null;
+    const out=procExecute([single],procBudget(p),plan.key);
+    if(out.done?.length){
+      sfx('build');p.cart.delete(procKey(single));
+      p.notice=tr('proc.done',{n:out.done.length,cost:procMoney(out.cost)})+' '+tr('proc.find_orders');
+    }else p.notice=tr('proc.changed');
+    p.trial=null;p.comp=null;procDraw();return;
+  }
+  const b=p.basket;if(!b)return;
   p.basket=null;
   const out=procExecute([...p.cart.values()],procBudget(p),b.key);
   if(out.done?.length){
@@ -76,20 +89,30 @@ function procFocusCity(a){
   const p=PROC;p.returnTo=a;closeModal();$('dash').hidden=true;selectCity(a.c);
   ACT.tab({t:'links'});
 }
-// An inline change is only a selection. The combined list is still priced and paid
-// in the checkout, with its existing budget limits and all other cities intact.
+// Direct orders execute immediately against the displayed quote; optional basket picks stay
+// shared across POPs for players who want budget-capped multi-city batches.
 function procCityPick(a,op,quote){
   if(!S||S.lost||pzOn()||!$('modal').hidden||a?.k!=='p'||!procValid(a)||
     UI.sel?.type!=='city'||UI.sel.id!==a.c||UI.tab!=='peer')return;
-  const x=procService(a);
-  if(!pnOpen(x?'p:'+x.id:procPniFold(a.id)))return;
   const p=procState(),panel=pnState(),el=$('pni-spec-'+a.c+'-'+a.id);
-  if(!el)return;
+  if(!el||el.closest('[hidden]'))return;
+  const sc=el.closest('.scroll'),st=sc?sc.scrollTop:0;
   const y=el.getBoundingClientRect().top,focus=document.activeElement?.dataset?.pniChoice===a.id;
   if(op==='cityDrop'){p.cart.delete(procKey(a));p.trial=null;}
   else if(!procAvailable(a).some(b=>procPniMatchSpec(a,b)))toast(tr('proc.changed'),'bad');
   else if(op==='citySpec'){
     panel.pniSpec=panel.pniSpec||{};panel.pniSpec[a.id]=procIntent(a);
+  }else if(op==='cityBuy'){
+    const q=procQuote(a);
+    if(!q||quote!==JSON.stringify(procQuoteKey(q))){toast(tr('proc.changed'),'bad');sfx('err');}
+    else if(!q.ok){toast(q.why,'bad');sfx('err');}
+    else{
+      const plan=procPlan([a]),out=procExecute([a],{},plan.key);
+      if(out.done?.length){
+        p.cart.delete(procKey(a));p.trial=null;sfx('build');
+        toast(tr('proc.done',{n:out.done.length,cost:procMoney(out.cost)}),'good');
+      }else{toast(tr('proc.changed'),'bad');sfx('err');}
+    }
   }else{
     const q=procQuote(a);
     if(!q||quote!==JSON.stringify(procQuoteKey(q)))toast(tr('proc.changed'),'bad');
@@ -99,7 +122,8 @@ function procCityPick(a,op,quote){
   }
   renderPanel();
   const now=$(el.id),scroll=now?.closest('.scroll');
-  if(scroll)scroll.scrollTop+=now.getBoundingClientRect().top-y;
+  if(now&&scroll)scroll.scrollTop+=now.getBoundingClientRect().top-y;
+  else if(sc?.isConnected)sc.scrollTop=st;
   if(focus)now?.querySelector('[data-pni-choice]')?.focus({preventScroll:true});
 }
 Object.assign(ACT,{
@@ -160,7 +184,7 @@ Object.assign(ACT,{
    p.notice='';procDraw();
  },
  procSelect:({a,op,quote}={})=>{
-   if(op==='citySpec'||op==='cityAdd'||op==='cityDrop')return procCityPick(a,op,quote);
+   if(['citySpec','cityAdd','cityDrop','cityBuy'].includes(op))return procCityPick(a,op,quote);
    if(!procLive())return;
    const p=PROC;p.notice='';p.trial=null;
    if(op==='empty')p.cart.clear();
@@ -176,7 +200,7 @@ Object.assign(ACT,{
    }
    procDraw();
  },
- procBuy:({nonce}={})=>{if(procLive()&&nonce===PROC.nonce)procCommit();},
+ procBuy:({nonce,a}={})=>{if(procLive()&&nonce===PROC.nonce)procCommit(a);},
  procSnooze:({a,days,reset})=>{
    if(!procLive())return;const box=procLedger();
    if(reset)box.mute=[];
