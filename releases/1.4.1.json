@@ -1,0 +1,48 @@
+{
+  "announce": true,
+  "en": [
+    "Choose your auto cloud sync interval (5, 10, 15, 30 or 60 minutes) in Cloud Account or Settings to reduce frequent background uploads at high game speeds.",
+    "Fixed cloud saves getting stuck as Unsynced until manually synced, and reduced frame stutters during saving and cloud uploads on large networks.",
+    "Exported save files now include your local date and time in the filename."
+  ],
+  "zh": [
+    "可在云账号或设置中自选自动云同步间隔（5 / 10 / 15 / 30 / 60 分钟），减少高倍速下的频繁后台上传。",
+    "修复云存档容易卡在「待同步」需要手动点击同步的问题，并优化大型存档保存与上传时的界面卡顿。",
+    "导出的存档文件名现在会附带你的本地日期与时间。"
+  ],
+  "de": [
+    "Wähle dein Intervall für den automatischen Cloud-Sync (5, 10, 15, 30 oder 60 Minuten) unter Cloud-Konto oder Einstellungen, um häufige Uploads bei hoher Spielgeschwindigkeit zu vermeiden.",
+    "Ein Fehler wurde behoben, durch den Cloud-Spielstände bis zum manuellen Synchronisieren auf „Nicht synchronisiert“ hängen blieben; zudem wurden Ruckler beim Speichern und Hochladen großer Netze reduziert.",
+    "Exportierte Spielstände enthalten nun dein lokales Datum und deine lokale Uhrzeit im Dateinamen."
+  ],
+  "es": [
+    "Elige el intervalo de sincronización automática en la nube (5, 10, 15, 30 o 60 minutos) en Cuenta en la nube o Ajustes para reducir subidas frecuentes a alta velocidad.",
+    "Se corrigió el problema por el que las partidas quedaban bloqueadas en «Sin sincronizar» hasta sincronizarlas manualmente y se redujeron los tirones al guardar y subir redes grandes.",
+    "Los archivos de partida exportados ahora incluyen tu fecha y hora local en el nombre."
+  ],
+  "fr": [
+    "Choisissez l’intervalle de synchronisation cloud automatique (5, 10, 15, 30 ou 60 minutes) dans Compte cloud ou Paramètres pour éviter les envois trop fréquents à vitesse élevée.",
+    "Correction des sauvegardes bloquées sur « Non synchronisé » jusqu’à une synchronisation manuelle, et réduction des saccades lors de l’enregistrement et de l’envoi des grands réseaux.",
+    "Les sauvegardes exportées incluent désormais votre date et votre heure locales dans le nom de fichier."
+  ],
+  "it": [
+    "Scegli l’intervallo di sincronizzazione cloud automatica (5, 10, 15, 30 o 60 minuti) in Account cloud o Impostazioni per ridurre i caricamenti frequenti ad alta velocità.",
+    "Risolto il problema dei salvataggi bloccati su «Non sincronizzato» fino alla sincronizzazione manuale e ridotti i rallentamenti durante il salvataggio e il caricamento di reti grandi.",
+    "I file di salvataggio esportati ora includono la tua data e ora locale nel nome del file."
+  ],
+  "ja": [
+    "クラウドアカウントまたは設定から自動クラウド同期の間隔（5 / 10 / 15 / 30 / 60分）を選べるようになり、倍速プレイ中の頻繁なアップロードを抑えられます。",
+    "手動で同期するまで「未同期」のまま止まる不具合を修正し、大規模ネットワークの保存・アップロード時の引っかかりを軽減しました。",
+    "エクスポートするセーブデータのファイル名にローカルの日時が含まれるようになりました。"
+  ],
+  "ko": [
+    "클라우드 계정 또는 설정에서 자동 클라우드 동기화 간격(5 / 10 / 15 / 30 / 60분)을 직접 선택해 고속 플레이 중 잦은 업로드를 줄일 수 있습니다.",
+    "수동 동기화를 누르기 전까지 «미동기화» 상태로 멈추던 문제를 수정하고, 대형 네트워크 저장·업로드 시 화면 끊김을 줄였습니다.",
+    "내보낸 저장 파일 이름에 이제 플레이어의 로컬 날짜와 시간이 함께 포함됩니다."
+  ],
+  "pt": [
+    "Escolha o intervalo da sincronização automática na nuvem (5, 10, 15, 30 ou 60 minutos) em Conta na nuvem ou Configurações para evitar envios frequentes em alta velocidade.",
+    "Corrigimos o problema de partidas presas em «Não sincronizado» até a sincronização manual e reduzimos travamentos ao salvar e enviar redes grandes.",
+    "Os arquivos de salvamento exportados agora incluem sua data e hora local no nome."
+  ]
+}

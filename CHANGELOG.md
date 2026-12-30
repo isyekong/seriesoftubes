@@ -50,6 +50,13 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 - Choose an operating policy and delegate routine work. Set a budget and cash floor, then see why an order ran or was skipped.
 - Preview the cash shortfall before enabling dynamic traffic on an older network. Existing transit ports keep their old price cap for 90 days.
 
+## [1.4.1] — 2026-12-30
+
+- Choose how often auto cloud sync uploads while playing (5, 10, 15, 30 or 60 minutes, default 10 minutes) in the Cloud Account dialog or Settings. Removed the 15-game-day trigger that caused rapid uploads at high game speeds and skipped unnecessary uploads on brief tab switches.
+- Fixed saves getting stuck in the "Unsynced" state until manually synced by adding a background auto-sync timer with transient backoff retry, waiting for in-flight local compression before snapshotting sequence numbers, reconciling completed page-unload (`keepalive`) uploads on reload instead of raising false conflicts, and fixing unchanged-hash timestamp updates.
+- Moved cloud save serialization, gzip compression and SHA-256 hashing off the main UI thread into the worker, coalesced overlapping background saves, and skipped redundant 5-second serialization while paused to prevent UI freezes on large saves.
+- Exported save filenames now include the player’s local date and time (`YYYY-MM-DD_HH-mm-ss`).
+
 ## [1.4.0] — 2026-12-29
 
 - Expand a private network interconnect (PNI) in a city to see requirements, traffic, prices and delivery time. Compare ports, recurring charges and usage fees in one cart across cities. Purchases require confirmation, including a fresh review when a port, contract or price changes.

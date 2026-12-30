@@ -310,3 +310,149 @@ test('a late snapshot copy or logout cannot reopen the account sheet over multip
   assert.equal(ev('CLOUD.user'),null);
   assert.ok(ev("fuShown()&&UI.fu.v==='saves'"));
 });
+
+test('auto cloud sync interval (5/10/15/30/60m) persists, renders in Cloud and Settings, and prevents high-speed day storms and brief tab-hide spam', async t => {
+  const { ev, w, id, calls } = game(t);
+  assert.equal(ev('CLOUD.intervalMin'), 10);
+  ev('ACT.cloudInterval({m:30})');
+  assert.equal(ev('CLOUD.intervalMin'), 30);
+  assert.equal(w.localStorage.getItem('sot-cloud-interval'), '30');
+  ev('ACT.cloudInterval({m:999})');
+  assert.equal(ev('CLOUD.intervalMin'), 10, 'invalid interval falls back to default');
+  ev('ACT.cloudInterval({m:15})');
+  ev('ACT.cloudOpen({})');
+  const cloudBtns = JSON.parse(ev("JSON.stringify([...document.querySelectorAll('#modalCard [data-act=cloudInterval]')].map(b=>JSON.parse(b.dataset.args).m))"));
+  assert.deepEqual(cloudBtns, [5, 10, 15, 30, 60]);
+  ev('ACT.settings()');
+  const setBtns = JSON.parse(ev("JSON.stringify([...document.querySelectorAll('#modalCard [data-act=cloudInterval]')].map(b=>JSON.parse(b.dataset.args).m))"));
+  assert.deepEqual(setBtns, [5, 10, 15, 30, 60]);
+  ev('ACT.settingsClose()');
+
+  // Initial sync completes; subsequent 50-day advance inside the 15-minute window must NOT trigger uploads.
+  assert.ok((await ev('cloudUpload(UI.slot)')).ok);
+  calls.length = 0;
+  ev('S.day+=50;save(true)');
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'pending');
+  assert.equal(calls.length, 0, 'game-day jump does not bypass configured minute interval');
+  ev('cloudOnTabHide()');
+  assert.equal(calls.length, 0, 'brief tab switch inside interval does not force an upload');
+
+  // Once the 15-minute interval elapses, local write or tab hide triggers cleanly.
+  ev(`CLOUD.lastAutoAtBySlot[${JSON.stringify(id)}]=Date.now()-16*60000;`);
+  await ev('cloudOnTabHide()');
+  assert.equal(calls.length, 1);
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'synced');
+});
+
+test('idle pending saves, in-flight write races, unchanged zero-syncedAt metadata, and rate-limit retries all recover without manual sync', async t => {
+  const { ev, w, id, calls, response } = game(t);
+  w.__TUBES_CLOUD_TIMER__ = true;
+  t.after(() => ev('cloudClearAutoTimer()'));
+
+  assert.ok((await ev('cloudUpload(UI.slot)')).ok);
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'synced');
+
+  // 1. Unchanged hash with missing syncedAt must still clear pending instead of staying stuck.
+  ev(`const m=cloudSlotMeta(${JSON.stringify(id)});cloudSlotMetaSet(${JSON.stringify(id)},{...m,syncedAt:0});`);
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'pending');
+  const unc = await ev('cloudUpload(UI.slot)');
+  assert.equal(unc.ok, true);
+  assert.equal(unc.unchanged, true);
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'synced');
+
+  // 2. Write landing during an in-flight upload leaves pending, and the background timer flushes it automatically once due.
+  calls.length = 0;
+  let release;
+  response.wait = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { response.requested = resolve; });
+  ev('S.day+=1;save(true)');
+  const first = ev('cloudUpload(UI.slot)');
+  await started;
+  ev('S.day+=1;save(true)');
+  response.wait = null; response.requested = null;
+  release();
+  assert.ok((await first).ok);
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'pending', 'mid-flight local write leaves newer seq pending');
+  assert.ok(ev('!!CLOUD.autoTimer'), 'background auto-sync timer is armed for the pending write');
+
+  // Fast-forward slot base past the interval and re-schedule; the background timer uploads while idle/paused.
+  ev(`CLOUD.lastAutoAtBySlot[${JSON.stringify(id)}]=Date.now()-cloudIntervalMs()-1000;cloudScheduleAuto();`);
+  for (let i = 0; i < 60 && ev('cloudSlotState(UI.slot)') !== 'synced'; i++) {
+    await new Promise(r => setTimeout(r, 15));
+  }
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'synced', 'background timer cleared pending while idle');
+  assert.equal(calls.length, 2);
+
+  // 3. Transient 429 rate_limited arms backoff retry, whereas permanent quota_exceeded does not loop.
+  const origFetch = w.fetch;
+  w.fetch = async (url, opts = {}) => opts.method === 'PUT'
+    ? Response.json({ error: 'rate_limited', retryAfter: 5 }, { status: 429 })
+    : origFetch(url, opts);
+  ev('S.day+=1;save(true)');
+  const rl = await ev('cloudUpload(UI.slot)');
+  assert.equal(rl.ok, false);
+  assert.equal(rl.error, 'rate_limited');
+  assert.ok(ev(`CLOUD.retryAt[${JSON.stringify(id)}]>Date.now()`), 'rate limit schedules backoff retry');
+  assert.ok(ev('!!CLOUD.autoTimer'));
+
+  w.fetch = async (url, opts = {}) => opts.method === 'PUT'
+    ? Response.json({ error: 'quota_exceeded' }, { status: 413 })
+    : origFetch(url, opts);
+  const qf = await ev('cloudUpload(UI.slot)');
+  assert.equal(qf.ok, false);
+  assert.equal(qf.error, 'quota_exceeded');
+  assert.equal(ev('CLOUD.autoTimer'), null, 'permanent quota error must not retry in a loop');
+  w.fetch = origFetch;
+});
+
+test('cloud uploads pack, gzip and hash off the main thread when the route worker is available', async t => {
+  const { ev, w, calls } = game(t);
+  const worker = load({ gzip: true });
+  t.after(() => { worker.dom.window.close(); assert.deepEqual(worker.errors, []); });
+  w.structuredClone = globalThis.structuredClone;
+  worker.dom.window.structuredClone = globalThis.structuredClone;
+  ev("window.__q=[];window.__pk=0;const pk=packBiz;packBiz=b=>{__pk++;return pk(b);};rwOn=()=>!RW.dead;rwStart=()=>RW.w||(RW.w={postMessage:m=>__q.push(structuredClone(m)),terminate(){__q.length=0;}});");
+  worker.ev("window.__out=[];window.postMessage=(m)=>{__out.push(structuredClone(m));};");
+  ev('S.day+=3;S.cash=987654;');
+  const up = ev('cloudUpload(UI.slot,{manual:true})');
+  for (let i = 0; i < 100; i++) {
+    while (ev('__q.length')) { worker.dom.window.__m = ev('__q.shift()'); worker.ev('rwServe(__m)'); }
+    while (worker.ev('__out.length')) { w.__a = worker.ev('__out.shift()'); ev('rwMsg(__a)'); }
+    if (calls.length) break;
+    await new Promise(r => setTimeout(r, 10));
+  }
+  const res = await up;
+  assert.equal(res.ok, true);
+  assert.equal(ev('__pk'), 0, 'active save serialized in worker instead of blocking the main thread');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].meta.cash, 987654);
+});
+
+test('a keepalive upload committed by the server before page reload reconciles to synced instead of false conflict', async t => {
+  const { ev, w, id, slots } = game(t);
+  assert.ok((await ev('cloudUpload(UI.slot)')).ok);
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'synced');
+
+  // Simulate pagehide keepalive upload: server commits rev 2, but the tab unloads before the response arrives.
+  const origFetch = w.fetch;
+  w.fetch = async (url, opts = {}) => {
+    if (opts.method === 'PUT') {
+      const meta = JSON.parse(Buffer.from(opts.headers['X-Sot-Meta'], 'base64url'));
+      slots.set(id, { slotId: id, rev: 2, day: meta.day, name: meta.name, sha256: meta.sha256, updatedAt: Date.now() });
+      throw new TypeError('page unloading');
+    }
+    return origFetch(url, opts);
+  };
+  ev('S.day+=2;save(true)');
+  const lost = await ev('cloudOnPageHide()');
+  assert.equal(lost.ok, false);
+  w.fetch = origFetch;
+
+  // Next boot refreshes /api/saves: matching pendingSha reconciles cleanly to synced (no false conflict).
+  await ev('cloudFetchSlots()');
+  assert.equal(ev('cloudSlotState(UI.slot)'), 'synced');
+  assert.equal(ev(`cloudSlotMeta(${JSON.stringify(id)}).rev`), 2);
+  assert.equal(ev(`cloudSlotMeta(${JSON.stringify(id)}).pendingSha`), undefined);
+});
+
+

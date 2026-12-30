@@ -29,7 +29,8 @@ async function sender(opts = {}) {
 test('the save file goes to the share sheet straight from the tap, as a .txt where .json cannot be shared, and loads on the other device', async () => {
   const a = await sender({ share: true });
   assert.match(a.ev("$('modalCard').textContent"), /Send the save file/);
-  assert.equal(a.ev('UI.xfer.file.name'), 'series-of-tubes-tube-mover-' + a.ev('new Date().toISOString().slice(0,10)') + '.txt');
+  assert.match(a.ev('UI.xfer.file.name'), /^series-of-tubes-tube-mover-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.txt$/);
+  assert.equal(a.ev('UI.xfer.file.name.slice(0,37)'), 'series-of-tubes-tube-mover-' + a.ev('saveLocalStamp().slice(0,10)'));
   a.ev(`document.querySelector('#modalCard [data-act="xferShare"]').click()`);
   assert.equal(a.ev('__shared.length'), 1, 'the sheet opens in the same tap, not after waiting for anything');
   assert.equal(a.ev('__shared[0].files[0]===UI.xfer.file'), true);

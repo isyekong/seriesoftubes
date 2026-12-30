@@ -1264,7 +1264,7 @@ const API_DENY={
   careerExport:'files',entryRetry:'start',start:'start',newgame:'start',cont:'start',toTitle:'start',resetAsk:'start',
   exportSave:'files',importGo:'files',importPick:'files',slotExport:'files',xfer:'files',xferFile:'files',xferPaste:'files',xferRecv:'files',
   slotBack:'slots',slotExitRetry:'slots',slotDel:'slots',slotDelGo:'slots',slotMenu:'slots',slotRetry:'slots',slotSpace:'slots',slotSwitch:'slots',slotTake:'slots',
-  cloudOpen:'cloud',cloudCurrentOpen:'cloud',cloudClose:'cloud',cloudAdmin:'cloud',cloudAuthTab:'cloud',cloudPassToggle:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',
+  cloudOpen:'cloud',cloudCurrentOpen:'cloud',cloudClose:'cloud',cloudAdmin:'cloud',cloudAuthTab:'cloud',cloudPassToggle:'cloud',cloudAuthSubmit:'cloud',cloudLogout:'cloud',cloudPwOpen:'cloud',cloudPwSubmit:'cloud',cloudAuto:'cloud',cloudInterval:'cloud',
   cloudProfileOpen:'cloud',cloudProfileSubmit:'cloud',cloudListOpen:'cloud',cloudDetailOpen:'cloud',cloudRetry:'cloud',cloudCancelConfirm:'cloud',
   cloudSyncSlot:'cloud',cloudSyncAll:'cloud',cloudPullOpen:'cloud',cloudConflictOpen:'cloud',cloudConflictSlot:'cloud',cloudResolve:'cloud',
   cloudSnaps:'cloud',cloudSnapRestore:'cloud',cloudDelAsk:'cloud',cloudDelGo:'cloud',

@@ -34,7 +34,8 @@ test('#5 export writes a file and import restores it, with checks', () => {
   window.URL.revokeObjectURL = () => {};
   window.HTMLAnchorElement.prototype.click = function () { window.__dl = this.download; };
   ev("ACT.exportSave()");
-  assert.match(window.__dl, /^series-of-tubes-export-me-\d{4}-\d\d-\d\d\.json$/);
+  assert.match(window.__dl, /^series-of-tubes-export-me-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.json$/);
+  assert.equal(ev("saveFileName('Export Me', new Date(2026, 0, 2, 3, 4, 5))"), 'series-of-tubes-export-me-2026-01-02_03-04-05.json');
   const txt = ev("JSON.stringify({app:'series-of-tubes',version:APP_VERSION,S})");
   assert.ok(blobText);
   ev("S.cash=1;S.name='Other'");
