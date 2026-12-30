@@ -38,7 +38,7 @@ function pieModal(live){if(!S||!pieOn())return;const show=h=>live?morph($('modal
   if(showGlobe&&UI.pieGlobeHide){
     h+=`<div class="btns" style="margin-bottom:6px">${btn('🌍 '+tr('space.globe_show'),'pieGlobeToggle',{},'ghost sm')}</div>`+body;
   }else if(showGlobe){
-    h+=`<div class="pie-cols${UI.pieExpand?' pie-theater':''}"><div class="pie-side">${pieGlobeHtml()}${typeof pieCrustFilterHtml==='function'?pieCrustFilterHtml():''}<div class="btns" style="margin-top:6px">${btn(UI.pieNoSats?tr('pie.sats_show'):tr('pie.sats_hide'),'pieNoSats',{},'ghost sm')}${btn(UI.pieExpand?tr('space.theater_off'):tr('space.theater_on'),'pieExpand',{},UI.pieExpand?'pink sm':'ghost sm')}${btn(tr('space.globe_hide'),'pieGlobeToggle',{},'ghost sm')}</div>${T==='home'?pieQueueHtml(P,8):''}${T==='dish'?`<p class="meta">${tr('pie.globe_pick')}</p>`:''}</div><div class="pie-main">${body}</div></div>`;
+    h+=`<div class="pie-cols${UI.pieExpand?' pie-theater':''}"><div class="pie-side">${pieGlobeHtml()}${typeof pieCrustFilterHtml==='function'?pieCrustFilterHtml():''}<div class="btns" style="margin-top:6px;justify-content:center">${btn(UI.pieNoSats?tr('pie.sats_show'):tr('pie.sats_hide'),'pieNoSats',{},'ghost sm')}${btn(UI.pieExpand?tr('space.theater_off'):tr('space.theater_on'),'pieExpand',{},UI.pieExpand?'pink sm':'ghost sm')}${btn(tr('space.globe_hide'),'pieGlobeToggle',{},'ghost sm')}</div>${T==='home'?pieQueueHtml(P,8):''}${T==='dish'?`<p class="meta">${tr('pie.globe_pick')}</p>`:''}</div><div class="pie-main">${body}</div></div>`;
   }else h+=body;
   show(h);
   {const cv=document.querySelector('#modal .pgcv');if(cv)pieGlobeOpen(cv,pieGlobeData);}

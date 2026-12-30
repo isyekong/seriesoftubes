@@ -14,3 +14,6 @@
 :root.dark a{color:#8FC3FF}
 /* The multiplayer buttons use the map's water colour, which is navy at night. */
 :root.dark .title-start .door#titlePlay,:root.dark .lobby-create.door{color:var(--ink)}
+/* Inverted active chips & undo toasts: prevent dark-on-dark (--on on --paper) from auto-generated dark CSS. */
+:root.dark .bz-chip.on,:root.dark .bz-q.on,:root.dark .hb.on,:root.dark .fnm-ix{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+:root.dark .toast.undo{background:var(--soft);color:var(--ink);border-color:var(--ink)}

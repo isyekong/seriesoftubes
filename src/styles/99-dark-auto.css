@@ -682,7 +682,7 @@
 :where(:root.dark) #panel .row.sp-at{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .v23-vxcsum{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .v23-corridor{background:var(--soft);color:var(--ink)}
-:where(:root.dark) .v23-crbar{background:#262626;border:2px solid #00a8c6;color:var(--ink)}
+:where(:root.dark) #lensBar .lens-plan.v23-crbar,:where(:root.dark) .v23-crbar{background:#262626;border:2px solid #00a8c6;color:var(--ink)}
 :where(:root.dark) .v23-crtxt{color:#CCD2E7}
 :where(:root.dark) .v23-rembox{border:1.5px solid #cbd9ea;background:#1D2735;color:var(--ink)}
 :where(:root.dark) .v23-remtag{background:#202E3B;border:1px solid #93c4f6;color:#90BFEF}

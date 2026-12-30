@@ -66,7 +66,7 @@ test('shipped page checks /version.json?t=... with no-store, prompts reload, sno
   const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'tubes-upd-'));
   execFileSync(process.execPath, ['scripts/build.js'], {
     cwd: root,
-    env: { ...process.env, OUT, VERSION: '5.21.0', BRANCH_VERSION: 'cn.1', BUILD_COMMIT: '1111111', BUILD_TS: '1000', BUILD_DATE: '2026-12-27' },
+    env: { ...process.env, OUT, VERSION: '5.21.0', UPSTREAM_VERSION: '5.21.0', BRANCH_VERSION: 'cn.1', BUILD_COMMIT: '1111111', BUILD_TS: '1000', BUILD_DATE: '2026-12-27' },
   });
   const { ev, errors } = load({ file: path.join(OUT, 'index.html') });
   assert.equal(ev('APP_VERSION'), '5.21.0');
@@ -152,7 +152,7 @@ test('build stamps distinct branch/commit identities and cache keys across fork 
   };
   const a = buildWith('aaaaaaa', 1700000000, 'First fork build');
   const b = buildWith('bbbbbbb', 1700000060, 'Second fork build');
-  assert.equal(a.v.upstream, '5.21.0');
+  assert.equal(a.v.upstream, require('../package.json').upstreamVersion);
   assert.equal(a.v.branch, 'cn.1');
   assert.equal(a.v.commit, 'aaaaaaa');
   assert.equal(a.v.build, 'cn.1+aaaaaaa');
@@ -198,7 +198,7 @@ test('version.json carries the independently reviewed player notes', () => {
   execFileSync(process.execPath, ['scripts/build.js'], { cwd: root, env: { ...process.env, OUT, VERSION: '1.0.0', BUILD_DATE: '2026-12-29' } });
   const v = JSON.parse(fs.readFileSync(path.join(OUT, 'version.json'), 'utf8'));
   assert.equal(v.version, '1.0.0');
-  assert.equal(v.upstream, '5.21.0');
+  assert.equal(v.upstream, require('../package.json').upstreamVersion);
   assert.ok(v.notes.length >= 5);
   assert.deepEqual(v.notes,require('../releases/1.0.0.json').en);
   assert.equal(v.branchNote,'');

@@ -580,10 +580,10 @@ test('Pie Control: NOC-style tabs; old Gov and Founder tabs fall back', () => {
   ev(sandbox + ";window.innerWidth=360;ACT.pieFound();UI.pieTab=null;ACT.pieOpen()");
   const seg = doc.querySelector('#modalCard .dtabs.pie-tabs');
   assert.ok(seg, 'one tab bar, as on the NOC dashboard');
-  assert.deepEqual([...seg.querySelectorAll('button')].map((b) => JSON.parse(b.dataset.args).t), ['home', 'fix', 'crust', 'dish', 'cust', 'co']);
+  assert.deepEqual([...seg.querySelectorAll('button')].map((b) => JSON.parse(b.dataset.args).t), ['home', 'fix', 'crust', 'dish', 'cust', 'co', 'space']);
   assert.equal(seg.querySelectorAll('button.on').length, 1);
   assert.equal(seg.querySelector('button.on').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(JSON.parse(ev('JSON.stringify(PIE_TABS)')), ['home', 'fix', 'crust', 'dish', 'cust', 'co']);
+  assert.deepEqual(JSON.parse(ev('JSON.stringify(PIE_TABS)')), ['home', 'fix', 'crust', 'dish', 'cust', 'co', 'space']);
   // A tab name left over from before: Founder lands on Company, Gov on the overview (or the bank, when asked for by name).
   ev("UI.pieTab='founder';ACT.pieOpen()");
   assert.equal(ev('UI.pieTab'), 'co');
