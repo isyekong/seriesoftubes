@@ -59,3 +59,22 @@ function hubStatusLine(){
   else if(h.cn.deals.length&&ocnEvent(d)){tab='china';label=tr('ops.extra.regional_event_live');}
   return tab?btn(label,'hubOpen',{tab},'ghost sm'):'';
 }
+function hubHudSummary(){
+  if(!S||pzOn()||!hubEligible(S))return {show:false,val:'',badge:0,cls:'',tip:''};
+  const unlocked=hubUnlocked('tide');
+  if(!opsOn()){
+    if(S.dynamic&&!unlocked)return {show:true,val:tr('guide.hub_lv4'),badge:0,cls:'wait',tip:tr('ops.unlock',{level:4,n:4})};
+    return {show:true,val:tr('guide.hub_enable'),badge:S.day>0&&!guideTourSeen()?1:0,cls:'ready',tip:tr('guide.hub_enable_tip')};
+  }
+  const h=S.hub,m=h.market,d=S.day,g=h.group;
+  const mig=!!(g.job?.rows.some(x=>x.at===null)&&d>=g.job.next);
+  const war=!!(m.war&&m.war.end>d);
+  const bid=unlocked&&omStart(omTarget(d,m))-d<=7;
+  const rumor=!!h.world?.pending;
+  const cnEv=!!(h.cn.deals.length&&ocnEvent(d));
+  const badge=(mig?1:0)+(war?1:0)+(bid?1:0)+(rumor?1:0)+(cnEv?1:0);
+  const stage=hubUnlocked('division')?tr('guide.stage_4_short'):hubUnlocked('marine')?tr('guide.stage_3_short'):hubUnlocked('clients')?tr('guide.stage_2_short'):unlocked?tr('guide.stage_1_short'):tr('guide.hub_lv4');
+  const val=mig?tr('ops.extra.migration_ready'):war?tr('ops.extra.discount')+' '+pct(m.war.cut):rumor?tr('guide.hub_rumor'):bid?tr('ops.extra.bids_close'):stage;
+  return {show:true,val,badge,cls:mig||war?'warn':'on',tip:hubLabel()+' · '+val};
+}
+

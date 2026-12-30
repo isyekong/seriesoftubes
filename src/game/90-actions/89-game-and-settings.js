@@ -61,7 +61,7 @@ Object.assign(ACT,{
      slotStoreImport(nx,tier,fresh=>{
        slotRelease(id);S=nx;slotNew(fresh);UI.confirm=null;$('bankBox').hidden=true;$('dash').hidden=true;UI.started=true;UI.sel=null;setSpeed(S.uiSpeed===undefined?1:S.uiSpeed);
        if(S.cam&&isFinite(S.cam.x))Object.assign(cam,S.cam);else{const h=CITY[S.home];if(h){cam.x=h.x;cam.y=h.y;}}
-       closeModal();compute();renderAll();toast(`${tr('game_and_settings.welcome_back_name_imported_and_saved',{name:esc(S.name)})}<br>${tr('entry.destination')} · ${entryMode(S)} · ${dateStr(S.day)}`,'good',[{l:tr('title.network_details'),act:'cloudDetailOpen',args:{id:fresh}}]);sfx('coin');track('game_import');
+       closeModal();compute();renderAll();toast(`${tr('game_and_settings.welcome_back_name_imported_and_saved',{name:esc(S.name)})}<br>${tr('entry.destination')} · ${entryMode(S)} · ${dateStr(S.day)}`,'good',[{l:tr('title.network_details'),act:'cloudDetailOpen',args:{id:fresh}}]);guideReturningCheck();sfx('coin');track('game_import');
      },()=>{
        UI.importing=source;
        openModal(`<h2>${tr('common.import_a_save')}</h2><p role="alert">${tr('slots.import_not_stored')}</p>

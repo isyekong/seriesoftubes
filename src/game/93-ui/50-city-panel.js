@@ -43,7 +43,7 @@ function cityPanel(c){pnState(); // another city or tab starts with short lists 
   const tabs=[['cust',hyper()?tr('hyper.cloud_tab'):tr('common.customers')],['up',tr('common.transit')],['peer',tr('common.peering')],['links',tr('common.infra')]];
   h+=`<nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="${UI.tab===k?'on':''}" role="tab" aria-selected="${UI.tab===k}" data-act="tab" data-args='{"t":"${k}"}'>${l}</button>`).join('')}</nav><div class="scroll">${qlWorkLink()}${hubCityTools(c)}${rvCityFact(c)}`;
   if(C.cn&&UI.tab==='cust')h+=chinaSection(c);
-  if(isNoTransit(c)&&UI.tab==='cust')h+=`<section><h3>${tr('city_panel.no_transit_fact')}</h3><p class="note">${tr('city_panel.no_transit_note')}</p></section>`;
+  if(isNoTransit(c)&&UI.tab==='cust')h+=`<section><h3>${tr('city_panel.no_transit_fact')}</h3><p class="note">${tr('city_panel.no_transit_note')}</p>${btn('🧭 '+tr('guide.cn_guide_btn'),'guideOpen',{tab:'china'},'ghost sm')}</section>`;
   const sf=sfOf(R,c),dem=R.cityDem[c]||0;
   if(R.untethered&&R.untethered[c]&&!down)h+=`<section><h3 style="color:var(--bad)">${tr('city_panel.lifeline_cut_off')}</h3><p class="lead">${tr('city_panel.lifeline_cut_off_lead')}</p>${isleNote(c)}${cutWayBack(c)}</section>`;
   if(down){const i=S.inc.filter(x=>x.ref===c&&POPDOWN.includes(x.type)).sort((a,b)=>b.until-a.until)[0];h+=`<section><h3 style="color:var(--bad)">${tr('city_panel.this_pop_is_down')}</h3><p class="lead">${i?esc(i.msg):''} ${tr('city_panel.customers_here_get_nothing_until_it')}</p>${i&&i.cost?btn(`${esc(i.fix||tr('common.rush_repair'))} ${fmt$(i.cost)}`,'fixInc',{id:i.id},'red'):''}</section>`;}

@@ -60,6 +60,7 @@ function settingsHtml(){const seg=(lab,act,cur,opts,note)=>`<div class="setline"
   return `<div style="display:flex;align-items:center"><h2 style="font-size:26px">⚙️ ${tr('common.settings')}</h2><button class="x" data-act="settingsClose" aria-label="${tr('common.close')}">×</button></div><p class="tagline">${tr('settings.saved_on_this_device')}</p><div class="setsb">
   <div class="setline"><div class="setl"><label for="langSel">${tr('common.language')}</label></div>${langPick('langSel')}</div>
   ${sec(tr('settings.display_and_sound'))}
+  ${seg(tr('guide.tier_label'),'guideTier',guideTier(),[['beginner',tr('guide.tier_beginner_short')],['bgp',tr('guide.tier_bgp_short')]],tr('guide.tier_settings_note'))}
   ${seg(tr('common.sound'),'soundSet',UI.muted?'off':'on',[['on',tr('common.on')],['off',tr('common.off')]])}
   ${seg(tr('settings.theme'),'themeSet',UI.theme||'light',[['light',tr('settings.theme_light')],['dark',tr('settings.theme_dark')],['auto',tr('common.auto')]],tr('settings.theme_auto_follows'))}
   ${seg(tr('common.animations'),'animSet',UI.anim||'auto',[['auto',tr('common.auto')],['on',tr('common.on')],['off',tr('common.off')]],tr('settings.anim_auto_follows'))}

@@ -1,0 +1,56 @@
+/* ================= PLAY GUIDE, COACH TIER PILLS & HELP CATEGORIES ================= */
+#coach .cs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-bottom:2px}
+.coach-pill{appearance:none;border:1.8px solid var(--edge);border-radius:999px;background:var(--soft);color:var(--ink);font:800 11px/1.3 var(--body);padding:1px 8px;cursor:pointer;text-transform:none;letter-spacing:0}
+.coach-pill:hover{background:var(--sun);color:var(--on)}
+
+.guide-desk{border:2.5px solid var(--edge);border-radius:14px;padding:9px 11px;margin:0 0 10px;background:var(--soft)}
+.guide-desk.tour{background:#FFF6CF;box-shadow:0 2px 0 var(--edge)}
+.guide-desk-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.guide-desk-hd b{font:800 14.5px/1.25 var(--display);color:var(--ink)}
+.guide-desk p{margin:3px 0 7px;font-size:12.5px;line-height:1.4;color:var(--ink2)}
+.guide-desk .x.sm,.guide-inline .x.sm{width:26px;height:26px;min-width:26px;min-height:26px;font-size:16px;padding:0;line-height:1}
+.guide-badge{font:800 11px/1.3 var(--body);padding:2px 7px;border-radius:999px;border:1.5px solid var(--edge);background:var(--paper);color:var(--ink);white-space:nowrap}
+
+.guide-stages{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
+.gstage{font:800 11px/1.25 var(--body);padding:2px 7px;border-radius:8px;border:1.5px dashed var(--line);background:var(--paper);color:var(--ink2)}
+.gstage.can{border-style:solid;border-color:var(--edge);color:var(--ink)}
+.gstage.on{border-style:solid;border-color:var(--edge);background:#D8F5E6;color:#103B27}
+
+.hub-head-tools{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.guide-inline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;margin:0 0 12px;border:2px solid var(--edge);border-radius:12px;background:#FFF8DB;font-size:13.5px;line-height:1.42;color:var(--ink)}
+.guide-inline>span{flex:1 1 240px;min-width:0}
+
+.help-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 10px;margin:6px 0 4px;border:2px solid var(--line);border-radius:12px;background:var(--soft)}
+.help-bar .btns{margin:0;gap:6px}
+.guide-seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.help-cats{position:static;margin:6px 0 8px;padding:4px 0 6px;border-bottom:2px solid var(--line)}
+
+#modal.guide-modal #modalCard{width:min(940px,96vw);max-width:96vw}
+.guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.guide-head h2{margin:2px 0 0;font-size:26px;line-height:1.15}
+.guide-head-r{display:flex;align-items:center;gap:8px;margin-left:auto}
+.guide-tabs{position:static;margin:10px 0 12px;padding:6px 2px}
+@media (min-width:761px){
+  .help-cats,.guide-tabs{flex-wrap:wrap;overflow:visible}
+}
+.guide-banner{border:2.5px solid var(--edge);border-radius:14px;padding:12px 14px;margin:0 0 12px;background:#EEF9FF;box-shadow:0 2px 0 var(--edge)}
+.guide-banner b{display:block;font:800 16.5px/1.3 var(--display);margin-bottom:4px;color:var(--ink)}
+.guide-banner p{margin:0 0 8px;font-size:13.5px;line-height:1.48;color:var(--ink2)}
+.guide-banner p:last-child{margin-bottom:0}
+.guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.guide-card{border:2px solid var(--line);border-radius:14px;padding:12px 13px;background:var(--paper);display:flex;flex-direction:column;gap:6px;min-width:0}
+.guide-card h3{margin:0;font-size:15.5px;line-height:1.3;display:flex;align-items:center;gap:6px}
+.guide-card p{margin:0;font-size:13.2px;line-height:1.48;color:var(--ink2);flex:1}
+.guide-card .btns{margin-top:4px}
+
+@media (min-width:600px) and (max-width:760px) and (orientation:portrait){
+  #hud #hHub:not([hidden]){display:flex !important}
+  #hud.fit5 #hHub{display:none !important}
+}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  .guide-grid{grid-template-columns:1fr}
+  .guide-head h2{font-size:21px}
+  .guide-head-r{width:100%;justify-content:space-between}
+  .help-bar{padding:7px 8px}
+  #coach .cs{padding-right:88px}
+}

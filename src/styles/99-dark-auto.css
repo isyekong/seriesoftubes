@@ -14,9 +14,12 @@
 :where(:root.dark) .note.bad .ndot{background:var(--bad)}
 :where(:root.dark) .note.good .ndot{background:var(--ok)}
 :where(:root.dark) .note.goal .ndot{background:#FFD23F;color:var(--on)}
-:where(:root.dark) #hNoc .badge{background:var(--me);color:#fff}
+:where(:root.dark) #hNoc .badge,:where(:root.dark) #hHub .badge{background:var(--me);color:#fff}
 :where(:root.dark) .speed button{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .speed button.on{background:var(--sun);color:var(--on)}
+:where(:root.dark) .hubbtn.ready{background:#433D24;color:var(--ink)}
+:where(:root.dark) .hubbtn.on{background:#1E2F38;color:var(--ink)}
+:where(:root.dark) .hubbtn.warn,:where(:root.dark) .hubbtn.warn .lbl{background:var(--sun);color:var(--on)}
 :where(:root.dark) .hotk{border:2px solid var(--edge,#1E2640);color:#fff;background:#FF4D5E}
 :where(:root.dark) .hotk.hk-ix{color:var(--on);background:#FFD23F}
 :where(:root.dark) .noc.warn,:where(:root.dark) .noc.warn .lbl{background:var(--sun);color:var(--on)}
@@ -784,6 +787,7 @@
 :where(:root.dark) .route-plans section.can{border-color:#319e75;background:#24332C;color:var(--ink)}
 :where(:root.dark) .tierbtn.planned-tier{outline:3px solid #e72a79}
 :where(:root.dark) #lensBar .lens-nav,:where(:root.dark) #lensBar .lens-plan{background:#262626;color:var(--ink)}
+:where(:root.dark) #lensBar .lens-dot{background:var(--bad)}
 :where(:root.dark) .release-langs{background:var(--soft);color:var(--ink)}
 :where(:root.dark) #releaseBody a.b{color:var(--ink)}
 :where(:root.dark) #hTraffic{color:inherit}
@@ -792,7 +796,8 @@
 :where(:root.dark) #hTraffic:focus-visible,:where(:root.dark) :is(button,:where(:root.dark) a,:where(:root.dark) input,:where(:root.dark) select,:where(:root.dark) summary,:where(:root.dark) [tabindex="0"]):focus-visible{outline:3px solid #1248a5}
 :where(:root.dark) .fp-week{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .fp-rq .fp-rqh [data-act="fpAccept"]{background:var(--me);color:var(--on)}
-:where(:root.dark) #lensBar .b:not(.pink){background:var(--paper);color:var(--ink)}
+:where(:root.dark) #lensBar .b.sun{background:var(--sun);color:var(--on)}
+:where(:root.dark) #lensBar .b:not(.pink):not(.sun){background:var(--paper);color:var(--ink)}
 :where(:root.dark) #lensBar .b:hover{background:var(--sun);color:var(--on)}
 :where(:root.dark) #lensBar .lens-nav,:where(:root.dark) #lensBar .lens-plan{background:var(--paper);color:var(--ink)}
 :where(:root.dark) body .b.pink,:where(:root.dark) body .b.red,:where(:root.dark) body .b.green,:where(:root.dark) body .b.on.pink{color:var(--on)}
@@ -944,6 +949,23 @@
 :where(:root.dark) .artubes em{color:#EDBE7E}
 :where(:root.dark) .artubes.over b{color:#EDBE7E}
 :where(:root.dark) .arsite.thin{background:#3B2023;color:var(--ink)}
+:where(:root.dark) .coach-pill{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .coach-pill:hover{background:var(--sun);color:var(--on)}
+:where(:root.dark) .guide-desk{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .guide-desk.tour{background:#433D24;color:var(--ink)}
+:where(:root.dark) .guide-desk-hd b{color:var(--ink)}
+:where(:root.dark) .guide-desk p{color:var(--ink2)}
+:where(:root.dark) .guide-badge{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .gstage{background:var(--paper);color:var(--ink2)}
+:where(:root.dark) .gstage.can{color:var(--ink)}
+:where(:root.dark) .gstage.on{background:#2B3D33;color:#D0F2E2}
+:where(:root.dark) .guide-inline{background:#3F3922;color:var(--ink)}
+:where(:root.dark) .help-bar{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .guide-banner{background:#1E2F38;color:var(--ink)}
+:where(:root.dark) .guide-banner b{color:var(--ink)}
+:where(:root.dark) .guide-banner p{color:var(--ink2)}
+:where(:root.dark) .guide-card{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .guide-card p{color:var(--ink2)}
 /* Inline styles in the game's HTML. */
 :where(:root.dark) [style*="background:#E6F4FF"]{background:#202F3B!important}
 :where(:root.dark) [style*="background:#EAF7EE"]{background:#28342C!important}

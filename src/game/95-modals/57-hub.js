@@ -36,7 +36,9 @@ function hubEntry(){
   let next,gap;
   // A synchronous preview must not invalidate an in-flight day on the worker.
   try{S.hub=hubClean({},S);compute();next=R;gap=Math.max(0,-deskForecast().low);}finally{S.hub=old;R=before;UI.hotMap=hot;RW.gen=gen;}
-  return `<section class="hub-banner"><small>${esc(S.name)} · AS${S.asn}</small><h3>${tr('ops.extra.make_idle_capacity_pay')}</h3><p>${tr('ops.extra.add_time_of_day_traffic_and_market_pricin')}</p></section>
+  return `<section class="hub-banner"><small>${esc(S.name)} · AS${S.asn}</small><h3>${tr('ops.extra.make_idle_capacity_pay')}</h3><p>${tr('ops.extra.add_time_of_day_traffic_and_market_pricin')}</p>
+    <p class="hub-meta">${guideIsBgp()?tr('guide.hub_entry_bgp'):tr('guide.hub_entry_beg')}</p>
+    <div class="hub-actions">${btn('🧭 '+tr('guide.ops_tour_btn'),'guideOpen',{tab:'ops'},'ghost sm')} ${btn('✨ '+tr('guide.new_tour_btn'),'guideOpen',{tab:'new'},'ghost sm')}</div></section>
     <div class="hub-grid"><section class="hub-card"><h3>${tr('ops.extra.todays_estimate')}</h3>
     ${hubKv(tr('ops.extra.monthly_margin_2'),fmt$(before.revMo-before.costMo)+' → '+fmt$(next.revMo-next.costMo))}
     ${hubKv(tr('ops.extra.transit'),fmt$(before.cost.transit||0)+' → '+fmt$(next.cost.transit||0))}
@@ -97,14 +99,15 @@ function hubOpen({tab='home',city,id,contract}={},keep=false){
   const page=Object.keys(HUB_SECTIONS).find(k=>HUB_SECTIONS[k].includes(tab))||tab;
   UI.hubTab=page;UI.hubSection=tab==='capital'?'group':tab;
   if(active)hubTarget({tab:page,city,id,contract});
-  const {y:year,m}=cal(S.day),sub=HUB_SECTIONS[page];
+  const {y:year,m}=cal(S.day),sub=HUB_SECTIONS[page],gtab=page==='china'?'china':'ops';
   const inner=active&&sub?`<div class="hub-actions hub-sections">${sub.map(k=>opsBtn(sections[k],'go',{tab:k},k===UI.hubSection?'sun sm':'ghost sm')).join('')}</div>`:'';
   openModal(`<header class="hub-title"><div><small>${hubLabel()} · AS${S.asn} · ${year} Q${1+Math.floor(m/3)}</small>
     <h2>${active?tabs[page]:tr('ops.extra.enter_the_market')}</h2></div>
-    ${active?'<div class="hub-jump">'+opsSelect(tr('ops.extra.go_to'),'go',{},Object.entries(tabs),page)+'</div>':''}
-    <button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></header>
+    <div class="hub-head-tools">${active?'<div class="hub-jump">'+opsSelect(tr('ops.extra.go_to'),'go',{},Object.entries(tabs),page)+'</div>':''}
+    ${btn('? '+tr('guide.short_btn'),'guideOpen',{tab:gtab},'ghost sm',false,tr('guide.nav_title'))}
+    <button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div></header>
     <div class="hub-main${active?'':' hub-welcome'}">${active?`<nav aria-label="${hubLabel()}">${Object.entries(tabs).map(([k,label])=>btn(label,'hubDo',{action:'go',d:{tab:k}},'sm',false,'',k===page?'aria-current="page"':'')).join('')}</nav>`:''}
-    <div class="hub-body" tabindex="0">${hubBackButton('hub')}${hubRuleNote()}${inner}${hubBody(UI.hubSection)}</div></div>`,'hub');
+    <div class="hub-body" tabindex="0">${hubBackButton('hub')}${hubRuleNote()}${active?guideHubInlineTip(page):''}${inner}${hubBody(UI.hubSection)}</div></div>`,'hub');
   card.scrollTop=0;
   const nav=card.querySelector('nav'),on=nav?.querySelector('[aria-current]');
   if(on&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=on.offsetLeft-12;

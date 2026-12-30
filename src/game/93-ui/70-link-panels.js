@@ -327,6 +327,8 @@ function chinaSection(c){const st=S.cnLic?S.cnLic.state:'none',loss=gfwLoss(fals
   else if(st==='pending')h+=`<p class="note">${tr('link_panels.license_paperwork_in_progress_n_days',{n:Math.max(0,S.cnLic.ready-S.day)})}</p>`;
   else h+=`<p class="note">${S.cnLic.native?tr('china.native'):tr('link_panels.your_joint_venture_holds_an')}</p><h4 class="sub4">${tr('china.ix_lic_title')}</h4>${cnIxLicUi()}`;
   if(R.gfwCross>0.5)h+=`<div class="kv"><span>${tr('link_panels.your_traffic_crossing_the_border')}</span><b>${fmtG(R.gfwCross)}</b></div><div class="kv"><span>${tr('link_panels.lost_on_the_way')}</span><b style="color:var(--bad)">${fmtG(R.gfwLost)}</b></div>`;
+  const hubNote=c==='cgo'?(guideIsBgp()?tr('guide.cn_cgo_bgp'):tr('guide.cn_cgo_beg')):['kwe','zhy','urc'].includes(c)?(guideIsBgp()?tr('guide.cn_west_bgp'):tr('guide.cn_west_beg')):(guideIsBgp()?tr('guide.cn_panel_bgp'):tr('guide.cn_panel_beg'));
+  h+=`<p class="note">${hubNote}</p><div class="btns">${btn('🇨🇳 '+tr('guide.cn_guide_btn'),'guideOpen',{tab:'china'},'ghost sm')}${hubEligible(S)&&cnOk()?btn('📊 '+tr('ops.map.china_regions'),'hubOpen',{tab:'china',city:c},'sun sm'):''}</div>`;
   return h+`</section>`;}
 function subUpgradePanel(l){return `<h4 class="sub4">${tr('common.submarine_transmission')}</h4>${pnNote('opt',`<p class="note">${tr('common.better_terminals_and_optical_tuning')}</p>`)}`+subUps(l).map(k=>{const U=SUB_UPGRADES[k];
   const at=l['sub'+k],done=subUpgradeReady(l,k),cost=subUpgradeCost(l,k),preview={...l,['sub'+k]:S.day},use=at!==undefined||subHelps(l.km,k,l['sub'+subOther(k)]!==undefined);

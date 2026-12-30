@@ -21,7 +21,7 @@ function renderHUD(){
   {const fz=S&&UI.started&&S.wr&&wrActive()?String(wrFrozen())+UI.clockLocked:'';if(fz!==UI._wrFz){UI._wrFz=fz;if(fz)wrRender();}}
   $('muteBtn').style.opacity=UI.muted?.4:1;
   if(!S)return;
-  if(pzOn()){$('hName').textContent=pzName(pzDef(S.pz.id)||S.pz);$('hAsn').textContent=tr('puzzles.puzzle');renderTabbar();return;}
+  if(pzOn()){const hh=$('hHub');if(hh)hh.hidden=true;$('hName').textContent=pzName(pzDef(S.pz.id)||S.pz);$('hAsn').textContent=tr('puzzles.puzzle');renderTabbar();return;}
   {const rt=ruleTag(),ha=$('hAsn');ha.title=tr('terms.as')+(rt?' '+tr('rules.rules_are_locked_for_this_network',{rules:rt}):'');}
   $('hName').textContent=S.name;$('hAsn').textContent='AS'+S.asn+(S.mode==='sandbox'||ruleTag()&&!S.scn?' · '+ruleTag():S.scn?' · '+(scnName())+(S.scn.done||S.scn.failed?'':` · ${tr('ui.n_d_left',{n:Math.max(0,S.scn.days-S.day)})}`):'');
   $('hCash').title=exactMoney(S.cash);$('hCash').textContent=fmt$(S.cash);$('hCash').style.color=S.cash<0?'var(--bad)':'';
@@ -47,6 +47,10 @@ function renderHUD(){
   $('hNoc').classList.toggle('hot',n>0);$('hNoc').classList.toggle('warn',!n&&(hot||ic>0));
   {const b=$('hNocNew');if(b)b.hidden=true;}
   $('hNocVal').textContent=hot?tr('common.congested_links'):!n&&ic?trn('noc.n_warnings',ic):trn('hud_and_panels.n_incident',n);
+  {const hh=$('hHub');if(hh){const hs=hubHudSummary();hh.hidden=!hs.show;if(hs.show){
+    $('hHubVal').textContent=hs.val;hh.title=hs.tip;
+    hh.classList.toggle('ready',hs.cls==='ready');hh.classList.toggle('warn',hs.cls==='warn');hh.classList.toggle('on',hs.cls==='on');
+    const hb=$('hHubBadge');if(hb){hb.hidden=!hs.badge;if(hs.badge)hb.textContent=hs.badge;}}}}
   if(!window.__TUBES_TEST__)fitHud();
   renderTabbar();
 }
@@ -72,7 +76,7 @@ function renderLeft(){checkLayer();
   if(UI.left==='goals'){
     // A project the player just left for the map should be one tap away.
     const late=careerLate();
-    h+=qlWorkLink()+charterCard()+scnCard()+(late?careerCard():'')+lvlCard()+t1Card()+(late?'':careerCard());
+    h+=guideDeskCard()+qlWorkLink()+charterCard()+scnCard()+(late?careerCard():'')+lvlCard()+t1Card()+(late?'':careerCard());
     const cur=G.find(g=>S.done[g.id]===undefined);
     // Finished goals fold into one line once there are more than a few, so what is still to do comes first (and fits a phone).
     const gRow=g=>{const d=S.done[g.id]!==undefined,c=g===cur;return `<div class="goal ${d?'done':''} ${c?'cur':''}"><div class="ck">${d?'✓':''}</div><div><div class="gt">${esc(g.t)}</div>${c||!d?`<div class="gd">${esc(goalD(g))}</div>`:''}${!d&&g.r?`<div class="gr">${tr('hud_and_panels.reward_cash',{cash:fmt$(g.r)})}</div>`:''}</div></div>`;};
@@ -82,7 +86,9 @@ function renderLeft(){checkLayer();
   }else if(UI.left==='deals'){
     h+=dealsTab();
   }else if(UI.left==='noc'){
-    h+=`<div class="btns" style="margin-bottom:8px">${btn(tr('hud_and_panels.open_noc_dashboard'),'dash',{},'pink')}${pieNocBtn()}${bazNocBtn()}${btn(`⚙️ ${tr('routing.routing_and_ddos')}${S.te&&!coreTE()?'<span class="cnt red dot" aria-hidden="true"></span>':''}`,'routingOpen',{},'')}${btn(`🤝 ${tr('pm.title')}`,'pmOpen',{},'')}${btn(`🧰 ${tr('utilities.title')}`,'utilities',{},'')}</div>`;
+    const hs=hubHudSummary();
+    h+=`<div class="btns" style="margin-bottom:6px">${btn(tr('hud_and_panels.open_noc_dashboard'),'dash',{},'pink')}${pieNocBtn()}${bazNocBtn()}${btn(`⚙️ ${tr('routing.routing_and_ddos')}${S.te&&!coreTE()?'<span class="cnt red dot" aria-hidden="true"></span>':''}`,'routingOpen',{},'')}${btn(`🤝 ${tr('pm.title')}`,'pmOpen',{},'')}${btn(`🧰 ${tr('utilities.title')}`,'utilities',{},'')}</div>`;
+    h+=`<div class="btns" style="margin-bottom:8px">${hs.show?btn(`📊 ${hubLabel()}${hs.badge?` <span class="cnt red">${hs.badge}</span>`:''}`,'hubOpen',{},opsOn()?'sun sm':'sm'):''}${btn(`🧭 ${tr('guide.nav_title')}`,'guideOpen',{},'ghost sm')}</div>`;
     // The introduction is for newcomers: once the network has grown or a few things have broken, it only costs a scroll.
     if(Object.keys(S.pops).length<6&&(S.stats.incidents||0)<3)h+=`<p class="lead">${tr('hud_and_panels.your_network_operations_center_every')}</p>`;
     const recent=logRecent();

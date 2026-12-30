@@ -11,6 +11,8 @@ const MENU_MARK={
   toTitle:'M3 6V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18',
   newgame:'M12 4v16M4 12h16',
   hubOpen:'M3 20h18M5 16v-4h3v4zm6 0V4h3v12zm6 0V8h3v8z',
+  tideMap:'M2 13c2.4-3.6 4.8-3.6 7.2 0s4.8 3.6 7.2 0 3.6-2.4 5.6-1M12 3v4m3-2.5L12 3 9 4.5',
+  guideOpen:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 5.8-2.4 6-6 2.4 2.4-6z',
   opsOpen:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h2m4 0h12M8 4h4v4H8zm5 6h4v4h-4zM5 16h4v4H5z',
   procOpen:'M2 4h3l3 12h12l2-9H6M10 20h.1M18 20h.1M11 11h6',
   utilities:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 11v3m6-3v3',
@@ -65,7 +67,7 @@ function gameMenuHtml(){
     ${btn(menuIcon('newgame')+`<span>${tr('title.build_a_network')}<small>${tr('menu.keep')}</small></span>`,'newgame',{},'',false,tr('slots.new_keeps_current'))}
   </div>
   <div class="menu-tiles">
-    <section><h3>${tr('menu.tools')}</h3>${hubEligible(S)?menuAction('hubOpen',hubLabel()):''}${menuAction('procOpen',tr('proc.title'))}${menuAction('opsOpen',tr('ops.standing_orders'))}${menuAction('utilities',tr('utilities.title'))}
+    <section><h3>${tr('menu.tools')}</h3>${hubEligible(S)?menuAction('hubOpen',hubLabel()):''}${menuAction('guideOpen',tr('guide.nav_title'))}${menuAction('procOpen',tr('proc.title'))}${menuAction('opsOpen',tr('ops.standing_orders'))}${menuAction('utilities',tr('utilities.title'))}
       ${LIVE?'':menuAction('nocWindow',tr('menu.noc_in_its_own_window'),'hide-sm',tr('noc.open_in_its_own_window'))}${menuAction('share',tr('common.share'))}
     </section>
     <section><h3>${tr('menu.play')}</h3>${fuMenuTile().map(([,l,a])=>menuAction(a,l)).join('')}${menuAction('scenarios',tr('common.scenarios'))}${menuAction('puzzleMenu',tr('puzzles.puzzles'))}</section>

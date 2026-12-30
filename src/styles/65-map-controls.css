@@ -20,7 +20,8 @@
 body:has(#panel:not([hidden])) #lensBar{right:calc(clamp(370px,25vw,480px) + 36px)}
 #lensBar .lens-nav,#lensBar .lens-plan{display:flex;gap:4px;padding:3px;background:#fff;border:2px solid var(--ink);box-shadow:0 3px var(--ink);border-radius:16px;pointer-events:auto}
 #lensBar .b{min-height:44px;margin:0;border:0;box-shadow:none;border-radius:11px;line-height:1.2}
-#lensBar .lens-icon{display:grid;place-items:center;padding:0;width:44px}
+#lensBar .lens-icon{position:relative;display:grid;place-items:center;padding:0;width:44px}
+#lensBar .lens-dot{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:var(--bad);border:2px solid var(--paper)}
 #lensBar .lens-plan{max-width:min(235px,65vw)}
 #lensBar .lens-plan .b:first-child{white-space:normal;overflow-wrap:anywhere;flex:1;min-width:0}
 .lens-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
@@ -57,7 +58,8 @@ body:has(#panel:not([hidden])) #lensBar{right:calc(clamp(370px,25vw,480px) + 36p
 .fp-rq .fp-rqh{gap:10px}
 .fp-rq .fp-rqh [data-act="fpAccept"]{background:var(--me);color:var(--on)}
 .fp-rq .fp-rqh [data-act="fpDecline"]{border-style:dashed}
-#lensBar .b:not(.pink){background:var(--paper);color:var(--ink)}
+#lensBar .b.sun{background:var(--sun);color:var(--on)}
+#lensBar .b:not(.pink):not(.sun){background:var(--paper);color:var(--ink)}
 #lensBar .b:hover{background:var(--sun);color:var(--on)}
 #lensBar .lens-nav,#lensBar .lens-plan{border-color:var(--edge);box-shadow:0 3px var(--edge);background:var(--paper)}
 body .b.pink,body .b.red,body .b.green,body .b.on.pink{color:var(--on)}

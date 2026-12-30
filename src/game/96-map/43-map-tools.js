@@ -35,12 +35,13 @@ function lensBar(){
   const el=$('lensBar');if(!el)return;
   el.hidden=!S||!UI.started||pzOn()||!!S.lost||!!SPM;
   if(el.hidden)return;
-  const opt=mapLens(),q=planResume(),key=[opt?.mode,q?.a,q?.b,q?.tier].join(':');
+  const opt=mapLens(),q=planResume(),hs=hubHudSummary(),td=opsOn()&&hubUnlocked('tide'),tdOn=!!UI.tideMap;
+  const key=[opt?.mode,q?.a,q?.b,q?.tier,hs.show,hs.cls,hs.badge,td,tdOn,guideTourSeen()].join(':');
   if(el._lensKey===key)return;
   el._lensKey=key;
-  const act=(a,l,icon,args={},cls='')=>btn(menuIcon(icon),a,args,'lens-icon '+cls,false,l,` aria-label="${esc(l)}"`);
+  const act=(a,l,icon,args={},cls='',b=0)=>btn(menuIcon(icon)+(b?`<span class="lens-dot" aria-hidden="true"></span>`:''),a,args,'lens-icon '+cls,false,l,` aria-label="${esc(l)}"`);
   const h=(q?`<div class="lens-plan">${btn(`${esc(cityName(q.a))} → ${esc(cityName(q.b))}`,'planCompare',{a:q.a,b:q.b,tier:q.tier},'ghost sm')}${act('planDismiss',tr('common.close'),'dismiss')}</div>`:'')+
-    `<div class="lens-nav">${opt?act('lensReset',tr('lens.reset'),'undo'):''}${act('lensOpen',opt?tr(LENS_NAMES[opt.mode]):tr('lens.title'),opt?LENS_MARK[opt.mode]:'layers',{},opt?'pink':'')}${act('lensFind',tr('find.find_anything_slash'),'search')}</div>`;
+    `<div class="lens-nav">${hs.show?act('hubOpen',hs.tip||hubLabel(),'hubOpen',{},hs.cls==='ready'?'sun':hs.cls==='warn'?'pink':'',hs.badge):''}${td?act('lensTide',tr('ops.map.tide_map'),'tideMap',{},tdOn?'pink':''):''}${opt?act('lensReset',tr('lens.reset'),'undo'):''}${act('lensOpen',opt?tr(LENS_NAMES[opt.mode]):tr('lens.title'),opt?LENS_MARK[opt.mode]:'layers',{},opt?'pink':'')}${act('lensFind',tr('find.find_anything_slash'),'search')}</div>`;
   if(el._h!==h){el.innerHTML=h;el._h=h;}
 }
 function lensOpen(){
@@ -50,7 +51,8 @@ function lensOpen(){
   openModal(`<div class="plan-heading"><h2>${tr('lens.title')}</h2><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>
     <div class="lens-grid">${Object.keys(LENS_NAMES).filter(k=>k!=='players'||S?.fed?.on).map(k=>tab(LENS_MARK[k],tr(LENS_NAMES[k]),'lensSet',{k},k===on)).join('')}</div>
     ${opsOn()?`<div class="hub-actions">${hubUnlocked('tide')?opsBtn(tr('ops.map.tide_map'),'tideMap',{},'sm pink'):''}
-    ${Object.entries(hubLayers()).map(([v,l])=>segB(l,'hubAtlasView',{v},HUB_ATLAS?.layer===v)).join('')}</div>`:''}
+    ${Object.entries(hubLayers()).map(([v,l])=>segB(l,'hubAtlasView',{v},HUB_ATLAS?.layer===v)).join('')}</div>`:
+    hubEligible(S)?`<div class="guide-inline"><span>${tr('guide.lens_ops_hint')}</span>${btn(hubLabel(),'hubOpen',{},'sun sm')}</div>`:''}
     <p class="meta">${on==='players'?tr('partners.legend'):tr('lens.legend')}</p>
     ${on==='players'?btn(tr('partners.city_list'),'fpCities',{},'ghost'):''}
     <div class="btns">${f('caps',tr('common.capacity'),!opt?.caps)}${f('cables',tr('common.subsea_cables'),!opt?.cables)}${f('hide',tr('lens.others'),!opt?.hide)}</div>
@@ -65,6 +67,7 @@ function lensSet(k,change){
 }
 Object.assign(ACT,{
  lensOpen:()=>{if(S&&!pzOn())lensOpen();},
+ lensTide:()=>{if(!opsOn()||!hubUnlocked('tide'))return;if(UI.tideMap)ACT.tideExit();else ACT.hubDo({action:'tideMap',d:{}});},
  lensSet:({k})=>{if(k==='players')return ACT.fpPartnerMap();lensSet(k);closeModal();},
  lensToggle:({k})=>{
    if(!['caps','cables','hide'].includes(k))return;
