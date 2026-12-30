@@ -68,7 +68,9 @@ function* dayPreRun(){
   if(optRw())lpPrune();
   yield DAY_REST;
   // eyeball growth / churn uses last computed service
-  for(const c in S.pops){const p=S.pops[c];if(!p.bb)continue;const sf=sfOf(R,c)*((R.bbF&&R.bbF[c])??1)*rvBbSf(c),P=eyeP(c)*rvBbCap(c)*repCap(c);// Rival ISPs share the city (38-rival-isps.js), and reputation caps it (38-reputation.js)
+  for(const c in S.pops){const p=S.pops[c];if(!p.bb)continue;
+    if(p.bb.windDown){p.boost=0;const nextD=(p.bb.d||0)*0.975-0.15;if(nextD<=0.5){p.bb=null;ntc('cust',tr('ops4.bb_wind_done',{city:esc(cityName(c))}),'good');}else p.bb.d=nextD;continue;}
+    const sf=sfOf(R,c)*((R.bbF&&R.bbF[c])??1)*rvBbSf(c),P=eyeP(c)*rvBbCap(c)*repCap(c);// Rival ISPs share the city (38-rival-isps.js), and reputation caps it (38-reputation.js)
     if(Number.isFinite(sf)&&P>0){
       if(!(p.bb.d>0))p.bb.d=Math.min(3,P);
       let nextD;
@@ -172,9 +174,11 @@ function* dayPost(d){
   if(txOn())catDo('deals',()=>txDay(d));// Wholesale's market (42-transit-market.js)
   cutOffersDrop(had);
   // money trouble
+  if(typeof creditDay==='function')creditDay(d);
+  if(typeof staffDigestDay==='function')staffDigestDay(d);
   if(S.cash<0){S.neg++;if(S.neg===1)ntc('money',tr('day_tick.you_are_in_the_red_cancel'),'bad',hyper()?[{l:tr('common.open'),act:'bank',args:{}}]:[]);}
   else S.neg=0;
-  if(S.cash<-100000){if(rule('broke')==='rescue')catDo('money',rescueLoan);else{S.lost=true;track('bankrupt');showLose();return;}}
+  if(typeof creditExpired==='function'?creditExpired():S.cash<-100000){if(rule('broke')==='rescue')catDo('money',rescueLoan);else{S.lost=true;track('bankrupt');showLose();return;}}
   {const c=cal(d);if(c.m===0&&c.d===1&&[2,3,5].includes(c.y))track('game_year_'+c.y,true);}
   if(S.journal&&hubEligible(S))journalScan(R);
   if(d%10===0)save();

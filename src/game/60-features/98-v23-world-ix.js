@@ -234,6 +234,7 @@ function myIxRemoteDay(d){
       if(!m.remote)m.remote={};
       m.remote[pickC.id]={from:pickC.from,g:pickC.g,rate:pickC.rate,day:d};
       if(typeof myIxBust==='function')myIxBust();
+      if(typeof staffDigestAdd==='function')staffDigestAdd('IX',netName(pickC.n)+'@'+m.name,0);
       ntc('peer',tr('world3.rem_joined',{net:esc(netName(pickC.n)),ix:esc(m.name),from:esc(cityName(pickC.from)),fee:fmt$(pickC.rate)}),'good',[{l:tr('common.show_me'),act:'focusCity',args:{city:ixCity(x)}}]);
       sfx('coin');
     }

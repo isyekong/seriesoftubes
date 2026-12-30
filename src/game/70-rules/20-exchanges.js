@@ -39,7 +39,7 @@ const LAG_MAX=8;
    ports costs another router (its price and its port slots), up to 32 members per building, the most the big LAG
    implementations bundle: a second site (p.site2) takes a second bundle to the same network, so 64 in all (#337). Only PNIs: transit, exchange and fabric ports stay at LAG_MAX. */
 const PNI_LAG_RT=8,PNI_LAG_MAX=32;
-const pniLagTop=p=>PNI_LAG_MAX*(p&&p.site2?2:1);
+const pniLagTop=p=>PNI_LAG_MAX*(p&&p.site2?2+(typeof campusCount==='function'?campusCount(p):0):1);
 // rt: with that many routers at the POP instead.
 function pniLagMax(c,rt){const p=S.pops[c];return Math.min(pniLagTop(p),PNI_LAG_RT*(rt||(p&&p.routers)||1));}
 function lagCap(g,n){n=n||1;return g*n*(n>1?0.95:1);}

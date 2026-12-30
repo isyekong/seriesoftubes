@@ -137,7 +137,7 @@ test('the clock buttons set the pace, or give the clock to the agent, and are re
 
 test('the game\'s preferences stay exactly as they are', () => {
   const a = agent();
-  assert.deepEqual(Object.keys(a.ev('PREF_DEF')).sort(), ['borders', 'rvNet', 'warnUnhappy']);
+  assert.deepEqual(Object.keys(a.ev('PREF_DEF')).sort(), ['borders', 'rvNet', 'staffDigest', 'warnUnhappy']);
   a.ev("ACT.prefSet({v:'warnUnhappy:0'})");
   assert.equal(a.ev('PREFS.warnUnhappy'), false);
   a.ev("ACT.prefSet({v:'agent:1'})");
@@ -805,7 +805,7 @@ test('every declared argument is one the action really reads', () => {
   const { s } = sandbox({ pops: [] });
   // Confirmations act passes itself; args the game's own buttons pass (the intern's auto, the sheets' modal flag).
   const injected = {
-    cancelTransit: ['ok'], cancelAllTransit: ['ok'], batchRmWaves: ['ok'], bulkSwapModel: ['ok'], togglePrem: ['ok'], cancelPni: ['ok'], cancelIx: ['ok', 'sure'], peerPol: ['ok'],
+    cancelTransit: ['ok'], cancelAllTransit: ['ok'], batchRmWaves: ['ok'], bulkSwapModel: ['ok'], bbSellRival: ['ok'], togglePrem: ['ok'], cancelPni: ['ok'], cancelIx: ['ok', 'sure'], peerPol: ['ok'],
     txPol: ['ok'], txDepeer: ['ok'], accept: ['auto'], utilityKit: ['modal'], utilityCaches: ['modal'],
     // Buttons carry the displayed quote, selected filter snapshot and return path. A tool
     // uses the command's live quote/filter and must not provide a UI confirmation token.
@@ -1100,6 +1100,7 @@ test('a dry run prices every command that has a price, and changes nothing', () 
     hsRvMatch: { on: 1 }, hsrTake: { id: 'none' }, hsEgress: { v: 'cut' }, peerPol: { p: 'closed' }, txPol: { k: 'pni', v: 'paid' }, txPdb: { on: true }, txDepeer: { net: 'gsl' }, txSettle: { net: 'lvl' },
     togglePrem: { id: ev('S.transit[0].id') }, cancelTransit: { id: ev('S.transit[0].id') }, cancelPni: { id: 'none' }, rmNni: { city: 'fra', prov: fab }, cancelVxc: { id: 'none' },
     buyVxcBundle: { a: 'fra', b: 'ams', prov: fab, t: 0 }, buyNniQuick: { city: 'fra', prov: fab, tier: 0 }, bulkSwapModel: { from: 0, to: 1 },
+    bbSellRival: { city: 'fra' }, addCampus: { city: 'fra' },
   };
   const missing = quoted.filter((n) => !sample[n] && T('schema', { section: 'commands' })[n].args.some((a) => a.required));
   assert.deepEqual(missing, [], 'every priced command with arguments has a sample here');

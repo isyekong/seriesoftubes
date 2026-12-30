@@ -368,11 +368,13 @@ function computeMoney(R2,PX=null){
   C.links=S.links.reduce((a,l)=>a+(l.mo||0),0);
   C.nni=(S.nni||[]).reduce((a,x)=>a+nniMo(x),0);
   const htd=histToday();for(const t of S.transit)R2.p95[t.id]=p95(t,R2.useT[t.id]||0,htd,R2.tide);const txc=realEco()?(R2.txc=txDeals(R2.p95)):null;C.transit=S.transit.reduce((a,t)=>a+transitMo(t,R2.p95[t.id],txc&&txc[txKey(t)]||null),0);
+  const vp=typeof verticalProfile==='function'?verticalProfile(S,R2):null;
+  if(vp&&vp.active&&vp.divContent>0)C.transit=Math.round(C.transit*(1-vp.offloadPct));
   C.ix=Object.keys(S.ixp).reduce((a,c)=>a+ixMo(c),0);
   C.pni=S.pni.reduce((a,p)=>a+pniMo(p,R2.usePni[p.id]||0),0);
   C.caches=cachesMo();
   C.loans=(S.loans||[]).reduce((a,l)=>a+(BANKS[l.bank].equity?0:l.model==='transit'?Math.round((C.transit||0)*(l.cut||0.3)):l.pay)+loanFees(l),0);
-  C.extras=(S.cnLic&&S.cnLic.state==='ok'&&!S.cnLic.native?CN_JV_MO:0)+scrubMo()+Object.keys(S.pops).filter(ruCity).length*RU_BOX_MO+Object.values(S.pops).reduce((a,p)=>a+siteMo(p),0)+(S.te?TE_MO:0)+(S.ops&&S.ops.intern?INTERN_MO:0)+salesMo()+optxMo()+caiMo()+pstMo();
+  C.extras=(S.cnLic&&S.cnLic.state==='ok'&&!S.cnLic.native?CN_JV_MO:0)+scrubMo()+Object.keys(S.pops).filter(ruCity).length*RU_BOX_MO+Object.values(S.pops).reduce((a,p)=>a+siteMo(p),0)+(S.te?TE_MO:0)+(S.ops&&S.ops.intern?INTERN_MO:0)+salesMo()+optxMo()+caiMo()+pstMo()+(vp&&vp.antitrust&&vp.divContent>0?Math.round((C.pni||0)*vp.surcharge):0);
   if(S.pie&&S.mode!=='sandbox')C.pie=pieMo();
   V.eyeballs=0;V.business=0;V.ix=0;
   C.wholesale=0;C.levy=0;const lev=scnRule('levy'),ac=realEco();if(ac)C.access=0;for(const c in S.pops){const sf=sfOf(R2,c)*(R2.bbF[c]??1)*rvBbSf(c),v=R2.cityEye[c]*sf*EYE_RATE*arpuOf(c)*rvBbArpu(c);V.eyeballs+=v;if(CITY[c].au){if(lev)C.levy+=v*AU_LEVY;else C.wholesale+=v*(ac?accessCut(c):AU_WHOLESALE);}else if(ac)C.access+=v*accessCut(c);}

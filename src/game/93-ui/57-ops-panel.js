@@ -29,7 +29,7 @@ function opsModal(){if(!S)return;const hired=opsHired();let h=`<div style="displ
   const O=S.ops,I=INTERNS[O.intern];
   h+=`<div class="ops-o on"><div class="ops-h"><span class="ops-i" aria-hidden="true">${I.i}</span><div class="grow"><div class="nm">${tr(I.n)}</div><div class="meta">${tr('ops.salary',{price:fmt$(INTERN_MO),d:dateStr(O.hired)})}</div><div class="ops-good">${tr(I.g)}</div></div>
     ${btn(UI.confirm==='opsFire'?tr('ops.really_fire'):tr('ops.fire'),'opsFire',{},'ghost sm')}</div>
-    <p class="ops-mood">${esc(opsMood())}</p>${opsReportHtml()}
+    <p class="ops-mood">${esc(opsMood())}</p>${opsReportHtml()}${typeof staffDigestHtml==='function'?staffDigestHtml():''}
     ${O.log.length?`<pre class="term ops-log">${O.log.slice(0,6).map(e=>esc(tr('ops.day_d',{d:e.d})+': '+opsEntry(e))).join('\n')}</pre>`:''}
     <div class="ops-p">${opsSel(tr('ops.floor'),'opsFloor',{},OPS_FLOORS,O.floor,v=>v?fmt$(v):tr('ops.no_cap'))}</div></div>`;
   h+=`<p class="note">${tr('ops.how_it_works',{name:opsName()})}</p>`+OPS.filter(d=>opsShow(d)&&opsMine(d.k)).map(opsOrderHtml).join('')+opsLockedHtml();

@@ -37,10 +37,11 @@ function wrStart(a){const m=ddosReport(a),sn=m&&m.wsnap;if(!m||m.offline===undef
   const ex=sn.ex.filter(e=>e.w>0).map(e=>{const fs=e.x==='t'&&wrFsNet(e.n)?1:0,ck=e.c+'-'+e.x;cnt[ck]=(cnt[ck]||0)+1;
     return {k:e.k,c:e.c,x:e.x,n:e.n,cap:wrR(e.cap,2),lg:wrR(e.lg,2),w:wrR(e.w,5),fs,t1:e.x==='t'&&!fs&&wrT1(e.n)?1:0,rl:e.x==='p'?(pniHonours(e.n)?0:1):RTBH_LEFT[e.x]??1,nm:ck+cnt[ck]};});
   const bb={};for(const c in sn.bb)bb[c]=[wrR(Math.min(sn.bb[c][0],1e9),2),wrR(sn.bb[c][1],2)];
-  const xs=(S.scrubs||[]).filter(x=>popUp(x.city)).sort((p,q)=>kmBetween(a.city,p.city)-kmBetween(a.city,q.city))[0];
+  const allSc=(S.scrubs||[]).filter(x=>popUp(x.city)).sort((p,q)=>kmBetween(a.city,p.city)-kmBetween(a.city,q.city)),xs=allSc[0];
   const sp=ddosSpicy(),T=a.wrT?90:Math.max(120,Math.min(300,120*Math.max(1,a.until-a.start-1)));
   const f={id:a.id,tgt:a.tgt,tc:a.city,tk,sv,vec:a.vec,g0:a.gbps,T,t:0,tut:a.wrT?1:0,cp:a.carpet&&!a.wrT?1:0,
-    x:{ex,bb,tb:wrR(ddosTb(a,R),2),srv:wrR(Math.max(1,R.served||0),2),sc:xs?{c:xs.city,g:SCRUB_TIERS[xs.tier||0].g}:null},
+    x:{ex,bb,tb:wrR(ddosTb(a,R),2),srv:wrR(Math.max(1,R.served||0),2),sc:xs?{c:xs.city,g:SCRUB_TIERS[xs.tier||0].g}:null,scs:allSc.map(s=>({c:s.city,g:SCRUB_TIERS[s.tier||0].g}))},
+    scOn:xs?[xs.city]:[],
     cs:[],q:1,rt:-1,dv:-1,kn:{},at:{b:Math.round(a.gbps*T*(1.8+0.6*Math.random())*(sp?1.5:1)),p:1,nx:sp?10+Math.round(Math.random()*10):15+Math.round(Math.random()*15),mu:[],sh:null,pu:0,es:0,gone:0,e:0},
     sc:{tf:0,col:0,n:0,sp:0},ck:{tf:0,n:0},h:[],log:[]};
   f.cs=wrVecComps(f,a.vec,a.gbps);
@@ -179,11 +180,13 @@ function wrSanitize(s){const on=s.mode==='normal'&&s.rules&&Array.isArray(s.rule
     if(!ex.length){a.wrq=1;continue;}// no snapshot: the fight starts again from the next routing
     const bb={};if(x.bb&&typeof x.bb==='object')for(const c of Object.keys(x.bb))if(isCity(c)&&Array.isArray(x.bb[c]))bb[c]=[clamp(num(x.bb[c][0],0),0,1e9),clamp(num(x.bb[c][1],0),0,1e9)];
     const sc=x.sc&&isCity(x.sc.c)?{c:x.sc.c,g:clamp(num(x.sc.g,100),0,1e6)}:null,T=int(f.T,30,600,120);
+    const scs=(Array.isArray(x.scs)?x.scs:(sc?[sc]:[])).filter(q=>q&&isCity(q.c)).slice(0,24).map(q=>({c:q.c,g:clamp(num(q.g,100),0,1e6)}));
+    const scOn=Array.isArray(f.scOn)?f.scOn.filter(c=>scs.some(q=>q.c===c)):(sc?[sc.c]:[]);
     const cs=(Array.isArray(f.cs)?f.cs:[]).slice(0,24).map(c=>{const s2=c&&wrSigOk(c.s);if(!s2)return null;const o={id:String(c.id).slice(0,12),g:clamp(num(c.g,0),0,1e7),s:s2};for(const k of ['l7','st','in','dn'])if(c[k])o[k]=1;return o;}).filter(Boolean);
     const A=f.at&&typeof f.at==='object'?f.at:{},kn={};if(f.kn&&typeof f.kn==='object')for(const k of WR_KNOBS)if(f.kn[k]!==undefined)kn[k]=num(f.kn[k],-1);
     const g=v=>Array.isArray(v)?v:[];
     fights.push({id:f.id,tgt:a.tgt,tc:a.city,tk:WR_TK.includes(f.tk)?f.tk:'web',sv:int(f.sv,0,65535,0),vec:a.vec,g0:clamp(num(f.g0,a.gbps),0,1e7),T,t:int(f.t,0,T,0),tut:f.tut?1:0,cp:f.cp?1:0,
-      x:{ex,bb,tb:Math.max(0.1,num(x.tb,1)),srv:Math.max(1,num(x.srv,1)),sc},cs,q:int(f.q,1,1e6,cs.length+1),rt:num(f.rt,-1),dv:num(f.dv,-1),kn,
+      x:{ex,bb,tb:Math.max(0.1,num(x.tb,1)),srv:Math.max(1,num(x.srv,1)),sc,scs},scOn:scOn.length?scOn:(sc?[sc.c]:[]),cs,q:int(f.q,1,1e6,cs.length+1),rt:num(f.rt,-1),dv:num(f.dv,-1),kn,
       at:{b:num(A.b,0),p:clamp(num(A.p,1),0,1),nx:num(A.nx,0),mu:g(A.mu).filter(m=>WR_MUTS.includes(m)).slice(0,20),sh:WR_GEO.includes(A.sh)?A.sh:null,pu:A.pu?1:0,es:int(A.es,0,10,0),gone:int(A.gone,0,2,0),e:clamp(num(A.e,0),0,1)},
       sc:{tf:Math.max(0,num(f.sc&&f.sc.tf,0)),col:Math.max(0,num(f.sc&&f.sc.col,0)),n:Math.max(0,num(f.sc&&f.sc.n,0)),sp:Math.max(0,num(f.sc&&f.sc.sp,0))},
       ck:{tf:Math.max(0,num(f.ck&&f.ck.tf,0)),n:Math.max(0,num(f.ck&&f.ck.n,0))},

@@ -682,6 +682,10 @@
 :where(:root.dark) .v23-crtxt{color:#CCD2E7}
 :where(:root.dark) .v23-rembox{border:1.5px solid #cbd9ea;background:#1D2735;color:var(--ink)}
 :where(:root.dark) .v23-remtag{background:#202E3B;border:1px solid #93c4f6;color:#90BFEF}
+:where(:root.dark) .v23-credit-pill{border:1.5px solid #d9822b;background:#3B2F20;color:#F1C89E}
+:where(:root.dark) .v23-credit-pill.danger{border-color:#d63939;background:#391F1F;color:#E98585}
+:where(:root.dark) .v23-credit-box{background:var(--soft);color:var(--ink)}
+:where(:root.dark) .v23-anycast{border:1.5px solid #3E4C5B;background:#1D2736;color:var(--ink)}
 @media (min-width:761px) and (max-width:1200px){
 :where(:root.dark) #leftTuck{background:var(--paper);color:var(--ink)}
 }

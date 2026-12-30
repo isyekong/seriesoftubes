@@ -59,9 +59,9 @@ function salesDay(d){const L=S.sales;if(!L)return;
   if(L.vp&&d>=L.vp){L.p=null;L.vp=null;toast(tr('sales.vp_arrived'),'good',[{l:tr('sales.desk'),act:'salesOpen',args:{}}]);return;}
   const p=slP();if(!p)return;
   if(p==='eng')for(const cf of upcomingConfs(30)){if(cf.cap||cf.day-d!==30||(S.confReg||{})[cf.key])continue;
-    if(S.cash>=CONF_COST){S.cash-=CONF_COST;(S.confReg=S.confReg||{})[cf.key]=true;toastT1(tr('sales.eng_booked',{name:esc(slCap()),conf:esc(cf.n),city:esc(cityName(cf.c)),cost:fmt$(CONF_COST)}),'');}}
+    if(S.cash>=CONF_COST){S.cash-=CONF_COST;(S.confReg=S.confReg||{})[cf.key]=true;if(typeof staffDigestAdd==='function')staffDigestAdd(tr('sales.desk'),cf.n,CONF_COST);if(typeof staffDigestOn!=='function'||!staffDigestOn())toastT1(tr('sales.eng_booked',{name:esc(slCap()),conf:esc(cf.n),city:esc(cityName(cf.c)),cost:fmt$(CONF_COST)}),'');}}
   if(p==='ceo'){if(!(L.golf>=d))L.golf=d+50+Math.floor(slR('golf|'+d)*30);else if(d===L.golf){salesGolf(d);L.golf=d+50+Math.floor(slR('golf|'+d)*30);}
-    if(!(L.say>=d))L.say=d+20+Math.floor(slR('say|'+d)*15);else if(d===L.say){toast(tr('sales.ceo_says',{say:tr(SALES_SAY[Math.floor(slR('sayl|'+d)*SALES_SAY.length)])}),'');L.say=d+20+Math.floor(slR('say|'+d)*15);}}}
+    if(!(L.say>=d))L.say=d+20+Math.floor(slR('say|'+d)*15);else if(d===L.say){const say=tr(SALES_SAY[Math.floor(slR('sayl|'+d)*SALES_SAY.length)]);if(typeof staffDigestAdd==='function')staffDigestAdd(tr('sales.desk'),say,0);if(typeof staffDigestOn!=='function'||!staffDigestOn())toast(tr('sales.ceo_says',{say}),'');L.say=d+20+Math.floor(slR('say|'+d)*15);}}}
 // The golf course: the biggest internet customer this network can take, in its biggest city, at 30% off, signed on the spot.
 // With a rocket company, every other game is with the Founder, and in orbit (pieGolf, 99-pie-sales.js).
 const SALES_GOLF=['metav','cgame','gpu','stream','isp','edu','host','dia'];

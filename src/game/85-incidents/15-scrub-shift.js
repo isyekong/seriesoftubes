@@ -161,15 +161,15 @@ function wrEval(f,pt){const x=f.x,by=wrRulesBy(f),st={},clk=wrNow(f),tb=x.tb,L=w
   // The scrubbing center: what is diverted skips your ports (a magnet) and is cleaned up to its tier (a sponge). It
   // drops only what your scrub rules and knobs match; over its capacity it drops blindly.
   let scOut=null;
-  if(d>0){const sL=[];for(const c of A)sL.push({c,x:c.g*pul*d});for(const c of T)sL.push({c,x:c.g*d});
-    const tin=wrSum(sL),cap=x.sc.g,fac=tin>cap?cap/tin:1;if(fac<1)for(const o of sL)o.x*=fac;
+  if(d>0){const actSc=typeof wrActiveScrubs==='function'?wrActiveScrubs(f):(x.sc?[x.sc]:[]);const sL=[];for(const c of A)sL.push({c,x:c.g*pul*d});for(const c of T)sL.push({c,x:c.g*d});
+    const tin=wrSum(sL),cap=actSc.reduce((a,s)=>a+s.g,0)||(x.sc?x.sc.g:0),fac=tin>cap?cap/tin:1;if(fac<1)for(const o of sL)o.x*=fac;
     if(pt==='scrub')put(sL);
     wrApply(f,sL,by.scrub,st);
     // TCP authentication: a spoofed SYN never answers the cookie, a spoofed ACK belongs to no connection.
     if(kn('synauth'))for(const o of sL){const sp=o.c.s.proto==='tcp'?wrFrac(o.c.s,{f:'flags',op:'=',v:'S'})+wrFrac(o.c.s,{f:'flags',op:'=',v:'A'}):0;if(sp<=0)continue;const k=o.c.lg?0.01:wrFrac(o.c.s,{f:'src',op:'=',v:'spoof'})*0.99;o.x-=o.x*sp*k;}
     if(kn('challenge'))for(const o of sL)if(o.c.l7)o.x*=o.c.lg?0.97:0.08;
     res.sc={in:tin,cap,fac,out:wrSum(sL),atk:wrSum(sL,wrAtk)};scOut=sL;
-    const cb=cityB[x.sc.c]||(cityB[x.sc.c]={L:[],up:0,port:0});cb.scL=sL;}
+    for(const sc of actSc){const sh=cap>0?sc.g/cap:1;const cb=cityB[sc.c]||(cityB[sc.c]={L:[],up:0,port:0});cb.scL=(cb.scL||[]).concat(actSc.length===1?sL:sL.map(o=>({c:o.c,x:o.x*sh})));}}
   // Each POP: its edge ACL (after the port: a full port is already lost), then the backbone to the target.
   const tgL=[];
   for(const c in cityB){const cb=cityB[c],L2=cb.L;if(pt===c)put(L2);wrApply(f,L2,by['edge:'+c],st);

@@ -27,6 +27,7 @@ function wrRulesPane(f){const B=wrB(),pv=wrPreview(f,B),P=wrPlaces(f),clk=S.wr.c
   h+=`<div class="wrsec"><h4>🎚️ ${tr('wr.switches')}</h4>`
     +sw('rtbh','RTBH'+stTxt(st(f.rt>=0?f.rt+WR_RTBH_S:-1)),st(f.rt>=0?f.rt+WR_RTBH_S:-1),'wrRtbh',{id:f.id,on:f.rt<0},'',tr('wr.sw_rtbh'))
     +sw('divert',tr('wr.sw_divert_n')+stTxt(st(f.dv>=0?f.dv+WR_DIV_S:-1)),st(f.dv>=0?f.dv+WR_DIV_S:-1),'wrDivert',{id:f.id,on:f.dv<0},f.x.sc?'':tr('wr.why_no_scrub'),f.x.sc?tr('wr.sw_divert',{city:esc(wrCityNm(f.x.sc.c))}):'')
+    +(typeof wrAnycastHtml==='function'?wrAnycastHtml(f):'')
     +sw('syncookies','syncookies'+stTxt(kn('syncookies')),kn('syncookies'),'wrKnob',knb('syncookies'),'',tr('wr.sw_syncookies'))
     +sw('synauth','synauth'+stTxt(kn('synauth')),kn('synauth'),'wrKnob',knb('synauth'),f.x.sc?'':tr('wr.why_no_scrub'),tr('wr.sw_synauth'))
     +sw('challenge','challenge'+stTxt(kn('challenge')),kn('challenge'),'wrKnob',knb('challenge'),f.x.sc?'':tr('wr.why_no_scrub'),tr('wr.sw_challenge'))

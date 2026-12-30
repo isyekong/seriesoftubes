@@ -49,7 +49,7 @@ const SITE2_COST=45000,SITE2_MO=3000,TE_COST=60000,TE_MO=4000;
 /* A metro can have up to SITE_MAX buildings of yours (p.sites past the second), each dearer as good buildings run out.
    A port sits in one of them or, as a LAG, in several: its site is the letters of its buildings in order ('a', 'bd', 'abcd'). */
 const SITE_MAX=4,SITE_COST=[0,SITE2_COST,1500000,6000000],SITE_MO=[0,SITE2_MO,40000,150000],
-  siteN=p=>!p||!p.site2?1:Math.max(2,Math.min(SITE_MAX,p.sites||2)),siteMo=p=>{let m=0;for(let i=1,n=siteN(p);i<n;i++)m+=SITE_MO[i];return m;};
+  siteN=p=>!p||!p.site2?1:Math.max(2,Math.min(SITE_MAX,p.sites||2)),siteMo=p=>{let m=0;for(let i=1,n=siteN(p);i<n;i++)m+=SITE_MO[i];return m+(typeof campusMo==='function'?campusMo(p):0);};
 // The letters of a POP's buildings; v cut down to the ones it has (always at least one); v or, when it is one building, a pair.
 const sitesOf=p=>'abcd'.slice(0,siteN(p)),siteIn=(v,p)=>{let o='';if(typeof v==='string')for(const x of sitesOf(p))if(v.includes(x))o+=x;return o||'a';},
   siteTwo=(v,p)=>v&&v.length>1?v:siteIn((v||'a')+[...sitesOf(p)].find(x=>x!==(v||'a')),p);

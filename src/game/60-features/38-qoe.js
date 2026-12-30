@@ -94,7 +94,8 @@ function computeQoe(R2){
       }
       stab=Math.round(clamp(stab,0,100));
     }
-    const score=up?Math.round(clamp(QOE_W.reach*reach+QOE_W.peer*peer+QOE_W.lat*lat+QOE_W.stab*stab,0,100)):0;
+    const vBonus=typeof qoeVerticalBonus==='function'?qoeVerticalBonus(c):0;
+    const score=up?Math.round(clamp(QOE_W.reach*reach+QOE_W.peer*peer+QOE_W.lat*lat+QOE_W.stab*stab+vBonus,0,100)):0;
     const icCapPenalty=clamp(icShare*0.14,0,0.10);
     qoeCity[c]={score,grade:qoeGrade(score),reach,peer,lat,stab,peerRatio,icG:+icBadG[ci].toFixed(2),avgIcRtt:Math.round(avgIcRtt),icCapPenalty,topIssue:cityTopIssue[ci]||null};
     const w=Math.max(1,dem);

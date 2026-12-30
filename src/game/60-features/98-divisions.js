@@ -57,5 +57,5 @@ function divisionBudget(){
     hubKv(tr('ops.unit.invested'),fmt$(p.spent)+' / '+fmt$(p.limit))+
     '<div class="hub-actions">'+opsSelect(tr('ops.unit.limit'),'unitLimit',{},UNIT_FUNDS.map(n=>[n,n?fmt$(n):tr('ops.unit.off')]),p.limit)+
     opsSelect(tr('ops.unit.first'),'unitFirst',{},Object.keys(HUB_UNITS).map(k=>[k,hubUnit(k)]),p.priority)+
-    '</div><p class="hub-meta">'+tr('ops.unit.rule')+'</p>'+rows.join('')+'</section>';
+    '</div><p class="hub-meta">'+tr('ops.unit.rule')+'</p>'+rows.join('')+'</section>'+(typeof verticalCardHtml==='function'?verticalCardHtml():'');
 }

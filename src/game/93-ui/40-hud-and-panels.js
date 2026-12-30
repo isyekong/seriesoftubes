@@ -25,6 +25,7 @@ function renderHUD(){
   {const rt=ruleTag(),ha=$('hAsn');ha.title=tr('terms.as')+(rt?' '+tr('rules.rules_are_locked_for_this_network',{rules:rt}):'');}
   $('hName').textContent=S.name;$('hAsn').textContent='AS'+S.asn+(S.mode==='sandbox'||ruleTag()&&!S.scn?' · '+ruleTag():S.scn?' · '+(scnName())+(S.scn.done||S.scn.failed?'':` · ${tr('ui.n_d_left',{n:Math.max(0,S.scn.days-S.day)})}`):'');
   $('hCash').title=exactMoney(S.cash);$('hCash').textContent=fmt$(S.cash);$('hCash').style.color=S.cash<0?'var(--bad)':'';
+  if(typeof creditHudUpdate==='function')creditHudUpdate();
   const net=R.revMo-R.costMo;$('hRate').innerHTML=`<span class="${net>=0?'up':'down'}">${net>=0?'▲':'▼'} ${tr('common.price_mo',{price:fmt$(Math.abs(net))})}</span>`;
   {
     const b=$('hTraffic'),v=fmtG(R.served);

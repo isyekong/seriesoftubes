@@ -11,7 +11,7 @@ const langPick=id=>`<select class="pick" id="${id}" data-chg="langSet" aria-labe
 function segBtns(act,cur,opts){return opts.map(([v,l])=>segB(l,act,{v},cur===v)).join('');}
 /* Animation setting: auto follows the system's reduced-motion preference, or force it on or off. */
 /* Settings are per device (localStorage), not part of the save: they are about how you like to play. */
-const PREF_DEF={warnUnhappy:true,rvNet:true,borders:true};
+const PREF_DEF={warnUnhappy:true,rvNet:true,borders:true,staffDigest:true};
 let PREFS=(()=>{try{const j=JSON.parse(localStorage.getItem('sot-prefs')||'{}');return j&&typeof j==='object'?j:{};}catch(e){return {};}})();
 const pref=k=>typeof PREFS[k]==='boolean'?PREFS[k]:PREF_DEF[k];
 const prefSave=()=>{try{localStorage.setItem('sot-prefs',JSON.stringify(PREFS));}catch(e){}};
@@ -71,6 +71,7 @@ function settingsHtml(){const seg=(lab,act,cur,opts,note)=>`<div class="setline"
   ${S&&rvOn()?seg(tr('settings.show_rival_networks'),'prefSet',cur('rvNet'),onoff('rvNet'),tr('settings.rival_networks_note')):''}
   ${sec(tr('common.notifications'))}${ncHtml(seg)}
   ${seg(tr('settings.warn_when_a_customer_gets_unhappy'),'prefSet',cur('warnUnhappy'),onoff('warnUnhappy'),tr('settings.an_early_heads_up_below_60'))}
+  ${seg(tr('ops4.digest_setting'),'prefSet',cur('staffDigest'),onoff('staffDigest'),tr('ops4.digest_setting_note'))}
   ${fuSettingsRow()}
   ${sec(tr('settings.data_and_saves'))}<div class="setline"><div class="setl"><span>🔒 ${tr('fedui.privacy')}</span></div>${btn(tr('privacy.what_the_game_keeps'),'privacy',{from:'settings'},'ghost sm')}</div>${installRow()}
   ${sec(tr('settings.advanced'))}
