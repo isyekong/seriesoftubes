@@ -267,15 +267,17 @@ function rvSellAsk(d){const V=S.rv;if(V.ob)return false;const ws=[0,1,2].filter(
   if(L.length<2)return false;const mo=L.reduce((a,b)=>a+bizMo(b),0),price=Math.round(14*mo/1000)*1000;V.ob={w,ids:L.map(b=>b.id),price,until:d+14};
   toast(`${rvIcon(w)} ${rvHead(RV_SELL,'sa|'+d,{rival:esc(rvName(w)),n:L.length,price:fmt$(price),list:esc(L.map(b=>b.name).join(', '))})}<br>${tr('rivals.sell_choice',{mo:fmt$(mo),date:dateStr(V.ob.until)})}`,'warn',
     [{l:tr('rivals.sell_yes',{price:fmt$(price)}),act:'rvSell',args:{a:'yes'}},{l:tr('rivals.sell_no'),act:'rvSell',args:{a:'no'}}]);return true;}
-// The offer for your customers: its customers still with you, and what they fetch today.
-function rvOb(){const O=S&&S.rv&&S.rv.ob;if(!O||O.until<=S.day||!rvOn()||!rvLive(O.w))return null;const L=S.biz.filter(b=>O.ids.includes(b.id));return L.length?{...O,L}:null;}
+// The offer for your customers: those still with you, and the price for them (less when one has left since).
+function rvOb(){const O=S&&S.rv&&S.rv.ob;if(!O||O.until<=S.day||!rvOn()||!rvLive(O.w))return null;const L=S.biz.filter(b=>O.ids.includes(b.id));return L.length?{...O,L,price:L.length<O.ids.length?Math.round(O.price*L.length/O.ids.length/1000)*1000:O.price}:null;}
 function rvSellEnd(yes){const V=S.rv,O=rvOb();V.ob=null;if(!O)return;const x=V.r[O.w],v={rival:esc(rvName(O.w)),n:O.L.length};
   if(!yes){x.mood=Math.max(0,x.mood-3);toast(tr('rivals.sell_kept',v),'');return;}
-  const price=O.L.length<O.ids.length?Math.round(O.price*O.L.length/O.ids.length/1000)*1000:O.price;S.cash+=price;S.biz=S.biz.filter(b=>!O.ids.includes(b.id));x.n+=O.L.length;x.mood=Math.min(100,x.mood+5);
-  toast(trn('rivals.sell_done',v.n,{rival:v.rival,price:fmt$(price)}),'good');sfx('coin');}
-// Its card beside the other answers (93-ui/57-rival-isps.js).
-function rvSellCard(){const O=rvOb();if(!O)return '';const v={rival:esc(rvName(O.w)),n:O.L.length,price:fmt$(O.price),date:dateStr(O.until),list:esc(O.L.map(b=>b.name).join(', '))};
-  return `<div class="inc rv-al"><div class="nm">${rvIcon(O.w)} ${tr('rivals.sell_card',v)}</div><div class="btns">${btn(tr('rivals.sell_yes',v),'rvSell',{a:'yes'},'sm')}${btn(tr('rivals.sell_no'),'rvSell',{a:'no'},'ghost sm')}</div></div>`;}
+  S.cash+=O.price;S.biz=S.biz.filter(b=>!O.ids.includes(b.id));x.n+=O.L.length;x.mood=Math.min(100,x.mood+5);
+  toast(trn('rivals.sell_done',v.n,{rival:v.rival,price:fmt$(O.price)}),'good');sfx('coin');}
+// Its card beside the other answers (93-ui/57-rival-isps.js): what they pay against the price, and who each one is (a tap opens it).
+function rvSellCard(){const O=rvOb();if(!O)return '';const mo=O.L.reduce((a,b)=>a+bizMo(b),0),v={rival:esc(rvName(O.w)),n:O.L.length,price:fmt$(O.price),date:dateStr(O.until)};
+  const row=b=>{const te=clTermTxt(b);return `<div class="rv-sl"><div class="kv"><button class="rv-go" data-act="custGo" data-args="${esc(JSON.stringify({id:b.id}))}">${esc(b.name)}</button><b>${tr('common.price_mo',{price:fmt$(bizMo(b))})}</b></div><div class="meta">${esc(BIZ_T[b.type].l)} · ${esc(clWhere(b))} · ${fmtG(bizGbps(b))}</div><div class="meta"><span${b.mood<60?' class="bad"':''}>${tr('common.happiness_p',{p:Math.round(b.mood)})}</span>${te?' · '+te:''}</div></div>`;};
+  return `<div class="inc rv-al"><div class="nm">${rvIcon(O.w)} ${tr('rivals.sell_card',v)}</div>${mo>0?`<div class="meta">${trn('rivals.sell_worth',Math.round(O.price/mo),{mo:fmt$(mo),bw:fmtG(O.L.reduce((a,b)=>a+bizGbps(b),0))})}</div>`:''}${O.L.map(row).join('')}
+    <div class="btns">${btn(tr('rivals.sell_yes',v),'rvSell',{a:'yes'},'sm')}${btn(tr('rivals.sell_no'),'rvSell',{a:'no'},'ghost sm')}</div></div>`;}
 /* The day, from rvDay: builds, answers, courting, momentum, the supply chain. Cheap: a few comparisons per rival. */
 function rvMovesDay(d){const V=S.rv;rvSpot(d);
   // Form fades: a streak loses a step every six weeks; confidence drifts back toward 50.
@@ -304,5 +306,6 @@ function rvFixMoves(V,R,s,day){const obj=v=>!!v&&typeof v==='object'&&!Array.isA
   if(Number.isInteger(V.dw)&&V.dw>=0&&V.dw<3)R.dw=V.dw;
   // Round three: HashBrown's pivots so far, the next late-game beat, an offer for your customers, a customer coming back.
   R.pn=clamp(I(V.pn,0),0,1000);if(V.mgn)R.mgn=1;R.mx=I(V.mx,Math.max(day+60,RV_LATE));
-  const O=V.ob,ow=obj(O)?w(O.w):-1;R.ob=ow>=0&&Array.isArray(O.ids)?{w:ow,ids:O.ids.filter(id=>biz.has(id)).slice(0,3),price:Math.max(0,I(O.price,0)),until:I(O.until,day)}:null;if(R.ob&&!R.ob.ids.length)R.ob=null;
+  // The offer keeps the ids of customers who left: rvOb() lowers its price by them.
+  const O=V.ob,ow=obj(O)?w(O.w):-1;R.ob=ow>=0&&Array.isArray(O.ids)?{w:ow,ids:O.ids.filter(id=>typeof id==='string').slice(0,3),price:Math.max(0,I(O.price,0)),until:I(O.until,day)}:null;if(R.ob&&!R.ob.ids.some(id=>biz.has(id)))R.ob=null;
   const K=V.bk,kw=obj(K)?w(K.w):-1;R.bk=kw>=0&&typeof K.name==='string'&&K.name.length<80&&isCity(K.c)&&own(BIZ_T,K.t)&&rvKind(K.t)?{w:kw,name:K.name,t:K.t,bw:Math.max(0.1,num(K.bw,1)),c:K.c,rate:Math.max(1,I(K.rate,1)),d:I(K.d,day)}:null;}

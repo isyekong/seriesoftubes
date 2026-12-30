@@ -1097,7 +1097,7 @@ test('a dry run prices every command that has a price, and changes nothing', () 
     hsLaunch: { cc: 'DE' }, hsRegion: { city: 'fra' }, hsEdge: { city: 'fra' }, hsfNpcEdge: { city: 'fra', net: 'dtk' }, hsJobTake: { id: 'none' }, hsTrain: { city: 'fra', k: 0 }, hsDrill: { city: 'fra' }, hsPrecool: { city: 'fra' }, pieRd: { k: 'reuse' }, pieAnt: { id: 'none' }, pieTower: { city: 'sin' },
     hsUtil: { city: 'fra' }, hsFund: { city: 'fra' }, hsHeat: { city: 'fra' }, hsGen: { city: 'fra', k: 'sol' },
     hsZone: { city: 'fra' }, hsColo: { city: 'ams' }, hsColoOut: { city: 'ams' },
-    hsRvMatch: { on: 1 }, hsrTake: { id: 'none' }, hsEgress: { v: 'cut' }, peerPol: { p: 'closed' }, txPol: { k: 'pni', v: 'paid' }, txPdb: { on: true }, txDepeer: { net: 'gsl' },
+    hsRvMatch: { on: 1 }, hsrTake: { id: 'none' }, hsEgress: { v: 'cut' }, peerPol: { p: 'closed' }, txPol: { k: 'pni', v: 'paid' }, txPdb: { on: true }, txDepeer: { net: 'gsl' }, txSettle: { net: 'lvl' },
     togglePrem: { id: ev('S.transit[0].id') }, cancelTransit: { id: ev('S.transit[0].id') }, cancelPni: { id: 'none' }, rmNni: { city: 'fra', prov: fab }, cancelVxc: { id: 'none' },
   };
   const missing = quoted.filter((n) => !sample[n] && T('schema', { section: 'commands' })[n].args.some((a) => a.required));
@@ -1118,6 +1118,16 @@ test('a dry run prices every command that has a price, and changes nothing', () 
     assert.equal(r.charged, q.quote.setup, `${n}: the quote is the price`);
   }
   assert.match(act(T, 'orderCable', { a: 'fra', b: 'ams' }, true).quote.blocked[0], /on land/i, 'a blocked quote says why, in the game\'s words');
+  // a cable system's route: blocked until its lit pairs are full, then the price of the pair another route gives
+  ev("S.cash=1e10;for(const c of ['lis','mia'])ACT.buildPop({city:c});ACT.buildSys({lands:['lis','nyc','mia'],routes:'lis-nyc:8,lis-mia:16'});S.day=S.links.find(l=>l.cs).ready");
+  const cab = ev("(()=>{const l=S.links.find(l=>l.cs&&l.b==='nyc');l.ch=[Object.keys(OPT).find(k=>optG(k,l)>0)];l.pairs=8;return l.id;})()");
+  assert.equal(act(T, 'addPair', { id: cab }, true).quote.blocked.length, 1);
+  ev(`(()=>{const l=S.links.find(l=>l.id==='${cab}');l.ch=Array(chMax(l)).fill(l.ch[0]);compute();})()`);
+  const owned = () => ev("S.links.filter(l=>l.cs).map(l=>l.b+l.fp).sort().join()");
+  const pq = act(T, 'addPair', { id: cab }, true);
+  assert.deepEqual([pq.quote.blocked, owned()], [[], 'mia16,nyc8']);
+  assert.equal(act(T, 'addPair', { id: cab }).charged, pq.quote.setup);
+  assert.equal(owned(), 'mia15,nyc9');
   assert.deepEqual(s.errors(), []);
 });
 

@@ -160,6 +160,9 @@ const API_CMD={
  txDepeer:{args:[['net','netId']],watch:['tx.ovr','tx.m.#net'],pass:a=>({net:a.net,ok:1}),
    quote:a=>S&&txOn()&&txDepCan(NET[a.net])?{depeer:txDepPreview(a.net)}:{},
    doc:'Wholesale games only: depeer one network that buys transit from someone (never a Tier 1, content or paid network, nor your customer) and peers with you today. Its exchange sessions end and its PNIs go dark (kept, carrying nothing, not billed) until you take it back with txExcept clear; its mood falls by 40, a touchy one (or one already under −50) holds a grudge (it then needs TX_GRUDGE, 20 points, more gain to buy from you), and it decides at once, so a price hunter whose gain wins may ask to buy transit the same day. The dry run gives depeer {end (sessions it ends), back, lost (networks left without a free path), g (Gbps moving to transit), mo (estimated extra transit per month, null without transit), buy, pni (PNIs that go dark), grudge (whether it would hold one)}. A tool\'s act is its confirmation; the player sees that preview in a window first.'},
+ txSettle:{args:[['net','netId'],['stop','boolean',false]],watch:['tx.m.#net'],
+   quote:a=>{const q=S&&txOn()&&NET[a.net]&&!a.stop?txSettleQ(NET[a.net]):null;return q?{monthly:q.mo,perGbps:q.r}:{};},
+   doc:'Wholesale games only: end a big network\'s notice or dispute over the traffic ratio (state tx.m[net].gw ratio) by paying it for the traffic you send over its limit, the street price of transit per Gbps a month, fixed when you agree (tx.m[net].sr). It peers on, or again at once; the bill follows the traffic and ends when the ratio fits. The limit grows once you carry more internet traffic than the network does. stop: stop paying; it gives a month\'s notice again if the ratio is still off.'},
  txExcept:{args:[['net','netId'],['clear','boolean',false]],watch:['tx.ovr','tx.m.#net'],
    doc:'Wholesale games only: your exceptions to your own peering policy (state tx.ovr). clear: take the exception back: a network you depeered peers again as the policy allows (a grudge does not stop that), one let in goes back under the policy (its mood falls by 20). Without clear: let in a network your policy turns away (not your customer, not in a dispute, and not while its request to peer waits: answer that with txAsk).'},
  txPol:{args:[['k','txPolKey'],['v','txPolVal'],['ta','boolean',false]],watch:['tx.pp','pni'],pass:a=>({k:a.k,v:a.v,ok:1}),
@@ -254,15 +257,15 @@ const API_CMD={
   quote:a=>{const A=a.a,B=a.b,sc=isSub(A,B)?subDfCable(A,B):null,km=sc?sc.km:landKm(A,B);
    const building=a.source==='build'&&glassLvl()>=3&&!sc,sys=DF_SYS[a.system]&&sysOk(a.system)&&DF_SYS[a.system].lvl<=glassLvl()?a.system:'lite';
    const amps=ampCount(km),blocked=[],st=building&&!!a.straight&&optRw(),hc=building&&!!a.hollowCore&&hcOk(km);
-   if(!S.pops[A])blocked.push(linkFromWhy(A));
+   {const w=linkFromWhy(A,1);if(w)blocked.push(w);}
    if(isSub(A,B)&&!sc)blocked.push([landNoWhy(A,B),tr('fiber_modals.nobody_sells_dark_fiber_on_a')].filter(Boolean).join(' '));
    else if(uaePair(A,B))blocked.push(tr('fiber_modals.no_dark_fiber_inside_the_uae'));
    else if(landX(A,B)&&cnCity(A)===cnCity(B))blocked.push(tr('fiber_modals.nobody_sells_one_fiber_pair_across'));
    else if(!dfAllowed(A,B))blocked.push(dfNoWhy(A,B));
    if(glassLvl()<2)blocked.push(tr('fiber_modals.dark_fiber_unlocks_at_customer_level'));
-   return {setup:(building?Math.round(dfBuildCost(km)*dfDigX(st,hc)):0)+DF_SYS[sys].cost+amps*ampUp(building)*sysHx(sys)+(S.pops[B]?0:popCost(B)),
+   return {setup:(building?Math.round(dfBuildCost(km)*dfDigX(st,hc)):0)+DF_SYS[sys].cost+amps*ampUp(building)*sysHx(sys)+(rdmNode(B)?0:popCost(B)),
      monthly:(building?Math.round(km*0.15):dfLeaseAB(A,B,km))+amps*(building&&optRw()?HUT_MO:AMP_MO),days:building?dfBuildDays(km,st):30,blocked};},
-  doc:'Get dark fiber from one of your POPs (a): lease an IRU, dig your own (level 3+), or take a pair on a subsea cable; opens a POP in b if there is none. Then light it with a line system. In Real optics games your own land fiber can be built straight (1.03x its land route instead of 1.1x, 60% dearer to dig, half again the time) and, from level 8 up to 1,000 km, in hollow core (0.68x the latency, 5x the digging).'},
+  doc:'Get dark fiber from one of your POPs or optical sites (a): lease an IRU, dig your own (level 3+), or take a pair on a subsea cable; opens a POP in b if there is neither. Then light it with a line system. In Real optics games your own land fiber can be built straight (1.03x its land route instead of 1.1x, 60% dearer to dig, half again the time) and, from level 8 up to 1,000 km, in hollow core (0.68x the latency, 5x the digging).'},
  orderSpec:{args:[['a','cityId'],['b','cityId'],['blocks','integer'],['term','integer']],watch:['links'],
   quote:a=>{const why=linkFromWhy(a.a)||rsWhy(a.a,a.b);if(why)return {blocked:[why]};if(!SPX_BLOCKS.includes(a.blocks)||!SPX_TERMS.includes(a.term))return {blocked:['blocks: '+SPX_BLOCKS.join(', ')+'; term: '+SPX_TERMS.join(', ')]};
    return {setup:S.pops[a.b]?0:popCost(a.b),monthly:rsBlockMo(a.a,a.b,a.term)*a.blocks,days:leadDays(SPX_DAYS)};},
@@ -285,10 +288,10 @@ const API_CMD={
   doc:'Light another route on your own cable system (id: cabsys key) between two of its landings, owning n fiber pairs (default 1), if every segment on the way has n spare. Pairs beyond 8 cost the pair fee each.'},
  sysPairs:{args:[['id','entityId'],['n','integer',false]],watch:['links','cabsys'],
   quote:a=>{const q=sysPairsQuote(a.id,a.n);return q.why?{blocked:[q.why]}:{setup:q.cost};},
-  doc:'Give a route of your own cable system (id: its link) n more fiber pairs (default 1) from those spare on every segment it crosses. The branching units are switched from shore: free up to the route\'s 8th pair, then a fee per pair; no ship, no outage. Pairs are never taken back.'},
+  doc:'Give a route of your own cable system (id: its link) n more fiber pairs (default 1) from those spare on every segment it crosses. The branching units are switched from shore: free up to the route\'s 8th pair, then a fee per pair; no ship, no outage. While they are unlit, addPair on a full route may take them.'},
  sysBranch:{args:[['id','string'],['c','cityId'],['bu','integer',false],['ext','boolean',false],['to','cityIdArray',false],['n','integer',false]],watch:['links','cabsys','inc'],
   quote:a=>{const q=sysBranchQuote(a.id,a.c,a.ext?'ext':a.bu,a.to,a.n);return q.why?{blocked:[q.why]}:{setup:q.cost+q.pop,days:q.days};},
-  doc:'Add a branch to a finished cable system of yours, landing in c, with routes from c to each landing in to (default: both trunk ends), each owning n fiber pairs (default 1, pairs beyond 8 cost the pair fee each): spare ones first, then pairs the routes over a short segment own but do not light (never a lit one). bu: a stub branching unit (cabsys[id].bus index with c null) to branch from, no outage; without one a ship splices a BU into the live trunk and the routes over that segment are down for a few days. ext: true to extend the cable from an end landing instead (only when c lies beyond that end: the trunk passes within 50 km of that landing where it comes nearest c, and the branch window offers it then): new trunk from that landing to c, which becomes the new end and the old end an in-line landing; no BU, no splice, nothing goes down.'},
+  doc:'Add a branch to a finished cable system of yours, landing in c, with routes from c to each landing in to (default: both trunk ends), each owning n fiber pairs (default 1, pairs beyond 8 cost the pair fee each): spare ones first, then pairs the routes over a short segment own but do not light (never a lit one, nor one of a route that is still being built or that a customer rents pairs of). bu: a stub branching unit (cabsys[id].bus index with c null) to branch from, no outage; without one a ship splices a BU into the live trunk and the routes over that segment are down for a few days. ext: true to extend the cable from an end landing instead (only when c lies beyond that end: the trunk passes within 50 km of that landing where it comes nearest c, and the branch window offers it then): new trunk from that landing to c, which becomes the new end and the old end an in-line landing; no BU, no splice, nothing goes down.'},
  sysBranchCancel:{args:[['id','string']],confirm:'double',watch:['links','cabsys'],
   quote:a=>{const s=sysGet(a.id),R=s?sysBrRoutes(s):[],o=R.length&&sysBrOff(new Set(R.map(l=>l.id)),s)[0];return o?{setup:-o.back}:{blocked:[s?tr('own_sys.no_branch_of_name_is_being_laid',{name:s.name||tr('common.your_cable')}):tr('own_sys.that_is_not_one_of_your')]};},
   doc:'Call off the branch (or extension) of your cable system (id: cabsys key) while it is still being laid: its new routes are given up, the new landing leaves the system, its branching unit stays as a spare, unlit pairs it took go back, and 75% of the unbuilt share of its price comes back (not of a branching unit spliced into the trunk and its ship visit: that BU stays). Irreversible.'},
@@ -303,9 +306,9 @@ const API_CMD={
   doc:'Light one channel on a dark-fiber span with a given optic; uses a spare from the shelf if you have one.'},
  rmCh:{args:[['id','entityId'],['o','opticId']],watch:['links.#id'],
   doc:'Unplug a channel; the optic goes on the spares shelf.'},
- addPair:{args:[['id','entityId'],['sys','systemId',false]],watch:['links.#id'],
-  quote:a=>{const l=S.links.find(x=>x.id===a.id);if(!l)return {};const y=optRw()&&!l.sub?a.sys||pSys(l,pN(l)-1):null;return y?{setup:pairCost(l,y),blocked:[pairSysWhy(l,pN(l),y)].filter(Boolean)}:{setup:pairCost(l)};},
-  doc:'Light another fiber pair on your own cable. ROADM system, finished construction, current pair full. In Real optics games each pair runs its own line system: sys (default: the one the last pair runs).'},
+ addPair:{args:[['id','entityId'],['sys','systemId',false]],watch:['links','cabsys'],
+  quote:a=>{const l=S.links.find(x=>x.id===a.id);if(!l)return {};if(sysOf(l)){const q=sysLitQuote(l);return {setup:q.cost,blocked:[q.why].filter(Boolean)};}const y=optRw()&&!l.sub?a.sys||pSys(l,pN(l)-1):null;return y?{setup:pairCost(l,y),blocked:[pairSysWhy(l,pN(l),y)].filter(Boolean)}:{setup:pairCost(l)};},
+  doc:'Light another fiber pair on your own cable. ROADM system, finished construction, current pair full. On a cable system of yours a route that lights all its own takes a spare pair, or where none is spare an unlit one of another route (a fee past its 8th pair). In Real optics games each pair runs its own line system: sys (default: the one the last pair runs).'},
  pairSys:{args:[['id','entityId'],['p','integer'],['y','systemId']],watch:['links.#id'],
   quote:a=>{const l=S.links.find(x=>x.id===a.id);return l&&Number.isInteger(a.p)&&a.p<pN(l)?{setup:pairSysCost(l,a.p,a.y),blocked:[pairSysWhy(l,a.p,a.y)].filter(Boolean)}:{};},
   doc:'Real optics: move fiber pair p (0 = the first) of a land fiber onto line system y. Hitless where what it carries fits on the other pairs, and from ROADMaster 9000 to C+L; otherwise that pair is dark for a night, booked 7 days ahead with a day\'s credit when customers\' waves ride the fiber.'},
@@ -983,7 +986,8 @@ const API_VIEW={
  leftFold:{args:[['k','leftFold']],doc:'Show or fold a long part of the Goals or NOC tab: finished goals, badges, or the rest of a NOC list; for a Hyperscaler the charter card\'s alerts past the first four (hsal), its details (hsmore) and its offers (hsoff, open until folded).'},
  focusCity:{args:[['city','cityId']],doc:'Select and centre a city.'},
  selLink:{args:[['id','entityId'],['stay','boolean',false]],doc:'Select a link (stay: keep camera position without focusing).'},
- sysOpen:{args:[['id','string']],doc:'Select one of your cable systems (id: cabsys key): its landings, each segment\'s fiber pairs given out and spare, and its routes POP to POP with their pairs.'},
+ sysOpen:{args:[['id','string'],['seg','integer',false]],doc:'Select one of your cable systems (id: cabsys key): its landings in order with the fiber pairs lit, unlit and spare between them, and its routes POP to POP, the fullest first, each with its next step. seg (an index of cabsys[id].segs) lists only the routes over that stretch.'},
+ sysPick:{args:[['id','string'],['seg','integer']],doc:'The same, with seg picked, or left when it was picked already.'},
  custGo:{args:[['id','entityId']],doc:'Jump from the dashboard to a customer.'},
  pathOpen:{args:[['id','entityId']],doc:'Open the window listing the other paths a customer can move to: fibers for a fiber customer, routes for a circuit. pathMove and pathPin make the move.'},
  pathShow:{args:[['link','entityId',false],['city','cityId',false]],doc:'From a bottleneck in that window: close it and open the tight span\'s link, or the POP whose routers are full, on the map.'},
@@ -1029,12 +1033,12 @@ const API_VIEW={
  findGo:{args:[['city','cityId']],doc:'Close the finder and jump to a city.'},
  findPick:{args:[['k','string'],['id','string']],doc:'Take a result of the finder: k is city, net, cust, offer, link or go (a screen: dash, d-cust, d-conn, d-traffic, d-ddos, d-links, d-routers, d-pops, d-lease, d-market, goals, deals, noc, nets, bank), id its id. Only changes the view.'},
  findMore:{args:[['g','string']],doc:'In the open finder, show more results of one group: city, net, cust, link or go.'},
- findLink:{args:[['city','cityId']],doc:'Open the city finder to pick where a new link from this POP goes (the "Link to a city" button in its panel).'},
+ findLink:{args:[['city','cityId']],doc:'Open the city finder to pick where a new link from this POP or optical site goes (the "Link to a city" button in its panel).'},
  cpOpen:{args:[['act','string'],['q','string',false]],doc:'In the cable-system planner or the branch window, open a search box for cities (act: spAdd a landing, spStub a spare branching unit, sbCity a branch) with q already typed: a city, a country or an exchange. Without q, the nearest cities.'},
  cpFrom:{args:[['c','string',false]],doc:'In an open city search box, measure the distances from this landing of the cable ("" for the nearest of them all).'},
  cpMore:{args:[],doc:'In an open city search box, show every match.'},
  cpClose:{args:[],doc:'Close the city search box and go back to the planner or window it is in.'},
- linkTo:{args:[['a','cityId'],['b','cityId']],doc:'From the link finder: open the new-link window from POP a to city b, as dragging between them would.'},
+ linkTo:{args:[['a','cityId'],['b','cityId']],doc:'From the link finder: open the new-link window from POP (or optical site) a to city b, as dragging between them would.'},
  popStep:{args:[['d','integer']],doc:'Select and centre the previous (d<0) or next (d>0) of your POPs, by name: the [ and ] keys.'},
  offerStep:{args:[],doc:'Select the next open offer (soonest to expire first), centre its city and mark it under Offers here: the $ key.'},
  zoomStep:{args:[['d','integer']],doc:'Zoom the map out (d<0) or in (d>0) around its middle: the - and = keys.'},

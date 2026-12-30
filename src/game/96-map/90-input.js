@@ -47,19 +47,19 @@ function hitLinksAt(x,y,bd=12){
 }
 // Overlapping clickable links and cable systems within 4 px of the nearest hit under (x,y).
 function mapTapStack(x,y){
-  const ls=hitLinksAt(x,y),ss=S&&cam.z>=BU_Z&&typeof ACT.sysOpen==='function'?sysHits(x,y,mapLinks(S.day)):[];
+  const ls=hitLinksAt(x,y),ss=S&&typeof ACT.sysOpen==='function'?sysHits(x,y,mapLinks(S.day)):[];
   if(!ls.length&&!ss.length)return [];
   const near=Math.min(ls.length?ls[0].d:Infinity,ss.length?ss[0].d:Infinity),lim=near+4;
   const cand=[],sysMulti=new Set();
   for(const h of ss){if(h.d>lim)continue;
     if(h.o.ids.size===1)cand.push({type:'link',id:[...h.o.ids][0],d:h.d,pri:0});
-    else{cand.push({type:'sys',id:h.o.sid,d:h.d,pri:0});sysMulti.add(h.o.sid);}}
+    else{cand.push({type:'sys',id:h.o.sid,seg:h.o.i,d:h.d,pri:0});sysMulti.add(h.o.sid);}}
   for(const h of ls){if(h.d>lim)continue;
     const l0=h.grp[0];if(l0&&l0.cs&&sysMulti.has(l0.cs))continue;
     for(const l of h.grp)cand.push({type:'link',id:l.id,d:h.d,pri:1});}
   cand.sort((a,b)=>a.d-b.d||a.pri-b.pri);
   const out=[],seen=new Set();
-  for(const c of cand){const k=c.type+':'+c.id;if(!seen.has(k)){seen.add(k);out.push({type:c.type,id:c.id});}}
+  for(const c of cand){const k=c.type+':'+c.id;if(!seen.has(k)){seen.add(k);out.push(c.type==='sys'?{type:c.type,id:c.id,seg:c.seg}:{type:c.type,id:c.id});}}
   const opt=mapLens();
   if(opt&&out.length>1){
     const scores=new Map();
@@ -73,13 +73,13 @@ const ptrs=new Map();
 cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size>=2){if(!UI.drag||UI.drag.mode!=='pinch'){const [a,b]=[...ptrs.values()];UI.drag={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z};UI.snap=null;cv.classList.remove('linking');}return;}
   const hit=S&&!HUB_ATLAS?.h&&hitCity(e.clientX,e.clientY);
-  if(hit&&S.pops[hit.id]&&!spPick())UI.drag={mode:'maybeLink',from:hit.id,sx:e.clientX,sy:e.clientY,camx:cam.x,camy:cam.y,moved:false};
+  if(hit&&rdmNode(hit.id)&&!spPick())UI.drag={mode:'maybeLink',from:hit.id,sx:e.clientX,sy:e.clientY,camx:cam.x,camy:cam.y,moved:false};
   else UI.drag={mode:'pan',sx:e.clientX,sy:e.clientY,camx:cam.x,camy:cam.y,moved:false};
 });
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   const d=UI.drag;
-  if(!d){if(HUB_ATLAS?.h){UI.hover=null;cv.style.cursor='grab';return;}if(spPick()){spHover(e.clientX,e.clientY);return;}const h=S&&pickCity(e.clientX,e.clientY);UI.hover=h?h.id:null;cv.style.cursor=h?(S.pops[h.id]?'crosshair':'pointer'):(hitLink(e.clientX,e.clientY)?'pointer':'grab');return;}
+  if(!d){if(HUB_ATLAS?.h){UI.hover=null;cv.style.cursor='grab';return;}if(spPick()){spHover(e.clientX,e.clientY);return;}const h=S&&pickCity(e.clientX,e.clientY);UI.hover=h?h.id:null;cv.style.cursor=h?(rdmNode(h.id)?'crosshair':'pointer'):(hitLink(e.clientX,e.clientY)?'pointer':'grab');return;}
   if(d.mode==='pinch'){if(ptrs.size>=2){const [a,b]=[...ptrs.values()];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zoomAt(mx,my,clamp(d.z0*Math.hypot(a.x-b.x,a.y-b.y)/d.d0,ZMIN,ZMAX)/cam.z);}return;}
   const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>(e.pointerType==='touch'?11:6))d.moved=true;
   if(d.mode==='maybeLink'&&d.moved){d.mode='link';cv.classList.add('linking');}
@@ -105,7 +105,7 @@ function endPtr(e){
         const cur=UI.sel?stack.findIndex(x=>x.type===UI.sel.type&&x.id===UI.sel.id):-1;
         const pick=stack[cur>=0?(cur+1)%stack.length:0];
         UI.hitStack=stack.length>1?stack:null;
-        if(pick.type==='sys')ACT.sysOpen({id:pick.id});else selectLink(pick.id);
+        if(pick.type==='sys')ACT.sysOpen({id:pick.id,seg:pick.seg});else selectLink(pick.id);
         sfx('click');
       }else{const rv=S.rv&&rvlHit(e.clientX,e.clientY,e.pointerType==='mouse'?8:16);if(rv)tapRun(()=>rvlTap(rv));else{UI.sel=null;UI.hitStack=null;renderPanel();renderLeft();}}}}
   UI.drag=null;UI.snap=null;cv.classList.remove('linking');cv.style.cursor='grab';renderHint();

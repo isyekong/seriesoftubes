@@ -378,8 +378,8 @@ function computeMoney(R2,PX=null){
   C.wholesale=0;C.levy=0;const lev=scnRule('levy'),ac=realEco();if(ac)C.access=0;for(const c in S.pops){const sf=sfOf(R2,c)*(R2.bbF[c]??1)*rvBbSf(c),v=R2.cityEye[c]*sf*EYE_RATE*arpuOf(c)*rvBbArpu(c);V.eyeballs+=v;if(CITY[c].au){if(lev)C.levy+=v*AU_LEVY;else C.wholesale+=v*(ac?accessCut(c):AU_WHOLESALE);}else if(ac)C.access+=v*accessCut(c);}
   const ids=linkIds();for(const b of S.biz){if(capPend(b)||BIZ_T[b.type].orbit)continue;V.business+=empireBusiness(b,R2,ids);}
   if(txOn())V.ix=myIxIncome();else for(const c in S.myIx)V.ix+=S.myIx[c].members.length*MYIX_FEE;
-  // Wholesale: fees your PNIs earn, and a PearingDB listing (49-paid-peering.js).
-  V.pf=txPfMo();C.pdb=txPdbMo();
+  // Wholesale: fees your PNIs earn, a PearingDB listing (49-paid-peering.js), what you pay for ratios (48-peering-disputes.js).
+  V.pf=txPfMo();C.pdb=txPdbMo();C.settle=txSettleAll(R2);
   // A charter's own users and sites (37-content-core.js).
   for(const f of CX_MONEY)f(R2,V,C);
   if(PX)pieMoney(PX,R2,V);
