@@ -101,8 +101,10 @@ function fedNetModal(key){const n=fedNetOf(key);if(!n){closeModal();return;}UI.f
     if(wait.size&&!cs.includes(o.at))o.at=cs[0];
     h+=ask('peering',o,fpSel(tr('fedplay.via'),'peering.via',[['ix','IX'],['pni','PNI']],o.via)+(cs.length?fpSel(tr('fedplay.where'),'peering.at',(o.via==='ix'&&!wait.size?[['',tr('fedplay.everywhere')]]:[]).concat(cs.map(c=>[c,fpCity(c)])),o.at||''):''));}
   if(R0.transit){const o={at:sel['transit.at']||p.pops[0],mbps:+sel['transit.mbps']||(R0.transit.commit[0]?R0.transit.commit[0].mbps:1000),term:+sel['transit.term']||R0.transit.term},ce=o.at?fedCeil(o.at):Infinity,x=fedOffer(key,'transit',o);
-    const tiers=[...new Set([1000,...R0.transit.commit.map(c=>c.mbps)])].sort((a,b)=>a-b);
-    h+=ask('transit',o,(p.pops.length?fpSel(tr('fedplay.where'),'transit.at',p.pops.map(c=>[c,fpCity(c)]),o.at):'')+fpSel(tr('fedplay.commit'),'transit.mbps',tiers.map(m=>[m,fpSpeed(m)]),o.mbps)+fpSel(tr('fedplay.term'),'transit.term',FEDP_TERMS.filter(t=>t>=R0.transit.term).concat(R0.transit.term).filter((t,i,l)=>l.indexOf(t)===i).sort((a,b)=>a-b).map(t=>[t,trn('fedplay.n_days',t)]),o.term),
+    const maxC=Math.max(100000,...R0.transit.commit.map(c=>c.mbps));
+    const multi=[10000,100000,200000,400000,800000].filter(m=>m<=Math.max(400000,maxC*2));
+    const tiers=[...new Set([1000,...R0.transit.commit.map(c=>c.mbps),...multi])].sort((a,b)=>a-b);
+    h+=ask('transit',o,(p.pops.length?fpSel(tr('fedplay.where'),'transit.at',p.pops.map(c=>[c,fpCity(c)]),o.at):'')+fpSel(tr('fedplay.commit'),'transit.mbps',tiers.map(m=>[m,fpSpeed(m)+(m>=200000?` (${Math.round(m/100000)}×100G)`:'')]),o.mbps)+fpSel(tr('fedplay.term'),'transit.term',FEDP_TERMS.filter(t=>t>=R0.transit.term).concat(R0.transit.term).filter((t,i,l)=>l.indexOf(t)===i).sort((a,b)=>a-b).map(t=>[t,trn('fedplay.n_days',t)]),o.term),
       x.terms&&ce<Infinity?`<p class="meta">${x.terms.perGbps>ce?tr('fedplay.dearer_than_computer',{price:fmt$(ce)}):tr('fedplay.cheaper_than_computer',{price:fmt$(ce)})}</p>`:'');}
   if(R0.pni)h+=fpPniFields(key,p,R0.pni,sel,ask);
   if(R0.ix){const cs=R0.ix.at.filter(c=>S.pops[c]),o={at:sel['port.at']||cs[0],mbps:+sel['port.mbps']||R0.ix.ports[0].mbps};

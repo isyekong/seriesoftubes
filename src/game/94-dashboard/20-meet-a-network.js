@@ -25,8 +25,9 @@ function t1Card(){const cur=GOALS.find(g=>S.done[g.id]===undefined);if(!((cur&&c
   let h=`<div class="pcard"><div class="eyebrow">${tr('common.goal')} · ${tr('common.go_transit_free_tier_1')}</div><div class="pt">${tr('meet_a_network.road_to_tier_1')}</div>`;
   h+=txOn()?t1CardRows():pRow({l:tr('meet_a_network.transit_ports_to_cancel'),v:S.transit.length?0:1,max:1,txt:S.transit.length?String(S.transit.length):'✓'});
   h+=pRow({l:tr('meet_a_network.pnis_with_every_tier_1'),v:need.length-miss.length,max:need.length,txt:`${need.length-miss.length} / ${need.length}`});
-  if(miss.length)h+=`<div class="btns">${miss.map(nb).join('')}</div>`+(club.ok?'':`<p class="why">${tr('meet_a_network.tier_1s_only_take_a_pni',{list:club.missing.join(', ')})}</p>`);
+  if(miss.length){const tp=t1PeerPlan();h+=`<div class="btns">${tp.orders.length?btn(tr('qol.t1_peer_all_btn',{n:tp.orders.length,cost:fmt$(tp.totalCost)}),'t1PeerAll',{},'pink sm',S.cash<tp.totalCost):''}${miss.map(nb).join('')}</div>`+(club.ok?'':`<p class="why">${tr('meet_a_network.tier_1s_only_take_a_pni',{list:club.missing.join(', ')})}</p>`);}
   h+=pRow({l:tr('meet_a_network.reach_without_transit'),v:Math.min(R.reachNT,0.999),max:0.999,txt:`${reachPct(R.reachNT)} / 99.9%`});
+  if(S.transit.length)h+=`<div class="btns">${btn(tr('qol.cancel_all_transit_btn',{n:S.transit.length}),'cancelAllTransit',{},R.reachNT>=0.999&&!miss.length?'pink sm':'ghost sm')}</div>`;
   // Their customers come along for free (#85): say how many, so the long tail does not look like homework.
   {const nc=Object.keys(R.cone||{}).length;h+=`<p class="why">${nc?trn('meet_a_network.peer_with_the_tier_1_club_n',nc):tr('meet_a_network.peer_with_the_tier_1_club')}</p>`;}
   // The Tier 1s still missing have their buttons above: here come the biggest of the rest, on one line.

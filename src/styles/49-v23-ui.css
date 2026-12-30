@@ -1,0 +1,8 @@
+/* ---------- v2.3 Commercial Polish UI (Wave 2–5) ---------- */
+.v23-impact{border-radius:12px;padding:10px 12px;margin:8px 0;border:2px solid var(--edge)}
+.v23-fabcard{margin-top:8px}
+.v23-vxcsum{background:var(--soft);border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+.v23-corridor{background:var(--soft);border:2px dashed var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+.v23-corridor .btns{margin-top:6px}
+.v23-fedtx{margin-top:10px;border-top:2px solid var(--line);padding-top:8px}
+.v23-rtr-badge{display:inline-flex;align-items:center;gap:4px}

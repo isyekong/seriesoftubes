@@ -35,16 +35,43 @@ function dfLowLat(km,st,hc,lat){const dig=digCost(km),add=x=>`+${fmt$(Math.round
   <div class="seg" style="margin-top:6px">${btn(`${tr('fiber_modals.standard_glass')} <small>${lat({own:true,straight:st})}</small>`,'dfHollow',{v:false},hc?'ghost':'pink')}${btn(`${tr('fiber_modals.hollow_core')} <small>${hcCan?`${lat({own:true,straight:st,hc:true})} · ${add(hx)}`:glassLvl()<HC.lvl?tr('fiber_modals.level_n',{n:HC.lvl}):tr('fiber_modals.up_to_km',{km:HC.km.toLocaleString()})}</small>`,'dfHollow',{v:true},hc?'pink':'ghost',!hcCan)}</div>
   ${st||hc||!hcCan?`<p class="note">${[st?tr('fiber_modals.straight_route_note'):'',hc||!hcCan?tr('fiber_modals.hollow_core_note',{km:HC.km.toLocaleString(),n:HC.lvl}):''].filter(Boolean).join(' ')}</p>`:''}`;}
 function openVxcModal({from,to,prov}){
-  let rows='';const row=(f,a,b)=>{const km=linkKm(a,b),sub=isSub(a,b),pb=S.pops[b]?nniPort(b,f.id):null,remote=!S.pops[b];
-    const label=remote?tr('fiber_modals.remote_peering_at_ix_discouraged',{ix:esc(CITY[b].ix)}):pb?tr('common.your_pop'):tr('fiber_modals.your_pop_needs_a_fabric_port');
-    const freeA=nniCap(nniPort(a,f.id))-nniUsed(a,f.id),freeB=remote?1e9:pb?nniCap(pb)-nniUsed(b,f.id):0;
-    return `<div class="row"><span class="logo" style="--c:${f.col}">${initials(f)}</span><div class="grow"><div class="nm">${cityName(a)} → ${cityName(b)}</div><div class="meta">${label} · ${km.toLocaleString()} km${sub?' '+tr('common.subsea'):''}</div>
-    <div class="btns">${VXC.map((V,t)=>btn(`${V.n} <small>${tr('common.price_mo',{price:fmt$(vxcMo(km,sub,t))})}</small>`,'buyVxc',{a,b,prov:f.id,t},'sm',(!remote&&!pb)||V.g>freeA||V.g>freeB||S.cash<vxcMo(km,sub,t))).join('')}</div></div></div>`;};
+  let summary='';
+  if(from){
+    const fs=FABS.filter(f=>(!prov||f.id===prov)&&nniPort(from,f.id));
+    if(fs.length){
+      summary=`<div class="v23-vxcsum">${fs.map(f=>{const pt=nniPort(from,f.id),used=nniUsed(from,f.id),cap=nniCap(pt),fr=Math.max(0,cap-used);return `<div class="kv"><span><span class="dot" style="background:${f.col}"></span><b>${esc(f.name)}</b> · ${esc(cityName(from))} (${lagName(pt.tier,pt.n)})</span><b>${tr('qol.vxc_headroom',{free:fmtG(fr),cap:fmtG(cap)})}</b></div>`;}).join('')}</div>`;
+    }
+  }
+  const gReady=[],gNeed=[],gRemote=[];
+  const makeRow=(f,a,b)=>{
+    const km=linkKm(a,b),sub=isSub(a,b),pb=S.pops[b]?nniPort(b,f.id):null,remote=!S.pops[b];
+    const pa=nniPort(a,f.id),freeA=pa?nniCap(pa)-nniUsed(a,f.id):0,freeB=remote?1e9:pb?nniCap(pb)-nniUsed(b,f.id):0;
+    const label=remote?tr('fiber_modals.remote_peering_at_ix_discouraged',{ix:esc(CITY[b].ix)}):pb?tr('qol.vxc_pop_ready',{free:fmtG(Math.max(0,freeB))}):tr('fiber_modals.your_pop_needs_a_fabric_port');
+    let acts='';
+    if(!remote&&!pb){
+      const quickPorts=NNI.map((N,i)=>portShown(i)?btn(tr('qol.vxc_buy_port_here',{port:N.n,price:fmt$(N.mo)}),'buyNniQuick',{city:b,prov:f.id,tier:i,from:from||'',to:to||''},'pink sm',S.cash<N.mo||!portOk(b,i)):'').join('');
+      const bundles=VXC.map((V,t)=>{const q=vxcBundleQuote(a,b,f.id,t);return q.ok?btn(`${V.n}+${tr('qol.fab_plus_port')} <small>${fmt$(q.totalNow)}</small>`,'buyVxcBundle',{a,b,prov:f.id,t},'ghost sm',S.cash<q.totalNow):'';}).join('');
+      acts=`<div class="btns">${quickPorts}</div>${bundles?`<div class="btns">${bundles}</div>`:''}`;
+    }else{
+      acts=`<div class="btns">${VXC.map((V,t)=>btn(`${V.n} <small>${tr('common.price_mo',{price:fmt$(vxcMo(km,sub,t))})}</small>`,'buyVxc',{a,b,prov:f.id,t},'sm',(!remote&&!pb)||V.g>freeA||V.g>freeB||S.cash<vxcMo(km,sub,t))).join('')}</div>`;
+    }
+    const html=`<div class="row"><span class="logo" style="--c:${f.col}">${initials(f)}</span><div class="grow"><div class="nm">${cityName(a)} → ${cityName(b)}</div><div class="meta">${label} · ${km.toLocaleString()} km${sub?' '+tr('common.subsea'):''}</div>${acts}</div></div>`;
+    if(remote)gRemote.push({km,html});
+    else if(pb)gReady.push({free:Math.min(freeA,freeB),km,html});
+    else gNeed.push({km,html});
+  };
   for(const f of FABS){if(prov&&f.id!==prov)continue;
-    if(from){if(!nniPort(from,f.id))continue;for(const b of f.cities){if(b===from)continue;if(!S.pops[b]&&!CITY[b].ix)continue;rows+=row(f,from,b);}}
-    else if(to&&f.cities.includes(to)){for(const a of Object.keys(S.pops))if(a!==to&&nniPort(a,f.id))rows+=row(f,a,to);}}
+    if(from){if(!nniPort(from,f.id))continue;for(const b of f.cities){if(b===from)continue;if(!S.pops[b]&&!CITY[b].ix)continue;makeRow(f,from,b);}}
+    else if(to&&f.cities.includes(to)){for(const a of Object.keys(S.pops))if(a!==to&&nniPort(a,f.id))makeRow(f,a,to);}}
+  gReady.sort((x,y)=>y.free-x.free||x.km-y.km);
+  gNeed.sort((x,y)=>x.km-y.km);
+  gRemote.sort((x,y)=>x.km-y.km);
+  let rows='';
+  if(gReady.length)rows+=`<h4 class="sub4">🟢 ${tr('qol.vxc_grp_ready',{n:gReady.length})}</h4>`+gReady.map(x=>x.html).join('');
+  if(gNeed.length)rows+=`<h4 class="sub4">🟡 ${tr('qol.vxc_grp_need_port',{n:gNeed.length})}</h4>`+gNeed.map(x=>x.html).join('');
+  if(gRemote.length)rows+=`<h4 class="sub4">🔵 ${tr('qol.vxc_grp_remote',{n:gRemote.length})}</h4>`+gRemote.map(x=>x.html).join('');
   if(!rows){const fs=FABS.filter(f=>!to||f.cities.includes(to));rows=`<p class="empty">${tr('fiber_modals.you_need_a_fabric_port_at',{list:fs.map(f=>`<b>${esc(f.name)}</b> (${f.cities.filter(c=>S.pops[c]).map(c=>cityName(c)).join(', ')||tr('fiber_modals.no_pop_of_yours_on_it')})`).join(', ')})}</p>`;}
   openModal(`<div style="display:flex;align-items:center"><div><div class="eyebrow">${tr('fiber_modals.virtual_circuit_over_an_nni_fabric')}</div><h2 style="font-size:26px">${from?tr('fiber_modals.from_city',{city:cityName(from)}):tr('fiber_modals.to_city',{city:cityName(to)})}</h2></div><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>
-  <p class="lead" style="margin-top:8px">${tr('fiber_modals.no_install_fee_live_in_minutes')}</p>${rows}`);
+  <p class="lead" style="margin-top:8px">${tr('fiber_modals.no_install_fee_live_in_minutes')}</p>${summary}${rows}`);
 }
 

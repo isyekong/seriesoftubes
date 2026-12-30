@@ -40,9 +40,8 @@ const OPS=[
  // a chosen line system. A line system swap is a day without that fiber: only where the traffic gets around it.
  {k:'optup',i:'🔭',team:1,cap:250000,t:N_('ops.o_optup'),d:N_('ops.o_optup_d'),p:{at:{d:80,v:[60,70,80,90],l:N_('ops.p_at'),f:v=>v+'%'},
    sys:{d:'next',v:['next','roadm','cl'],l:N_('ops.p_sys'),f:v=>v==='next'?tr('ops.sys_next'):DF_SYS[v].n},swap:{d:true,v:[true,false],l:N_('ops.p_swap'),f:v=>v?tr('common.on'):tr('common.off')}}},
- // Real optics (#338): a fiber of your own whose lit pairs are full and run hot lights its next pair, ROADM and amplifiers.
- // Nothing goes down for it, so it goes ahead where a customer rides the fiber; the optics order then fills the new pair.
- {k:'pair',i:'🧶',team:1,cap:250000,show:()=>optRw(),t:N_('ops.o_pair'),d:N_('ops.o_pair_d'),p:{at:{d:80,v:[60,70,80,90],l:N_('ops.p_at'),f:v=>v+'%'}}},
+ // Own dark fiber (#338): in both regular and Real Optics games, a full, hot fiber of your own lights its next pair.
+ {k:'pair',i:'🧶',team:1,cap:250000,show:()=>optRw()||glassLvl()>=3||!!(S&&S.links&&S.links.some(l=>l.kind==='df'&&l.own)),t:N_('ops.o_pair'),d:N_('ops.o_pair_d'),p:{at:{d:80,v:[60,70,80,90],l:N_('ops.p_at'),f:v=>v+'%'}}},
  // Every lit fiber moved onto newer optics, room to spare or not: the chosen model, or the most that reaches on each
  // fiber (the optical team only). A model only replaces one that carries less on that fiber.
  {k:'optmod',i:'✨',team:1,only:1,cap:1e6,t:N_('ops.o_optmod'),d:N_('ops.o_optmod_d'),p:{to:{d:'best',v:['best',...Object.keys(OPT)],l:N_('ops.p_to'),f:v=>v==='best'?tr('ops.to_best'):OPT[v].n}}},
@@ -319,9 +318,12 @@ const OPS_RUN={
          if((l.ch||[]).filter(k=>k===o2).length===n2)return true;ACT.setChCount({id:l.id,o:o1,n:cnt[o1]});return false;});
        if(!(dfCap(l)>was))break;X.did('optswap',l.a+'|'+l.b+' '+fmtCap(optG(o1,l))+'→'+fmtCap(optG(o2,l)));yield;}}},
  // The hottest first, while the budget lasts; ACT.addPair refuses anything a click could not do (a pair not yet full).
- *pair(X){if(!optRw())return;const at=opsP('pair','at')/100,fu=fiberUse(),u=l=>((R.load&&R.load[l.id])||0)*opsAhead()/Math.max(1,dfCap(l));
-   const ls=S.links.filter(l=>l.kind==='df'&&l.own&&!l.seat&&isRdm(l.sys)&&l.ready<=S.day&&!(l.eqDown>S.day)&&!(l.cut>S.day)&&dfCap(l)>0&&Math.max(1,l.pairs|0)<pairTop(l)&&dfFull(l,fu)&&u(l)>=at);
-   for(const l of ls.sort((a,b)=>u(b)-u(a))){const n=Math.max(1,l.pairs|0);if(!X.can('pair',pairCost(l)))continue;
+ *pair(X){const at=opsP('pair','at')/100,fu=fiberUse(),u=l=>((R.load&&R.load[l.id])||0)*opsAhead()/Math.max(1,dfCap(l));
+   const costOf=l=>{if(l.kind!=='df'||!l.own||l.seat||!(isRdm(l.sys)||optRw()&&!l.sub)||l.ready>S.day||l.eqDown>S.day||l.cut>S.day||!(dfCap(l)>0)||u(l)<at)return null;
+     if(sysOf(l)){const q=sysLitQuote(l);return q.full&&!q.why?q.cost:null;}
+     return Math.max(1,l.pairs|0)<pairTop(l)&&dfFull(l,fu)?pairCost(l):null;};
+   const ls=S.links.map(l=>({l,cost:costOf(l)})).filter(x=>x.cost!==null);
+   for(const {l,cost} of ls.sort((a,b)=>u(b.l)-u(a.l))){const n=Math.max(1,l.pairs|0);if(!X.can('pair',cost))continue;
      if(X.pay('pair',()=>{ACT.addPair({id:l.id});return (l.pairs|0)>n;})){X.did('pair',l.a+'|'+l.b);yield;}}},
  // Modernize: on each lit fiber, the smallest optics first, each swapped for the chosen model (or the most Gbps that reaches
  // there) while it carries more on that fiber. Hitless, as by hand: one out to the spares shelf, the new one in. Capacity

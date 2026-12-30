@@ -733,15 +733,15 @@ test('Real optics: a full, hot fiber of your own gets its next pair, at the pric
 });
 const S_log = ev => JSON.parse(ev('JSON.stringify(S.ops.log[0].r.filter(x=>x[0]==="broke").flatMap(x=>x[2]))'));
 
-test('without Real optics the order is not offered and never runs', t => {
+test('regular mode (without Real optics) also offers and runs the fiber pair standing order (#338)', t => {
   const { ev, errors } = game(t, []);
-  assert.equal(ev("opsUse('pair')"), false);
-  ev('opsModal()');
-  assert.equal(onSheet(ev), 0);
-  ev("S.ops.on.pair=true");
+  assert.equal(ev("opsUse('pair')"), true);
+  ev("S.ops.on.pair=true;S.ops.p.pair={at:80};opsModal()");
+  assert.ok(onSheet(ev) >= 3);
+  ev("(l=>{l.ch=Array(chMax(l)).fill('tp16');compute();})(S.links.find(l=>l.id==='f'))");
   hot(ev, 0.99);
   ev('opsDay(S.day)');
-  assert.equal(pairs(ev), 1);
+  assert.equal(pairs(ev), 2);
   assert.deepEqual(errors, []);
 });
 })();
