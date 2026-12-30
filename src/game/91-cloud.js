@@ -1,19 +1,25 @@
 /* ================= CLOUD SAVES & ACCOUNT (Phase 1) =================
    Optional account & cloud save sync backed by same-origin Cloudflare Worker (/api/*) + D1 + R2.
-   Offline play stays completely unchanged; when signed in, saves auto-sync with throttling (90s or 15 game days,
-   plus on tab hide / leaving a network), detect conflicts via optimistic revision locking, and retain up to 5
-   server-side snapshots per slot for one-click rollback. */
-const CLOUD_META_K='sot-cloud-meta',CLOUD_AUTO_K='sot-cloud-auto';
-const CLOUD_AUTO_MS=90000,CLOUD_AUTO_DAYS=15;
+   Offline play stays completely unchanged; when signed in, saves auto-sync on a player-chosen interval
+   (5/10/15/30/60 minutes, plus when leaving a network or closing the page), detect conflicts via optimistic
+   revision locking, and retain up to 5 server-side snapshots per slot for one-click rollback. */
+const CLOUD_META_K='sot-cloud-meta',CLOUD_AUTO_K='sot-cloud-auto',CLOUD_INTERVAL_K='sot-cloud-interval';
+const CLOUD_INTERVALS=[5,10,15,30,60],CLOUD_INTERVAL_DEF=10,CLOUD_FIRST_MS=15000;
+const CLOUD_RETRY_ERRORS=new Set(['rate_limited','network']);
+function cloudIntervalClean(v){const n=Math.round(Number(v));return CLOUD_INTERVALS.includes(n)?n:CLOUD_INTERVAL_DEF;}
 const CLOUD={
   ready:false,loading:false,offline:false,configured:true,user:null,quota:null,slots:[],
   epoch:0,abort:null,boot:null,listRev:0,removing:new Set(),copying:new Set(),batch:false,
   syncing:false,syncSlot:null,lastErr:'',authErr:'',authTab:'login',authBusy:false,
   uploadErrors:new Map(),
   auto:(()=>{try{return localStorage.getItem(CLOUD_AUTO_K)!=='0';}catch(e){return true;}})(),
+  intervalMin:(()=>{try{return cloudIntervalClean(localStorage.getItem(CLOUD_INTERVAL_K));}catch(e){return CLOUD_INTERVAL_DEF;}})(),
   conflict:null,snaps:null,snapsFor:null,snapsLoading:false,
-  lastAutoAt:Date.now(),lastAutoDay:{},inFlight:new Map(),queued:new Map(),view:null,
+  lastAutoAt:Date.now(),lastAutoAtBySlot:{},lastAutoDay:{},retryAt:{},retryN:{},autoTimer:null,autoDueAt:0,
+  inFlight:new Map(),queued:new Map(),view:null,
 };
+const cloudIntervalMs=()=>cloudIntervalClean(CLOUD.intervalMin)*60000;
+function cloudClearAutoTimer(){if(CLOUD.autoTimer){clearTimeout(CLOUD.autoTimer);CLOUD.autoTimer=null;}CLOUD.autoDueAt=0;}
 const cloudMetaLoad=()=>{try{const j=JSON.parse(localStorage.getItem(CLOUD_META_K)||'{}');return j&&typeof j==='object'&&!Array.isArray(j)?j:{};}catch(e){return {};}};
 const cloudMetaSave=m=>{try{localStorage.setItem(CLOUD_META_K,JSON.stringify(m));return true;}catch(e){return false;}};
 function cloudSlotMeta(id){const m=cloudMetaLoad()[id];return m&&CLOUD.user&&m.userId===CLOUD.user.id?m:null;}
@@ -39,13 +45,14 @@ function cloudSetUser(user,quota,boot=false,notify=true){
   if(!boot){CLOUD.boot=null;CLOUD.loading=false;CLOUD.ready=true;}
   if(CLOUD.user?.id!==user?.id){
     CLOUD.epoch++;
+    cloudClearAutoTimer();
     if(typeof worldResetAccount==='function')worldResetAccount();
     if(CLOUD.abort)CLOUD.abort.abort();
     CLOUD.abort=typeof AbortController==='function'?new AbortController():null;
     CLOUD.slots=[];CLOUD.listRev++;CLOUD.syncing=false;CLOUD.syncSlot=null;CLOUD.batch=false;
     CLOUD.conflict=null;CLOUD.snaps=null;CLOUD.snapsFor=null;CLOUD.snapsLoading=false;
     CLOUD.inFlight.clear();CLOUD.queued.clear();CLOUD.removing.clear();CLOUD.copying.clear();CLOUD.uploadErrors.clear();
-    CLOUD.lastAutoDay={};CLOUD.lastAutoAt=Date.now();CLOUD.lastErr='';
+    CLOUD.lastAutoAtBySlot={};CLOUD.lastAutoDay={};CLOUD.retryAt={};CLOUD.retryN={};CLOUD.lastAutoAt=Date.now();CLOUD.lastErr='';
   }
   CLOUD.user=user||null;CLOUD.quota=quota||null;CLOUD.offline=false;
   if(notify)try{localStorage.setItem(CLOUD_ACCOUNT_K,user?user.id:'');}catch(e){}
@@ -64,7 +71,8 @@ function cloudFailure(code,manual){
   if(manual)toast(CLOUD.lastErr,'bad');
   return {ok:false,error:code};
 }
-function cloudSetAuto(on){CLOUD.auto=!!on;try{localStorage.setItem(CLOUD_AUTO_K,on?'1':'0');}catch(e){}cloudRenderHud(true);}
+function cloudSetAuto(on){CLOUD.auto=!!on;try{localStorage.setItem(CLOUD_AUTO_K,on?'1':'0');}catch(e){}cloudScheduleAuto();cloudRenderHud(true);}
+function cloudSetInterval(mins){CLOUD.intervalMin=cloudIntervalClean(mins);try{localStorage.setItem(CLOUD_INTERVAL_K,String(CLOUD.intervalMin));}catch(e){}cloudScheduleAuto();cloudRenderHud(true);}
 const cloudErrText=code=>({
   cloud_not_configured:tr('cloud.err_not_configured'),
   invalid_username:tr('cloud.err_invalid_username'),
@@ -231,14 +239,16 @@ function cloudBoot(retry=false){
   return job;
 }
 addEventListener('storage',e=>{
-  if(e.key===CLOUD_META_K){cloudRenderHud(true);return;}
+  if(e.key===CLOUD_META_K){cloudRenderHud(true);cloudScheduleAuto();return;}
+  if(e.key===CLOUD_AUTO_K){CLOUD.auto=e.newValue!=='0';cloudScheduleAuto();cloudRenderHud(true);return;}
+  if(e.key===CLOUD_INTERVAL_K){CLOUD.intervalMin=cloudIntervalClean(e.newValue);cloudScheduleAuto();cloudRenderHud(true);return;}
   if(e.key!==CLOUD_ACCOUNT_K||e.newValue===String(CLOUD.user?.id??''))return;
   // Suspend until the backend confirms the new account. Do not overwrite the other tab's marker.
   cloudSetUser(null,null,false,false);
   if(typeof fedSiteDisconnect==='function')fedSiteDisconnect();
   cloudBoot(true);
 });
-addEventListener('offline',()=>{CLOUD.offline=true;cloudRefreshUi();});
+addEventListener('offline',()=>{CLOUD.offline=true;cloudClearAutoTimer();cloudRefreshUi();});
 addEventListener('online',()=>{
   if(!CLOUD.offline)return;
   const uid=CLOUD.user?.id;
@@ -260,12 +270,24 @@ async function cloudFetchSlots(){
   CLOUD.offline=false;CLOUD.slots=r.data.slots;
   // The API returns the full account list. A previously synced save that disappeared
   // was deleted on another device. New games have rev 0 and still need their first upload.
-  const meta=cloudMetaLoad(),remote=new Set(CLOUD.slots.map(s=>s.slotId));
+  const meta=cloudMetaLoad(),remoteById=new Map(CLOUD.slots.map(s=>[s.slotId,s]));
   for(const {id} of slotIdx()){
-    if(meta[id]?.userId===ctx.uid&&meta[id].rev>0&&!remote.has(id))cloudPauseSlot(id);
+    const m=meta[id];
+    if(m?.userId!==ctx.uid)continue;
+    const rem=remoteById.get(id);
+    if(m.rev>0&&!rem){cloudPauseSlot(id);continue;}
+    // Reconcile an interrupted upload (e.g. keepalive PUT on page reload) already committed by the server.
+    if(rem&&m.pendingSha&&rem.sha256===m.pendingSha&&rem.rev>=m.rev){
+      const next={rev:rem.rev,sha256:rem.sha256,syncedAt:rem.updatedAt||Date.now(),seq:m.pendingSeq??m.seq,userId:ctx.uid,
+        ...(m.copyOf?{copyOf:m.copyOf,source:m.source}:{})};
+      cloudSlotMetaSet(id,next);
+      CLOUD.lastAutoAtBySlot[id]=next.syncedAt;
+      if(CLOUD.conflict?.slotId===id)CLOUD.conflict=null;
+    }
   }
   if(r.data.quota)CLOUD.quota=r.data.quota;
   cloudRefreshUi();
+  cloudScheduleAuto();
   return CLOUD.slots;
 }
 function cloudSlotFind(id){return CLOUD.slots.find(x=>x.slotId===id)||null;}
@@ -289,6 +311,60 @@ function cloudRevisionState(id,loc,rem,meta){
   if(localDirty)return 'pending';
   return 'synced';
 }
+function cloudSlotDirty(id){
+  const st=cloudSlotState(id);
+  return st==='pending'||st==='local_only';
+}
+function cloudSlotBaseAt(id,meta,loc){
+  if(CLOUD.lastAutoAt===0)return 0;
+  const slotLast=CLOUD.lastAutoAtBySlot[id];
+  if(slotLast!==undefined)return slotLast;
+  if(meta?.syncedAt)return meta.syncedAt;
+  return Math.min(loc?.at||CLOUD.lastAutoAt||Date.now(),CLOUD.lastAutoAt||Date.now());
+}
+function cloudSlotDueAt(id){
+  if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id)return Infinity;
+  const loc=slotIdx().find(x=>x.id===id),rem=cloudSlotFind(id),meta=cloudSlotMeta(id);
+  if(!loc||loc.broken)return Infinity;
+  const st=cloudRevisionState(id,loc,rem,meta);
+  if(st!=='pending'&&st!=='local_only')return Infinity;
+  const err=CLOUD.uploadErrors.get(id);
+  if(err&&!CLOUD_RETRY_ERRORS.has(err))return Infinity;
+  const wait=!meta?.rev?Math.min(CLOUD_FIRST_MS,cloudIntervalMs()):cloudIntervalMs();
+  const due=cloudSlotBaseAt(id,meta,loc)+wait;
+  const retry=CLOUD.retryAt[id]||0;
+  return Math.max(due,retry);
+}
+function cloudTimersOn(){return !window.__TUBES_TEST__||!!window.__TUBES_CLOUD_TIMER__;}
+function cloudScheduleAuto(){
+  cloudClearAutoTimer();
+  if(!cloudTimersOn()||!CLOUD.auto||CLOUD.offline||!CLOUD.user||!CLOUD.configured||CLOUD.batch)return;
+  let bestId=null,bestDue=Infinity;
+  for(const e of slotIdx()){
+    if(e.broken||CLOUD.inFlight.has(e.id))continue;
+    const due=cloudSlotDueAt(e.id);
+    if(!isFinite(due))continue;
+    if(due<bestDue||(due===bestDue&&e.id===UI.slot)){bestDue=due;bestId=e.id;}
+  }
+  if(!bestId)return;
+  const now=Date.now();
+  const delay=bestDue<=now?(window.__TUBES_CLOUD_TIMER__?10:1500):Math.min(2147483647,bestDue-now);
+  CLOUD.autoDueAt=now+delay;
+  CLOUD.autoTimer=setTimeout(cloudAutoTick,delay);
+}
+function cloudAutoTick(){
+  CLOUD.autoTimer=null;CLOUD.autoDueAt=0;
+  if(!CLOUD.auto||CLOUD.offline||!CLOUD.user||!CLOUD.configured||CLOUD.batch)return;
+  const now=Date.now();
+  let pick=null,bestDue=Infinity;
+  for(const e of slotIdx()){
+    if(e.broken||CLOUD.inFlight.has(e.id))continue;
+    const due=cloudSlotDueAt(e.id);
+    if(due<=now+50&&(due<bestDue||(due===bestDue&&e.id===UI.slot))){bestDue=due;pick=e.id;}
+  }
+  if(pick){cloudUpload(pick);return;}
+  cloudScheduleAuto();
+}
 async function cloudReadLocalJson(id){
   if(id===UI.slot&&S&&!S.lost&&!pzOn()){
     let tier=null;try{tier=tierLabel();}catch(e){}
@@ -301,6 +377,32 @@ async function cloudReadLocalJson(id){
   delete s.sv;
   const e=slotIdx().find(x=>x.id===id);
   return {txt:JSON.stringify(s),meta:{...slotMeta(s,e&&e.tier||null),gameVersion:APP_VERSION,branchVersion:APP_BRANCH&&!APP_BRANCH.startsWith('__')?APP_BRANCH:''}};
+}
+async function cloudPackLocal(id,opts){
+  if(id===UI.slot&&S&&!S.lost&&!pzOn()){
+    let tier=null;try{tier=tierLabel();}catch(e){}
+    const meta={...slotMeta(S,tier),gameVersion:APP_VERSION,branchVersion:APP_BRANCH&&!APP_BRANCH.startsWith('__')?APP_BRANCH:''};
+    const useTxt=!!opts.useTxt&&!!SLOT.txt[id]&&SLOT.day[id]===S.day&&(SLOT.top[id]||0)===(SLOT.sq[id]||0);
+    let packed=null;
+    if(!opts.keepalive&&typeof rwCloudPack==='function'){
+      const p=useTxt?rwCloudPack(SLOT.txt[id]):rwCloudPack(undefined,S);
+      if(p)packed=await p.catch(()=>null);
+    }
+    if(!packed){
+      const txt=useTxt?SLOT.txt[id]:(()=>{const obj=packSave(S);delete obj.sv;return JSON.stringify(obj);})();
+      packed=await cloudGzipBytes(txt);
+    }
+    return packed?{meta,packed}:null;
+  }
+  const loc=await cloudReadLocalJson(id);
+  if(!loc)return null;
+  let packed=null;
+  if(!opts.keepalive&&typeof rwCloudPack==='function'){
+    const p=rwCloudPack(loc.txt);
+    if(p)packed=await p.catch(()=>null);
+  }
+  if(!packed)packed=await cloudGzipBytes(loc.txt);
+  return packed?{meta:loc.meta,packed}:null;
 }
 function cloudBusy(id){
   CLOUD.syncSlot=id||CLOUD.inFlight.keys().next().value||null;
@@ -330,23 +432,35 @@ async function cloudUpload(id,opts={}){
   }
   const run=(async()=>{
     // Keep a rejected upload tied to its own save, even if bulk sync continues with another one.
-    const fail=code=>{
+    const fail=(code,retryAfter)=>{
       if(code!=='unauthorized'&&code!=='network')CLOUD.uploadErrors.set(id,code);
+      if(CLOUD_RETRY_ERRORS.has(code)){
+        const n=Math.min((CLOUD.retryN[id]||0)+1,5);
+        CLOUD.retryN[id]=n;
+        const backoff=Math.min(Math.max(cloudIntervalMs(),300000),30000*Math.pow(2,n-1));
+        const ra=Number(retryAfter);
+        CLOUD.retryAt[id]=Date.now()+Math.max(backoff,isFinite(ra)&&ra>0?ra*1000:0);
+      }
       return cloudFailure(code,opts.manual);
     };
     CLOUD.lastErr='';CLOUD.uploadErrors.delete(id);cloudBusy(id);
     try{
+      // Wait for an in-flight local compression of this slot so seq and saved text agree (prevents false pending).
+      if(!opts.keepalive&&id===UI.slot&&S&&!S.lost&&!pzOn()&&(SLOT.top[id]||0)>(SLOT.sq[id]||0)&&typeof whenIdle==='function'){
+        await new Promise(r=>whenIdle(r));
+        if(!cloudCurrent(ctx)||CLOUD.removing.has(id)||cloudSlotOwner(id)!==owner||(!opts.manual&&!cloudCanAuto(id)))return cloudCancelled();
+      }
       const seq=slotIdx().find(e=>e.id===id)?.seq;
-      const loc=await cloudReadLocalJson(id);
-      if(!cloudCurrent(ctx))return cloudCancelled();
-      if(!loc)return fail('not_found');
-      const packed=await cloudGzipBytes(loc.txt);
+      const prepared=await cloudPackLocal(id,opts);
       if(!cloudCurrent(ctx)||CLOUD.removing.has(id)||cloudSlotOwner(id)!==owner||(!opts.manual&&!cloudCanAuto(id)))return cloudCancelled();
-      if(!packed)return fail('error');
+      if(!prepared)return fail(slotRaw(id)||id===UI.slot&&S?'error':'not_found');
+      const {meta:locMeta,packed}=prepared;
       const meta=cloudSlotMeta(id),rem=cloudSlotFind(id);
       const remember=(sl,confirmed=true)=>{
-        CLOUD.lastAutoAt=Date.now();CLOUD.lastAutoDay[id]=loc.meta.day;CLOUD.offline=false;
-        cloudSlotMetaSet(id,{rev:sl.rev,sha256:sl.sha256,syncedAt:confirmed?Date.now():meta.syncedAt,seq,userId:ctx.uid,
+        const now=Date.now();
+        CLOUD.lastAutoAt=now;CLOUD.lastAutoAtBySlot[id]=now;CLOUD.lastAutoDay[id]=locMeta.day;CLOUD.offline=false;
+        delete CLOUD.retryAt[id];delete CLOUD.retryN[id];
+        cloudSlotMetaSet(id,{rev:sl.rev,sha256:sl.sha256,syncedAt:confirmed?now:(meta?.syncedAt||now),seq,userId:ctx.uid,
           ...(meta?.copyOf?{copyOf:meta.copyOf,source:meta.source}:{})});
         if(CLOUD.conflict?.slotId===id)CLOUD.conflict=null;
       };
@@ -357,12 +471,15 @@ async function cloudUpload(id,opts={}){
       }
       // Even an explicit conflict resolution is conditional on the revision the player saw.
       const expectedRev=opts.expectedRev??meta?.rev??0;
-      const hdrMeta={...loc.meta,expectedRev,sha256:packed.sha};
+      const hdrMeta={...locMeta,expectedRev,sha256:packed.sha};
       const reqOpts={method:'PUT',signal:ctx.signal,body:packed.gz,
         headers:{'Content-Type':'application/gzip','X-Sot-Meta':cloudB64Url(JSON.stringify(hdrMeta))}};
       if(opts.keepalive&&packed.gz.byteLength<=60000)reqOpts.keepalive=true;
+      const clearPending=()=>{const cur=cloudSlotMeta(id);if(cur&&cur.pendingSha===packed.sha){const next={...cur};delete next.pendingSha;delete next.pendingSeq;cloudSlotMetaSet(id,next);}};
+      if(meta&&!opts.copy)cloudSlotMetaSet(id,{...meta,pendingSha:packed.sha,pendingSeq:seq});
       const r=await cloudApi('/api/saves/'+encodeURIComponent(id),reqOpts);
       if(!cloudCurrent(ctx))return cloudCancelled();
+      if(r.status>=400)clearPending();
       if(r.status===409&&r.data?.error==='slot_deleted'){
         cloudPauseSlot(id);
         return cloudFailure('slot_deleted',opts.manual);
@@ -375,21 +492,21 @@ async function cloudUpload(id,opts={}){
           remember(remote);return {ok:true,unchanged:true,slot:remote};
         }
         if(opts.copy)return cloudFailure('conflict',true);
-        CLOUD.conflict={slotId:id,cloud:remote,local:{...loc.meta,at:slotIdx().find(x=>x.id===id)?.at||Date.now()}};
+        CLOUD.conflict={slotId:id,cloud:remote,local:{...locMeta,at:slotIdx().find(x=>x.id===id)?.at||Date.now()}};
         if(opts.manual)cloudConflictModal();
-        else if(!CLOUD.batch)toast(tr('cloud.conflict_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'bad',[{l:tr('cloud.resolve_conflict'),act:'cloudConflictOpen',args:{}}]);
+        else if(!CLOUD.batch)toast(tr('cloud.conflict_toast',{name:esc(locMeta.name||tr('common.unnamed_network'))}),'bad',[{l:tr('cloud.resolve_conflict'),act:'cloudConflictOpen',args:{}}]);
         return {ok:false,conflict:true,cloud:remote};
       }
-      if(!r.ok||r.data?.slot?.slotId!==id)return fail(r.status===401?'unauthorized':r.data?.error||'network');
+      if(!r.ok||r.data?.slot?.slotId!==id)return fail(r.status===401?'unauthorized':r.data?.error||'network',r.data?.retryAfter);
       const sl=r.data.slot;
       if(r.data.quota)CLOUD.quota=r.data.quota;
       cloudUpsertSlot(sl);remember(sl);
-      if(opts.manual&&!opts.quiet)toast(tr('cloud.synced_toast',{name:esc(loc.meta.name||tr('common.unnamed_network'))}),'good');
+      if(opts.manual&&!opts.quiet)toast(tr('cloud.synced_toast',{name:esc(locMeta.name||tr('common.unnamed_network'))}),'good');
       return {ok:true,slot:sl,unchanged:!!r.data.unchanged};
     }catch(e){
-      return cloudCurrent(ctx)?cloudFailure('network',opts.manual):cloudCancelled();
+      return cloudCurrent(ctx)?fail('network'):cloudCancelled();
     }finally{
-      if(cloudCurrent(ctx)){CLOUD.inFlight.delete(id);cloudBusy();}
+      if(cloudCurrent(ctx)){CLOUD.inFlight.delete(id);cloudBusy();cloudScheduleAuto();}
       else if(!CLOUD.user)cloudRefreshUi(true);
     }
   })();
@@ -398,14 +515,22 @@ async function cloudUpload(id,opts={}){
 }
 function cloudOnLocalWrite(id,day){
   if(id===UI.slot)cloudRenderHud(true);
-  if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id||CLOUD.inFlight.has(id))return;
-  const now=Date.now(),meta=cloudSlotMeta(id),lastDay=CLOUD.lastAutoDay[id];
-  const due=!meta?.rev?(now-CLOUD.lastAutoAt>=15000):(now-CLOUD.lastAutoAt>=CLOUD_AUTO_MS||(lastDay!==undefined&&Math.abs((day||0)-lastDay)>=CLOUD_AUTO_DAYS));
-  if(due)cloudUpload(id);
+  if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id)return;
+  if(CLOUD.inFlight.has(id)){cloudScheduleAuto();return;}
+  if(Date.now()>=cloudSlotDueAt(id)){cloudUpload(id,{useTxt:true});return;}
+  cloudScheduleAuto();
 }
 function cloudFlush(id,keepalive){
   if(!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id)return;
+  if(!CLOUD.inFlight.has(id)&&!cloudSlotDirty(id))return;
   return cloudUpload(id,{keepalive:!!keepalive});
+}
+function cloudOnTabHide(){
+  const id=UI.slot;
+  if(!id||!S||S.lost||pzOn()||!CLOUD.auto||CLOUD.offline||!cloudCanAuto(id)||CLOUD.conflict?.slotId===id)return;
+  if(!cloudSlotDirty(id))return;
+  if(Date.now()>=cloudSlotDueAt(id))return cloudFlush(id,true);
+  cloudScheduleAuto();
 }
 function cloudOnPageHide(){
   const id=UI.slot;
@@ -507,6 +632,8 @@ async function cloudDownload(slotId,opts={}){
     if(typeof fuRememberRestore==='function')fuRememberRestore(localId,servers);
     if(!opts.asNew){
       CLOUD.uploadErrors.delete(localId);
+      delete CLOUD.retryAt[localId];delete CLOUD.retryN[localId];
+      if(!restore)CLOUD.lastAutoAtBySlot[localId]=Date.now();else delete CLOUD.lastAutoAtBySlot[localId];
       if(!restore&&rem&&respRev>rem.rev)cloudUpsertSlot({...rem,...slotMeta(s,rem.tier),rev:respRev,sha256:respSha});
       if(CLOUD.conflict?.slotId===slotId)CLOUD.conflict=null;
     }
@@ -523,7 +650,7 @@ async function cloudDownload(slotId,opts={}){
   }catch(e){
     return cloudCurrent(ctx)?cloudFailure('network',true):cloudCancelled();
   }finally{
-    if(cloudCurrent(ctx))cloudBusy();
+    if(cloudCurrent(ctx)){cloudBusy();cloudScheduleAuto();}
     else if(!CLOUD.user)cloudRefreshUi(true);
   }
 }
@@ -571,7 +698,7 @@ async function cloudCopyLocal(id,restore){
   }catch(e){
     return cloudCurrent(ctx)?cloudFailure('error',true):cloudCancelled();
   }finally{
-    if(cloudCurrent(ctx)){CLOUD.copying.delete(id);cloudBusy();}
+    if(cloudCurrent(ctx)){CLOUD.copying.delete(id);cloudBusy();cloudScheduleAuto();}
   }
 }
 async function cloudLoadSnapshots(slotId){
@@ -588,9 +715,11 @@ async function cloudLoadSnapshots(slotId){
 }
 function cloudPauseSlot(slotId){
   CLOUD.uploadErrors.delete(slotId);
+  delete CLOUD.retryAt[slotId];delete CLOUD.retryN[slotId];
   CLOUD.listRev++;CLOUD.slots=CLOUD.slots.filter(x=>x.slotId!==slotId);
   if(cloudSlotMeta(slotId))cloudSlotMetaSet(slotId,{userId:CLOUD.user.id,rev:0,paused:true});
   if(CLOUD.conflict?.slotId===slotId)CLOUD.conflict=null;
+  cloudScheduleAuto();
 }
 async function cloudDeleteRemote(slotId){
   if(!CLOUD.user||!slotOkId(slotId)||CLOUD.removing.has(slotId)||CLOUD.copying.has(slotId))return cloudCancelled();
@@ -608,7 +737,7 @@ async function cloudDeleteRemote(slotId){
     toast(tr('cloud.deleted_remote_toast'),'good');
     return {ok:true};
   }finally{
-    if(cloudCurrent(ctx)){CLOUD.removing.delete(slotId);cloudBusy();}
+    if(cloudCurrent(ctx)){CLOUD.removing.delete(slotId);cloudBusy();cloudScheduleAuto();}
     else if(!CLOUD.user)cloudRefreshUi(true);
   }
 }
@@ -647,6 +776,6 @@ async function cloudSyncAll(manual,fresh=false){
     }
     return {ok,...summary};
   }finally{
-    if(cloudCurrent(ctx)){CLOUD.batch=false;cloudBusy();}
+    if(cloudCurrent(ctx)){CLOUD.batch=false;cloudBusy();cloudScheduleAuto();}
   }
 }

@@ -1,4 +1,4 @@
-const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudPassToggle','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
+const CLOUD_NOS=['cloudOpen','cloudClose','cloudAdmin','cloudAuthTab','cloudPassToggle','cloudAuthSubmit','cloudLogout','cloudProfileOpen','cloudProfileSubmit','cloudPwOpen','cloudPwSubmit','cloudAuto','cloudInterval','cloudSyncSlot','cloudSyncAll','cloudPullOpen','cloudConflictOpen','cloudConflictSlot','cloudResolve','cloudSnaps','cloudSnapRestore','cloudDelAsk','cloudDelGo','cloudListOpen','cloudDetailOpen','cloudRetry','cloudCancelConfirm','slotRetry'];
 // Requests can outlast the account sheet. Keep their result without navigating
 // away from a map, lobby or different save the player opened in the meantime.
 const cloudViewing=view=>CLOUD.view===view&&!$('modal').hidden&&$('modal').classList.contains('cloud-dialog');
@@ -140,7 +140,8 @@ Object.assign(ACT,{
    if(CLOUD.user&&!CLOUD.offline&&!CLOUD.loading)cloudFetchSlots();
  },
  cloudDetailOpen:({id})=>{if(slotOkId(id)){UI.confirm=null;cloudDetailModal(id);}},
- cloudAuto:({v})=>{cloudSetAuto(!!v);sfx('click');cloudModal(true);},
+ cloudAuto:({v})=>{cloudSetAuto(!!v);sfx('click');if(UI.setOpen)refreshSettings();else if(cloudViewing('main'))cloudModal(true);},
+ cloudInterval:({m})=>{cloudSetInterval(m);sfx('click');if(UI.setOpen)refreshSettings();else if(cloudViewing('main'))cloudModal(true);},
  cloudCancelConfirm:()=>{UI.confirm=null;cloudRenderView();},
  cloudSyncSlot:({id})=>{
    if(!slotOkId(id)||!CLOUD.user)return;

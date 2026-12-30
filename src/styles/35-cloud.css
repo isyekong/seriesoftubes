@@ -32,9 +32,15 @@
 .cl-body .seg .b{text-align:center}
 .cl-auto,.cl-list-top{flex-wrap:wrap}
 .cl-auto{border-top:2px solid var(--line);border-bottom:2px solid var(--line);padding:12px 0}
+.cl-auto+.cl-auto{border-top:0;margin-top:-12px}
 .cl-auto>div:first-child{flex:1 1 210px}
 .cl-auto .note{margin-top:4px}
 .cl-auto .b{min-width:50px}
+.cl-interval .seg{flex-wrap:wrap;gap:6px}
+.cl-interval .b{min-width:54px;flex:1 1 auto}
+.setline.cl-set-int:has(>.setl){grid-template-columns:minmax(0,1fr)}
+.setline.cl-set-int>.seg{grid-column:1;grid-row:3;flex-wrap:wrap;gap:6px;margin-top:6px}
+.setline.cl-set-int>.seg .b{flex:1 1 auto;min-width:54px}
 .cl-notice{padding:10px 12px;border:2px solid var(--bad);border-radius:12px}
 .cl-notice .b{flex:none}
 

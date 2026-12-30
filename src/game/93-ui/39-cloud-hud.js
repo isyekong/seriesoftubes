@@ -30,6 +30,7 @@ function cloudCurrentSave(){
   const label=CLOUD_HUD[state][0]();
   const detail=[tr('cloud.menu_title'),state==='guest'?tr('cloud.guest_hint'):label];
   if(state==='error')detail.push(cloudErrText(code));
+  if(CLOUD.user&&CLOUD.auto)detail.push(tr('cloud.every_min',{m:CLOUD.intervalMin}));
   if(CLOUD.user&&!CLOUD.auto)detail.push(tr('cloud.auto_sync_label')+' '+tr('common.off'));
   return {id,state,label,detail:detail.join(' · ')};
 }

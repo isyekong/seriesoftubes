@@ -29,8 +29,9 @@ function cloudProgress(id){
     if(['pending','local_only','syncing','conflict'].includes(state)||CLOUD.uploadErrors.has(s.id))n++;
     if(!id&&(m.syncedAt||0)>(meta[recent]?.syncedAt||0))recent=s.id;
   }
+  const autoText=CLOUD.auto?`${tr('common.on')} · ${tr('cloud.every_min',{m:CLOUD.intervalMin})}`:tr('common.off');
   return `<div class="entry-confirmed">
-    <b>${tr('cloud.auto_sync_label')} · ${tr(CLOUD.auto?'common.on':'common.off')} · ${tr('entry.pending',{n})}</b>
+    <b>${tr('cloud.auto_sync_label')} · ${autoText} · ${tr('entry.pending',{n})}</b>
     <div>${esc(cloudConfirmed(recent))}</div>
     <small>${tr('entry.local_first')}</small>
   </div>`;
@@ -191,8 +192,10 @@ function cloudModal(refresh){
     ${cloudNotice()}${cloudProgress(UI.slot)}${cloudQuota()}
     ${btn(tr('cloud.all_saves'),'cloudListOpen',{},'big')}
     ${syncNow?btn(tr('cloud.sync_current'),'cloudSyncSlot',{id:UI.slot},'pink',CLOUD.syncing||CLOUD.offline):''}
-    <div class="cl-auto"><div><b>${tr('cloud.auto_sync_label')}</b><p class="note">${tr('cloud.auto_sync_desc')}</p></div>
+    <div class="cl-auto"><div><b>${tr('cloud.auto_sync_label')}</b><p class="note">${tr('cloud.auto_sync_desc',{m:CLOUD.intervalMin})}</p></div>
       <div class="seg">${segB(tr('common.on'),'cloudAuto',{v:1},CLOUD.auto)}${segB(tr('common.off'),'cloudAuto',{v:0},!CLOUD.auto)}</div></div>
+    <div class="cl-auto cl-interval"><div><b>${tr('cloud.sync_interval_label')}</b><p class="note">${tr('cloud.sync_interval_desc')}</p></div>
+      <div class="seg">${CLOUD_INTERVALS.map(m=>segB(tr('cloud.interval_min',{m}),'cloudInterval',{m},CLOUD.intervalMin===m)).join('')}</div></div>
     <div class="btns">${u.isAdmin?btn(tr('cloud.admin_btn'),'cloudAdmin',{},'sm'):''}
       ${btn(tr('cloud.change_name'),'cloudProfileOpen',{},'ghost sm',CLOUD.offline)}
       ${btn(tr('cloud.change_pw'),'cloudPwOpen',{},'ghost sm',CLOUD.offline)}${btn(tr('cloud.logout'),'cloudLogout',{},'ghost sm')}</div>

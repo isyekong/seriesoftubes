@@ -10,7 +10,11 @@ function frame(now){
   // a long frame counting as two at most.
   if(dt>0){RW.fms=RW.fms?RW.fms*0.95+Math.min(dt,RW.fms*2)*0.05:dt;RW.budget=RW.fms>RW_SLOW?Math.min(32,RW.fms/2):Math.min(8,Math.max(3,RW.fms/2));}
   if(ANALYTICS.host&&S&&!S.lost&&UI.speed&&document.visibilityState==='visible'){UI.playMs=(UI.playMs||0)+dt;const m=UI.playMs/60000;for(const k of PLAY_MARKS)if(m>=k)track('play_'+k+'m',true);}
-  if(S&&UI.started&&!S.lost&&now-(UI.lastSave||0)>5000)save();
+  if(S&&UI.started&&!S.lost&&now-(UI.lastSave||0)>5000){
+    const id=UI.slot;
+    if(!UI.speed&&!pzOn()&&id&&SLOT.day[id]===S.day&&(SLOT.top[id]||0)===(SLOT.sq[id]||0)&&SLOT.txt[id]&&!UI.saveFail)UI.lastSave=now;
+    else save();
+  }
   // The panels catch up on the frame after a day, so one frame does not carry both the day's simulation and them.
   if(UI.panelsDue){NOC.dirty=true;UI.panelsDue=false;if(!pressing){renderPanel();renderLeft();if(!$('dash').hidden)renderDash();renderBank();if(!$('modal').hidden&&$('modal').className==='pie')pieModal(true);}renderHint();wrRender();if(S&&S.rv)rvAsk();}
   if(NOC.peer)nocPump(now);

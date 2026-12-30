@@ -11,7 +11,7 @@ const RW_EL=!RW_IN&&typeof document!=='undefined'?document.currentScript:null;
 // RW_SLOW: a frame time (ms) above which the device does not keep up anyway, and a day may take longer slices (99-loop.js).
 const RW_SLOW=20;
 // gap: how often a day has let the page run in between its steps (a rest, a routing in the worker): a click may have come.
-const RW={w:null,dead:false,sync:false,seq:0,gap:0,gz:0,gzq:new Map(),svq:new Map(),gen:0,job:null,desc:null,wR:null,wseq:0,last:null,budget:8,later:f=>rwLater(f),stat:{n:0,post:0,de:0,apply:0,wait:0,work:0}};
+const RW={w:null,dead:false,sync:false,seq:0,gap:0,gz:0,gzq:new Map(),svq:new Map(),cpq:new Map(),gen:0,job:null,desc:null,wR:null,wseq:0,last:null,budget:8,later:f=>rwLater(f),stat:{n:0,post:0,de:0,apply:0,wait:0,work:0}};
 function rwOn(){return !RW_IN&&!RW.dead&&!window.__TUBES_TEST__&&!window.__TUBES_SYNC__&&typeof Worker==='function'&&!!RW_EL;}
 /* A worker running this page's own script (no request, no file served): DOM globals are inert stand-ins, and tail
    wires its messages. The federation worker (88-fed-worker.js) is made the same way. */
@@ -32,7 +32,7 @@ function rwStart(){if(RW.w)return RW.w;
   return RW.w;}
 // Gone for good this session: the routing in flight is done here instead, and the day goes on without the worker.
 // (A day resting between steps goes on by itself, on the page from then on.)
-function rwKill(){RW.dead=true;if(RW.w)try{RW.w.terminate();}catch(e){}RW.w=null;rwGzBack();rwSaveBack();for(const done of RW_PREVIEWS.values())done(null);RW_PREVIEWS.clear();const j=RW.job;if(!j||j.rest)return;RW.job=null;
+function rwKill(){RW.dead=true;if(RW.w)try{RW.w.terminate();}catch(e){}RW.w=null;rwGzBack();rwSaveBack();rwCpBack();for(const done of RW_PREVIEWS.values())done(null);RW_PREVIEWS.clear();const j=RW.job;if(!j||j.rest)return;RW.job=null;
   if(j.state!==S){rwEnd(j.fin);return;}let v;try{if(j.tr)v=dayAgain(j.tr);else compute();}catch(e){tickErr(e);}rwGo(j.g,v,j.fin);}
 // One day in play (dayRun(), 10-day-tick.js): its steps run here, every routing it asks for runs in the worker.
 function rwDay(){rwGo(dayRun());}
@@ -72,7 +72,7 @@ function rwFinish(){const j=RW.job;if(!j)return;RW.job=null;if(j.state!==S){rwEn
 // Every answer from the worker, in order.
 function rwMsg(m,t0){if(m.preview!==undefined){
     const done=RW_PREVIEWS.get(m.preview);RW_PREVIEWS.delete(m.preview);if(done)done(m.answer||null);return;
-  }if(m.gz!==undefined){rwGzDone(m);return;}if(m.sv!==undefined){rwSaveDone(m);return;}if(m.R){const d=m.R.egDesc;if(d===0)m.R.egDesc=RW.desc;else RW.desc=m.R.egDesc=d&&d.dK!==undefined?rwDescIn(d,RW.desc):d;}rwDone(m,t0);}
+  }if(m.cp!==undefined){rwCpDone(m);return;}if(m.gz!==undefined){rwGzDone(m);return;}if(m.sv!==undefined){rwSaveDone(m);return;}if(m.R){const d=m.R.egDesc;if(d===0)m.R.egDesc=RW.desc;else RW.desc=m.R.egDesc=d&&d.dK!==undefined?rwDescIn(d,RW.desc):d;}rwDone(m,t0);}
 /* A changed R.egDesc comes as its keys, in order, and only the entries that changed (rwDescOut()): a few among thousands.
    The rest are yesterday's entries, so the page holds the same object, key for key and in the same order. */
 // dK 0: the keys are yesterday's, in yesterday's order (most days), so they do not come along either.
@@ -125,6 +125,14 @@ function rwSaveDone(m){const q=RW.svq.get(m.sv);if(!q)return;RW.svq.delete(m.sv)
 function rwSaveBack(){const q=[...RW.svq.values()];RW.svq.clear();if(q.length)UI.lastSave=0;for(const x of q)x.rej(new Error('route worker lost'));}
 function rwSaveServe(m){let txt;try{txt=JSON.stringify(packSave(m.S));}catch(e){postMessage({sv:m.sv,err:String(e)});return;}
   const st=slotStamp(txt,m.seq);(txt.length>=GZ_BG?gzB64(st).then(b=>GZ+b):Promise.resolve(st)).then(data=>postMessage({sv:m.sv,txt,data}),e=>postMessage({sv:m.sv,err:String(e)}));}
+/* Cloud save packing (91-cloud.js) off the main thread: serializes S (when no cached text was provided), gzips and
+   hashes it, then transfers the compressed bytes back zero-copy. */
+function rwCloudPack(txt,st){const w=rwOn()&&rwStart();if(!w)return null;const k=++RW.gz;
+  return new Promise((res,rej)=>{RW.cpq.set(k,{res,rej});try{w.postMessage(txt!==undefined?{cp:k,txt}:{cp:k,S:st});}catch(e){RW.cpq.delete(k);rej(e);}});}
+function rwCpDone(m){const q=RW.cpq.get(m.cp);if(!q)return;RW.cpq.delete(m.cp);if(m.err)q.rej(new Error(m.err));else q.res({gz:m.bytes,sha:m.sha});}
+function rwCpBack(){const q=[...RW.cpq.values()];RW.cpq.clear();for(const x of q)x.rej(new Error('route worker lost'));}
+function rwCpServe(m){let txt=m.txt;if(txt===undefined){try{txt=JSON.stringify(packSave(m.S));}catch(e){postMessage({cp:m.cp,err:String(e)});return;}}
+  cloudGzipBytes(txt).then(r=>r?postMessage({cp:m.cp,bytes:r.gz,sha:r.sha},[r.gz.buffer]):postMessage({cp:m.cp,err:'no_gzip'}),e=>postMessage({cp:m.cp,err:String(e)}));}
 // The worker gone: what it was compressing is compressed here.
 function rwGzBack(){const q=[...RW.gzq.values()];RW.gzq.clear();for(const x of q)gzB64(x.txt).then(x.res,x.rej);}
 /* R as plain data. R.ef and R.fl are lazy getters, sent as the pieces they are built from (R.efp, R.flc, see efBuild()
@@ -178,6 +186,7 @@ function rwSameDesc(a,b){if(!a||!b)return false;const ka=Object.keys(a),kb=Objec
 // of its last answer, and the page sends it back only when it routed something of its own since (efg 0: keep yours).
 function rwServe(m){if(m.gz!==undefined){gzB64(m.txt).then(data=>postMessage({gz:m.gz,data}),e=>postMessage({gz:m.gz,err:String(e)}));return;}
   if(m.sv!==undefined){rwSaveServe(m);return;}
+  if(m.cp!==undefined){rwCpServe(m);return;}
   try{S=m.S;R=emptyR();R.load=m.load||{};R.l2route=m.l2route||{};
     if(m.efg===0){if(!RW.last||RW.last.seq!==m.wseq)throw new Error('route worker: no R.efg for answer '+m.wseq);Object.defineProperty(R,'efg',{value:RW.last.efg});}
     else if(m.efg)Object.defineProperty(R,'efg',{value:rwEfgIn(m.efg)});

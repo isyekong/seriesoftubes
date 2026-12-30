@@ -16,9 +16,13 @@ function save(force,st){if(!st)st=pzOn()?UI.pzKeep:S;const id=UI.slot;
   UI.lastSave=performance.now();
   // Set aside for a puzzle, it cannot change: once its save has landed (or is still compressing), there is nothing to do.
   if(st!==S&&!failed&&(SLOT.top[id]||0)>0)return;
+  if(force)UI.gzResave=false;
   /* A big network that moved on since its last save cannot be the same text: the route worker packs it, turns it into
      text and compresses it (rwSave()); the page only copies the game over and writes what comes back. */
-  if(!force&&!failed&&st===S&&SLOT.day[id]!==undefined&&SLOT.day[id]!==st.day&&((SLOT.txt[id]||'').length>=GZ_BG||SLOT.big[id])&&gzOk()){
+  const big=((SLOT.txt[id]||'').length>=GZ_BG||SLOT.big[id])&&gzOk();
+  // Avoid queuing redundant multi-MB clones/stringifies while a background compression is already running.
+  if(!force&&!failed&&st===S&&UI.gzBusy&&big&&!SLOT.idle.length){UI.gzResave=true;return;}
+  if(!force&&!failed&&st===S&&SLOT.day[id]!==undefined&&SLOT.day[id]!==st.day&&big){
     const seq=Math.max(SLOT.top[id]||0,SLOT.sq[id]||0)+1,p=rwSave(st,seq);
     if(p){SLOT.top[id]=seq;let tier=null;try{tier=tierLabel();}catch(e){}gzSave({id,s:st,txt:null,seq,day:st.day,meta:slotMeta(st,tier),p});return;}}
   const txt=JSON.stringify(packSave(st));
@@ -50,7 +54,7 @@ const gunzip=async raw=>new TextDecoder().decode(await gzPipe(unb64(raw.slice(GZ
 function gzSave(j){if(UI.gzBusy){SLOT.gzQ.set(j.id,j);return;}UI.gzBusy=true;
   (j.p?j.p.then(r=>{j.txt=r.txt;return r.data;}):gzip(slotStamp(j.txt,j.seq))).then(v=>{if(j.seq===SLOT.top[j.id])slotPut(j,v);})
     .catch(e=>{console.error('[tubes] compressing the save failed',e);})
-    .finally(()=>{UI.gzBusy=false;const n=SLOT.gzQ.values().next().value;if(n){SLOT.gzQ.delete(n.id);gzSave(n);}else slotIdle();});}
+    .finally(()=>{UI.gzBusy=false;const n=SLOT.gzQ.values().next().value;if(n){SLOT.gzQ.delete(n.id);gzSave(n);}else{slotIdle();if(UI.gzResave){UI.gzResave=false;if(S&&UI.started&&!S.lost&&!pzOn())setTimeout(()=>{if(S&&UI.started&&!S.lost&&!pzOn())save();},0);}}});}
 /* Big networks are mostly customers, and most of a customer record was defaults (#176): no second city, no
    requirements, the normal route, no warnings yet. The save leaves defaults out and sanitize() puts them back, so
    the game after loading is the same; older versions read a missing field as its default too. An alien wave's
@@ -67,12 +71,13 @@ const saveFailing=()=>!!(UI.saveFail&&UI.saveFail.s===S);
 const saveFailMsg=()=>UI.saveFail&&UI.saveFail.full?tr('save.your_network_is_too_big_to'):tr('save.this_browser_is_not_letting_the');
 // Save whenever the player might be leaving: tab hidden, page closing or reloading.
 addEventListener('pagehide',()=>{save(true);if(typeof cloudOnPageHide==='function')cloudOnPageHide();});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){save(true);if(typeof cloudOnPageHide==='function')cloudOnPageHide();}else checkUpdate();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){save(true);if(typeof cloudOnTabHide==='function')cloudOnTabHide();else if(typeof cloudOnPageHide==='function')cloudOnPageHide();}else checkUpdate();});
 /* Export / import: move a network to another device or keep a backup. The file is the same
    object the autosave writes, wrapped with a little metadata. Players attach these files to bug reports, so every
    export here leaves out what could act as the network in multiplayer (fedPublic: the private key and the queued
    signed records); only "Move to another device" (fedExportMove) keeps them, and only its import carries them over. */
-function saveFileName(nm){const d=new Date().toISOString().slice(0,10),n=String(nm||'network').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'network';return `series-of-tubes-${n}-${d}.json`;}
+function saveLocalStamp(dt=new Date()){const p=n=>String(n).padStart(2,'0');return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}_${p(dt.getHours())}-${p(dt.getMinutes())}-${p(dt.getSeconds())}`;}
+function saveFileName(nm,dt){const d=saveLocalStamp(dt),n=String(nm||'network').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'network';return `series-of-tubes-${n}-${d}.json`;}
 function saveDl(txt,nm,fn){fn=fn||saveFileName(nm);const blob=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
   toast(tr('save.save_exported_file_is_in_your',{file:esc(fn)}),'good');}
 function exportSave(){if(!S||S.mode==='puzzle')return;save(true);saveDl(JSON.stringify({app:'series-of-tubes',version:APP_VERSION,exported:new Date().toISOString(),S:fedPublic(packSave(S))},null,1),S.name);}
