@@ -34,9 +34,11 @@ function ocnPathAct(action,d={}){
       if(!valid(q.out)||!valid(q.back)||q.alt&&!valid(q.alt)||q.ret&&!valid(q.ret))return false;
       const next={...q,alt:q.alt===q.out?'':q.alt,ret:q.back===q.ret?'':q.ret};
       if(old)Object.assign(old,next);else n.rules.push(next);
+      toast(tr('ux.cn_path_saved',{city:cityName(v.a)}),'good');
     }else{
       if(!old)return false;
       n.rules=n.rules.filter(x=>x!==old);
+      toast(tr('ux.cn_path_cleared',{city:cityName(v.a)}),'');
     }
     v.path=null;
     return true;

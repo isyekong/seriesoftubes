@@ -82,10 +82,11 @@ function hubJointPanel(){
       <div class="hub-actions">${opsBtn((u.rescue?'✓ ':'')+tr('ops.extra.backup_carrier'),'bidBackup')}
       ${opsBtn(tr('ops.extra.accept_circuit'),'joint',{p:q.p.join('|'),g:q.g},'pink',!hubReady()||!(q.limit>=q.g)||!!chFrozen())}</div>`;
   }else h=tr('ops.extra.connect_three_sites_over_two_spans');
+  const mpOn=!!(S.fed&&S.fed.on);
   return `${hubMaturity()}<section class="hub-banner">${h}</section>
     <section class="hub-card"><h3>${tr('ops.extra.partner_networks')}</h3>
     <p>${tr('ops.extra.lease_a_leg_from_a_player_or_build_both_t')}</p>
     ${hubKv(tr('ops.extra.passed'),g.bids)}
     ${g.lastBid?hubKv(hubDate(g.lastBid.d),pct(g.lastBid.q)+' · '+g.lastBid.partners+tr('ops.extra.partner_days')):''}
-    <div class="hub-actions">${opsBtn(tr('ops.extra.lobby'),'lobby')} ${opsBtn(tr('world.alliances'),'league')}</div></section>`;
+    ${mpOn?`<div class="hub-actions">${opsBtn(tr('ops.extra.lobby'),'lobby',{},'ghost sm')} ${opsBtn(tr('world.alliances'),'league',{},'ghost sm')}</div>`:`<p class="hub-meta">${tr('ux.joint_solo_note')}</p>`}</section>`;
 }

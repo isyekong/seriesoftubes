@@ -85,7 +85,7 @@ function ocnTradeBook(c){
       <b>${esc(ocnTradeName(x.net))}</b>
       ${hubKv(esc(ocnRouteLabel(x)),fmtG(x.g)+' · '+pct(q.quality))}
       ${hubKv(dateStr(x.start+OCN_TERM),hubMo(q.income-q.cost))}
-      <div class="hub-actions">${opsBtn(esc(cityName(x.b)),'focus',{city:x.b},'ghost sm')}
+      <div class="hub-actions">${opsBtn('📍 '+esc(cityName(x.b)),'focus',{city:x.b},'ghost sm')}
         ${opsBtn(tr('ops.map.tide_map'),'tideMap',{city:x.a},'ghost sm')}</div></article>`;
   }).join('');
   const closed=S.hub.cnTrade.history.filter(x=>ocnKey(x.a)===ocnKey(c));
@@ -118,7 +118,7 @@ function ocnTradePanel(v){
     ${o.slots?hubKv(tr('ops.trade.share'),pct(q.share)+' · '+o.slots):''}
     ${o.why?`<p class="hub-meta">${esc(o.why)}</p>`:''}
     <div class="hub-actions">${opsBtn(tr('ops.trade.sign')+' '+fmt$(q.setup),'cnTradeSign',{stamp:o.stamp},'pink sm',!!o.why)}
-      ${opsBtn(esc(cityName(b)),'focus',{city:b},'ghost sm')}
+      ${opsBtn('📍 '+esc(cityName(b)),'focus',{city:b},'ghost sm')}
       ${!o.pin&&cnOk()&&popUp(a)?opsBtn(tr('find.link_from_city',{city:esc(cityName(a))}),'cnTradeRoute',{stamp:o.stamp},'sm',!!chFrozen()):''}
       ${net==='cgb'&&procValid(port)?opsBtn(tr('proc.title')+' · PNI','purchase',{city:a,kind:'p',a:port},'ghost sm'):''}</div>
     ${ocnTradeBook(a)}</section>`;

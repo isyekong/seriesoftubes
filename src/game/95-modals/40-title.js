@@ -3,15 +3,37 @@
 const homeOk=c=>own(CITY,c)&&!CITY[c].off&&(!UI.mods.includes('compact')||cityMajor(CITY[c]))&&(!cnCity(c)||!cnPark(CITY[c])&&(UI.mode==='sandbox'||UI.tco!=='hyper'))&&!homeIsle(c)&&NETS.some(n=>sellsAt(n,c));
 const homeIsle=c=>UI.mode!=='sandbox'&&UI.mods.includes('lifeline')&&!!isleOf(c,UI.mods);
 // The drawer follows the challenges: a home they rule out goes back to Frankfurt, and the line under the drawer says why.
-function homeRefresh(){const c=UI.startCity,moved=own(CITY,c)&&!homeOk(c);if(moved)UI.startCity='fra';const s=$('homeSel');if(s)s.outerHTML=homePick();
+function homeRefresh(){const c=UI.startCity,moved=own(CITY,c)&&!homeOk(c);if(moved)UI.startCity='fra';const s=$('homeSel'),f=$('homeFilter'),q=$('homeQuick');if(s){s.innerHTML=homeOptionsHtml(f?f.value:'');s.value=UI.startCity;}if(q)q.outerHTML=homeQuickHtml();
   const mode=$('entryMode');if(mode)mode.textContent=UI.onlineSetup?tr('title.no_challenges'):entryModeLabel();
   const why=moved&&homeIsle(c)?`<b>${esc(tr('title.home_isle',{city:cityName(c)}))}</b> `:'',w=$('homeWhat'),t=$('tSum');if(w)w.innerHTML=why+homeWhat();if(t&&moved)t.innerHTML=why+tSum();}
 const START5=['fra','nyc','sin','sao','syd'];
+const HOME_QUICK=['fra','nyc','sin','cgo','pek','sha','hkg'];
 // One drawer for the home city: the five suggested homes first, then every city with transit by continent.
 const START_D=()=>({fra:tr('title.crossroads_of_europe_de_kicks_ix'),nyc:tr('title.huge_eyeball_market_pricey'),sin:tr('title.asia_hub_great_peering_far_from'),sao:tr('title.big_hungry_market_few_providers'),syd:tr('title.hard_mode_pricey_everything')});
-function homePick(){const cs=Object.keys(CITY).filter(c=>homeOk(c)&&!START5.includes(c)),cur=UI.startCity,opt=c=>`<option value="${c}"${c===cur?' selected':''}>${esc(cityName(c))}</option>`;
-  return `<select class="pick homepick" id="homeSel" data-chg="pickHome" aria-labelledby="homeLbl"><optgroup label="${esc(tr('title.suggested'))}">${START5.map(opt).join('')}</optgroup>${Object.keys(REG).map(r=>{const g=cs.filter(c=>CITY[c].reg===r).sort((a,b)=>cityName(a).localeCompare(cityName(b)));
-    return g.length?`<optgroup label="${esc(REG[r])}">${g.map(opt).join('')}</optgroup>`:'';}).join('')}</select>`;}
+function homeMatch(c,q){
+  if(!q)return true;
+  const s=q.toLowerCase(),C=CITY[c];
+  return c.toLowerCase().includes(s)||cityName(c).toLowerCase().includes(s)||(C.n||'').toLowerCase().includes(s)||(REG[C.reg]||'').toLowerCase().includes(s);
+}
+function homeOptionsHtml(q=''){
+  const cur=UI.startCity,opt=c=>`<option value="${c}"${c===cur?' selected':''}>${esc(cityName(c))} (${c.toUpperCase()})</option>`;
+  const qTrim=q.trim();
+  if(qTrim){
+    const matched=Object.keys(CITY).filter(c=>homeOk(c)&&homeMatch(c,qTrim)).sort((a,b)=>cityName(a).localeCompare(cityName(b)));
+    return matched.length?matched.map(opt).join(''):`<option value="" disabled>${esc(tr('ux.home_no_match'))}</option>`;
+  }
+  const sug=START5.filter(homeOk),cs=Object.keys(CITY).filter(c=>homeOk(c)&&!sug.includes(c));
+  return `<optgroup label="${esc(tr('title.suggested'))}">${sug.map(opt).join('')}</optgroup>${Object.keys(REG).map(r=>{const g=cs.filter(c=>CITY[c].reg===r).sort((a,b)=>cityName(a).localeCompare(cityName(b)));
+    return g.length?`<optgroup label="${esc(REG[r])}">${g.map(opt).join('')}</optgroup>`:'';}).join('')}`;
+}
+function homeQuickHtml(){
+  const qs=HOME_QUICK.filter(homeOk);
+  if(!qs.length)return '';
+  return `<div class="home-quick" id="homeQuick">${qs.map(c=>btn(esc(cityName(c)),'pickStart',{city:c},(c===UI.startCity?'sun ':'ghost ')+'sm',false,'',` data-hq="${c}"`)).join('')}</div>`;
+}
+function homePick(){
+  return `<div class="home-pick-wrap" id="homeWrap"><input class="t home-filter" id="homeFilter" type="search" autocomplete="off" placeholder="${esc(tr('ux.home_search_ph'))}" aria-label="${esc(tr('ux.home_search_ph'))}">${homeQuickHtml()}<select class="pick homepick" id="homeSel" data-chg="pickHome" aria-labelledby="homeLbl">${homeOptionsHtml()}</select></div>`;
+}
 // The line under the drawer: what the suggested home is like, or which continent another city is on.
 const homeWhat=()=>START5.includes(UI.startCity)?esc(START_D()[UI.startCity]):`${esc(cityName(UI.startCity))} · ${esc(REG[CITY[UI.startCity].reg])}${cnCity(UI.startCity)?' · '+tr('china.native'):''}`;
 /* Your own AS number (#135): any public 16- or 32-bit ASN, but not AS 0, AS_TRANS, the documentation and private ranges, or
@@ -97,6 +119,17 @@ function titleNameHtml(){
 function titleNameBind(){
   $('nmIn').addEventListener('input',e=>{UI.nm=e.target.value;});
   $('asnIn').addEventListener('input',e=>{UI.asnTxt=e.target.value.replace(/\D/g,'').slice(0,10);if(e.target.value!==UI.asnTxt)e.target.value=UI.asnTxt;e.target.classList.toggle('bad',!!UI.asnTxt&&!asnOk(+UI.asnTxt));});
+  const hf=$('homeFilter');
+  if(hf)hf.addEventListener('input',e=>{
+    const sel=$('homeSel');if(!sel)return;
+    sel.innerHTML=homeOptionsHtml(e.target.value);
+    const first=sel.querySelector('option:not([disabled])');
+    if(first&&first.value&&first.value!==UI.startCity&&![...sel.options].some(o=>o.value===UI.startCity)){
+      ACT.pickStart({city:first.value});
+    }else if(sel.querySelector(`option[value="${UI.startCity}"]`)){
+      sel.value=UI.startCity;
+    }
+  });
 }
 // "What's new": shown once to returning players after an update, or on demand.
 function whatsNew(returning,force){
@@ -130,7 +163,7 @@ function tDefaults(){const m=tMem();UI.mode='normal';if(UI.tco!=null)return;
 const TPACE_LV={soft:'relaxed',oncall:'normal',bgp:'extreme'};
 const tLvl=l=>{UI.tlv=l;UI.tbase=l;UI.preset=DIFF[l].p;UI.mods=diffMods(l,UI.tco);};
 const tCustom=()=>{UI.tlv='custom';if(!own(DIFF,UI.tbase))UI.tbase=TPACE_LV[UI.preset]||'normal';UI.preset=DIFF[UI.tbase].p;UI.mods=UI.mods.filter(m=>modOk(m,UI.tco));};
-const tBack=s=>`<div class="thead"><button class="tback" data-act="titleStep" data-args='{"s":"${s}"}' aria-label="${tr('common.back')}">‹</button><span class="meta">${s==='home'&&UI.tstep==='sb'?'':tr('title.step_n_of_3',{n:UI.tstep==='co'?2:3})}</span></div>`;
+const tBack=s=>`<div class="thead"><button class="tback" data-act="titleStep" data-args='{"s":"${s}"}' aria-label="${tr('common.back')}">‹</button><span class="meta">${s==='home'&&UI.tstep==='sb'?'':UI.onlineSetup?tr('title.step_n_of_3',{n:UI.tstep==='co'?2:3}):tr('ux.step_n_of_2',{n:UI.tstep==='co'?1:2})}</span></div>`;
 // Step 2: the company and the home city.
 const CO_ORDER=['global','boutique','broker','hyper'],CO_D={global:N_('title.company_global_d'),boutique:N_('title.company_boutique_d'),broker:N_('title.company_broker_d'),hyper:N_('title.company_hyper_d')};
 function entryModeLabel(level=UI.tlv){

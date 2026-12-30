@@ -10,8 +10,8 @@ function opsPriorityControls(l){
       ['business',tr('ops.map.business_firm')],['media',tr('ops.map.video_cache')],['compute',tr('ops.map.compute_batch')]
     ],a.priority)}</div>${scope}
     <div class="hub-actions">
-    ${l?opsBtn(tr('ops.map.this_corridor'),'tideScopeRule',{v:l.id},a.scope===edgeKey(l)?'pink sm':'ghost sm'):''}
-    ${opsBtn(tr('ops.map.network_wide'),'tideScopeRule',{v:''},a.scope?'ghost sm':'pink sm')}</div>
+    ${l?opsBtn(tr('ops.map.this_corridor'),'tideScopeRule',{v:l.id},a.scope===edgeKey(l)?'sun sm':'ghost sm'):''}
+    ${opsBtn(tr('ops.map.network_wide'),'tideScopeRule',{v:''},a.scope?'ghost sm':'sun sm')}</div>
     <div class="hub-actions">
     ${opsSelect(tr('ops.map.from_utc'),'tideWindow',{key:'from'},hours,b.from)}
     ${opsSelect(tr('ops.map.until_utc'),'tideWindow',{key:'to'},hours,b.to)}</div>
@@ -40,7 +40,7 @@ function opsNextTier(l){
   const i=LT.findIndex((t,i)=>i>l.tier&&waveShown(i)&&waveOk(l.a,l.b,i)&&!subWaveWhy(i,l.km,l.sub)&&!soldOut(l.a,l.b,i,l.cable,l.cnProv));
   return i>0?{...waveQuote(l,i),name:LT[i].n,g:LT[i].g-LT[l.tier].g}:null;
 }
-function opsTideChoices(l){
+function opsTideChoices(l,inline=false){
   const k=edgeKey(l),route=hubUnlocked('market')&&omRoutes().get(k),tomorrow=S.day+1;
   const corNow=opsCorridorTide(l,opsTideForecast(tomorrow)),corShift=opsCorridorTide(l,opsTideForecast(tomorrow,'night'));
   const multi=corNow.count>1;
@@ -62,8 +62,9 @@ function opsTideChoices(l){
   const protect=opsBtn(tr('ops.map.protect_live_traffic'),'tideProtect',{v:l.id})+opsDelegateBox(k,'priority');
   const inspect=btn(tr('ops.map.see_upgrades'),'hubPanel',{id:l.id,part:'build'},'sm');
   const rent=btn(tr('ops.map.review_lease'),'hubPanel',{id:l.id,part:'buy'},'sm',!leased);
-  return `<section class="hub-card tide-options"><h3>${tr('ops.map.tomorrow_s_plan')} · ${opsTideHH(u.from)} UTC${multi?` <small class="meta">(${tr('ux.tide_cor_short',{n:corNow.count,cap:fmtG(cap)})})</small>`:''}</h3>
-    ${tideCompact(l,a,cap)}
+  const z=opsTideZone(l.a),locH=opsTideHH((u.from+z+24)%24),tzLbl=`UTC${z>=0?'+'+z:z}`;
+  return `<section class="hub-card tide-options"><h3>${tr('ops.map.tomorrow_s_plan')} · ${opsTideHH(u.from)} UTC (${locH} ${tzLbl})${multi?` <small class="meta">(${tr('ux.tide_cor_short',{n:corNow.count,cap:fmtG(cap)})})</small>`:''}</h3>
+    ${inline?'':tideCompact(l,a,cap)}
     <p class="hub-meta">${tr('ops.map.peak_load_hours_above_85_delivery_ri')}</p>
     <div class="tide-alternatives">
     ${row(tr('ops.map.shift_batch_jobs'),shift,cap,free,now,shiftBtn)}

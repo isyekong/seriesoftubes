@@ -43,7 +43,7 @@ Object.assign(ACT,{
  wsShare:()=>{if(!S||!S.scn||!S.scn.wk||!S.scn.done)return;const t=wsShareText(),copied=()=>toast(tr('puzzles.copied_paste_it_anywhere',{t:esc(t)}),'good');
    if(navigator.share&&isPhone()){navigator.share({text:t}).catch(()=>{});return;}try{navigator.clipboard.writeText(t).then(copied,()=>toast(esc(t),''));}catch(e){toast(esc(t),'');}track('wkscn_share');},
  startWeekly:()=>{const nm=UI.nm||(S&&S.name)||randomNetworkName();if(wsBegin(wsDef(),nm))return;const wk=weekly();beginGame(nm,wk.city,{scn:wk,seed:wk.seed});},
- pickStart:({city})=>{if(!homeOk(city))return;UI.startCity=city;const s=$('homeSel');if(s)s.value=city;const w=$('homeWhat');if(w)w.innerHTML=homeWhat();},
+ pickStart:({city})=>{if(!homeOk(city))return;UI.startCity=city;const s=$('homeSel'),f=$('homeFilter');if(s){if(f&&f.value&&![...s.options].some(o=>o.value===city)){f.value='';s.innerHTML=homeOptionsHtml('');}s.value=city;}const q=$('homeQuick');if(q)q.querySelectorAll('[data-hq]').forEach(b=>{const on=b.dataset.hq===city;b.classList.toggle('sun',on);b.classList.toggle('ghost',!on);});const w=$('homeWhat');if(w)w.innerHTML=homeWhat();},
  pickHome:({v})=>{if(v)ACT.pickStart({city:v});else ACT.pickStart({city:'fra'});},
  // A new network gets its own slot once the player finishes setup.
  newgame:()=>slotExit(true),

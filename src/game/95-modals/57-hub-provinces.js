@@ -46,10 +46,10 @@ function ocnCosts(x,m){
 function ocnRecovery(x,row){
   const moves=ocnMoveOptions(x).slice(0,4);
   return `${row.jitter>ocnTerms(x).jitter?`<p class="why">${tr('ops.pro.jitter')}</p>`:''}
-    <details><summary>${tr('ops.pro.recover')}</summary>
+    <details${row.quality<.98&&moves.length?' open':''}><summary>${tr('ops.pro.recover')}</summary>
     <p class="hub-meta">${tr('ops.pro.carry_over')}</p>
-    <div class="hub-actions">${opsBtn(esc(cityName(x.b)),'focus',{city:x.b},'ghost sm')}
-    ${x.via?opsBtn(esc(cityName(x.via)),'focus',{city:x.via},'ghost sm'):''}
+    <div class="hub-actions">${opsBtn('📍 '+esc(cityName(x.b)),'focus',{city:x.b},'ghost sm')}
+    ${x.via?opsBtn('📍 '+esc(cityName(x.via)),'focus',{city:x.via},'ghost sm'):''}
     ${moves.map(y=>opsBtn(esc(ocnRouteLabel(y))+' · '+fmt$(ocnMoveFee(y))+' · '+hubMo(ocnTerms(y).cost),
       'cnMove',{a:x.a,start:x.start,ticket:ocnMoveTicket(x,y)},'sm')).join('')}</div></details>`;
 }

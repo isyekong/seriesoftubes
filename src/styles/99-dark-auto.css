@@ -699,6 +699,7 @@
 :where(:root.dark) .noc-peak .meta{color:var(--ink2)}
 :where(:root.dark) .noc-kpis .nk{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .noc-kpis .nk span{color:var(--ink2)}
+:where(:root.dark) .lab-drawer{background:var(--soft);color:var(--ink)}
 @media (min-width:761px) and (max-width:1200px){
 :where(:root.dark) #leftTuck{background:var(--paper);color:var(--ink)}
 }

@@ -32,6 +32,14 @@ const hubKv=(key,val)=>`<div class="hub-row"><span>${key}</span><strong>${val}</
 const hubStat=(name,v)=>`<div class="hub-kpi"><small>${name}</small><strong>${v}</strong></div>`;
 const hubMo=v=>fmt$(v)+tr('ops.extra.mo');
 function hubEntry(){
+  if(S.dynamic&&!hubUnlocked('tide')){
+    const modeLbl=S.dynamic==='strict'?tr('ops.strict'):tr('ops.relaxed');
+    const pops=Object.keys(S.pops).length;
+    return `<section class="hub-banner"><small>${esc(S.name)} · AS${S.asn}</small><h3>${tr('ux.hub_auto_title',{mode:modeLbl})}</h3>
+      <p>${tr('ux.hub_auto_desc',{mode:modeLbl})}</p>
+      <div class="hub-stats">${hubStat(tr('ux.hub_level'),`${S.lvl||1} / 4`)}${hubStat(tr('common.pops'),`${pops} / 4`)}</div>
+      <div class="hub-actions">${btn('🧭 '+tr('guide.ops_tour_btn'),'guideOpen',{tab:'ops'},'ghost sm')} ${opsBtn(tr('ux.hub_early_open'),'start',{strict:S.dynamic==='strict'},'ghost sm')}</div></section>`;
+  }
   const before=R,old=S.hub,hot=UI.hotMap,gen=RW.gen;
   let next,gap;
   // A synchronous preview must not invalidate an in-flight day on the worker.
@@ -58,12 +66,13 @@ function hubHome(){
   const pick=flows.find(x=>x.used<x.peak*.995);
   const card=(tab,lead,desc)=>`<section class="hub-card"><h3>${lead}</h3><p>${desc}</p>${hubGo(tab)}</section>`;
   const records=Object.entries(R.hubMoney||{});
+  const mpOn=!!(S.fed&&S.fed.on);
   return `<div class="hub-stats">${hubStat(tr('ops.extra.net_month'),fmt$(R.revMo-R.costMo))} ${hubStat(tr('ops.extra.project_traffic'),fmtG(done))} ${hubStat(tr('ops.extra.delivered'),need?pct(done/need):'—')} ${hubStat(tr('ops.extra.terms'),h.strict?tr('ops.extra.strict'):tr('ops.extra.relaxed'))}</div>
   <section class="hub-banner"><small>${tr('ops.map.network_briefing')}</small>
   ${pick?`<h3>${esc(cityName(pick.city))} · ${tr('ops.extra.shortfall')} ${fmtG(pick.peak-pick.used)}</h3>${opsBtn(tr('ops.extra.inspect_site'),'focus',{city:pick.city})}`:
     !hot?`<h3>${tr('ops.extra.build_a_link_between_two_sites_to_enter_t')}</h3>${btn(tr('common.back_to_the_map'),'closeModal',{},'sm')}`:
     `<h3>${esc(cityName(hot.l.a))} → ${esc(cityName(hot.l.b))} · ${pct(hot.u)}</h3><p>${hot.u>.8?tr('ops.extra.your_busiest_span_compare_shifting_rentin'):tr('ops.extra.room_to_grow_compare_wholesale_offers_wit')}</p>${opsBtn(tr('ops.map.inspect_span'),'focus',{id:hot.l.id},'pink sm')} ${hubGo('clients')}`}
-  <div class="hub-actions">${opsBtn(tr('ops.map.tide_map'),'tideMap')} ${opsBtn('NOC','noc')} ${opsBtn(tr('proc.title'),'purchase',{city:pick?.city||hot?.l.a||S.home})} ${opsBtn(tr('title.lobby'),'lobby')}</div></section>
+  <div class="hub-actions">${opsBtn(tr('ops.map.tide_map'),'tideMap',{},'ghost sm')} ${opsBtn('NOC','noc',{},'ghost sm')} ${opsBtn(tr('proc.title'),'purchase',{city:pick?.city||hot?.l.a||S.home},'ghost sm')}${mpOn?' '+opsBtn(tr('title.lobby'),'lobby',{},'ghost sm'):''}</div></section>
   <div class="hub-grid">${hubDeadlines()}${hubModeControls()}</div>
   ${worldTrendPanel()}${empirePanel()}
   ${opsPolicyControls()}

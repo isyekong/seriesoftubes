@@ -46,23 +46,24 @@ function opsTideLink(l){
   const view=multi&&UI.tideLinkView==='link'?'link':multi?'corridor':'link';
   const singleCurve=R.tide.series.load[l.id]||opsTideHours(),singleCap=capOf(l);
   const curve=view==='corridor'?cor.curve:singleCurve,cap=view==='corridor'?cor.cap:singleCap;
-  const peak=Math.max(...curve),when=opsTideHH(curve.indexOf(peak)),market=hubUnlocked('market');
+  const peak=Math.max(...curve),pkIdx=curve.indexOf(peak),when=opsTideHH(pkIdx),market=hubUnlocked('market');
+  const z=opsTideZone(l.a),locWhen=opsTideHH((pkIdx+z+24)%24),tzLbl=`UTC${z>=0?'+'+z:z}`;
   const pctTxt=cap>0?` (${pct(peak/cap)})`:'';
   const toggle=(v,label)=>foldB(label,'hubPanel',{id:l.id,part:v},part===v);
   let form='';
   if(part==='ledger')form=empireAssetPanel(null,l);
-  if(part==='compare')form=opsTideChoices(l);
+  if(part==='compare')form=opsTideChoices(l,true);
   if(part==='priority')form=opsPriorityControls(l)+opsDelegateBox(k,'priority');
   if(part==='trade'&&market){
     const v=omRoutes().get(k);
     form=v?`<div class="hub-row">${omRate(omQuote(v).spot)} · ${tr('ops.map.sellable')} ${fmtG(v.sale)}</div>${omTradeForm(v,omView())}`:omEmpty();
   }
-  const viewBar=multi?`<div class="tide-sw" role="group" aria-label="${esc(tr('ux.tide_view_aria'))}">${opsBtn(tr('ux.tide_view_cor',{cap:fmtG(cor.cap)}),'tideView',{v:'corridor'},view==='corridor'?'pink sm':'ghost sm')}${opsBtn(tr('ux.tide_view_one',{cap:fmtG(singleCap)}),'tideView',{v:'link'},view==='link'?'pink sm':'ghost sm')}</div>`:'';
+  const viewBar=multi?`<div class="tide-sw" role="group" aria-label="${esc(tr('ux.tide_view_aria'))}">${opsBtn(tr('ux.tide_view_cor',{cap:fmtG(cor.cap)}),'tideView',{v:'corridor'},view==='corridor'?'sun sm':'ghost sm')}${opsBtn(tr('ux.tide_view_one',{cap:fmtG(singleCap)}),'tideView',{v:'link'},view==='link'?'sun sm':'ghost sm')}</div>`:'';
   const singlePeak=Math.max(...singleCurve);
   const l2Note=multi&&view==='link'&&singleCap>0&&singlePeak>=singleCap*0.98&&cor.u<0.85?`<p class="hub-meta">${tr('ux.tide_l2_headroom',{p:pct(cor.u),cap:fmtG(cor.cap)})}</p>`:'';
   const title=multi?(view==='corridor'?tr('ux.tide_peak_cor',{n:cor.count}):tr('ux.tide_peak_one')):tr('ops.map.today_s_peak');
   return `<div class="hub-span">
-    <div class="hub-row"><strong>${title} · ${when} UTC</strong><span>${fmtG(peak)}${cap>0?` / ${fmtG(cap)}${pctTxt}`:''}</span></div>
+    <div class="hub-row"><strong>${title} · ${when} UTC (${locWhen} ${tzLbl})</strong><span>${fmtG(peak)}${cap>0?` / ${fmtG(cap)}${pctTxt}`:''}</span></div>
     ${viewBar}
     ${tideCompact(l,curve,cap)}
     ${l2Note}

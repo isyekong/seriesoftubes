@@ -263,7 +263,7 @@ function pieSpaceHtml(P) {
         <div class="sp-badge">${st.conjunction ? `<span class="tag restrictive">☀️ ${tr('space.conjunction_now')}</span>` : `<span class="tag open">📡 ${tr('space.los_clear')}</span>`}</div>
         <div class="sp-controls">
           <div class="seg">${bodies.map(id => segB(`${CELESTIAL_BODIES[id].icon} ${tr(CELESTIAL_BODIES[id].nameKey)}`, 'pieSpaceBody', { body: id }, body === id)).join('')}</div>
-          <div class="seg">${segB('🔦 Optical', 'pieSpaceMode', { mode: 'optical' }, mode === 'optical')}${segB('📻 Ka-Band', 'pieSpaceMode', { mode: 'ka' }, mode === 'ka')}</div>
+          <div class="seg">${segB('🔦 ' + tr('ux.space_optical'), 'pieSpaceMode', { mode: 'optical' }, mode === 'optical')}${segB('📻 ' + tr('ux.space_ka'), 'pieSpaceMode', { mode: 'ka' }, mode === 'ka')}</div>
         </div>
         <div class="sp-scrub">
           <label for="spDayRange"><span>🗓️ ${tr('space.epoch_label', { d: dateStr(simDay), off: dayOff })}</span>
@@ -287,7 +287,7 @@ function pieSpaceHtml(P) {
           <div class="kv"><span>${tr('space.owlt_lbl')}</span><b>${spaceFmtLight(st.oneWaySec)}</b></div>
           <div class="kv"><span>${tr('space.rtt_lbl')}</span><b>${spaceFmtLight(st.rttSec)}</b></div>
           <div class="kv"><span>${tr('space.rate_lbl')}</span><b style="color:${bud.ok ? 'var(--eye)' : 'var(--bad)'}">${bud.ok ? (bud.maxMbps >= 1000 ? (bud.maxMbps / 1000).toFixed(2) + ' Gbps' : bud.maxMbps + ' Mbps') : tr('space.blackout')}</b></div>
-          <div class="kv"><span>${tr('space.dtn_buf_lbl')}</span><b>${bud.dtnBufferTb.toLocaleString()} TB (BPv7)</b></div>
+          <div class="kv"><span>${tr('space.dtn_buf_lbl')}</span><b>${bud.dtnBufferTb.toLocaleString()} TB</b></div>
           ${body === 'mars' ? `<div class="kv"><span>${tr('space.conj_lbl')}</span><b>${st.conjunction ? tr('space.conjunction_now') : tr('space.in_days', { d: st.nextConjunctionDays })}</b></div>` : ''}
           ${budRelay ? `<p class="why" style="margin-top:6px">☀️ ${tr('space.conj_relay_hint', { rate: budRelay.maxMbps >= 1000 ? (budRelay.maxMbps / 1000).toFixed(2) + ' Gbps' : budRelay.maxMbps + ' Mbps' })}</p>` : ''}
         </div>
@@ -306,12 +306,12 @@ function pieSpaceHtml(P) {
       </div>
     </div>
     <div class="panel2" style="margin-top:10px">
-      <h3 style="margin:0 0 6px">🧬 ${tr('space.arch_title')}</h3>
+      <h3 style="margin:0 0 6px">🪐 ${tr('space.arch_title')}</h3>
       <p class="meta" style="margin:0 0 8px">${tr('space.arch_lead')}</p>
       <div class="sp-protos">
-        ${Object.values(SPACE_PROTOCOLS).map(pr => `<div class="sp-pcard"><div class="nm"><b>${tr(pr.nameKey)}</b> <span class="tag st">${pr.rfc}</span></div><small class="meta">${tr(pr.descKey)}</small></div>`).join('')}
+        ${Object.values(SPACE_PROTOCOLS).map(pr => `<div class="sp-pcard"><div class="nm"><b>${tr(pr.nameKey)}</b></div><small class="meta">${tr(pr.descKey)}</small></div>`).join('')}
       </div>
-      <div class="meta" style="margin-top:8px">🔌 <code>window.SOT_SPACE</code> (${DEEP_SPACE_API.version}) · <code>S.space</code> · ${tr('space.arch_hooks', { bodies: Object.keys(CELESTIAL_BODIES).length })}</div>
+      <div class="meta" style="margin-top:8px">✨ ${tr('space.arch_hooks', { bodies: Object.keys(CELESTIAL_BODIES).length })}</div>
     </div>
   </div>`;
   return h;

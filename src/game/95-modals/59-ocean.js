@@ -53,12 +53,17 @@ function oceanStageOffer(l){
   return {why:reason||tr('ops.trade.router')};
 }
 function oceanDesk(l){
-  if(!oceanActive()&&!oceanProjects().length)return '';
-  const u=hmDraft(),p=oceanFor(l),bases=Object.keys(S.pops).filter(spOk);
+  const active=oceanActive(),projList=oceanProjects();
+  const p=oceanFor(l),bases=Object.keys(S.pops).filter(spOk),u=hmDraft();
   if(!bases.includes(u.origin))u.origin=bases[0];
-  let body=bases.length&&cabOpen()?`<div class="hub-actions">
-    ${opsSelect(tr('ops.ocean.landing'),'oceanBase',{},bases.map(c=>[c,cityName(c)]),u.origin)}
-    ${opsBtn(tr('ops.ocean.plan'),'oceanPlan',{a:u.origin},'sun sm')}</div>`:'';
+  let body=`<p class="hub-meta">${tr('ops.extra.plan_landings_branches_fibre_pairs_and_li')}</p>`;
+  if(active&&bases.length&&cabOpen()){
+    body+=`<div class="hub-actions">
+      ${opsSelect(tr('ops.ocean.landing'),'oceanBase',{},bases.map(c=>[c,cityName(c)]),u.origin)}
+      ${opsBtn(tr('ops.ocean.plan'),'oceanPlan',{a:u.origin},'pink sm',!!chFrozen())}</div>`;
+  }else{
+    body+=`<div class="hub-actions">${opsBtn(tr('ops.map.design_a_cable'),'cablePlan',{},'pink sm',!cabOpen()||!!chFrozen())}</div>`;
+  }
   if(p){
     const lines=oceanLinks(p),next=oceanDue(p),due=oceanPaymentDate(p,lines),q=oceanStageOffer(l);
     const live=lines.filter(z=>dfLit(z)>0&&!linkDown(z));
@@ -81,14 +86,14 @@ function oceanDesk(l){
       ${q&&!q.why?opsBtn(tr('ops.ocean.stage')+' · '+fmtG(q.g)+' · '+fmt$(q.cost),'oceanStage',
         {id:l.id,o:q.o,cost:q.cost},'sm',q.cost>S.cash||!!chFrozen()):
         q?.why?`<p class="why">${esc(q.why)}</p>`:''}
-      <div class="hub-actions">${opsBtn(esc(cityName(l.a)),'focus',{city:l.a},'ghost sm')}
-        ${opsBtn(esc(cityName(l.b)),'focus',{city:l.b},'ghost sm')}
+      <div class="hub-actions">${opsBtn('📍 '+esc(cityName(l.a)),'focus',{city:l.a},'ghost sm')}
+        ${opsBtn('📍 '+esc(cityName(l.b)),'focus',{city:l.b},'ghost sm')}
         ${opsBtn(tr('ops.map.inspect_span'),'cableInspect',{id:l.id},'ghost sm')}</div>`;
   }
   const h=S.hub.ocean.history;
   if(h.length)body+=`<details><summary>${tr('ops.ocean.closed')}</summary>
     ${h.map(y=>hubKv(esc(y.name)+' · '+hubDate(y.day),fmt$(y.fee))).join('')}</details>`;
-  return body?`<section id="oceanDesk" class="hub-card"><h3>${tr('ops.ocean.title')}</h3>${body}</section>`:'';
+  return `<section id="oceanDesk" class="hub-card"><h3>${active||projList.length?tr('ops.ocean.title'):tr('ops.extra.subsea_systems')}</h3>${body}</section>`;
 }
 function oceanAct(action,d){
   if(!opsOn()||S.lost||!d)return false;

@@ -30,9 +30,16 @@ const NETWORK_NAMES=[
   'Hot Potato Routing','Null Route Rangers','Looking Glass Half Full','Jumbo Frame Shop',
   'Route Flap Jacks','Split Horizon & Co.','Path of Least Resistance',
 ];
+const NETWORK_NAMES_ZH=[
+  '404 电信','默认路由 66','热土豆骨干网','光缆没挖断通信','九五计费有限公司',
+  'BGP 黑洞巡逻队','丢包侠互联','高延迟退散网络','丝滑直连电信','先重启试试通信',
+  '全网可达网络','稳如磐石宽带','双线不丢包通信','跨海光缆工作室','半满 Looking Glass',
+  '大帧商店通信','水平分割网络','最短路径电信',
+];
 function randomNetworkName(current){
   // Naming must not advance a running scenario's seeded simulation.
-  const names=NETWORK_NAMES.filter(n=>n!==current);
+  const pool=LANG==='zh'?NETWORK_NAMES_ZH:NETWORK_NAMES;
+  const names=pool.filter(n=>n!==current);
   return names[Math.floor(_rand()*names.length)];
 }
 const HTIW='https://tkjaer.github.io/how-the-internet-works/';

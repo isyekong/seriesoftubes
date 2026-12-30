@@ -76,7 +76,7 @@ function opsTidePanel(){
   const alternate=band==='day'?'night':'day',other=Math.max(...series(opsTidePlot(day,alternate)));
   const schedule=`<section class="hub-card"><h3>${tr('ops.extra.flexible_jobs')}</h3>
     <p class="hub-meta">${tr('ops.extra.move_compute_backups_cache_fills_and_upda')}</p>
-    <div class="hub-actions">${['day','night','auto'].map((b,i)=>opsBtn([tr('ops.extra.day'),tr('ops.extra.night_2'),tr('common.auto')][i],'tideBand',{v:b},b===band?'pink sm':'ghost sm')).join('')}</div>
+    <div class="hub-actions">${['day','night','auto'].map((b,i)=>opsBtn([tr('ops.extra.day'),tr('ops.extra.night_2'),tr('common.auto')][i],'tideBand',{v:b},b===band?'sun sm':'ghost sm')).join('')}</div>
     ${opsPriorityControls(link)}
     ${hubKv(alternate==='day'?tr('ops.extra.day_schedule_peak'):tr('ops.extra.night_schedule_peak'),fmtG(other))}
     ${hubKv(tr('ops.extra.potential_peak_reduction'),fmtG(Math.max(0,pk-other)))}
@@ -116,7 +116,9 @@ function opsTideAct(action,d){
     const tide=S.hub.tide;
     if(action==='tideWindow'){
       if(!['from','to'].includes(d.key)||!Number.isInteger(+d.v)||+d.v<0||+d.v>=24)return false;
-      tide.busy={from:0,to:0,...tide.busy,[d.key]:+d.v};return true;
+      tide.busy={from:0,to:0,...tide.busy,[d.key]:+d.v};
+      toast(tr('ux.tide_policy_saved',{what:`${opsTideHH(tide.busy.from)}–${opsTideHH(tide.busy.to)} UTC`}),'good');
+      return true;
     }
     const l=d.v&&S.links.find(x=>x.id===d.v);
     if(!l&&(d.v!==''||action==='tideProtect'))return false;
@@ -124,11 +126,23 @@ function opsTideAct(action,d){
     if(action==='tideProtect'){
       const u=opsBusyWindow(l);
       tide.priority='realtime';tide.busy={from:u.from,to:(u.from+u.hours)%24};
+      toast(tr('ux.tide_policy_saved',{what:omCorridor(tide.scope)+' · '+tr('ops.map.protect_live_traffic')}),'good');
+    }else{
+      toast(tr('ux.tide_policy_saved',{what:l?omCorridor(tide.scope):tr('ops.map.network_wide')}),'good');
     }
     return true;
   }
-  if(action==='tidePriority'&&typeof d.v==='string'&&own(TIDE_SERVICE,d.v)){S.hub.tide.priority=d.v;return true;}
-  if(action==='tideBand'&&['day','night','auto'].includes(d.v)){S.hub.tide.band=d.v;return true;}
+  if(action==='tidePriority'&&typeof d.v==='string'&&own(TIDE_SERVICE,d.v)){
+    S.hub.tide.priority=d.v;
+    toast(tr('ux.tide_policy_saved',{what:tr('ops.map.timed_qos')}),'good');
+    return true;
+  }
+  if(action==='tideBand'&&['day','night','auto'].includes(d.v)){
+    S.hub.tide.band=d.v;
+    const bandLbl={day:tr('ops.extra.day'),night:tr('ops.extra.night_2'),auto:tr('common.auto')}[d.v];
+    toast(tr('ux.tide_policy_saved',{what:bandLbl}),'good');
+    return true;
+  }
   if(action==='tideScope'&&typeof d.v==='string')v.scope=d.v;
   if(action==='tideDate'&&['today','next','weekend','event'].includes(d.v))v.when=d.v;
   if(action==='tideShade')v.shade=!v.shade;

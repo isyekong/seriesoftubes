@@ -38,7 +38,7 @@ test('Operations has five pages, nested deep links, destination filters and a re
 test('A span compares four real options, programs overnight QoS and signs a lease inline without opening Operations',t=>{
   const {ev}=setup(t);
   ev("ACT.hubPanel({id:'fp',part:'compare'})");
-  assert.equal(ev("document.querySelectorAll('.tide-compact i').length"),48);
+  assert.equal(ev("document.querySelectorAll('.tide-compact i').length"),24);
   assert.equal(ev("document.querySelectorAll('.tide-alternatives article').length"),4);
   ev("findAction('#panelBody [data-act=hubInline]','tideProtect').click()");
   assert.ok(ev("S.hub.tide.priority==='realtime'&&S.hub.tide.scope==='fra|par'"));

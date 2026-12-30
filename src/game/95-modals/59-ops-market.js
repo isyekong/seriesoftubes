@@ -9,6 +9,12 @@ const omRate=n=>fmt$(n)+tr('ops.extra.g_mo');
 const omOpt=(key,label,list,ui)=>opsSelect(label,'marketDraft',{key},list,ui[key]);
 const OM_SIZES=[5,10,25,50,100,200,400,800,1600,3200,6400,12800];
 const omSizeOptions=()=>OM_SIZES.map(g=>[g,fmtG(g)]);
+function omSizeOptionsFor(v,buy,cur){
+  const cap=buy?Math.max(400,Math.ceil((v?.stock||v?.base||100)*2)):Math.max(100,Math.ceil(v?.base||100));
+  const list=OM_SIZES.filter(g=>g<=cap);
+  if(cur&&OM_SIZES.includes(cur)&&!list.includes(cur))list.push(cur);
+  return (list.length?list:[5,10,25,50,100]).map(g=>[g,fmtG(g)]);
+}
 const omPolicy=()=>[[75,tr('ops.extra.undercut')+' −25%'],[85,'−15%'],[95,'−5%'],[100,tr('ops.extra.market')],[105,'+5%'],[115,tr('ops.extra.margin_4')+' +15%'],[125,'+25%'],[140,'+40%']];
 const omFocus=v=>opsBtn('⌖ '+esc(cityName(v.a)),'focus',{city:v.a},'ghost sm')+' '+opsBtn('⌖ '+esc(cityName(v.b)),'focus',{city:v.b},'ghost sm');
 const omFail=()=>({

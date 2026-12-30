@@ -53,18 +53,23 @@ const EMPIRE_SELECTION=new WeakMap();
 function empireArchive(){
   const e=S.hub.empire;
   if(!e.years.length)return '';
-  const selected=EMPIRE_SELECTION.get(e),a=e.years.find(x=>x.y===selected?.y)||e.years.at(-1);
-  const career=!!selected?.career,rows=empirePublic(a.y,career);
+  const sortedYears=e.years.slice().sort((x,y)=>x.y-y.y);
+  const selected=EMPIRE_SELECTION.get(e),a=sortedYears.find(x=>x.y===selected?.y)||sortedYears.at(-1);
+  const career=!!selected?.career,rows=empirePublic(a.y,career).sort((x,y)=>x.y-y.y);
   const award=e.won[a.k];
   const data={y:a.y,career};
+  const passed=rows.filter(o=>o.good>=EMPIRE_DAYS).length;
+  const bestGood=Math.max(0,...rows.map(o=>o.good));
+  const streakVal=career?tr('ux.empire_career_stat',{pass:passed,total:rows.length,best:bestGood,need:EMPIRE_DAYS}):
+    `${a.good} / ${EMPIRE_DAYS}${tr('ops.extra.d')}`;
   return `<section class="hub-card"><div class="hub-actions">
     ${[false,true].map(c=>btn(c?tr('ops.empire.story'):tr('ops.empire.report'),'empireChoose',{y:a.y,career:c},c===career?'sun sm':'ghost sm')).join('')}
     <label class="hub-select">${tr('ops.empire.through')}<select data-chg="empireChoose" data-args="${esc(JSON.stringify({career}))}">
-    ${e.years.map(o=>`<option value="${o.y}"${a===o?' selected':''}>${tr('ops.empire.year',{y:o.y})}</option>`).join('')}</select></label></div>
+    ${sortedYears.map(o=>`<option value="${o.y}"${a===o?' selected':''}>${tr('ops.empire.year',{y:o.y})}</option>`).join('')}</select></label></div>
     <div class="empire-preview"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(empireArt(rows,career))}"
       data-year="${a.y}" data-story="${+career}" alt="${esc(career?tr('ops.empire.story'):tr('ops.empire.report'))}"></div>
-    ${hubKv(tr('ops.empire.streak'),rows.map(o=>o.good).join(' · '))}
+    ${hubKv(tr('ops.empire.streak'),streakVal)}
     ${award&&cal(award).y<=a.y?hubKv(tr(CHARTERS[a.k].n),'★ '+dateStr(award)):''}
     <p class="hub-meta">${tr('ops.empire.privacy')}</p>
-    <div class="hub-actions">${btn(tr('common.download_png'),'empireShare',data,'pink sm')}${btn('JSON','empireShare',{...data,json:true},'sm')}</div></section>`;
+    <div class="hub-actions">${btn(tr('common.download_png'),'empireShare',data,'pink sm')}${btn('JSON','empireShare',{...data,json:true},'ghost sm')}</div></section>`;
 }

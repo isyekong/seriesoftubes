@@ -46,7 +46,7 @@ function omClientDesk(ui){
     (tab==='major'?omMajorPanel():tab==='report'?omReport(ui):omTender(ui));
 }
 function omClientSplit(o){
-  return `<div class="hub-actions">${omClientCities(o).map((c,i)=>opsBtn(esc(cityName(c))+
+  return `<div class="hub-actions">${omClientCities(o).map((c,i)=>opsBtn('📍 '+esc(cityName(c))+
     (o.cityPool?' · '+fmtG(o.cityPool[i]||0):''),'focus',{city:c},'sm ghost')).join('')}</div>`;
 }
 function omClientScore(a){
@@ -100,7 +100,7 @@ function omTender(ui){
       </div>
       ${omOpt('renew',tr('ops.client.renew'),[['0',tr('ops.client.manual')],['1',tr('ops.policy.renew')]],{renew:+!!ui.renew})}
       ${ui.renew?hubKv(tr('ops.policy.rules'),opsPolicy().margin+'% · '+S.hub.market.reserve+'%'):''}
-      ${hubKv(omRate(b.rate),fmtG(a.g)+' · '+pct(a.g/Math.max(1,o.pool)))}
+      ${hubKv(tr('ux.client_est_award',{rate:omRate(b.rate)}),tr('ux.client_est_val',{g:fmtG(a.g),share:pct(a.g/Math.max(1,o.pool))}))}
       ${hubKv(tr('ops.sale.net'),hubMo(a.g*(b.rate-o.z.unit-(v.lineRate||0))))}
       ${why&&a.why!=='ok'?`<div class="hub-meta">${tr('ops.client.driver')} · ${why}</div>`:''}
       ${omClientScore(a)}

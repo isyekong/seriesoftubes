@@ -154,3 +154,4 @@ function loanTick(d){
   if(S.loanOffers.length<4&&(broke?Math.random()<0.25:(d>20&&Math.random()<1/40)))spawnLoanOffer(broke);
 }
 const RICH_NO_LOANS=5e8;
+const liveLoanOffers=()=>S&&S.cash<RICH_NO_LOANS?(S.loanOffers||[]).filter(o=>o&&own(BANKS,o.bank)&&o.exp>S.day):[];

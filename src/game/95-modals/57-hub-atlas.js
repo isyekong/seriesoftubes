@@ -97,17 +97,19 @@ function hubAtlas(){
   const archive=[[-1,tr('fedui.now')],...periods.map((n,i)=>[i,dateStr(j.frames[n].d)])];
   const marks=j?.marks||[];
   return `<section class="hub-card">
+    <div class="hub-row"><h3>🗺️ ${tr('ops.extra.atlas')}</h3>
+    ${opsBtn('🗺️ '+tr('ops.map.view_on_map'),'atlasMap',{layer,region,period:h?u.period:-1},'pink sm')}</div>
+    <p class="hub-meta">${tr('ux.atlas_lead')}</p>
     <div class="hub-actions">${opsSelect(tr('ops.atlas.history'),'period',{},archive,h?u.period:-1)}
     ${opsSelect(tr('ops.atlas.region'),'region',{},[['all',tr('ops.atlas.world')],...regions.map(k=>[k,REG[k]||k])],region)}
     ${h?'':opsSelect(tr('ops.map.layer'),'atlas',{},Object.entries(legend),layer)}</div>
-    <div class="hub-row"><b>${hubDate(snap.d)} · ${sites.length} ${tr('common.pops')}</b>
-    ${opsBtn(tr('ops.map.view_on_map'),'atlasMap',{layer,region,period:h?u.period:-1},'pink sm')}</div>
+    <div class="hub-row"><b>${hubDate(snap.d)} · ${sites.length} ${tr('common.pops')}</b></div>
     ${impact?hubKv(tr('ops.atlas.influence'),hubImpactText(region==='all'?impact.global:impact.regions[region])):''}
     <div class="hub-stats">${hubStat(tr('ops.atlas.cash'),fmt$(snap.cash))}${hubStat(tr('ops.atlas.margin'),fmt$(snap.net))}${hubStat(tr('ops.atlas.served'),fmtG(snap.served))}</div>
-    ${h?'':`<div class="hub-actions">${sites.sort((a,b)=>score[b]-score[a]).slice(0,6).map(c=>opsBtn(hubEscCity(c)+' · '+detail[c],'focus',{city:c})).join('')}</div>`}
+    ${h?'':`<div class="hub-meta">${tr('ux.atlas_top_cities')}</div><div class="hub-actions">${sites.sort((a,b)=>score[b]-score[a]).slice(0,6).map(c=>opsBtn('📍 '+hubEscCity(c)+' · '+detail[c],'focus',{city:c},'ghost sm')).join('')}</div>`}
   </section>
   <section class="hub-card"><h3>${tr('ops.map.journal')}</h3>
     ${j?.frames.length?hubKv(dateStr(j.frames[0].d)+' → '+dateStr(j.frames.at(-1).d),j.frames.length+' ◈'):''}
     ${marks.slice(-12).reverse().map(m=>hubKv(hubDate(m.d),btn(esc(hubMarkText(m,ev)),'hubAtlasView',{op:'mark',day:m.d},'sm ghost'))).join('')}
-    ${btn(tr('common.share'),'share',{},'sm')}</section>`;
+    ${btn(tr('common.share'),'share',{},'ghost sm')}</section>`;
 }

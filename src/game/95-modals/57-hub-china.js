@@ -41,22 +41,23 @@ function ocnOffer(v){
     return [job,job==='local'&&jobList.some(k=>k!=='local'&&ocnJobName({...x,job:k})===name)?tr('ops.extra.regional')+' · '+name:name];
   });
   // Only an actual placement can tell how much of an order the broker's glass will carry.
-  const dBonus=hyper()||charter()==='global'?1+.08*Math.max(0,ocnLines(ocnAccess(v.a,R),x.g)-1):1;
+  const accessNeed=hyper()||charter()==='global',accessLines=accessNeed?ocnLines(ocnAccess(v.a,R),x.g):0;
+  const dBonus=accessNeed?1+.08*Math.max(0,accessLines-1):1;
   const revenue=Math.round(m.gross*dBonus*(1-m.share));
   const sel=hosts.map(c=>[c,cityName(c)+(OCN_COMPUTE.has(c)?' · '+tr('ops.extra.compute'):OCN_AI_METROS.has(c)?' · AI':'')+' · '+kmBetween(v.a,c)+' km'+(reach.has(c)?' ✓':'')]);
   let peak=0,when=S.day;
   for(let d=S.day+1;d<=S.day+OCN_TERM;d++){const rate=opsTideScale(v.a,k,d);if(rate>peak){peak=rate;when=d;}}
   const router=Math.min(nodeCap(x.a),nodeCap(x.b),x.via?nodeCap(x.via):Infinity);
   return `${region}
-    <div class="hub-actions">${opsBtn(tr('ops.extra.regional'),'cnWest',{},v.west?'sm':'sm sun',!v.west)}
-      ${ocnPoolOpen()?opsBtn(tr('ops.extra.remote_compute'),'cnWest',{},v.west?'sm sun':'sm',v.west||OCN_COMPUTE.has(v.a)):`<span class="hub-meta">${tr('ops.extra.this_compact_map_uses_metro_regions_deliv')}</span>`}</div>
+    <div class="hub-actions">${opsBtn(tr('ops.extra.regional'),'cnWest',{},v.west?'ghost sm':'sm sun',!v.west)}
+      ${ocnPoolOpen()?opsBtn(tr('ops.extra.remote_compute'),'cnWest',{},v.west?'sm sun':'ghost sm',v.west||OCN_COMPUTE.has(v.a)):`<span class="hub-meta">${tr('ops.extra.this_compact_map_uses_metro_regions_deliv')}</span>`}</div>
     <div class="hub-actions">${opsSelect(tr('ops.extra.destination_connected'),'cnHost',{},sel,v.b)}
     ${opsSelect(tr('ops.extra.workload'),'cnJob',{},jobs,x.job)}
-    ${ocnViaOk(x)?opsBtn((x.via?'✓ ':'')+tr('ops.pro.relay'),'cnRelay',{},x.via?'sm sun':'sm'):''}
+    ${ocnViaOk(x)?opsBtn((x.via?'✓ ':'')+tr('ops.pro.relay'),'cnRelay',{},x.via?'sm sun':'ghost sm'):''}
     ${opsSelect(tr('ops.extra.contract_volume'),'cnSize',{},OCN_SIZES.filter(g=>g<=max).map(g=>[g,fmtG(g)]),v.g)}</div>
     ${!v.west&&ocnAiAt(x.a,x.b)?`<p class="hub-meta">${tr('ops.extra.zhengzhou_chengdu_and_guangzhou_offer_ai')}</p>`:''}
     <div class="hub-row"><span class="hub-meta">${tr('ops.extra.site_cost_index')} ${pct(ocnSiteIndex(ocnHostSite(x)))} · ${tr('ops.extra.quarterly_rate_index')} ${pct(m.demand)}</span>
-    <div class="hub-actions">${opsBtn(tr('ops.extra.visit_destination'),'focus',{city:x.b},'sm ghost')}
+    <div class="hub-actions">${opsBtn('📍 '+tr('ops.extra.visit_destination'),'focus',{city:x.b},'sm ghost')}
     ${popUp(x.a)&&cnOk()?opsBtn(tr('ops.extra.plan_link'),'cnRoute',{a:x.a,b:x.b},'sm',!!chFrozen()):''}
     ${hyper()&&cnOk()&&!S.hs.cc.CN?opsBtn(tr('ops.extra.launch_cloud')+' · '+fmt$(hsLic('CN')),'cnLaunch',{cost:hsLic('CN')},'sm',S.cash<hsLic('CN')||!!chFrozen()):''}</div></div>
   </section>
@@ -65,6 +66,8 @@ function ocnOffer(v){
     ${hubKv(tr('ops.extra.forecast_peak'),fmtG(x.g*peak))}
     <p class="hub-meta">${dateStr(when)} · ${tr('ops.extra.includes_weekend_and_event_surges')}</p>
     ${!reason&&x.g*peak>router?`<p class="why">${tr('ops.extra.forecast_exceeds_endpoint_router_capacity')} · ${fmtG(router)}</p>`:''}
+    ${accessNeed?hubKv(tr('ops.map.local_handoffs'),`${accessLines} / 4`):''}
+    ${accessNeed&&!reason&&!accessLines?`<p class="why">${tr('ux.cn_need_access_warn',{city:esc(cityName(x.a)),g:fmtG(x.g)})}</p><div class="hub-actions">${ocnNav('access','⚙️ '+tr('ux.cn_fix_access_btn'),'ghost sm')}</div>`:''}
     ${m.ms?hubKv(tr('ops.extra.one_way_budget'),m.ms+' ms'):''}
     ${m.jitter?hubKv(tr('ops.pro.jitter'),m.jitter+' ms'):''}
     ${m.slots?hubKv(tr('hyper.slots'),m.slots):''}
@@ -86,6 +89,8 @@ function ocnBook(v,only=''){
   const n=S.hub.cn;
   const list=n.deals.filter(x=>!only||ocnKey(x.a)===only).map(x=>{
     const row=ocnSettle(x,R),term=ocnTerms(x),data={a:x.a,start:x.start},end=v.confirm===x.a+'-'+x.start;
+    const noAccess=(charter()==='global'||hyper())&&!ocnLines(ocnAccess(x.a,R),x.g);
+    const badAccess=ocnReady(x)&&row.quality<row.del&&(!term.ms||row.ms<=term.ms);
     return `<section class="hub-card">
       <div class="hub-row"><h3>${esc(ocnRouteLabel(x))}</h3><span class="hub-pill">${ocnJobName(x)} · ${fmtG(x.g)}</span></div>
       ${hubKv(tr('ops.extra.carried_requested'),fmtG(row.carried)+' / '+fmtG(R.hubBw?.[ocnId(x.a)]||0))}
@@ -97,11 +102,12 @@ function ocnBook(v,only=''){
       ${hubKv(tr('ops.extra.margin_2'),hubMo(row.income-row.cost))}
       ${row.credit?hubKv(tr('ops.extra.credit_deducted'),hubMo(row.credit)):''}
       <p class="hub-meta">${tr('ops.extra.ends')} · ${dateStr(x.start+OCN_TERM)}</p>
-      ${ocnReady(x)&&row.quality<row.del&&(!term.ms||row.ms<=term.ms)?`<p class="why">${tr('ops.extra.check_handoff_load_and_regional_compute_c')}</p>`:''}
+      ${badAccess?`<p class="why">${noAccess?tr('ux.cn_book_no_access',{city:esc(cityName(x.a)),g:fmtG(x.g)}):tr('ops.extra.check_handoff_load_and_regional_compute_c')}</p>`:''}
       ${!ocnReady(x)?`<p class="why">${tr('ops.extra.service_suspended_check_both_sites_cloud')}</p>`:''}
       ${ocnRecovery(x,row)}
-      <div class="hub-actions">${opsBtn(tr('ops.extra.origin'),'focus',{city:x.a},'ghost sm')}
-      ${opsBtn(x.renew?tr('ops.extra.auto_renew'):tr('ops.extra.no_renewal'),'cnRenew',data,x.renew?'sm sun':'sm',!!chFrozen())}
+      <div class="hub-actions">${opsBtn('📍 '+esc(cityName(x.a)),'focus',{city:x.a},'ghost sm')}
+      ${badAccess&&noAccess?opsBtn('⚙️ '+tr('ux.cn_fix_access_btn'),'cnOrigin',{v:x.a,tab:'access'},'sm',false):''}
+      ${opsBtn(x.renew?tr('ops.extra.auto_renew'):tr('ops.extra.no_renewal'),'cnRenew',data,x.renew?'sm green':'ghost sm',!!chFrozen())}
       ${opsBtn(end?tr('ops.extra.confirm_exit'):tr('ops.extra.terminate'),'cnEnd',data,end?'sm pink':'ghost sm',!!chFrozen())}</div>
       ${end?`<p class="why">${tr('ops.extra.lose_one_trust_level_the_setup_fee_is_not')}</p>`:''}</section>`;
   }).join('');
@@ -124,7 +130,8 @@ function ocnBreakdown(p){
 function ocnCarrier(v,net,lanes){
   const c=v.a,n=NET[net],p=S.transit.find(x=>x.city===c&&x.net===net),lane=lanes.get(net),offer=ocnPortOffer(c,net,v.tier);
   const label=net==='cn2'?(p&&premOn(p)?'CN2 GIA':'CN2 GT'):netName(net);
-  const title=`${esc(label)} <small>AS${n.asn}</small>`;
+  const canGia=net==='cn2'&&(!p||!premOn(p))&&premCity(n,c);
+  const title=`${esc(label)} <small>AS${n.asn}</small>${canGia?` <span class="tag open">${tr('ux.cn_gia_upgradable')}</span>`:''}`;
   const strict=S.ev.gfw>S.day,loss=ocnTransitLoss(!!p&&premOn(p),strict,net);
   const data={city:c,net},freeze=!!chFrozen();
   let h='';
@@ -155,6 +162,7 @@ function ocnAccessPanel(v,inline=false){
   const c=v.a;
   if(!popUp(c)||!cnOk())return `<section class="hub-card">${tr('ops.extra.open_a_live_site_here_to_order_local_acce')}</section>`;
   const lanes=ocnAccess(c,R),premium=OCN_PREM.filter(n=>sellsAt(NET[n],c));
+  const gateways=Object.keys(CN_IGW).filter(g=>cityOn(g)&&g!==c);
   return ocnCampusPanel(c)+(inline?'':ocnPathPanel(v)+ocnTradePanel(v))+`<section class="hub-card">
     <div class="hub-row"><h3>${tr('ops.map.local_handoffs')}</h3><span class="hub-pill">${ocnLines(lanes)} / 4</span></div>
     <p class="hub-meta">${tr('ops.extra.for_backbone_and_cloud_contracts_each_han')}</p>
@@ -164,7 +172,7 @@ function ocnAccessPanel(v,inline=false){
     <section class="hub-card"><h3>${tr('ops.extra.international_transit')}</h3>
       <p>${tr('ops.extra.premium_service_reduces_cross_border_loss')}</p>
       ${!premium.length?`<p class="hub-meta">${tr('ops.extra.no_international_backbone_products_here_e')}</p>`:''}
-      <div class="hub-actions">${Object.keys(CN_IGW).filter(g=>cityOn(g)&&g!==c).map(g=>opsBtn(esc(cityName(g)),'cnOrigin',{v:g},'ghost sm')).join('')}</div>
+      ${gateways.length?`<div class="hub-meta">${tr('ux.cn_switch_gateway')}</div><div class="hub-actions">${gateways.map(g=>opsBtn('📍 '+esc(cityName(g)),'cnOrigin',{v:g},'ghost sm')).join('')}</div>`:''}
     </section><div class="hub-grid">${premium.map(n=>ocnCarrier(v,n,lanes)).join('')}</div>`;
 }
 function ocnDates(v){
@@ -175,7 +183,7 @@ function ocnDates(v){
     return `<section class="hub-card">
        <div class="hub-row"><h3>${e.name}</h3><span class="hub-pill">${e.from<=S.day?tr('ops.extra.live'):e.from-S.day+tr('ops.extra.days_away')}</span></div>
        <p class="hub-meta">${dateStr(e.from)} – ${dateStr(e.through)} · UTC+8</p>
-       <div class="hub-actions">${e.focus.map(c=>opsBtn(esc(cityName(c)),'cnOrigin',{v:c},'ghost sm')).join('')}</div>
+       <div class="hub-actions">${e.focus.map(c=>opsBtn('📍 '+esc(cityName(c)),'cnOrigin',{v:c},'ghost sm')).join('')}</div>
        ${rows.map(([k,val])=>hubKv(k,(val>=1?'+':'')+Math.round((val-1)*100)+'%')).join('')}</section>`;
   });
   return `<section class="hub-card"><h3>${esc(cityName(v.a))} · ${tr('ops.extra.demand_calendar')}</h3>
@@ -198,26 +206,7 @@ function ocnTrackPanel(){
     </section>`;
 }
 function ocnMilestones(){
-  const n=S.hub.cn,sites=ocnSites().filter(c=>popUp(c)),active=n.deals.filter(x=>ocnSettle(x,R).quality>=.98);
-  const target=(k,z,need)=>hubKv(k,(z>=need?'✓ ':'')+Math.min(z,need)+' / '+need);
-  const cache=new Set(S.caches.filter(x=>sites.includes(x.city)&&R.useCache[x.id]>0).map(x=>x.city));
-  const role=hyper()?target(tr('ops.extra.live_cloud_regions'),sites.filter(hsLive).length,3):
-    broker()?target(tr('ops.extra.owned_fibre_projects'),active.filter(x=>ocnOwnShare(x,R)>=.98).length,3):
-    charter()==='boutique'?target(tr('ops.extra.low_latency_contracts'),active.filter(x=>!x.west).length,3):
-    target(tr('ops.extra.active_cache_cities'),cache.size,3);
-  const gates=new Set(S.transit.filter(x=>sites.includes(x.city)&&isCnIgw(x.city)&&premOn(x)&&R.useT[x.id]>0).map(x=>x.city));
-  const west=800;
-  return ocnAwardPanel()+ocnTrackPanel()+`<div class="hub-grid"><section class="hub-card"><h3>${tr('ops.extra.network_reach')}</h3>
-    ${target(tr('ops.extra.provincial_reach'),new Set(sites.map(ocnKey)).size,new Set(ocnSites().map(ocnKey)).size)}
-    ${target(tr('ops.extra.triple_carrier_cities'),sites.filter(c=>ocnPathTriple(ocnAccess(c,R))).length,3)}
-    ${role}
-    ${target(tr('ops.extra.active_premium_gateways'),gates.size,2)}
-    </section><section class="hub-card"><h3>${tr('ops.extra.regional_track_record')}</h3>
-    ${target(tr('ops.extra.top_tier_markets'),Object.values(n.trust).filter(x=>x===3).length,3)}
-    ${target(tr('ops.extra.best_98_streak_in_days'),n.best,30)}
-    ${target(tr('ops.extra.spring_festival_sla_days'),n.gala,7)}
-    ${ocnPoolOpen()?target(tr('ops.extra.remote_compute_peak_gbps'),n.west,west):''}
-    <p class="hub-meta">${tr('ops.extra.every_active_regional_contract_must_reach')}</p></section></div>`;
+  return ocnTrackPanel()+ocnAwardPanel();
 }
 function opsChinaPanel(){
   const n=S.hub.cn,v=ocnView(),sites=ocnSites();

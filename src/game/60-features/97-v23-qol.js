@@ -222,9 +222,14 @@ function corridorWaveBar(l){
     h+=btn(tr('qol.corr_up_all',{n:info.upList.length,wave:LT[info.nextTier].n,cost:fmt$(info.upCost)}),'batchUpWaves',{a:l.a,b:l.b,tier:info.nextTier},'sm',S.cash<info.upCost);
   }
   if(others.length){
-    const armed=UI.confirm===rmKey;
-    const lbl=armed?etfSure(rmEtf,tr('qol.corr_rm_confirm',{n:others.length,save:fmt$(rmSave)})):tr('qol.corr_rm_others',{n:others.length,save:fmt$(rmSave)});
-    h+=btn(lbl,'batchRmWaves',{a:l.a,b:l.b,keep:l.id,ok:armed?1:0},armed?'red sm':'ghost sm',armed&&rmEtf>0&&S.cash<rmEtf);
+    const soleDiverse=info.ws.length===2&&!sameTrench(others[0],l);
+    if(soleDiverse){
+      h+=`<span class="tag open" title="${esc(tr('ux.corr_diverse_tip'))}">🛡️ ${tr('ux.corr_diverse_tag')}</span>`;
+    }else{
+      const armed=UI.confirm===rmKey;
+      const lbl=armed?etfSure(rmEtf,tr('qol.corr_rm_confirm',{n:others.length,save:fmt$(rmSave)})):tr('qol.corr_rm_others',{n:others.length,save:fmt$(rmSave)});
+      h+=btn(lbl,'batchRmWaves',{a:l.a,b:l.b,keep:l.id,ok:armed?1:0},armed?'red sm':'ghost sm',armed&&rmEtf>0&&S.cash<rmEtf);
+    }
   }
   h+=`</div></div>`;
   return h;

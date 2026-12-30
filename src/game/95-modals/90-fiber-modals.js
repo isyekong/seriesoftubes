@@ -7,7 +7,7 @@ function dfModalBody(a,b,km,pop){
   if(isSub(a,b)&&inlandNo(a,b))return `<p class="lead" style="margin-top:10px">${no}</p>`;
   if(modeOn('autarky')&&isSub(a,b))return noP+ownCabTeaser(a,b);
   const sea=!isSub(a,b)&&seaCab(a,b)?ownCabTeaser(a,b):'';
-  if(cnCity(a)&&cnCity(b))return `<p class="lead" style="margin-top:10px">${modeOn('autarky')?tr('fiber_modals.autarky_no_way_into_china'):tr('fiber_modals.in_mainland_china_only_the_state')}</p>`;
+  if(cnCity(a)&&cnCity(b))return `<p class="lead" style="margin-top:10px">${modeOn('autarky')?tr('fiber_modals.autarky_no_way_into_china'):S.cnLic?.native?tr('ux.cn_native_no_df'):tr('fiber_modals.in_mainland_china_only_the_state')}</p>`;
   if(isSub(a,b)&&!subDfCable(a,b))return noP+`<p class="lead" style="margin-top:10px">${tr('fiber_modals.nobody_sells_dark_fiber_on_a')}</p>`+ownCabTeaser(a,b);
   const sc=isSub(a,b)?subDfCable(a,b):null;if(sc)km=sc.km;
   if(uaePair(a,b))return `<p class="lead" style="margin-top:10px">${tr('fiber_modals.no_dark_fiber_inside_the_uae')}</p>`+sea;

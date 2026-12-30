@@ -16,7 +16,7 @@ const ACT={
  dashClose:()=>{$('dash').hidden=true;winBack();},
  dashTab:({k})=>{if(k==='infra')k='links';hsDtabSync();if(!DTABS.includes(k)||dtabOff(k))return;UI.dtab=k;renderDash();const d=$('dash');if(d)d.scrollTop=0;},
  dashSort:({k})=>{if(!['name','asn','type','traffic','cost','lost'].includes(k))return;listReset('traffic');if(UI.dashSort===k)UI.dashDir=-(UI.dashDir||-1);else{UI.dashSort=k;UI.dashDir=k==='name'||k==='type'||k==='asn'?1:-1;}renderDash();},
- bank:()=>{if(!S||pzOn())return;UI.confirm=null;$('dash').hidden=true;const b=$('bankBox');b.hidden=false;UI._bh=null;UI.bankOpen={};renderBank();winIn($('bankCard'));},
+ bank:()=>{if(!S||pzOn())return;UI.confirm=null;$('dash').hidden=true;const b=$('bankBox');b.hidden=false;UI._bh=null;UI.bankOpen={};renderBank();renderHUD();winIn($('bankCard'));},
  bankClose:()=>{UI.confirm=null;$('bankBox').hidden=true;winBack();},
  // The bank's folds (the rating's reasons, a loan's kept conditions): view state only.
  bankFold:({k})=>{if(!S||typeof k!=='string'||k.length>40)return;UI.bankOpen=UI.bankOpen||{};UI.bankOpen[k]=!UI.bankOpen[k];renderBank();},
@@ -48,7 +48,7 @@ const ACT={
    if(HUB_TRAIL.at(-1)?.to===hubLocation())HUB_TRAIL=[];
    closeModal();
  },
- tab:({t})=>{UI.tab=t;UI.confirm=null;renderPanel();},
+ tab:({t})=>{UI.tab=t;UI.confirm=null;renderPanel();const sc=$('panelBody')?.querySelector('.scroll');if(sc)sc.scrollTop=0;},
  leftTab:({t})=>{const ch=UI.left!==t;UI.left=t;UI.leftOpen=true;renderLeft();if(ch)leftTop();},
  netFocus:({id})=>{if(!NET[id])return;$('dash').hidden=true;UI.netFocus=id;UI.nf='all';UI.left='nets';UI.leftOpen=true;UI.sel=null;renderPanel();renderLeft();const b=$('leftBody');if(b)b.scrollTop=0;},
  netFilter:({f})=>{UI.nf=f==='out'?'out':'all';listReset('nets');UI.nlQ='';UI.nlT='';UI.nlOpen=null;UI.netFocus=null;$('dash').hidden=true;UI.left='nets';UI.leftOpen=true;UI.sel=null;renderPanel();renderLeft();const b=$('leftBody');if(b)b.scrollTop=0;},

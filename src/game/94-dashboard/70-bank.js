@@ -37,7 +37,7 @@ function renderBank(){
   if(S.cash<RICH_NO_LOANS){const lim=CT?callLimit(CT):0;
     h+=CT?`<h3 class="bh3">${tr('bank.call_the_bank')}</h3><div class="meta">${tr('bank.bank_picks_up_apr_apr_over',{bank:esc(BANKS[CT.bank].name),apr:(CT.apr*100).toFixed(1),n:CALL_MONTHS,limit:fmt$(lim)})}</div><div class="btns" style="margin-top:6px">${CALL_AMTS.map(a=>btn(fmt$(a),'callBank',{amount:a},'sm',a>lim)).join('')}</div>`:`<p class="meta bcall">📞 ${tr('bank.get_to_an_aa_rating_and')}</p>`;}
   // Offers, cheapest for what they lend first; a share of revenue forever has no total and goes last.
-  const rel=o=>{const c=offerCost(o);return c===null?Infinity:c/Math.max(1,o.amount);},offers=S.loanOffers.slice().sort((a,b)=>rel(a)-rel(b)),badN=o=>o.covs.filter(k=>COVS[k]&&!COVS[k].ok({covs:o.covs,start:S.day,base:{sub:S.links.filter(x=>x.sub).length}})).length,
+  const rel=o=>{const c=offerCost(o);return c===null?Infinity:c/Math.max(1,o.amount);},offers=liveLoanOffers().slice().sort((a,b)=>rel(a)-rel(b)),badN=o=>o.covs.filter(k=>COVS[k]&&!COVS[k].ok({covs:o.covs,start:S.day,base:{sub:S.links.filter(x=>x.sub).length}})).length,
     // The one to mark: the cheapest whose conditions you already keep (a broken one costs penalties ten days in).
     fit=offers.filter(o=>!badN(o)&&rel(o)<Infinity),best=offers.length>1&&fit.length?fit[0].id:null;
   h+=`<h3 class="bh3">${tr('common.offers')}</h3>`;

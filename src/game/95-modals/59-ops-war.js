@@ -69,8 +69,8 @@ function omWarPanel(k){
       x.key==='build'?tr('ops.war.replace')+' · '+x.days+tr('ops.map.days'):tr('ops.war.exit_detail')+' ('+x.bids.length+')';
     const active=z.choice===x.key;
     return `<article class="om-defense">
-      <div>${opsBtn(x.label,'marketCombat',{k,key:x.key,stamp:x.stamp},active?'pink sm':'sm',!!x.why)}${active?' ✓':''}</div>
-      ${x.why?'':`<div class="hub-meta">${hubMo(Math.round(x.margin))} · ${pct(x.share)} · ${fmt$(x.credit)} · ${x.pressure}${tr('ops.map.days')}</div>`}
+      <div>${opsBtn(x.label,'marketCombat',{k,key:x.key,stamp:x.stamp},active?'sun sm':'ghost sm',!!x.why)}${active?' ✓':''}</div>
+      ${x.why?'':`<div class="hub-meta">${tr('ux.war_metrics',{margin:hubMo(Math.round(x.margin)),share:pct(x.share),cash:fmt$(x.credit),days:x.pressure})}</div>`}
       <small class="hub-meta">${detail}</small></article>`;
   };
   return `<section class="hub-card om-battle">

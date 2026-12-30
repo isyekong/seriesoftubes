@@ -75,6 +75,7 @@ function opsChinaAct(action,d={}){
   if(action==='cnPage'&&['offer','access','book','dates','goals'].includes(d.tab||d.v)){v.tab=d.tab||d.v;return false;}
   if(action==='cnOrigin'&&OCN_AT.has(d.v)&&cityOn(d.v)){
     v.a=d.v;v.b=null;v.g=40;v.job='local';v.via='';v.campus=false;if(OCN_COMPUTE.has(d.v))v.west=false;
+    if(['offer','access','book','dates','goals'].includes(d.tab))v.tab=d.tab;
     return false;
   }
   if(action==='cnHost'&&ocnTargets(v.a,v.west).includes(d.v)){v.b=d.v;v.via='';v.job=ocnJobChoice(v.a,v.b,v.west,v.job);return false;}

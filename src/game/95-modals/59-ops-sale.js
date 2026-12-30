@@ -49,14 +49,16 @@ function omQuoteOutput(v,ui){
 function omTradeForm(v,ui){
   ui.prod=omDeskProduct(ui);
   const buy=ui.side==='buy',list=buy?OM_BUY:OM_SELL;
-  const addon=(key,label)=>opsBtn((ui[key]?'✓ ':'')+label,'marketDraft',{key,v:!ui[key]},ui[key]?'pink sm':'ghost sm');
+  const maxFit=buy?Math.max(400,Math.ceil((v.stock||v.base||100)*2)):Math.max(100,Math.ceil(v.base||100));
+  if(ui.g>maxFit){const fit=OM_SIZES.filter(g=>g<=maxFit);if(fit.length)ui.g=fit.at(-1);}
+  const addon=(key,label)=>opsBtn((ui[key]?'✓ ':'')+label,'marketDraft',{key,v:!ui[key]},ui[key]?'sun sm':'ghost sm');
   const note={meter:tr('ops.sale.meter_note'),iru:tr('ops.sale.iru_note'),offpeak:tr('ops.sale.off_note'),rescue:tr('ops.sale.rescue_note')};
   const label=tr('ops.sale.custom');
   return omWarPanel(v.k)+`<section class="hub-card">
     ${omStockCard(v)}
-    <div class="hub-actions">${[['sell',tr('ops.sale.sell')],['buy',tr('ops.sale.lease')]].map(([v,l])=>opsBtn(l,'marketSide',{v},'sm '+(ui.side===v?'pink':'ghost'))).join('')}</div>
+    <div class="hub-actions">${[['sell',tr('ops.sale.sell')],['buy',tr('ops.sale.lease')]].map(([v,l])=>opsBtn(l,'marketSide',{v},'sm '+(ui.side===v?'sun':'ghost'))).join('')}</div>
     ${omOpt('prod',tr('ops.sale.product'),list.map(k=>[k,omProd(k)+' · '+(k==='iru'?tr('ops.sale.years'):OM_PRODUCTS[k].days+tr('ops.map.days'))]),ui)}
-    ${omOpt('g',tr('ops.sale.limit'),omSizeOptions(),ui)}
+    ${omOpt('g',tr('ops.sale.limit'),omSizeOptionsFor(v,buy,ui.g),ui)}
     ${buy?'':`<div class="hub-actions">${addon('lowLat',tr('ops.sale.low'))}${addon('diverse',tr('ops.sale.dual'))}</div>
       ${omOpt('mark',tr('ops.sale.pricing'),omPolicy().concat([[0,label]]),ui)}
       ${ui.mark===0?`<label class="hub-select"><span>${label} · USD/Gbps</span><input inputmode="numeric" type="number" min="1" max="100000" step="1" data-om-rate="${esc(v.k)}" value="${ui.custom||''}"></label>`:''}`}

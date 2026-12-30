@@ -89,6 +89,11 @@ function ocnPathPanel(v){
       ${opsBtn(tr('utilities.apply'),'cnPathSave',data,'sm pink',!ports.length)}
       ${active?opsBtn(tr('common.remove'),'cnPathClear',data,'ghost sm'):''}
     </div>`;
+  }else{
+    const liveGws=Object.keys(CN_IGW).filter(g=>popUp(g));
+    const gws=liveGws.length?liveGws:Object.keys(CN_IGW).filter(g=>cityOn(g)).slice(0,4);
+    html+=`<p class="why">${tr('ux.cn_path_no_port')}</p>
+      <div class="hub-actions">${gws.map(g=>opsBtn('📍 '+esc(cityName(g)),'focus',{city:g},'ghost sm')).join('')}</div>`;
   }
   const chosen=[...new Set([q.out,q.alt,q.back,q.ret])].map(id=>ports.find(p=>p.id===id)).filter(Boolean);
   html+='<div class="hub-actions">'+chosen.filter(p=>p.city!==a).map(p=>{

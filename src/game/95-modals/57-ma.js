@@ -164,7 +164,17 @@ function maHistory(){
 function maPanel(c){
   const list=maSelection(c);
   const past=!c&&opsOn()&&S.hub.ma?maHistory():'';
-  if(!list.length)return past;
+  if(!list.length){
+    if(c)return past;
+    const m=S.hub.ma,ready=hubUnlocked('group');
+    const waitDays=m?Math.max(0,(m.next||0)-S.day):0;
+    const rivals=(S.rv?.r||[]).filter(r=>!r.down).length;
+    return `<section class="hub-card ma-panel">
+      <h3>${tr('ops.ma.title')}</h3>
+      <p class="hub-meta">${ready?tr('ux.ma_empty_live',{days:waitDays,rivals}):esc(hubUnlockNote('group'))}</p>
+      <div class="hub-actions">${opsBtn('🗺️ '+tr('ux.ma_view_rivals'),'atlasMap',{layer:'rival'},'ghost sm')}</div>
+      ${past}</section>`;
+  }
   const v=maView(),p=list.find(x=>x.id===v.id)||list[0];
   const label=z=>maTitle(z)+' · '+(z.mode?maModeName(z.mode):maOrigin(z.reason));
   return `<section class="hub-card ma-panel">

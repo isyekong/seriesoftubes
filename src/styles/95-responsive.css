@@ -9,7 +9,7 @@
   #modal.pie .pie-cols:not(.pie-theater){grid-template-columns:minmax(330px,430px) minmax(0,1fr);gap:14px}
   #modal.pie .pie-cols:not(.pie-theater) .pglobe{max-width:430px}
   #modal.hub #modalCard{width:min(960px,96vw)}
-  .hub-main{grid-template-columns:162px minmax(0,1fr)}
+  .hub-main:not(.hub-welcome){grid-template-columns:162px minmax(0,1fr)}
 }
 
 /* 2. Short-height laptops & split-screen desktop windows (height <= 800px): compact top HUD & modal vertical chrome. */
@@ -46,7 +46,7 @@
   #dashCard .dgrid{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px}
   #bankCard{max-width:min(920px,90vw)}
   #modal.hub #modalCard{width:min(1240px,92vw);height:min(860px,92dvh)}
-  .hub-main{grid-template-columns:204px minmax(0,1fr)}
+  .hub-main:not(.hub-welcome){grid-template-columns:204px minmax(0,1fr)}
   #modal.guide-modal #modalCard{width:min(1140px,92vw)}
   #modal.guide-modal .guide-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   #modal.pie .card{width:min(1440px,94vw)}
