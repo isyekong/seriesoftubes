@@ -35,7 +35,7 @@ function omQuoteOutput(v,ui){
   const gross=buy?hubKv(tr('ops.sale.rent'),hubMo(-q.revenue)):
     hubKv(tr('ops.sale.gross'),hubMo(q.revenue))+hubKv(tr('ops.sale.net'),hubMo(Math.round(q.margin)))+
     (q.credit?hubKv(tr('ops.sale.advance'),fmt$(q.credit)):'');
-  return `${buy&&v.wave?hubKv(tr('common.route'),esc(deskWaveRoute(v.wave))+' · '+esc(LT[v.wave.tier].n)+' · '+esc(v.wave.id)):''}
+  return `${buy&&v.wave?hubKv(tr('common.route'),esc(deskWaveRoute(v.wave))+' · '+esc(LT[v.wave.tier].n)):''}
     ${hubKv(tr('ops.sale.price'),omRate(q.rate))}
     ${why?`<p class="hub-meta">${esc(why)}</p>`:hubKv(tr('ops.sale.fill'),fmtG(g))+gross}
     ${!buy&&q.lowLat&&Number.isFinite(q.lat)?hubKv(tr('ops.sale.low'),q.lat+' ms'):''}

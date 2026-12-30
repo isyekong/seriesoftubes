@@ -96,7 +96,7 @@ function empireLedgerPanel(){
   const sorted=book.list.slice().sort((a,b)=>a.net-b.net);
   const ids=linkIds(),leaders=[...new Set([...sorted.slice(-3).reverse(),...sorted.slice(0,3)])];
   const show=x=>{
-    const l=!x.city&&ids.get(x.id),name=l?cityName(l.a)+' ⇄ '+cityName(l.b)+' · '+l.id:cityName(x.id);
+    const l=!x.city&&ids.get(x.id),name=l?cityName(l.a)+' ⇄ '+cityName(l.b)+' · '+fmtG(capOf(l)):cityName(x.id);
     const args=l?{id:x.id}:{city:x.id};
     return hubKv(btn(esc(name),'hubPanel',{...args,part:'ledger'},'ghost sm'),hubMo(x.net));
   };

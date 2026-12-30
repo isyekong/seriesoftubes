@@ -67,7 +67,7 @@ function omClientReview(row){
       <div class="tide-alternatives">${menu.map(x=>`<article data-remedy="${x.tag}"><b>${x.label}</b>
         ${x.why?`<small>${esc(x.why)}</small>`:`
           ${hubKv(fmtG(x.g),fmt$(Math.round(x.net)))}
-          <small>${tr('ops.sale.advance')} ${fmt$(x.setup)} · ${x.monthly>0?Math.ceil(x.setup/x.monthly)+' '+tr('ops.client.months'):'—'}</small>
+          <small>${tr('proc.setup')} ${fmt$(x.setup)} · ${x.monthly>0?Math.ceil(x.setup/x.monthly)+' '+tr('ops.client.months'):'—'}</small>
           <div class="hub-actions">${x.action}</div>`}</article>`).join('')}</div>`:''}
     ${lot?omClientView('account',key,tr('ops.client.bid'),'sm ghost'):''}
   </section>`;

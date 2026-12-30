@@ -100,7 +100,7 @@ function hubAtlas(){
     <div class="hub-actions">${opsSelect(tr('ops.atlas.history'),'period',{},archive,h?u.period:-1)}
     ${opsSelect(tr('ops.atlas.region'),'region',{},[['all',tr('ops.atlas.world')],...regions.map(k=>[k,REG[k]||k])],region)}
     ${h?'':opsSelect(tr('ops.map.layer'),'atlas',{},Object.entries(legend),layer)}</div>
-    <div class="hub-row"><b>${hubDate(snap.d)} · ${sites.length} POP</b>
+    <div class="hub-row"><b>${hubDate(snap.d)} · ${sites.length} ${tr('common.pops')}</b>
     ${opsBtn(tr('ops.map.view_on_map'),'atlasMap',{layer,region,period:h?u.period:-1},'pink sm')}</div>
     ${impact?hubKv(tr('ops.atlas.influence'),hubImpactText(region==='all'?impact.global:impact.regions[region])):''}
     <div class="hub-stats">${hubStat(tr('ops.atlas.cash'),fmt$(snap.cash))}${hubStat(tr('ops.atlas.margin'),fmt$(snap.net))}${hubStat(tr('ops.atlas.served'),fmtG(snap.served))}</div>

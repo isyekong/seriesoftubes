@@ -73,7 +73,7 @@ function oceanDesk(l){
       ${next?`<div class="hub-actions">${opsBtn(tr('ops.ocean.pay')+' · '+fmt$(next),'oceanPay',
         {id:p.id,stage:p.stage,pay:next},'sm pink',S.cash<next||!!chFrozen())}
         <span>${hubDate(due)}</span></div>`:''}
-      ${hubKv('RFS',p.rfs===null?live.length+' / '+lines.length:hubDate(p.rfs))}
+      ${hubKv(tr('ops.extra.commissioned'),p.rfs===null?live.length+' / '+lines.length:hubDate(p.rfs))}
       ${hubKv(tr('ops.ocean.open'),fmtG(open))}
       ${p.rfs!==null?hubKv(tr('ops.ocean.market'),'−'+pct(oceanSupply(edgeKey(l)))):''}
       ${p.counter&&oceanResponse(edgeKey(l))===p?hubKv(esc(opsRivalName(p.counter))+' · '+hubDate(p.rfs+90),'−12%'):''}

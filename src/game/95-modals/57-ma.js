@@ -145,8 +145,8 @@ function maIntegration(p,c){
     </div>
     ${html}
     ${hubKv(maFlag(maColor(p,x,R)),hubMo(l.income-l.cost))}
-    ${p.mode!=='plant'?`${hubKv(tr('ops.ma.legacy')+' / '+tr('ops.ma.new'),pct(s.old)+' / '+pct(s.new))}
-      ${hubKv(tr('ops.ma.legacy')+' / '+tr('ops.ma.new'),hubMo(l.legacy)+' / '+hubMo(l.newCost))}
+    ${p.mode!=='plant'?`${hubKv(tr('ops.extra.delivery_2')+' · '+tr('ops.ma.legacy')+' / '+tr('ops.ma.new'),pct(s.old)+' / '+pct(s.new))}
+      ${hubKv(tr('common.costs')+' · '+tr('ops.ma.legacy')+' / '+tr('ops.ma.new'),hubMo(l.legacy)+' / '+hubMo(l.newCost))}
       ${p.done||x.cancelled?hubKv(tr('ops.ma.retained'),x.keep?'✓':'—'):hubKv(tr('ops.ma.streak'),String(x.clean||0))}
       <p class="hub-meta">${tr('ops.ma.sla')}</p>`:''}
     ${maControls(p,x)}

@@ -96,7 +96,7 @@ function omTender(ui){
         ${omOpt('request',tr('ops.client.limit'),omSizeOptions(),ui)}
         ${omOpt('bid',tr('ops.client.price'),omPolicy(),ui)}
         ${omOpt('service','SLA',services,ui)}
-        ${omOpt('term',tr('ops.client.term'),terms.map(n=>[n,n+' Q'+(n===4?' −6%':n===8?' −12%':'')]),ui)}
+        ${omOpt('term',tr('ops.client.term'),terms.map(n=>[n,(LANG==='zh'?n+' 个季度':n+' Q')+(n===4?' −6%':n===8?' −12%':'')]),ui)}
       </div>
       ${omOpt('renew',tr('ops.client.renew'),[['0',tr('ops.client.manual')],['1',tr('ops.policy.renew')]],{renew:+!!ui.renew})}
       ${ui.renew?hubKv(tr('ops.policy.rules'),opsPolicy().margin+'% · '+S.hub.market.reserve+'%'):''}

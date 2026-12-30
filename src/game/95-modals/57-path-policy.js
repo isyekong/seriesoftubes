@@ -100,7 +100,7 @@ function ocnPathPanel(v){
   const offer=x?null:ocnPathQuote(a,g);
   return html+`<section class="hub-card"><h3>IPLC / IEPL · ${esc(cityName(a))} ↔ ${esc(cityName('hkg'))}</h3>
     <p class="hub-meta">${tr('ops.path.private')}</p>
-    ${x?hubKv(fmtG(g)+' · '+dateStr(x.start+90),pct(opsDelivered(R,ocnPathLeaseId(a)))):select('g',tr('ops.sale.product'),[10,40,100].map(v=>[v,fmtG(v)]),g)}
+    ${x?hubKv(fmtG(g)+' · '+dateStr(x.start+90),pct(opsDelivered(R,ocnPathLeaseId(a)))):select('g',tr('ops.extra.capacity'),[10,40,100].map(v=>[v,fmtG(v)]),g)}
     ${hubKv(tr('ops.path.billing'),hubMo(t.gross)+' / '+hubMo(t.cost))}
     ${x?opsBtn(tr('common.cancel_circuit')+' · '+fmt$(t.cost),'cnPathEnd',{a,start:x.start},'ghost sm',t.cost>S.cash):
       offer?opsBtn(tr('ops.path.lease')+' · '+fmt$(t.setup),'cnPathLease',{a,ticket:ocnPathTicket(offer)},'sm',S.cash<t.setup):tr('common.no_path')}
