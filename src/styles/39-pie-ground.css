@@ -48,7 +48,7 @@
 .pie-fx-n{flex:none;font-weight:900;font-size:13px;color:var(--bad);font-variant-numeric:tabular-nums}
 .pie-fxl .pie-fx:first-child{border-top:0}
 @media (max-width:1080px){.pie-cols{grid-template-columns:minmax(320px,420px) minmax(0,1fr)}}
-@media (max-width:760px){.pie-cols{grid-template-columns:minmax(0,1fr)}.pie-side{position:static}#modal.pie .dtabs{top:-16px}}
+@media (max-width:760px){.pie-cols{grid-template-columns:minmax(0,1fr)}.pie-side{position:static}#modal.pie .dtabs{top:-16px;flex-wrap:wrap;overflow:visible;gap:4px}#modal.pie .dtabs button{flex:none;font-size:12px;padding:4px 8px;border-width:2px}}
 /* Launch options as toggles with their explanation, and the rocket table. */
 .pie-tgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .pie-tg{display:flex;gap:8px;align-items:flex-start;text-align:left;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer;font:inherit}

@@ -42,7 +42,7 @@ Object.assign(ACT,{
    m.remote[net]={from:cand.from,g:cand.g,rate:cand.rate,day:S.day};
    if(typeof myIxBust==='function')myIxBust();
    sfx('coin');after();
-   if($('modal').classList.contains('open'))myIxRemoteModal(city);
+   if(!$('modal').hidden)myIxRemoteModal(city);
    toast(tr('world3.rem_joined',{net:esc(netName(cand.n)),ix:esc(m.name),from:esc(cityName(cand.from)),fee:fmt$(cand.rate)}),'good');
  },
  myIxRmRemote:({city,net})=>{

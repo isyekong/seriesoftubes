@@ -48,23 +48,37 @@ const TUT=[
  {t:()=>guideIsBgp()?tr('guide.tut_bgp_4'):tr('tutorial.grow_lay_fiber_users_go_out')+' '+tr('guide.tut_beg_4_ext'),sel:['[data-act="findLink"]','#panel [data-act="tab"][data-args*=\'"links"\']'],ok:()=>S.links.length>0},
  {t:()=>guideIsBgp()?tr('guide.tut_bgp_5'):tr('tutorial.businesses_pop_up_as_bubbles_on')+' '+tr('guide.tut_beg_5_ext'),sel:['#left [data-act="accept"]','[data-act="leftTab"][data-args*=\'"deals"\']','[data-act="phoneTab"][data-args*=\'"deals"\']'],ok:()=>S.biz.length>0},
 ];
+const TUT_BROKER=[
+ {t:()=>tr('ux.tut_bk_0'),sel:['#hFind','[data-act="findCity"]'],ok:()=>Object.keys(S.pops).length>=2},
+ {t:()=>tr('ux.tut_bk_1'),sel:['[data-act="findLink"]','#panel [data-act="tab"][data-args*=\'"links"\']'],ok:()=>S.links.some(l=>l.kind==='df')},
+ {t:()=>tr('ux.tut_bk_2'),sel:['[data-act="addOpt"]','[data-act="selLink"]'],ok:()=>S.links.some(l=>l.kind==='df'&&dfCap(l)>0)},
+ {t:()=>tr('ux.tut_bk_3'),sel:['[data-act="sellWave"]','[data-act="leftTab"][data-args*=\'"deals"\']','[data-act="phoneTab"][data-args*=\'"deals"\']'],ok:()=>S.biz.some(b=>CAP_TYPES.includes(b.type))||S.day>=25},
+];
+const TUT_BOUTIQUE=[
+ {t:()=>tr('ux.tut_bt_0'),sel:['[data-act="launchBB"]','#hFind'],ok:()=>(S.pops[S.home]&&S.pops[S.home].bb)||FIN.filter(c=>S.pops[c]).length>=2},
+ {t:()=>tr('ux.tut_bt_1'),sel:['[data-act="findLink"]','[data-act="buyTransit"]','[data-act="tab"][data-args*=\'"up"\']'],ok:()=>S.links.length>0||S.transit.length>0},
+ {t:()=>tr('ux.tut_bt_2'),sel:['#left [data-act="accept"]','[data-act="leftTab"][data-args*=\'"deals"\']','[data-act="phoneTab"][data-args*=\'"deals"\']'],ok:()=>S.biz.some(b=>!b.scripted)},
+ {t:()=>tr('ux.tut_bt_3'),sel:['[data-act="leftTab"][data-args*=\'"goals"\']'],ok:()=>S.links.some(l=>l.kind==='df'&&l.own)||S.day>=30},
+];
+const tutList=()=>broker()?TUT_BROKER:charter()==='boutique'?TUT_BOUTIQUE:TUT;
 let coachT=null;
 const tutDk=b=>{try{return isDk(JSON.parse(b.dataset.args).city);}catch(e){return false;}};
-function tutorialStart(force=false){let done=false;try{done=!!localStorage.getItem('sot-tut');}catch(e){}if(!force&&(done||window.__TUBES_TEST__&&!window.__TUBES_TUT__))return;S.tut=0;if(UI.tab!=='cust'){UI.tab='cust';renderPanel();}renderCoach();}
+function tutorialStart(force=false){let done=false;try{done=!!localStorage.getItem('sot-tut');}catch(e){}if(!force&&(done||window.__TUBES_TEST__&&!window.__TUBES_TUT__))return;S.tut=0;const want=broker()?'links':'cust';if(UI.tab!==want){UI.tab=want;renderPanel();}renderCoach();}
 function renderCoach(){const el=$('coach');if(!el)return;document.querySelectorAll('.coach-glow').forEach(x=>x.classList.remove('coach-glow'));
   const prev=el.dataset.step;
   if(S&&hsCoach(el)){delete el.dataset.step;return;}
   if(!S||S.tut===undefined||S.tut===null||S.lost){delete el.dataset.step;el.hidden=true;return;}
-  while(S.tut<TUT.length){const st=TUT[S.tut];let ok=false;try{ok=st.ok()||(st.skip&&st.skip());}catch(e){}if(!ok)break;S.tut++;}
-  if(S.tut>=TUT.length){S.tut=null;el.hidden=true;try{localStorage.setItem('sot-tut','1');}catch(e){}toast(tr('tutorial.you_know_the_basics_your_goals'),'goal',[{l:tr('entry.practice'),act:'entryPractice',args:{}},{l:tr('guide.nav_title'),act:'guideOpen',args:{}}]);return;}
+  const list=tutList();
+  while(S.tut<list.length){const st=list[S.tut];let ok=false;try{ok=st.ok()||(st.skip&&st.skip());}catch(e){}if(!ok)break;S.tut++;}
+  if(S.tut>=list.length){S.tut=null;el.hidden=true;try{localStorage.setItem('sot-tut','1');}catch(e){}toast(tr('tutorial.you_know_the_basics_your_goals'),'goal',[{l:tr('entry.practice'),act:'entryPractice',args:{}},{l:tr('guide.nav_title'),act:'guideOpen',args:{}}]);return;}
   if(prev!==String(S.tut))el.dataset.step=String(S.tut);
   if(prev==='0'&&S.tut>0)$('panel').classList.remove('full');
-  const bb=S.tut===1&&S.pops[S.home]?.bb,bgp=guideIsBgp();
+  const bb=!broker()&&S.tut===1&&S.pops[S.home]?.bb,bgp=guideIsBgp();
   const next=bb?`<b class="entry-effect">${esc(cityName(S.home))} · ${tr('common.home_broadband')} ${fmtG(bb.d)} · −${fmt$(bbCost(S.home))}</b>`:'';
   const tierBtn=`<button class="coach-pill" data-act="guideTier" data-args='${JSON.stringify({v:bgp?'beginner':'bgp'})}' title="${esc(tr('guide.switch_tier_tip'))}">${bgp?'⚡ '+tr('guide.tier_bgp_short'):'🌱 '+tr('guide.tier_beginner_short')} ⇄</button>`;
   const regBtn=cnCity(S.home)?`<button class="coach-pill" data-act="guideOpen" data-args='{"tab":"china"}'>🇨🇳 ${tr('guide.cn_short_btn')}</button>`:'';
-  const st=TUT[S.tut],txt=typeof st.t==='function'?st.t():st.t;
-  el.innerHTML=`<div class="ct"><span class="cs">${tr('tutorial.step_n_of_total',{n:S.tut+1,total:TUT.length})} ${tierBtn}${regBtn}</span>${next}${esc(txt)}</div>${btn(tr('common.skip_tutorial'),'tutSkip',{},'ghost sm')}`;el.hidden=false;coachGlow();if(prev!==el.dataset.step)coachFrame();}
+  const st=list[S.tut],txt=typeof st.t==='function'?st.t():st.t;
+  el.innerHTML=`<div class="ct"><span class="cs">${tr('tutorial.step_n_of_total',{n:S.tut+1,total:list.length})} ${tierBtn}${regBtn}</span>${next}${esc(txt)}</div>${btn(tr('common.skip_tutorial'),'tutSkip',{},'ghost sm')}`;el.hidden=false;coachGlow();if(prev!==el.dataset.step)coachFrame();}
 // Keep the first router between the phone HUD and the tutorial. Leave subsequent pans alone.
 function coachFrame(){
   if(!S||S.tut==null||S.tut>1||!isPhone()||UI.sel?.id!==S.home||$('panel').hidden)return;
@@ -78,7 +92,7 @@ addEventListener('resize',()=>{if(S?.tut===0||S?.tut===1)requestAnimationFrame(c
 /* The glow follows the UI: re-rendering a panel drops the class, so renderLeft and renderPanel call this again. Only
    while the tutorial runs. A glowing button scrolled out of its panel is brought into view, once per button. */
 function coachGlow(){document.querySelectorAll('.coach-glow').forEach(x=>x.classList.remove('coach-glow'));
-  const st=S&&(S.tut!=null?TUT[S.tut]:hsGuideStep());if(!st||!st.sel||$('coach').hidden||st.idle&&st.idle())return;
+  const list=S?tutList():TUT,st=S&&(S.tut!=null?list[S.tut]:hsGuideStep());if(!st||!st.sel||$('coach').hidden||st.idle&&st.idle())return;
   // Passes: on screen and not skipped, then loosened (a page without layout, like the tests', has nothing "on screen").
   let t=null;for(const [v,n] of [[1,1],[0,1],[1,0],[0,0]])for(const q of st.sel){if(t)break;for(const x of document.querySelectorAll(q))if((!v||x.getClientRects().length)&&!(n&&st.no&&st.no(x))){t=x;break;}}
   if(!t)return;t.classList.add('coach-glow');if(coachT===t)return;coachT=t;

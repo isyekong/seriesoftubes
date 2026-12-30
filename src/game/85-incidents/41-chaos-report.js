@@ -38,7 +38,7 @@ function mkReportModal(){const M=S&&S.monkey;if(!M)return;const live=mkOn(),G=li
     ${bad.length?`<h3 style="font-size:15px;margin:10px 0 4px">${tr('chaos_monkey.what_hurt')}</h3>${bad.map(row).join('')}`:''}
     ${ok.length?`<h3 style="font-size:15px;margin:10px 0 4px">${tr('chaos_monkey.what_held')}</h3>${ok.map(row).join('')}`:''}`);}
 // The NOC card without a visit: the drill under way, or the last report for a month.
-function mkQuietCard(){const M=S&&S.monkey;if(!M)return '';const box=(nm,meta,b='')=>`<div class="inc" style="background:#FFF1D6;border:1px solid #FFC56B"><div class="nm">🐒 ${nm}</div><div class="meta">${meta}</div>${b?`<div class="btns">${b}</div>`:''}</div>`;
+function mkQuietCard(){const M=S&&S.monkey;if(!M)return '';const box=(nm,meta,b='')=>`<div class="inc inc-warn"><div class="nm">🐒 ${nm}</div><div class="meta">${meta}</div>${b?`<div class="btns">${b}</div>`:''}</div>`;
   if(M.dr)return box(tr('chaos_monkey.drill_title'),tr('chaos_monkey.drill_status',{city:esc(cityName(M.dr.c)),i:M.dr.n-M.dr.q.length,n:M.dr.n}));
   const l=M.last;return l&&S.day-l.d<30?box(l.c?tr('chaos_monkey.drill_report',{city:esc(cityName(l.c))}):tr('chaos_monkey.report'),tr('chaos_monkey.report_lead',{ok:l.n-l.hurt,n:l.n}),btn(tr('chaos_monkey.see_report'),'mkReport',{},'sm')):'';}
 // The Infra tab's line, under the redundancy kit it puts to the test.

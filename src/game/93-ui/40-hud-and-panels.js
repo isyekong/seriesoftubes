@@ -21,7 +21,7 @@ function renderHUD(){
   {const fz=S&&UI.started&&S.wr&&wrActive()?String(wrFrozen())+UI.clockLocked:'';if(fz!==UI._wrFz){UI._wrFz=fz;if(fz)wrRender();}}
   $('muteBtn').style.opacity=UI.muted?.4:1;
   if(!S)return;
-  if(pzOn()){const hh=$('hHub');if(hh)hh.hidden=true;$('hName').textContent=pzName(pzDef(S.pz.id)||S.pz);$('hAsn').textContent=tr('puzzles.puzzle');renderTabbar();return;}
+  if(pzOn()){const hh=$('hHub');if(hh)hh.hidden=true;$('hName').textContent=pzName(pzDef(S.pz.id)||S.pz);$('hAsn').textContent=tr('puzzles.puzzle');$('hAsn').title=tr('puzzles.puzzle');renderTabbar();return;}
   {const rt=ruleTag(),ha=$('hAsn');ha.title=tr('terms.as')+(rt?' '+tr('rules.rules_are_locked_for_this_network',{rules:rt}):'');}
   $('hName').textContent=S.name;$('hAsn').textContent='AS'+S.asn+(S.mode==='sandbox'||ruleTag()&&!S.scn?' · '+ruleTag():S.scn?' · '+(scnName())+(S.scn.done||S.scn.failed?'':` · ${tr('ui.n_d_left',{n:Math.max(0,S.scn.days-S.day)})}`):'');
   $('hCash').title=exactMoney(S.cash);$('hCash').textContent=fmt$(S.cash);$('hCash').style.color=S.cash<0?'var(--bad)':'';

@@ -20,8 +20,9 @@ function glassChain(g){const by={};for(const l of S.links)if(ownGlassL(l)&&dfCap
   return Object.values(by).some(s=>s.size>=2);}
 const baronOk=()=>cableConts()>=BARON_CONT&&capSalesMo()>=BARON_MO;
 // On the goals tab, under the charter: how far Glass Baron is.
-function baronCard(){if(S.baronWon)return `<div class="inc" style="background:#EAF7EE"><div class="nm">🌊 ${tr('broker.glass_baron')}</div><div class="meta">${tr('broker.won_on_date',{date:dateStr(S.baronWon)})}</div></div>`;
-  return `<div class="inc" style="background:#E6F4FF"><div class="nm">🌊 ${tr('broker.glass_baron')}</div><div class="meta">${tr('broker.progress',{c:Math.min(cableConts(),BARON_CONT),n:BARON_CONT,mo:fmt$(capSalesMo()),m:fmt$(BARON_MO)})}</div></div>`;}
+function baronCard(){if(S.baronWon)return `<div class="inc inc-ok"><div class="nm">🌊 ${tr('broker.glass_baron')}</div><div class="meta">${tr('broker.won_on_date',{date:dateStr(S.baronWon)})}</div></div>`;
+  const tip=!S.links.some(l=>l.kind==='df')?`<div class="meta">💡 ${tr('ux.broker_card_tip')}</div>`:'';
+  return `<div class="inc inc-info"><div class="nm">🌊 ${tr('broker.glass_baron')}</div><div class="meta">${tr('broker.progress',{c:Math.min(cableConts(),BARON_CONT),n:BARON_CONT,mo:fmt$(capSalesMo()),m:fmt$(BARON_MO)})}</div>${tip}</div>`;}
 function showBaronWin(){openModal(`<h1 style="font-family:var(--display);font-size:40px;margin:0">🌊 ${tr('broker.glass_baron')}</h1><p class="tagline">${tr('broker.win_text',{name:esc(S.name),asn:S.asn,days:S.day,n:BARON_CONT,mo:fmt$(capSalesMo())})}</p><div class="btns">${btn(tr('career.score'),'careerScore',{},'pink')}${btn(tr('help.share_my_network'),'share')}${btn(tr('common.keep_playing'),'closeModal',{},'ghost')}</div>`);}
 /* Carriers call the broker now and then (about three times a year, from day 60) with a capacity deal on a route the
    capacity conferences trade: the same deals at the same terms, without the trip. Picked by a hash of the day, so a

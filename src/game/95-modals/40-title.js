@@ -16,7 +16,7 @@ function homeMatch(c,q){
   return c.toLowerCase().includes(s)||cityName(c).toLowerCase().includes(s)||(C.n||'').toLowerCase().includes(s)||(REG[C.reg]||'').toLowerCase().includes(s);
 }
 function homeOptionsHtml(q=''){
-  const cur=UI.startCity,opt=c=>`<option value="${c}"${c===cur?' selected':''}>${esc(cityName(c))} (${c.toUpperCase()})</option>`;
+  const cur=UI.startCity,opt=c=>`<option value="${c}"${c===cur?' selected':''}>${esc(cityName(c))}</option>`;
   const qTrim=q.trim();
   if(qTrim){
     const matched=Object.keys(CITY).filter(c=>homeOk(c)&&homeMatch(c,qTrim)).sort((a,b)=>cityName(a).localeCompare(cityName(b)));

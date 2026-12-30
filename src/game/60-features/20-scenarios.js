@@ -59,6 +59,7 @@ const scnRule=k=>!!(S&&S.scn&&S.scn.rules&&S.scn.rules[k]);
 function scnHof(){try{return JSON.parse(localStorage.getItem('sot-scn')||'{}')||{};}catch(e){return {};}}
 function beginGame(nm,city,o={}){
   slotBeforeSwitch(id=>{slotRelease(id);beginNetwork(nm,city,o);});}
+function rirOf(c){const C=CITY[c];if(!C)return 'RIPE NCC';if(C.cn)return 'CNNIC / APNIC';return ({AM:'ARIN',SA:'LACNIC',AF:'AFRINIC',AS:'APNIC',OC:'APNIC',CN:'APNIC'})[C.reg]||'RIPE NCC';}
 function beginNetwork(nm,city,o){
   if(o.scn&&o.scn.id==='weekly'){const w=wsLoad();w.go[o.scn.key]=1;wsStore(w);}
   slotNew();newGame(nm,city);if(o.charter==='hyper')S.cnLic={state:'none'};{const a=+(o.asn||UI.asnTxt||UI.asnSug||0);if(asnOk(a))S.asn=a;UI.asnSug=null;}S.mode=o.mode||'normal';
@@ -79,8 +80,9 @@ function beginNetwork(nm,city,o){
   S.dynamic=hubEligible(S)&&['relaxed','strict'].includes(o.dynamic)?o.dynamic:'';
   if(hubEligible(S))S.journal=journalNew(S.day);
   if(S.mode==='sandbox'&&S.dynamic)opsStart(S.dynamic==='strict');
+  UI.left='goals';UI.tab='cust';UI.custRoute=null;UI.confirm=null;UI.offerAt=null;UI.dashOpen=null;UI.models=false;if(typeof CR_CACHE!=='undefined')CR_CACHE=null;
   track('game_new');startStats();if(S.mode==='normal'&&!S.scn&&own(CHARTERS,o.charter))charterSign(o.charter);UI.started=true;closeModal();compute();if(S.journal)journalScan(R);cam.x=CITY[city].x;cam.y=CITY[city].y;cam.z=innerWidth<760?1.1:1.4;selectCity(city);
-  const welcome=toast(S.scn?`<b>${esc(S.scn.name)}</b><br>${o.scn.goal?esc(o.scn.goal)+'.':tr('common.serve_as_much_traffic_as_you')} ${tr('scenarios.you_have_n_days',{n:S.scn.days})}`:S.mode==='sandbox'?(chaosMul()?tr('scenarios.sandbox_mode_a_billion_dollars_chaos',{chaos:CHAOS[rule('chaos')].n}):tr('scenarios.sandbox_mode_a_billion_dollars_every')):tr('scenarios.welcome_name_the_ripe_ncc_assigned',{name:esc(nm),asn:S.asn,city:cityName(city)}),'goal');
+  const welcome=toast(S.scn?`<b>${esc(S.scn.name)}</b><br>${o.scn.goal?esc(o.scn.goal)+'.':tr('common.serve_as_much_traffic_as_you')} ${tr('scenarios.you_have_n_days',{n:S.scn.days})}`:S.mode==='sandbox'?(chaosMul()?tr('scenarios.sandbox_mode_a_billion_dollars_chaos',{chaos:CHAOS[rule('chaos')].n}):tr('scenarios.sandbox_mode_a_billion_dollars_every')):tr('scenarios.welcome_name_the_ripe_ncc_assigned',{name:esc(nm),asn:S.asn,city:cityName(city),rir:rirOf(city)}),'goal');
   // A Normal game asks for its charter first; the tutorial starts once it is signed.
   renderAll();save();guideRegionCheck(city);if(!S.scn&&S.mode!=='sandbox'&&S.mode!=='puzzle'){if(S.chartSet){if(hyper())hsGuideStart();else tutorialStart();if(S.tut===0&&welcome)toastDrop(welcome);fuInviteGo();return;}
     charterAsk();if(!$('modal').hidden&&$('modal').className==='charter')UI.tutLater=true;else tutorialStart();}}

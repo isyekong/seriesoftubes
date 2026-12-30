@@ -193,7 +193,7 @@ function sysQuote(p){const P=sysPlan(p),{lands,routes}=P,n=lands.length,o={plan:
   if(!cabOpen())return no(tr('own_cable.your_own_subsea_cable_needs_level',{n:CAB_LV}));
   if(n<2||n>OWNSYS_MAX||new Set(lands).size!==n)return no(tr('own_sys.a_system_has_2_to_n_landings',{n:OWNSYS_MAX}));
   for(const c of lands){if(!landing(c))return no(tr('own_cable.city_has_no_cable_landing_station',{city:cityName(c)}));if(n>2&&!spLand(c))return no(sysFar(c));if(cnCity(c))return no(tr('own_cable.nobody_gives_a_foreign_network_a'));if(!S.pops[c]&&!cityOn(c))return no(popOffWhy(c));}
-  if(n===2?!S.pops[lands[0]]:!lands.some(c=>S.pops[c]))return no(linkFromWhy(lands[0]));
+  if(n===2?!S.pops[lands[0]]:!lands.some(c=>S.pops[c]))return no(linkFromWhy(lands[0]).replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,''));
   if(!routes.length)return no(tr('own_sys.light_at_least_one_route'));
   for(const [a,b] of routes){const nt=noTalk(a,b);if(nt)return no(tr(nt));}
   {const w=sysGeoWhy(lands);if(w)return no(w);}

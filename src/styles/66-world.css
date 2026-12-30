@@ -11,7 +11,8 @@
 #hud.fit4 #hWorld :is(#hWorldStatus,#hWorldOnline){display:none}
 #hud #hWorld[hidden]{display:none}
 #hud #hFed{display:none}
-.world-num:not(:empty){padding:3px 6px;background:var(--soft);color:var(--ink2);border-radius:8px;font-size:12px;white-space:nowrap}
+.world-num:not(:empty),.world-num[data-empty]:empty{padding:3px 6px;background:var(--soft);color:var(--ink2);border-radius:8px;font-size:12px;white-space:nowrap}
+.world-num[data-empty]:empty::after{content:attr(data-empty)}
 #modal.world-screen .card{width:min(660px,100%);overscroll-behavior:contain}
 .world-panel{overflow-wrap:anywhere;min-width:0}
 .world-panel button{min-height:42px;white-space:normal}

@@ -170,7 +170,7 @@ function sanitize(s){
   s.ddosLog=(Array.isArray(s.ddosLog)?s.ddosLog:[]).filter(e=>e&&typeof e==='object'&&own(DDOS_VEC,e.v)&&isCity(e.c)&&DDOS_O.includes(e.o)).slice(0,DDOS_LOG).map(e=>{const d=int(e.d,0,Math.max(0,num(s.day,0)),0);
     return {d,s:int(e.s,0,d,d),g:clamp(num(e.g,0),0,1e6),v:e.v,c:e.c,t:typeof e.t==='string'&&own(BIZ_T,e.t)?e.t:'',n:typeof e.n==='string'&&own(BIZ_T,e.t)?e.n.slice(0,60):'',o:e.o,w:clamp(num(e.w,1),0,1),x:clamp(num(e.x,0),0,1),bh:int(e.bh,0,2,0),sc:e.sc?1:0,hk:e.hk?1:0};});
   s.ddosStarts=(Array.isArray(s.ddosStarts)?s.ddosStarts:attacks.map(a=>a.start)).filter(d=>typeof d==='number'||typeof d==='string').map(Number).filter(d=>Number.isFinite(d)&&d>s.day-7&&d<=s.day).sort((a,b)=>a-b).slice(-14);
-  s.auV=s.auV===1?1:0;if(s.auNews!==true)delete s.auNews;s.latV=s.latV===1?1:0;
+  s.auV=s.auV===1?1:0;if(s.auNews!==true)delete s.auNews;s.latV=s.latV===1?1:0;s.goalV=s.goalV===1?1:0;
   // Badges: S.ach[id] is the day it was earned (any save); S.achP[id] the variant (2.0). A missing variant is the standard one.
   for(const k of Object.keys(s.ach))s.ach[k]=num(s.ach[k],0);
   {const p=s.achP&&typeof s.achP==='object'&&!Array.isArray(s.achP)?s.achP:{};s.achP={};for(const k of Object.keys(s.ach))s.achP[k]=typeof p[k]==='string'&&own(BVAR,p[k])?p[k]:'oncall';}
@@ -269,6 +269,14 @@ function migrate(s){sanitize(s);
       if(target>b.latMax){b.latMax=target;
         if(b.mood!==undefined&&b.mood<85){b.mood=85;b.pm=85;b.warned=false;b.warn60=false;delete b.lcB;}}
     }}finally{S=prevS;}s.latV=1;}
+  // v2.3 added new milestone goals: mark ones already passed by older saves without retroactive cash bursts.
+  if(s.goalV!==1){if((s.day||0)>0&&s.done&&typeof s.done==='object'){
+    if(s.done.tb!==undefined&&s.done.qoe===undefined)s.done.qoe=s.done.tb;
+    if(s.done.fab===undefined&&((s.links||[]).some(l=>l.kind==='vxc')||Object.keys(s.nni||{}).length>0))s.done.fab=s.day;
+    if(s.done.myix===undefined&&Object.keys(s.myIx||{}).length>0)s.done.myix=s.day;
+    if(s.done.campus===undefined&&Object.values(s.pops||{}).some(p=>p&&p.site2&&(p.sites||0)>=SITE_MAX&&(p.campus|0)>0))s.done.campus=s.day;
+    if(s.done.cn_hub===undefined&&((s.links||[]).some(l=>l.border&&!l.cut)||Object.keys(s.myIx||{}).some(c=>cnCity(c)&&s.myIx[c]&&(s.myIx[c].dpi|0)>=0)))s.done.cn_hub=s.day;
+  }s.goalV=1;}
   if(s.grace&&(typeof s.grace!=='object'||!isFinite(s.grace.until)||!Array.isArray(s.grace.nets)))s.grace=null;if(s.grace)s.grace.nets=s.grace.nets.filter(isNet);
   // The guided first game is a step number or nothing. A network with fiber and a customer is past it: no coach on load.
   if(s.tut!=null&&(!(Number.isInteger(s.tut)&&s.tut>=0&&s.tut<TUT.length)||s.links.length&&s.biz.length))s.tut=null;

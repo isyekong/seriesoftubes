@@ -136,7 +136,7 @@ function ddosPanel(){return S?ddosAll().filter(a=>S.pops[a.city]).map(a=>ddosOne
 const ddCities=l=>{const u=[...new Set(l)];return u.slice(0,3).map(c=>cityName(c)).join(', ')+(u.length>3?' +'+(u.length-3):'');};
 // In the NOC tab the card links to the dashboard's DDoS tab; in that tab (dash) to the POP.
 function ddosOne(a,dash=false){const V=DDOS_VEC[a.vec]||{n:'?',fs:false},m=ddosReport(a),row=(ok,t)=>`<div class="meta">${ok===true?'✓':ok===false?'~':'—'} ${t}</div>`;
-  let h=`<div class="inc ddos" style="background:#FFE2E6;border:1px solid #FF8A9A"><div class="nm">🚨 ${tr('ddos.card_title',{g:fmtG(a.gbps),vec:esc(V.n)})}</div>
+  let h=`<div class="inc ddos inc-bad"><div class="nm">🚨 ${tr('ddos.card_title',{g:fmtG(a.gbps),vec:esc(V.n)})}</div>
     <div class="meta"><b>${esc(ddosWho(a))}</b> · ${tr('ui.n_d_left',{n:Math.max(1,a.until-S.day)})}${a.carpet?' · '+tr('ddos.carpet'):''}</div>`;
   if(wrOn()&&wrFight(a.id))h+=`<div class="btns">${btn('🚨 '+tr('wr.btn_open'),'wrOpen',{id:a.id},'pink sm')}</div>`;
   // While its fight is open the attack has done nothing to the routing yet: the War Room is the whole story.

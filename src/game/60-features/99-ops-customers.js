@@ -8,7 +8,7 @@ const OM_METRICS=['lat','jitter','loss','cache','pni'];
 const omTenderArea=(x,k=x.k)=>typeof x.area==='string'&&own(REG,x.area)&&k.split('|').some(c=>CITY[c].reg===x.area)?
   x.area:CITY[k.split('|')[0]].reg;
 const omTenderKey=(key,t,area)=>key===t+'~'+area?key:t;
-const omClientNet=t=>OM_PARTNER[t];
+const omClientNet=(t,area)=>(area==='CN'&&OM_PARTNER_CN[t])||OM_PARTNER[t];
 // The primary pair already has its router reservation. Other sites consume
 // their own fraction of the customer's city or private spoke traffic.
 function omClientSpokes(x){
@@ -51,7 +51,7 @@ function omClientDetails(x){
   const cities=[...new Set(omArray(x.cities,5).filter(isCity).concat(pair))].slice(0,5);
   for(const c of pair)if(!cities.includes(c))return omClientDetails({...x,cities:pair});
   const cityPool=omCitySplit(cities,Math.round(omNum(x.pool,1e6)),area);
-  return {key,area,net:omClientNet(t),cities,cityPool,service:omClientLevel(x),term:omClientTerm(x),auto:x.auto===true};
+  return {key,area,net:omClientNet(t,area),cities,cityPool,service:omClientLevel(x),term:omClientTerm(x),auto:x.auto===true};
 }
 function omClientStats(x){
   const avg={};
@@ -140,9 +140,10 @@ function omLots(routes,q=omTarget(S.day,S.hub.market)){
     g.hubs=[...g.sites].sort((a,b)=>(CITY[b].P||0)-(CITY[a].P||0));
   }
   for(const [i,c] of OM_CLIENTS.entries()){
-    const [t,,,size,mul]=c,net=omClientNet(t),legacy=m.bids[t]||incumbents.get(t);
+    const [t,,,size,mul]=c,legacy=m.bids[t]||incumbents.get(t);
     const main=legacy?omTenderArea(legacy):groups.has(home)?home:groups.keys().next().value;
     for(const [area,g] of groups){
+      const net=omClientNet(t,area);
       const key=area===main?t:t+'~'+area,b=m.bids[key],old=incumbents.get(key);
       const k=b?.k||old?.k||g.routes[(hstr(S.asn+'|lots|'+q)+i)%g.routes.length]?.k;
       if(!k)continue;

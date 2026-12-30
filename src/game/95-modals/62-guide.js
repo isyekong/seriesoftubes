@@ -194,11 +194,11 @@ Object.assign(ACT,{
       if(!opsOn()){hubOpen();return;}
       hubOpen({tab});return;
     }
-    if(to==='tide'&&opsOn()&&hubUnlocked('tide')){closeModal();ACT.hubDo({action:'tideMap',d:{}});return;}
-    if(to==='atlas'&&opsOn()){hubOpen({tab:'atlas'});return;}
-    if(to==='pie'&&pieOn()){closeModal();ACT.pieOpen();return;}
+    if(to==='tide'){if(opsOn()&&hubUnlocked('tide')){closeModal();ACT.hubDo({action:'tideMap',d:{}});}else toast(tr('ux.guide_jump_ops_lock'),'');return;}
+    if(to==='atlas'){if(opsOn()){hubOpen({tab:'atlas'});}else toast(tr('ux.guide_jump_ops_lock'),'');return;}
+    if(to==='pie'){if(pieOn()){closeModal();ACT.pieOpen();}else toast(tr('ux.guide_jump_pie_lock'),'');return;}
     if(to==='bank'){closeModal();ACT.bank();return;}
-    if(to==='lobby'&&fedEligible()){ACT.fuOpen({v:'home'});return;}
+    if(to==='lobby'){if(fedEligible()){ACT.fuOpen({v:'home'});}else toast(tr('ux.guide_jump_mp_lock'),'');return;}
     if(to==='dash'){closeModal();ACT.dash();return;}
     if(to==='lens'){lensOpen();return;}
     if(String(to).startsWith('city:')){const c=to.slice(5);if(isCity(c)){closeModal();ACT.focusCity({city:c});}}
@@ -220,7 +220,7 @@ Object.assign(ACT,{
     closeModal();
     if(hyper()&&S.hs){try{localStorage.removeItem(HS_GD_KEY);}catch(e){}S.hs.guide=0;renderCoach();return;}
     try{localStorage.removeItem('sot-tut');}catch(e){}
-    S.tut=0;selectCity(S.home);UI.tab='cust';renderPanel();renderCoach();
+    S.tut=0;selectCity(S.home);UI.tab=broker()?'links':'cust';renderPanel();renderCoach();
     if(S.tut===null)toast(tr('guide.tut_all_done_note'),'goal',[{l:tr('entry.practice'),act:'entryPractice',args:{}}]);
   }
 });

@@ -55,10 +55,10 @@ function transitImpactModal(opts){
   const v=transitTrial(all?null:[tOne.id]);
   if(!v)return;
   const title=all?tr('qol.ti_title_all',{n:v.count}):tr('qol.ti_title_one',{net:esc(netName(tOne.net)),city:esc(cityName(tOne.city))});
-  const bg=v.safe?'#EAF7EE':v.lostNets.length||v.lostG>5?'#FFE3E3':'#FFF6CF';
+  const cls=v.safe?'inc-ok':v.lostNets.length||v.lostG>5?'inc-bad':'inc-warn';
   const verdict=v.wouldBeTier1?tr('qol.ti_verdict_t1'):v.safe?tr('qol.ti_verdict_safe'):tr('qol.ti_verdict_risk');
   let h=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="eyebrow">${tr('qol.ti_eyebrow')}</div><h2 style="font-size:24px">${title}</h2></div><button class="x" data-act="closeModal" aria-label="${tr('common.close')}">×</button></div>`;
-  h+=`<div class="inc v23-impact" style="background:${bg}"><div class="nm">${verdict}</div>`;
+  h+=`<div class="inc v23-impact ${cls}"><div class="nm">${verdict}</div>`;
   h+=`<div class="kv"><span>${tr('qol.ti_monthly_save')}</span><b style="color:var(--eye)">+${tr('common.price_mo',{price:fmt$(v.monthlySave)})}</b></div>`;
   if(v.etfTotal>0)h+=`<div class="kv"><span>${tr('qol.ti_etf_total')}</span><b style="color:var(--bad)">−${fmt$(v.etfTotal)}</b></div>`;
   h+=`<div class="kv"><span>${tr('qol.ti_reach_delta')}</span><b>${reachPct(v.reachBefore)} → ${reachPct(v.reachAfter)}</b></div>`;
@@ -240,14 +240,20 @@ function corridorWaveBar(l){
 function rtrAudit(g){
   const G=RG[g];
   if(!G)return null;
-  const tco=Math.max(1,G.mo+G.cost/36);
+  const fullTco=i=>{
+    const R0=RG[i];
+    const mo=typeof routerMo==='function'?routerMo(i):(ROUTER_MO+R0.mo);
+    const up=typeof routerCost==='function'?routerCost(i,1,0):(ROUTER_COST+R0.cost);
+    return Math.max(1,mo+up/36);
+  };
+  const tco=fullTco(g);
   const gbpsPerK=Math.round(G.cap/(tco/1000));
   const cands=[];
   for(let i=0;i<RG.length;i++){
     if(i===g||!rgOpen(i)||!rgSup(i))continue;
     const N=RG[i];
     if(N.cls<G.cls||N.cap<G.cap)continue;
-    const ntco=Math.max(1,N.mo+N.cost/36),ngpk=Math.round(N.cap/(ntco/1000));
+    const ntco=fullTco(i),ngpk=Math.round(N.cap/(ntco/1000));
     const better=(!rgSup(g))||(!rgNew(g)&&rgNew(i))||(ngpk>gbpsPerK*1.12)||(N.cls===G.cls+1&&N.cap>G.cap)||(N.cls>G.cls&&ngpk>=gbpsPerK*0.9);
     if(better)cands.push({g:i,ngpk,ntco,cls:N.cls});
   }

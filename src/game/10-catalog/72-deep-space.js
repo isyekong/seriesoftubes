@@ -117,9 +117,9 @@ const CELESTIAL_BODIES = {
 
 // 3-longitude Earth rotation coverage complexes required for 24/7 continuous deep-space tracking (~120° spacing).
 const DSN_SECTORS = [
-  { id: 'amer', nameKey: N_('space.dsn_amer'), refCities: 'Goldstone / Mexico / Santiago', lonMin: -170, lonMax: -30 },
-  { id: 'emea', nameKey: N_('space.dsn_emea'), refCities: 'Madrid / Frankfurt / Johannesburg', lonMin: -30, lonMax: 70 },
-  { id: 'apac', nameKey: N_('space.dsn_apac'), refCities: 'Canberra / Kashgar / Jiamusi / Tokyo', lonMin: 70, lonMax: 180 },
+  { id: 'amer', nameKey: N_('space.dsn_amer'), refCities: 'Goldstone / Mexico / Santiago', cityIds: ['lax', 'mex', 'scl'], lonMin: -170, lonMax: -30 },
+  { id: 'emea', nameKey: N_('space.dsn_emea'), refCities: 'Madrid / Frankfurt / Johannesburg', cityIds: ['mad', 'fra', 'jnb'], lonMin: -30, lonMax: 70 },
+  { id: 'apac', nameKey: N_('space.dsn_apac'), refCities: 'Canberra / Kashgar / Jiamusi / Tokyo', cityIds: ['syd', 'urc', 'tok', 'sin'], lonMin: 70, lonMax: 180 },
 ];
 
 // Reserved hook pipeline for future interplanetary compute(), daily ticks, and relay routing.

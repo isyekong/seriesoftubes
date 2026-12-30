@@ -118,6 +118,7 @@ function txSvcMonth(b){const w=txPers(b.net).svc;if(b.mood>=90)txMood(b.net,'svc
 // Operations and wholesale share the ASN ledger. Keeping the account id separate
 // from the business type lets legacy contracts retain their original workload.
 const OM_PARTNER={video:'nfx',game:'tgi',ai:'ggl',finance:'ntt',live:'akm',office:'mlv',backup:'ovh',update:'msf',short_video:'bdc',cloud:'amz'};
+const OM_PARTNER_CN={video:'iqy',game:'tcs',ai:'hwc',finance:'jdc',live:'bil',office:'mtn',backup:'ksc',update:'wsc',short_video:'dyc',cloud:'abc'};
 const txDeliveryNew=(trust=.75)=>({trust,quality:trust,periods:0,rate:0,breach:0,partner:0,cut:0});
 function txDeliveryClean(s,old,ledger,valid){
   if(!s.hub)return;

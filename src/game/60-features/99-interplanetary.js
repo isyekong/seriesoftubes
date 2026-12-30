@@ -162,14 +162,17 @@ function spaceDsnReadiness(s = S) {
       return isFinite(lon) && lon >= sec.lonMin && lon < sec.lonMax;
     });
     const best = matching.slice().sort((a, b) => (b.ant * (b.array2 ? 2 : 1)) - (a.ant * (a.array2 ? 2 : 1)))[0] || null;
-    const ready = !!(best && best.ant >= 8);
-    return { id: sec.id, nameKey: sec.nameKey, refCities: sec.refCities, count: matching.length, bestCity: best ? best.city : null, bestAnt: best ? best.ant : 0, ready };
+    const bestAnt = best ? best.ant : 0;
+    const prog = Math.min(1, bestAnt / 8);
+    const ready = bestAnt >= 8;
+    return { id: sec.id, nameKey: sec.nameKey, refCities: sec.refCities, cityIds: sec.cityIds || [], count: matching.length, bestCity: best ? best.city : null, bestAnt, prog, ready };
   });
   const covered = sectors.filter(x => x.ready).length;
+  const sectorProg = sectors.reduce((a, x) => a + x.prog, 0) / 3;
   const hasLasers = !!(P && P.rd && P.rd.las);
   const hasHighBand = !!(P && P.rd && (P.rd.vband || P.rd.eband));
   const hasHeavy = !!(P && P.rd && P.rd.heavy);
-  const score = Math.round((covered / 3) * 55 + (hasLasers ? 20 : 0) + (hasHighBand ? 15 : 0) + (hasHeavy ? 10 : 0));
+  const score = Math.round(sectorProg * 55 + (hasLasers ? 20 : 0) + (hasHighBand ? 15 : 0) + (hasHeavy ? 10 : 0));
   return { sectors, covered, totalSectors: 3, hasLasers, hasHighBand, hasHeavy, score };
 }
 
@@ -298,10 +301,11 @@ function pieSpaceHtml(P) {
           </div>
           <p class="meta" style="margin:4px 0 6px">${tr('space.dsn_lead')}</p>
           <div class="bar ${dsn.score >= 80 ? 'me' : dsn.score >= 40 ? 'warn' : ''}"><i style="width:${dsn.score}%"></i></div>
-          ${dsn.sectors.map(sec => `<div class="kv"><span>${sec.ready ? '✅' : '⬜'} ${tr(sec.nameKey)}</span><b>${sec.bestCity ? `${esc(cityName(sec.bestCity))} (${sec.bestAnt}📡)` : tr('space.dsn_none')}</b></div>`).join('')}
+          ${dsn.sectors.map(sec => { const rec = Array.isArray(sec.cityIds) && sec.cityIds.length ? sec.cityIds.filter(isCity).map(c => cityName(c)).join(' / ') : String(sec.refCities || ''); return `<div class="kv"><span>${sec.ready ? '✅' : sec.bestAnt > 0 ? '🟡' : '⬜'} ${tr(sec.nameKey)}</span><b>${sec.bestCity ? `${esc(cityName(sec.bestCity))} (${sec.bestAnt}/8📡)` : tr('space.dsn_none')}</b></div>${sec.ready ? '' : `<div class="meta" style="margin:-1px 0 4px 20px">${tr('ux.space_dsn_rec', { cities: rec })}</div>`}`; }).join('')}
           <div class="kv"><span>${dsn.hasLasers ? '✅' : '⬜'} ${tr('space.req_lasers')}</span><b>${dsn.hasLasers ? tr('common.done') : tr('space.req_pending')}</b></div>
           <div class="kv"><span>${dsn.hasHighBand ? '✅' : '⬜'} ${tr('space.req_band')}</span><b>${dsn.hasHighBand ? tr('common.done') : tr('space.req_pending')}</b></div>
           <div class="kv"><span>${dsn.hasHeavy ? '✅' : '⬜'} ${tr('space.req_heavy')}</span><b>${dsn.hasHeavy ? tr('common.done') : tr('space.req_pending')}</b></div>
+          ${dsn.score < 100 ? `<div class="btns" style="margin-top:8px">${dsn.covered < 3 ? btn('📡 ' + tr('ux.space_go_dish'), 'pieTab', { t: 'dish' }, 'ghost sm') : ''}${!dsn.hasLasers || !dsn.hasHighBand || !dsn.hasHeavy ? btn('🧪 ' + tr('ux.space_go_rd'), 'pieTab', { t: 'co' }, 'ghost sm') : ''}</div>` : ''}
         </div>
       </div>
     </div>
@@ -420,8 +424,8 @@ function spaceMapDraw(cv) {
   }
   ctx.restore();
 
-  // Draw Earth, Moon, Mars discs + labels
-  const drawBody = (x, y, r, col, label, sel) => {
+  // Draw Earth, Moon, Mars discs + anti-overlap labels
+  const drawBody = (x, y, r, col, label, sel, align = 'left', dy = 4) => {
     if (sel) {
       ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2);
       ctx.strokeStyle = '#ff4f9a'; ctx.lineWidth = 2; ctx.stroke();
@@ -429,13 +433,23 @@ function spaceMapDraw(cv) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = col; ctx.fill();
     ctx.strokeStyle = '#070b1f'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.save();
     ctx.fillStyle = '#f8fafc';
     ctx.font = '800 11px Nunito,sans-serif';
-    ctx.fillText(label, x + r + 5, y + 4);
+    const pad = r + 6;
+    let tx = align === 'right' ? x - pad : x + pad;
+    let ta = align;
+    if (ta === 'left' && tx > W - 42) { ta = 'right'; tx = x - pad; }
+    else if (ta === 'right' && tx < 42) { ta = 'left'; tx = x + pad; }
+    ctx.textAlign = ta;
+    ctx.fillText(label, tx, clamp(y + dy, 34, H - 8));
+    ctx.restore();
   };
-  drawBody(ex, ey, 8, '#38bdf8', tr('space.body_earth'), body === 'leo');
-  drawBody(lx, ly, 4.5, '#e2e8f0', tr('space.body_luna'), body === 'luna');
-  drawBody(mx, my, 6.5, '#f97316', tr('space.body_mars'), body === 'mars');
+  const moonRight = lx >= ex, moonBelow = ly >= ey;
+  const earthDy = my < ey ? 16 : (moonBelow ? -9 : 14);
+  drawBody(ex, ey, 8, '#38bdf8', tr('space.body_earth'), body === 'leo', moonRight ? 'right' : 'left', earthDy);
+  drawBody(lx, ly, 4.5, '#e2e8f0', tr('space.body_luna'), body === 'luna', moonRight ? 'left' : 'right', moonBelow ? 10 : -6);
+  drawBody(mx, my, 6.5, '#f97316', tr('space.body_mars'), body === 'mars', mx > W * 0.72 ? 'right' : 'left', my < ey ? -8 : 4);
 
   // Top-left live telemetry caption inside canvas
   ctx.fillStyle = 'rgba(248,250,252,0.88)';

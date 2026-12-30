@@ -9,7 +9,7 @@ const dlOpen=k=>!!dlState().open[k];
 // An offer's state: 2 ready to sign as it is, 1 signable but a requirement is not met yet, 0 needs a POP first.
 // (an orbit offer the sky cannot deliver yet can be signed, but it is not ready: it needs work in orbit first; nor is a
 // cloud tenant with no slot left for it or wants you do not meet yet, #513)
-const dlSt=o=>!bHas(o)?0:reqOk(o)&&!pieOfferWhy(o)&&!(o.type==='cloud'&&hyper()&&(!hsSlotFree()||hsOfferWants(o).length))?2:1;
+const dlSt=o=>!bHas(o)?0:reqOk(o)&&!pieOfferWhy(o)&&!(o.type==='scrub'&&!hasScrub())&&!(o.type==='cloud'&&hyper()&&(!hsSlotFree()||hsOfferWants(o).length))?2:1;
 // What the tab bar counts, worked out once per routing and day (requirements can walk the network): offers you can sign
 // today, haggles and (Wholesale) requests waiting for an answer; red while customers are unhappy.
 function dealsBadge(){let m=UI._dlb;const hg=clHags(),red=custStats().unhappy>0;
@@ -30,10 +30,10 @@ function dlOffer(o,s){const k='o:'+o.id,op=dlOpen(k),due=rvDue(o),left=(due||o.e
   // Ready: the state sits next to the buttons, and is what unfolds the fine print.
   const st=s===2?`✓ ${tr('deals.ready_to_sign')}${n?` · ${trn('hud_and_panels.n_special_requirement',n)}`:''}`:'';
   const line=s===0?`<div class="dl-st bad">${tr('hud_and_panels.needs_a_pop_in_cities',{cities:miss.map(x=>cityName(x)).join(', ')})}</div>`
-    :s===1&&un?`<div class="dl-st warn">${trn('deals.n_requirements_not_met',un)}</div>${reqList(o)}${reqFixHtml(o)}`:'';
+    :s===1?`<div class="dl-st warn">${un?trn('deals.n_requirements_not_met',un):tr('ux.deal_prereq_missing')}</div>${un?reqList(o)+reqFixHtml(o):''}<div class="meta">${tr('ux.deal_grace_hint')}</div>`:'';
   return `<div class="row dl-o"><div class="grow"><div class="nm">${esc(bizName(o))} <span class="dl-d${left<=DL_SOON?' soon':''}">${tr('ui.n_d_left',{n:left})}${due?' ⚔️':''}</span></div>
     <div class="meta">${esc(BIZ_T[o.type].l)} · ${cityName(o.city)}${o.city2?' ⇄ '+cityName(o.city2):''} · <b>${bTerms(o)}</b></div>${txWhy(o)}${line}${offerWarn(o)}${sky}${bRisk(o)}${slP()==='eng'&&salesBig(o.type)?`<div class="meta">${tr('sales.eng_too_big',{name:esc(slCap())})}</div>`:''}${op?more:''}
-    <div class="btns">${s?(rvMust(o)?'':btn(tr('common.accept'),'accept',{id:o.id},sky?'ghost sm':'green sm')):btn(tr('common.go_there'),'focusCity',{city:miss[0]},'ghost sm')}${btn(tr('common.decline'),'decline',{id:o.id},'ghost sm')}${s===2?(more?tog(st):`<span class="dl-st ok">${st}</span>`):more?tog(tr('noc.details')):''}</div></div></div>`;}
+    <div class="btns">${s?(rvMust(o)?'':btn(tr('common.accept'),'accept',{id:o.id},s===2?'green sm':'ghost sm')):btn(tr('common.go_there'),'focusCity',{city:miss[0]},'ghost sm')}${btn(tr('common.decline'),'decline',{id:o.id},'ghost sm')}${s===2?(more?tog(st):`<span class="dl-st ok">${st}</span>`):more?tog(tr('noc.details')):''}</div></div></div>`;}
 function dlOffers(){const D=dlState(),all=S.offers.map(o=>[o,dlSt(o)]).sort((a,b)=>b[1]-a[1]||a[0].exp-b[0].exp);
   if(!all.length)return `<p class="empty">${S.biz.length?tr('hud_and_panels.no_open_offers_right_now_businesses'):tr('deals.no_offers_yet')}</p>`;
   const rd=all.filter(x=>x[1]===2).length,f=all.length>DL_PG?D.f:'all',rows=f==='ready'?all.filter(x=>x[1]===2):f==='work'?all.filter(x=>x[1]<2):all;

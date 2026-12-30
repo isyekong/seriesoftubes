@@ -103,6 +103,11 @@
 :where(:root.dark) .goal .gr{color:var(--eye)}
 :where(:root.dark) .empty{color:var(--ink2)}
 :where(:root.dark) .inc{background:#371E1F;color:var(--ink)}
+:where(:root.dark) .inc.inc-ok{background:#28342C;color:var(--ink)}
+:where(:root.dark) .inc.inc-info{background:#202F3B;color:var(--ink)}
+:where(:root.dark) .inc.inc-warn{background:#403823;border-color:#D9822B;color:var(--ink)}
+:where(:root.dark) .inc.inc-bad{background:#3C2024;border-color:#D63939;color:var(--ink)}
+:where(:root.dark) .inc.inc-accent{background:#1E2138;color:var(--ink)}
 :where(:root.dark) .inc .meta{color:var(--ink2)}
 :where(:root.dark) .toast{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .toast.good{background:#253B2E;color:var(--ink)}
@@ -843,7 +848,7 @@
 :where(:root.dark) .partner-offers>div{background-color:color-mix(in srgb,currentColor 5%,transparent)}
 :where(:root.dark) #hWorldOnline{color:var(--ink2)}
 :where(:root.dark) #hWorldPending{background:var(--me);color:var(--on)}
-:where(:root.dark) .world-num:not(:empty){background:var(--soft);color:var(--ink2)}
+:where(:root.dark) .world-num:not(:empty),:where(:root.dark) .world-num[data-empty]:empty{background:var(--soft);color:var(--ink2)}
 :where(:root.dark) .world-panel .b.active{background:var(--wave);color:var(--on)}
 :where(:root.dark) .world-row.mine{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .world-row .world-on{color:var(--ink)}
@@ -1017,8 +1022,3 @@
 :where(:root.dark) .setup-chk{background:var(--paper);color:transparent}
 :where(:root.dark) .setup-card.on .setup-chk,:where(:root.dark) .setup-row.on .setup-chk{background:var(--me);color:#fff}
 /* Inline styles in the game's HTML. */
-:where(:root.dark) [style*="background:#E6F4FF"]{background:#202F3B!important}
-:where(:root.dark) [style*="background:#EAF7EE"]{background:#28342C!important}
-:where(:root.dark) [style*="background:#EEF0FF"]{background:#1E2138!important}
-:where(:root.dark) [style*="background:#FFE2E6"]{background:#3C2024!important}
-:where(:root.dark) [style*="background:#FFF1D6"]{background:#403623!important}

@@ -37,7 +37,7 @@ function opsCompetitors(a=S.home,b=a){
 function opsCompetitorRoster(a=S.home,b=a){
   const m=S.hub.market,reg=CITY[a].reg,other=CITY[b].reg;
   const edge=rvEk(a,b),order=[];
-  for(const id of [...Object.values(OM_PARTNER),...m.regional]){
+  for(const id of [...Object.values(OM_PARTNER),...Object.values(OM_PARTNER_CN),...m.regional]){
     const z=S.tx?.m?.[id]?.service?.detour;
     if(z?.k===edge&&z.ready<=S.day&&z.until>S.day)order.push(z.id);
   }

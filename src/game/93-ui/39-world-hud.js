@@ -2,7 +2,7 @@
 const WORLD={counts:null,pulse:null,generation:0,view:null,sampledAt:0};
 function worldRosterButton(){
   const c=WORLD.counts;
-  return btn(`<span class="world-title">${tr('world.title')}</span> <span class="world-num">${c?tr('world.short',{online:c.online,total:c.total}):tr('ux.world_roster_sub')+' ›'}</span>`,'worldRoster',{},'ghost world-btn');
+  return btn(`<span class="world-title">${tr('world.title')}</span> <span class="world-num" data-empty="${esc(tr('ux.world_roster_sub')+' ›')}">${c?tr('world.short',{online:c.online,total:c.total}):''}</span>`,'worldRoster',{},'ghost world-btn');
 }
 function worldLeagueButton(){return btn(tr('world.league'),'worldLeague',{},'ghost');}
 function worldSetCounts(data){
@@ -13,8 +13,9 @@ function worldSetCounts(data){
   const valid=data&&navigator.onLine!==false&&[data.online,data.total].every(n=>Number.isSafeInteger(n)&&n>=0)&&data.online<=data.total;
   WORLD.counts=valid?{online:data.online,total:data.total}:null;
   WORLD.sampledAt=valid?Date.now():0;
-  const label=valid?tr('world.short',WORLD.counts):tr('ux.world_roster_sub')+' ›';
-  for(const el of document.querySelectorAll('.world-num'))el.textContent=label;
+  const label=valid?tr('world.short',WORLD.counts):'';
+  const empty=tr('ux.world_roster_sub')+' ›';
+  for(const el of document.querySelectorAll('.world-num')){el.textContent=label;el.dataset.empty=empty;}
   worldHud();
 }
 function worldHud(){

@@ -76,7 +76,7 @@ function omCampaign(routes,d){
       const contracts=m.book.filter(x=>x.k===v.k&&x.side!=='buy'&&omLive(x));
       const target=contracts.find(x=>x.side==='client')?.t;
       const share=clamp(contracts.reduce((s,x)=>s+x.g,0)/Math.max(1,ask.pool),0,1);
-      zones.push({k:v.k,cut,waive,cost,choice:'',share,target:OM_PARTNER[target]||''});
+      zones.push({k:v.k,cut,waive,cost,choice:'',share,target:target?omClientNet(target,CITY[v.a]?.reg)||'':''});
       daily+=cost;
     }
     if(!zones.length)continue;
@@ -95,7 +95,7 @@ function omWarDetour(w,c,d){
   if(!z||w.bypass||chFrozen())return;
   const [a,b]=z.k.split('|'),price=Math.ceil(waveMo(kmBetween(a,b),isSub(a,b),2)*3);
   if(c.balance.cash<price+w.daily*14)return;
-  const net=z.target||(c.id.startsWith('net:')?c.id.slice(4):OM_PARTNER.office);
+  const net=z.target||(c.id.startsWith('net:')?c.id.slice(4):omClientNet('office',CITY[a]?.reg));
   if(!isNet(net)||merged(net))return;
   const last=S.tx.m[net]?.service?.detour;
   if(last?.k===z.k&&last.until>d)return;
@@ -136,7 +136,7 @@ function omWarDay(m,d){
     for(const z of w.zones){
       const held=m.book.filter(x=>x.k===z.k&&x.side!=='buy'&&omLive(x));
       const incumbent=held.find(x=>x.side==='client');
-      if(incumbent)z.target=OM_PARTNER[incumbent.t];
+      if(incumbent)z.target=incumbent.net||omClientNet(incumbent.t,incumbent.area||CITY[z.k.split('|')[0]]?.reg);
       z.share=Math.min(1,held.reduce((sum,x)=>sum+x.g/Math.max(1,x.pool),0));
     }
     omWarDetour(w,c,d);

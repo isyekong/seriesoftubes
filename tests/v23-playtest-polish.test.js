@@ -80,8 +80,9 @@ test('Cut 2 & 3: Setup flow, Day 1 Zhengzhou hierarchy, dynamic preset gating, B
 
   // 1. Title screen Global Players bar never blank + Chinese network name in zh
   ev('showTitle()');
-  const rosterTxt = d.querySelector('.title-roster').textContent;
-  assert.match(rosterTxt, /榜单与赛季/, 'title roster subtitle populated even offline');
+  const rosterNum = d.querySelector('.title-roster .world-num');
+  assert.equal(rosterNum.textContent, '', 'offline .world-num textContent stays empty for network-state contracts');
+  assert.match(rosterNum.dataset.empty || '', /榜单与赛季/, 'title roster offline subtitle populated via data-empty');
   const zhName = ev('randomNetworkName()');
   assert.match(zhName, /[\u4e00-\u9fff]/, 'Chinese network name generator active in zh locale');
 

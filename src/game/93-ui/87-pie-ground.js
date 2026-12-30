@@ -48,7 +48,7 @@ const pieDishConfirm=d=>`<div class="pie-confirm"><span>${tr('pie.dish_close_q',
 // the discount, the crusts each one reaches, and its own Build button. The best few show; the rest unfold.
 const PIE_PAD_SHOW=4;
 function piePadPick(P,can){const cs=Object.keys(S.pops).filter(c=>pieCoast(c)&&!P.pads.some(p=>p.city===c)).sort((a,b)=>Math.abs(CITY[a].lat)-Math.abs(CITY[b].lat));
-  if(!cs.length)return `<p class="meta">${tr('pie.pad_none_left')}</p>`;
+  if(!cs.length){const anyCoast=Object.keys(S.pops).some(pieCoast);return `<p class="meta">${anyCoast?tr('pie.pad_none_left'):tr('ux.pie_no_coastal_pop')}</p>`;}
   const all=!!UI.piePadAll,show=all?cs:cs.slice(0,PIE_PAD_SHOW),price=fmt$(piePrice(PIE_PAD)),full=P.pads.length>=PIE_PAD_MAX;
   const card=c=>{const la=CITY[c].lat,eq=pieEq(c);
     return `<div class="pie-site"><div class="pie-site-h"><b>${esc(cityName(c))}</b><span class="tag ${eq>0?'open':'st'}">${eq>0?'−'+pct(eq):tr('pie.pad_no_discount')}</span></div><small class="pie-site-cc">${esc(pieLicCountry(CITY[c].cc))}</small>

@@ -82,7 +82,7 @@ test('Expanded v2.0-v2.3 universal and context-aware goals show and complete acc
 
   // Universal goal checks
   assert.equal(ev("GOALS.find(g=>g.id==='campus').ok()"), false);
-  ev("S.pops.fra.sites=5");
+  ev("S.pops.fra.site2=true;S.pops.fra.sites=4;S.pops.fra.campus=1");
   assert.equal(ev("GOALS.find(g=>g.id==='campus').ok()"), true);
 
   // Dynamic ops enables ops_* goals
@@ -102,8 +102,10 @@ test('Expanded v2.0-v2.3 universal and context-aware goals show and complete acc
   const withPie = ids();
   assert.ok(withPie.includes('pie_const') && withPie.includes('pie_dsn'));
   assert.equal(ev("GOALS.find(g=>g.id==='pie_const').ok()"), false);
-  ev("S.pie.dishes.push({id:'d1',city:'fra',ant:16,array2:true})");
+  assert.equal(ev("GOALS.find(g=>g.id==='pie_dsn').ok()"), false);
+  ev("S.pops.nyc={...S.pops.fra};S.pops.tok={...S.pops.fra};S.pie.dishes.push({id:'d1',city:'fra',ant:16,array2:true},{id:'d2',city:'nyc',ant:8},{id:'d3',city:'tok',ant:8});S.pie.rd.las=true;S.pie.rd.vband=true;");
   assert.equal(ev("GOALS.find(g=>g.id==='pie_const').ok()"), true);
+  assert.equal(ev("GOALS.find(g=>g.id==='pie_dsn').ok()"), true);
   assert.deepEqual(errors, []);
 });
 
