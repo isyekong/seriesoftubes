@@ -3,6 +3,7 @@
 /* === 1. Main Map Customer Physical Route Highlighting (#60) === */
 let CR_CACHE=null;
 
+const custExitSketch=b=>!BIZ_T[b.type]?.l2&&!BIZ_T[b.type]?.fiber;
 function custRouteInfo(bizId=UI&&UI.custRoute){
   if(!S||!R||!bizId)return null;
   const b=S.biz.find(x=>x.id===bizId);
@@ -87,7 +88,7 @@ function custRouteInfo(bizId=UI&&UI.custRoute){
         cur=u;
       }
     }
-    if(targets.length)latMs=dist.get(targets[0]);
+    // The selection cost includes a load bias and cannot be shown as measured RTT.
   }
 
   let km=0;
@@ -96,7 +97,7 @@ function custRouteInfo(bizId=UI&&UI.custRoute){
     if(l)km+=l.km;
   }
   const pathText=pathNodes?pathNodes.map(c=>cityName(c)).join(' → '):endpoints.map(c=>cityName(c)).join(' ⇄ ');
-  const v={id:b.id,name:bizName(b),type:b.type,linkIds,edgeKeys,cities,endpoints,hops:edgeKeys.size,km:Math.round(km),latMs,viaSky,pathText};
+  const v={id:b.id,name:bizName(b),type:b.type,estimate:custExitSketch(b),linkIds,edgeKeys,cities,endpoints,hops:edgeKeys.size,km:Math.round(km),latMs,viaSky,pathText};
   CR_CACHE={S,R,id:bizId,nL,v};
   return v;
 }
@@ -104,7 +105,7 @@ function custRouteInfo(bizId=UI&&UI.custRoute){
 function custRouteBannerHtml(){
   const cr=custRouteInfo();
   if(!cr)return '';
-  const meta=cr.viaSky?tr('world3.cr_orbit'):cr.hops?tr('world3.cr_hops',{n:cr.hops,km:cr.km.toLocaleString()}):tr('world3.cr_local');
+  const meta=cr.estimate?tr('world3.cr_estimate'):cr.viaSky?tr('world3.cr_orbit'):cr.hops?tr('world3.cr_hops',{n:cr.hops,km:cr.km.toLocaleString()}):tr('world3.cr_local');
   const lat=Number.isFinite(cr.latMs)?` · ${cr.latMs.toFixed(1)} ms`:'';
   return `<div class="lens-plan v23-crbar">
     <span class="v23-crtxt">🗺️ <b>${esc(cr.name)}</b> <span class="meta">${esc(meta)}${lat}</span></span>
@@ -115,7 +116,7 @@ function custRouteBannerHtml(){
 function custRouteBtn(b,cls='ghost sm'){
   if(!b||pzOn())return '';
   const on=UI&&UI.custRoute===b.id;
-  return btn(on?tr('world3.cr_showing'):tr('world3.cr_btn'),'custRoute',{id:b.id},on?'pink sm':cls,false,tr('world3.cr_tip'));
+  return btn(on?tr('world3.cr_showing'):tr('world3.cr_btn'),'custRoute',{id:b.id},on?'pink sm':cls,false,custExitSketch(b)?tr('world3.cr_estimate'):tr('world3.cr_tip'));
 }
 
 /* === 2. Self-Owned IX Remote Peering Ports (#469) === */

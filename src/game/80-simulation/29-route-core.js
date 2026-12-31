@@ -13,7 +13,7 @@ function routeCore(){
   let NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD,
     E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi,SPi,ALONE,TR,base,eff,
-    WAVES=null,NX=0,FTX,FSRC,TX=0,RX=0,PEERS,USED=null,TXD,RXD,CAPX=null,CIX=null,HPX=null,DTX=null,VISX=null,TEF=null,EP=0;
+    WAVES=null,NX=0,FTX,FSRC,METER,TX=0,RX=0,PEERS,USED=null,TXD,RXD,CAPX=null,CIX=null,HPX=null,DTX=null,VISX=null,TEF=null,EP=0;
   // The flow being routed, and from its POP: distances, arriving edges and the paths walked so far, by city index.
   // F: its index; fci, fnj: its city and network index. BRX: BRJ with each list as a list object of one shape (lx()).
   let F=0,fci=0,fnj=0,Dv=null,Pv=null,PP=null,vis=0,GN=0,walked=[],BRX=[];const G=[],REST=[];
@@ -204,7 +204,22 @@ function routeCore(){
       }
       if(EGT[kx]===0&&!EGO.includes(kx))EGO.push(kx);EGT[kx]+=ok;if(!NEG[nr]){NEG[nr]=R2.netEg[NET_IDS[nr]]={c:0,p:0,ix:0,t:0};NEO.push(nr);}NEA[nr*4+kx]+=ok;if(FSRC[F]===0)NEA[NN*4+nr]+=ok;
       // Where each flow left (the PNI list asks what a PNI here would take over, #175).
-      if(e.J>0||kx===0&&R2.tide){const m=e.byC||(e.byC=new Map()),v=m.get(ci);if(v){v[0]+=ok;v[2]+=ok*RX;if(bz){v[1]+=ok;v[3]+=ok*RX;}}else m.set(ci,[ok,bz?ok:0,ok*RX,bz?ok*RX:0]);}
+      // An hourly content order can extend a natural flow. Attribute only
+      // the original share to this city's contracts, after border losses.
+      let paid=0;
+      if(F<METER.end&&(!METER.protect||bz)){
+        const slot=WAVES?.clients?.slots[F],claim=slot&&WAVES.clients.groups[slot-1];
+        paid=claim?ipClaimDelivery(WAVES,claim,ok/amt):ok;
+        METER.got[3*ci+FSRC[F]]+=paid;
+      }
+      if(e.J>0||kx===0&&R2.tide){
+        const m=e.byC||(e.byC=new Map());
+        let v=m.get(ci);
+        if(!v)m.set(ci,v=[0,0,0,0,0,0,0]);
+        v[0]+=ok;v[2]+=ok*RX;
+        if(bz){v[1]+=ok;v[3]+=ok*RX;}
+        if(e.J>0)v[4+FSRC[F]]+=paid*RX;
+      }
       if(kx===0){FGT[F]+=ok;FTI[F]=e.xi;}else if(kx===1){FGI[F]+=ok;FII[F]=e.xi;}else if(kx===2){if(e.ci===ci&&PNIJ[x]===nr)FGH[F]+=ok;else FGP[F]+=ok;}}
     return amt;
   };
@@ -370,7 +385,7 @@ function routeCore(){
     nodes(o){({NRES,NSEEN,NORD,NLOAD,EL,NKN,SEN,ACN,NC,SED,ACD}=o);},
     run(o,PASSES,RANKS,RSET){({E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
         TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi,SPi,ALONE,TR,base,eff}=o);
-      WAVES=o.waves||null;NX=E.length;FTX=o.FTX;FSRC=o.FSRC;
+      WAVES=o.waves||null;NX=E.length;FTX=o.FTX;FSRC=o.FSRC;METER=o.meter;
       TXD=new Float64Array(NX);RXD=new Float64Array(NX);
       PEERS=new Array(NN);
       for(const e of E){
@@ -398,7 +413,7 @@ function routeCore(){
         const e=E[x];e.tx=TXD[x];e.rx=RXD[x];e.used=USED[x];
       }
       // Nothing of this day is kept: the next run() sets its own.
-      FSRC=FTX=PEERS=WAVES=E=R2=BRJ=BRX=SDi=SPi=teCache=TEF=TEE=TC=null;TSD=TSP=null;walked=[];}};
+      METER=FSRC=FTX=PEERS=WAVES=E=R2=BRJ=BRX=SDi=SPi=teCache=TEF=TEE=TC=null;TSD=TSP=null;walked=[];}};
 }
 // The core in use (a test can put the plain one in its place: tests/speed.slow.test.js).
 let ROUTE=routeCore();

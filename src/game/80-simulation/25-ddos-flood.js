@@ -70,11 +70,11 @@ function ddosLoad(X){const {E,okBy,R2}=X;R2.ddos=[];R2.haul=[];R2.tgtF={};R2.bbF
   if(X.autoBh)R2.teBlack=recs.reduce((n,m)=>n+m.up,0);
   return recs;}
 /* After routing: a port offered more than it carries drops the same share of everyone's traffic on it. Then what the
-   attacks cost everyone else (collateral) and the target. X.lost(ci,g,bz,e) takes served traffic away again. */
+   attacks cost everyone else (collateral) and the target. X.lost also subtracts each queue’s affected inbound traffic. */
 function ddosAfter(recs,X){const {E,R2}=X;if(!recs)return;const lostC={};let lost=0;
   for(const m of recs)if(m.wx)wrSnapAfter(m);
   for(const e of E){if(!(e.J>0))continue;const L=e.rx,fac=Math.min(1,e.cap/(e.J+L));
-    if(fac<1&&e.byC)for(const [ci,v] of e.byC){const x=v[2]*(1-fac),y=v[3]*(1-fac);X.lost(ci,x,y,e);lostC[ci]=(lostC[ci]||0)+x;lost+=x;}
+    if(fac<1&&e.byC)for(const [ci,v] of e.byC){const x=v[2]*(1-fac),y=v[3]*(1-fac);X.lost(ci,x,y,e,v,1-fac);lostC[ci]=(lostC[ci]||0)+x;lost+=x;}
     if(fac<0.97){R2.ddosHot[e.city]=1;}
     e.fac=fac;e.rx=Math.min(e.cap,L+e.J);e.used=Math.max(e.rx,e.tx);}
   const tot=recs.reduce((n,m)=>n+(m.offline?0:m.attack.gbps),0)||1;

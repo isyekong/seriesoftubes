@@ -21,6 +21,7 @@ const YEARS = +(process.env.PIE_BALANCE_YEARS || 0);
 // - the ground grows with the customers: an antenna on the busiest dish when one is over 90% or the healthy dishes (fiber
 //   there at least 97% up) hold less than 1.3x what is sold, a new dish when every healthy dish has 16, at a well-served
 //   POP under the crust (fiber at least 98% up), cheapest landing rights first, the first eight spread out;
+//   Count actual access delivery like the sales engineer. A long RTT alone cannot disqualify a dish.
 // - landing rights renewed before they lapse, every orbit offer signed.
 // With gov (the second test), the same player also takes government money: asks 50% in every Rural Digital Pie Fund
 // auction, takes the Ex-Im Pie Bank's loan and keeps a dish in its country (the covenant).
@@ -33,19 +34,19 @@ function sim(days, stop = false, seed = 7, gov = false) {
     isTier1=()=>true;after=()=>{};pieModal=()=>{};compute();pieInit();ACT.pieFound();ACT.pieFactory();ACT.pieRd({k:'reuse'});ACT.pieRd({k:'las'});
     for(const c of Object.keys(S.pops).filter(c=>pieCoast(c)&&piePadOk(c,'short')).sort((a,b)=>Math.abs(CITY[a].lat)-Math.abs(CITY[b].lat)).slice(0,2))ACT.piePad({city:c});
     window.__site=()=>{const ds=S.pie.dishes,lic=c=>pieLicOk(CITY[c].cc)?0:pieLicPrice(CITY[c].cc);
-      const c=Object.keys(S.pops).filter(c=>pieCovers('short',c)&&!ds.some(x=>x.city===c)&&sfOf(R,c)>=0.98).sort((a,b)=>lic(a)-lic(b)||CITY[b].P-CITY[a].P);
+      const c=Object.keys(S.pops).filter(c=>pieCovers('short',c)&&!ds.some(x=>x.city===c)&&ipDelivery(R,c)>=0.98).sort((a,b)=>lic(a)-lic(b)||CITY[b].P-CITY[a].P);
       return (ds.length<8&&c.find(x=>ds.every(d=>pieKm(d.city,x)>=1500)))||c[0];};
     window.__step=()=>{const P=S.pie,C=CRUSTS.short,rk=P.rd.reuse?'again':'falcon';S.nextFail=1e9;S.nextEvent=1e9;let dirty=false;
       while(P.q.length<2*P.pads.length&&pieLive('short')+P.crusts.short.queued+ROCKETS[rk].pies<=C.full){if(!pieQuote(rk,'short',{las:true}).ok)break;ACT.pieLaunch({rk,cr:'short'});}
       const storm=S.inc.some(i=>i.type==='piestorm'&&i.until>S.day);if(storm!==P.safe){ACT.pieSafe();dirty=true;}
-      if(pieUp('short')){const ok=x=>pieLicOk(CITY[x.city].cc)&&sfOf(R,x.city)>=0.97,u=x=>((R.pie&&R.pie.used[x.city])||0)/(x.ant*PIE_ANT_G);
+      if(pieUp('short')){const ok=x=>pieLicOk(CITY[x.city].cc)&&ipDelivery(R,x.city)>=0.97,u=x=>((R.pie&&R.pie.used[x.city])||0)/(x.ant*PIE_ANT_G);
         const cap=pieDishes().filter(ok).reduce((a,d)=>a+d.g,0),need=Math.min(pieMarket(),pieSold()*1.3+400);
         if(cap<need||P.dishes.some(x=>ok(x)&&u(x)>0.9&&x.ant<PIE_ANT_MAX)){const d=P.dishes.filter(x=>ok(x)&&x.ant<PIE_ANT_MAX).sort((a,b)=>u(b)-u(a))[0];
           if(d)ACT.pieAnt({id:d.id});else{const c=__site();if(c){if(!pieLicOk(CITY[c].cc))ACT.pieLic({cc:CITY[c].cc});ACT.pieDish({city:c});}}}}
       for(const d of P.dishes){const l=P.lic[CITY[d.city].cc];if(l&&l.state==='ok'&&l.until-S.day<5)ACT.pieLic({cc:CITY[d.city].cc});}
       for(const o of S.offers.filter(o=>BIZ_T[o.type].orbit))ACT.accept({id:o.id});
       if(window.__gov){const G=P.gov;for(const a of G.auc)if(a.bid!==0.5)ACT.pieBid({id:a.id,f:0.5});if(G.ex)ACT.pieExim();
-        const l=pieEximLoan();if(l&&!pieEximDishOk(l)){const c=Object.keys(S.pops).filter(c=>CITY[c].cc===l.pie.cc&&pieCovers('short',c)&&!P.dishes.some(x=>x.city===c)).sort((a,b)=>sfOf(R,b)-sfOf(R,a))[0];
+        const l=pieEximLoan();if(l&&!pieEximDishOk(l)){const c=Object.keys(S.pops).filter(c=>CITY[c].cc===l.pie.cc&&pieCovers('short',c)&&!P.dishes.some(x=>x.city===c)).sort((a,b)=>ipDelivery(R,b)-ipDelivery(R,a))[0];
           if(c){if(!pieLicOk(l.pie.cc))ACT.pieLic({cc:l.pie.cc});ACT.pieDish({city:c});}}}
       const key=[pieHubs().join(),Math.round(pieCarry('short')*10),Math.round(pieCov('short')*10),pieLased('short'),P.safe,S.inc.filter(i=>PIE_INC.includes(i.type)&&i.until>S.day).map(i=>i.id).join(),Object.keys(P.spat).join(),P.gov.aw.length,P.founder.bill>S.day].join('|');if(key!==window.__key)dirty=true;window.__key=key;
       const real=compute;compute=()=>{if(dirty||S.day%30===0){window.__nC=(window.__nC||0)+1;real();}};try{dayTick();}finally{compute=real;}};
@@ -58,9 +59,14 @@ function sim(days, stop = false, seed = 7, gov = false) {
   const rows = [];
   try {
     const d0 = g.ev('S.day');
+    let paidFrom = 0;
     for (let d = 1; d <= days; d++) {
-      g.ev('__step()');
-      if (d % 360 === 0) { rows.push(JSON.parse(g.ev('JSON.stringify(__year())'))); if (stop && rows[rows.length - 1].earned >= rows[rows.length - 1].spent) break; }
+      const paid = g.ev('__step(); S.pie.book.earned >= S.pie.book.spent');
+      paidFrom = paid ? paidFrom || d : 0;
+      if (d % 360 === 0) {
+        rows.push({ ...JSON.parse(g.ev('JSON.stringify(__year())')), paidFrom });
+        if (stop && paid) break;
+      }
       if (process.env.PIE_BALANCE_DIAG && d % 30 === 0) console.log(d, g.ev(`JSON.stringify({c:S.biz.filter(b=>BIZ_T[b.type].orbit).length,un:S.biz.filter(b=>BIZ_T[b.type].orbit&&!((R.pie.sf[b.id]||0)>=0.95)).length,mo:Math.round(R.pie.rev/1e6),hubs:pieHubs(),las:pieLased('short'),cov:+pieCov('short').toFixed(2),inc:S.inc.filter(i=>i.type.startsWith('pie')).map(i=>i.type),spat:Object.keys(S.pie.spat),safe:S.pie.safe,B:Object.fromEntries(Object.entries(__B).map(([k,v])=>[k,Math.round(v)]))})`));
     }
     rows.d0 = d0;
@@ -68,13 +74,12 @@ function sim(days, stop = false, seed = 7, gov = false) {
   return { rows, errors: g.errors, ev: g.ev };
 }
 
-// The year the books balance, within the year it happens. The run stops there (at most 10 years); one that never
-// balances is carried on by its last year's net, for the message.
+// Launches cause large, discrete expenses. An annual linear interpolation can
+// put payback on a day when the books were still in deficit. Count from the
+// first day that stays in the black through the first profitable year-end.
+// Only extrapolate a deficit for the diagnostic when the game never pays back.
 function payback(rows) {
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i], p = rows[i - 1] || { y: 0, spent: 0, earned: 0 };
-    if (r.earned >= r.spent) return p.y + (p.spent - p.earned) / ((r.earned - p.earned) - (r.spent - p.spent));
-  }
+  for (const r of rows) if (r.paidFrom) return r.paidFrom / 360;
   const a = rows[rows.length - 2], b = rows[rows.length - 1], net = (b.earned - a.earned) - (b.spent - a.spent);
   return net > 0 ? b.y + (b.spent - b.earned) / net : Infinity;
 }

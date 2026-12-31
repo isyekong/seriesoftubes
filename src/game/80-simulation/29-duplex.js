@@ -56,10 +56,37 @@ function duplexFlows(flow,m,ci,tx,access,source,eye,biz,weights,thr,loc,r,mtu,kr
           if(hit<1)flow(ci,j,a*(1-hit),false,priority,share);
         }
       }
-      if(raw>0)flow(ci,j,raw*g,false,!!protect,rawTx,true);
+      if(raw>0)flow(ci,j,raw*g,false,!!protect,rawTx,2);
     }
   }
   if(source&&r.tide)r.tide.origins[CITIES[ci].id].end=FLB.n;
+}
+// The three queues share physical paths, but a loss on one queue must not
+// mark another customer's bandwidth as missing. Only totals leave the solver.
+// Access includes residential demand unless RouteScript protects business flows.
+function ipMeter(pools,nc,protect){
+  return {pools,protect,end:0,asked:new Float64Array(3*nc),got:new Float64Array(3*nc)};
+}
+// A client and ordinary traffic can peak at different hours. Attribute
+// the delivered share of each hour's union, then convert back to peak Gbps.
+function ipClaimDelivery(w,claim,factor){
+  const ci=claim.ci,off=24*ci;
+  let delivered=0;
+  for(let h=0;h<24;h++){
+    const total=claim.union[h];
+    if(total>0)delivered+=w.packet[h]*w.times[off+h]/total;
+  }
+  return delivered*claim.base*factor/(w.work[ci]||1);
+}
+function ipMeterFinish(m,r){
+  const shares=r.ipPools={};
+  for(const c in m.pools){
+    const i=3*CIDX[c],lost=r.wrLoss?.[c]||0,srv=r.citySrv[c]||0;
+    const keep=lost>0?srv/(srv+lost):1;
+    if(!m.asked[i]&&!m.asked[i+1]&&!m.asked[i+2])continue;
+    const a=shares[c]=[null,null,null];
+    for(let j=0;j<3;j++)if(m.asked[i+j]>1e-6)a[j]=clamp(m.got[i+j]*keep/m.asked[i+j],0,1);
+  }
 }
 // The symmetric L2 solver reserves once, before IP. Its scalar reservation
 // applies to each direction. A shared satellite span keeps one budget.

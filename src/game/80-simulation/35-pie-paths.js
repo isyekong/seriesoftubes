@@ -112,7 +112,12 @@ function pieFast(X,fastSP,A,B,b,wLat){const Ai=CIDX[A],Bi=CIDX[B],nb=X.bh.length
 // After routing: what orbit earns (terminals, a premium on circuits riding the sky, patchy-sky customers) and what each dish carries.
 function pieMoney(X,R2,V){let rev=0;const sf={},flows=[];
   for(const b of S.biz){const T=BIZ_T[b.type];
-    if(T.orbit){const a=X.term[b.id]||0,gx=X.gx[b.id],s=!(b.bw>0)?0:gx?gx.reduce((t,[c,g])=>t+g*sfOf(R2,c),0)/b.bw:a/b.bw*(X.gs[b.id]?sfOf(R2,X.gs[b.id]):0),v=b.bw*b.rate*Math.min(1,s/0.95);sf[b.id]=s;rev+=v;
+    if(T.orbit){
+      // Only traffic admitted by a dish can be delivered. Use that site's access
+      // bandwidth for each leg, leaving Internet latency to the experience score.
+      const a=X.term[b.id]||0,gx=X.gx[b.id];
+      const got=gx?gx.reduce((t,[c,g])=>t+g*ipDelivery(R2,c),0):a*ipDelivery(R2,X.gs[b.id]);
+      const s=b.bw>0?clamp(got/b.bw,0,1):0,v=b.bw*b.rate*Math.min(1,s/0.95);sf[b.id]=s;rev+=v;
       flows.push({k:'t',id:b.id,type:b.type,city:b.city,dish:X.gs[b.id]||null,g:s*b.bw,rev:v});}
     else if(X.l2o[b.id]&&T.l2){const g=R2.l2[b.id]||0,v=b.bw*b.rate*PIE_LAT_PREM*clamp(g/b.bw,0,1);rev+=v;flows.push(pieCircuit(X,b,g,v,R2.l2lat[b.id]));}}
   // A dish's use: its terminals (what they took from d.left, not the backhaul booked there), then what crossed its edges.
@@ -124,7 +129,7 @@ function pieMoney(X,R2,V){let rev=0;const sf={},flows=[];
   const patchy=piePatchy(X.ds);rev+=patchy.mo;
   // The billing database is down (the Founder's antics, 99-pie-jitters.js): the sky carries on, nobody is invoiced.
   const billOff=pieBillOff()?rev:0;if(billOff)rev=0;
-  V.orbit=rev;R2.pie={rev,billOff,patchy,sf,gs:X.gs,gx:X.gx,isl:X.isl,used,term:X.gsBw,hubs:X.hubs,sky:X.up.length,flows,bh,...pieLoads(X,flows,used,term,bhG)};
+  V.orbit=rev;R2.pie={rev,billOff,patchy,sf,gs:X.gs,gx:X.gx,admitted:X.term,isl:X.isl,used,term:X.gsBw,hubs:X.hubs,sky:X.up.length,flows,bh,...pieLoads(X,flows,used,term,bhG)};
   // For the lazy fiber comparison (pieFiberMs): the graph of this compute, kept out of JSON.
   Object.defineProperty(R2.pie,'_x',{value:{adj:X.adj,fm:{}}});}
 // A sky circuit for the Traffic tab and the traceroute: entry and exit, the dishes it lands at, and each hop through space.

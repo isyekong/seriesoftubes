@@ -19,7 +19,7 @@ Object.assign(ACT,{
      cam.z=Math.max(cam.z,cr.endpoints.length>1?0.8:1.5);
    }
    FRAME.length=0;lensBar();renderPanel();sfx('click');
-   toast(tr('world3.cr_toast',{name:esc(bizName(b))}),'');
+   toast(cr?.estimate?tr('world3.cr_estimate'):tr('world3.cr_toast',{name:esc(bizName(b))}),'');
  },
  custRouteClear:()=>{
    if(!UI.custRoute)return;

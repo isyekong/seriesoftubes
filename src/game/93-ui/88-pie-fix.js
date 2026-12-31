@@ -38,17 +38,39 @@ function pieFullWhy(c,Q){const x=S.pie.dishes.find(y=>y.city===c);if(x&&pieAntLe
   const a=pieNearAnt(c,Q),p=pieNearPop(c,Q);return a?tr('pie_fix.dish_full_top',{city:pieCn(a)}):p?tr('pie_fix.dish_full_near',{city:pieCn(p)}):tr('pie_fix.dish_full_none',{km:PIE_BENT.toLocaleString()});}
 const pieFixGo=c=>btn(tr('pie_fix.open_city',{city:pieCn(c)}),'pieGo',{city:c},'ghost sm');
 const pieFixSee=c=>S.pie.dishes.some(x=>x.city===c)?btn(tr('pie_traffic.a_dish'),'pieDishGo',{city:c},'ghost sm'):'';
-// What keeps orbit customer b short, grouped by its fix: {g group key, k kind, c city, near}.
-function pieShort(b,Q){const gs=Q.gs[b.id];
-  // A dish with room left did not limit it: the crusts over it ran out.
-  if(gs)return sfOf(R,gs)<0.95?{g:'f:'+gs,k:'fiber',c:gs}:(Q.load[gs]||0)<PIE_FULL?{g:'s:'+gs,k:'skyfull',c:gs}:{g:'a:'+gs,k:'ant',c:gs};
+// A terminal can land on multiple dishes. Report the Gbps each city actually
+// dropped, and separately the Gbps the radio links never admitted.
+function pieShortfalls(b,Q){
+  const gs=Q.gs[b.id];
+  if(!gs)return [{...pieNoLanding(b,Q),lack:b.bw}];
+  const admitted=Q.admitted[b.id],parts=Q.gx[b.id]||[[gs,admitted]],landed=new Map(),out=[];
+  for(const [c,g] of parts)landed.set(c,(landed.get(c)||0)+g);
+  for(const [c,g] of landed){
+    const lack=g*(1-ipDelivery(R,c));
+    if(lack>1e-7)out.push({g:'f:'+c,k:'fiber',c,lack});
+  }
+  const lack=b.bw-admitted;
+  if(lack>1e-7){
+    // Antennas are allocated to terminals before backhaul and sky circuits.
+    const spare=Q.dish.find(d=>landed.has(d.city)&&d.cap>d.term+1e-7);
+    out.push(spare?{g:'s:'+spare.city,k:'skyfull',c:spare.city,lack}:{g:'a:'+gs,k:'ant',c:gs,lack});
+  }
+  return out;
+}
+function pieNoLanding(b,Q){
   // Data stays home: they may only land in their own country, which has no dish yet. Its nearest POP takes one.
   // A dish already there (full, or out of reach) or no POP there to build one: the reasons below say it better.
   const cc=CITY[b.city].cc;if(pieSpatHome(cc)&&!S.pie.dishes.some(x=>CITY[x.city].cc===cc)){const p=Object.keys(S.pops).filter(x=>CITY[x].cc===cc).sort((x,y)=>(x===b.city?0:pieKm(b.city,x))-(y===b.city?0:pieKm(b.city,y)))[0];if(p)return {g:'home:'+cc,k:'home',c:p,cc};}
   if(!Q.hubs.some(id=>pieCovers(id,b.city)))return {g:'nocrust',k:'nocrust'};
   const p=pieNearPop(b.city,Q);return p?{g:'d:'+p,k:'dish',c:p,near:b.city}:{g:'far:'+b.city,k:'far',c:b.city};}
-// The same, as a sentence for the customer's card and the unhappy toast.
-function pieShortWhy(b){const Q=R&&R.pie;if(!Q||!Q.sf)return '';const w=pieShort(b,Q),c=w.c&&CITY[w.c]?cityName(w.c):'',km=PIE_BENT.toLocaleString();
+// The customer's card and toast highlight the largest shortfall.
+function pieShort(b,Q){
+  if(Q.sf[b.id]>=0.95)return null;
+  return pieShortfalls(b,Q).reduce((top,x)=>!top||x.lack>top.lack?x:top,null);
+}
+function pieShortWhy(b){const Q=R&&R.pie;if(!Q||!Q.sf)return '';
+  const w=pieShort(b,Q);if(!w)return '';
+  const c=w.c&&CITY[w.c]?cityName(w.c):'',km=PIE_BENT.toLocaleString();
   return w.k==='home'?tr('pie_fix.why_home',{a:pieCcN(w.cc)}):w.k==='fiber'?tr('pie_fix.why_fiber',{city:c}):w.k==='skyfull'?tr('pie_fix.why_skyfull',{city:c}):w.k==='ant'?tr('pie_fix.why_ant',{city:c})
     :w.k==='dish'?tr('pie_fix.why_dish',{city:c,km}):w.k==='far'?tr('pie_fix.why_far',{km}):tr('pie_fix.why_nocrust');}
 // Worked out once per compute, cash, day and Tier 1 state: the tab badge, the overview and the list all ask for it.
@@ -57,9 +79,9 @@ function pieFixes(Q){const can=pieCanBuild();if(PIE_FX&&PIE_FX.Q===Q&&PIE_FX.cas
 function pieFixList(Q){const P=S.pie,o=[],fly=btn(tr('pie_fix.to_launch'),'pieTab',{t:'crust'},'ghost sm');
   // Starved terminal customers, grouped by what would fix them.
   const grp=new Map(),add=(k,lack,v)=>{const g=grp.get(k)||{...v,n:0,lack:0};g.n++;g.lack+=lack;grp.set(k,g);};
-  for(const b of S.biz){if(!BIZ_T[b.type].orbit)continue;const s=Q.sf[b.id]||0;if(s>=0.95)continue;const w=pieShort(b,Q);add(w.g,b.bw*(1-s),w);}
+  for(const b of S.biz){if(!BIZ_T[b.type].orbit)continue;const s=Q.sf[b.id]||0;if(s>=0.95)continue;for(const w of pieShortfalls(b,Q))add(w.g,w.lack,w);}
   for(const g of grp.values()){const lk=fmtG(g.lack),x={k:g.k,w:1,lack:g.lack,c:g.c||g.near};
-    if(g.k==='fiber')o.push({...x,ic:'🧵',t:tr('pie_fix.fiber_t',{city:pieCn(g.c)}),h:trn('pie_fix.fiber_h',g.n,{lack:lk,sf:pct(sfOf(R,g.c)),city:pieCn(g.c)}),b:pieFixGo(g.c)});
+    if(g.k==='fiber')o.push({...x,ic:'🧵',t:tr('pie_fix.fiber_t',{city:pieCn(g.c)}),h:trn('pie_fix.fiber_h',g.n,{lack:lk,sf:pct(ipDelivery(R,g.c)),city:pieCn(g.c)}),b:pieFixGo(g.c)});
     else if(g.k==='ant')o.push({...x,ic:'📡',t:tr('pie_fix.ant_t',{city:pieCn(g.c)}),h:trn('pie_fix.ant_h',g.n,{lack:lk}),b:pieFixMore(g.c,Q)+pieFixSee(g.c)});
     else if(g.k==='skyfull')o.push({...x,ic:'🥧',t:tr('pie_fix.skyfull_t',{city:pieCn(g.c)}),h:trn('pie_fix.skyfull_h',g.n,{lack:lk,city:pieCn(g.c)}),b:fly});
     else if(g.k==='home')o.push({...x,ic:'🏠',t:tr('pie_fix.home_t',{a:pieCcN(g.cc)}),h:trn('pie_fix.home_h',g.n,{lack:lk,a:pieCcN(g.cc)}),b:pieFixDish(g.c)});

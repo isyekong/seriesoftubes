@@ -764,3 +764,67 @@ test('a dish cut off from the backbone comes last, even when it is the nearest',
   assert.deepEqual(errors, []);
 });
 })();
+
+(() => {
+// Terminal customers buy the traffic that their dishes land and the access
+// network can carry. High RTT affects the city's experience independently.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load } = require('./harness');
+
+function world(t, split) {
+  const { ev, dom, errors } = load({ seed: 733 });
+  t.after(() => { dom.window.close(); assert.deepEqual(errors, []); });
+  ev(`UI.startCity='lon';ACT.modeSet({m:'sandbox'});ACT.start({});if(UI.pendGame)ACT.pitchSkip();
+    S.nextFail=S.nextEvent=1e9;S.biz=[];S.offers=[];S.links=[];S.transit=[];
+    for(const c of ['lon','par','nyc'])if(!S.pops[c])ACT.buildPop({city:c});
+    for(const p of Object.values(S.pops))p.bb=null;
+    ACT.pieFound();
+    for(const c of ${split ? "['lon','par']" : "['lon']"}){
+      ACT.pieDish({city:c});S.pie.lic[CITY[c].cc]={state:'ok',until:1e6};
+    }
+    for(const x of S.pie.dishes){x.ant=2;x.band=0;}
+    S.pie.crusts.short.cohorts=[{n:CRUSTS.short.full,day:S.day,las:${!split}}];
+    S.links=[{id:'wave',a:'lon',b:'${split ? 'par' : 'nyc'}',kind:'wave',tier:${split ? 0 : 1},km:${split ? 344 : 5600},sub:true,cut:0,mo:1}];
+    ACT.buyTransit({city:'${split ? 'lon' : 'nyc'}',net:'cog',tier:1});
+    // Use a single destination so no unrelated cross-border filter applies.
+    cityShares=()=>Float64Array.from(NETS,n=>n.id==='ggl'?1:0);
+    S.biz=[{id:'terminal',type:'${split ? 'pizza' : 'flywifi'}',city:'lon',name:'Terminal',bw:${split ? 60 : 20},rate:1000,mood:65,since:-30,reqs:[]}];
+    window.fixes=()=>pieFixList(R.pie);
+    window.fix=(k,c)=>fixes().find(x=>x.k===k&&x.c===c);
+    window.near=(a,b)=>Math.abs(a-b)<1e-6;
+    compute()`);
+  return ev;
+}
+
+test('high RTT leaves satellite bandwidth, billing and the sales engineer’s available capacity intact', t => {
+  const ev = world(t, false);
+  assert.ok(ev("sfOf(R,'lon')<.95 && near(R.citySrv.lon,20)"), 'the long haul is slow but carries all 20G');
+  assert.ok(ev("near(bizSf(S.biz[0]),1)&&near(R.pie.flows[0].g,20)&&near(R.pie.flows[0].rev,20000)"));
+  assert.equal(ev("bizWhy(S.biz[0]).length+pieShortWhy(S.biz[0]).length"), 0);
+  assert.equal(ev("fixes().some(x=>x.k==='fiber')"), false);
+  ev("S.sales={p:'eng'};window.__landing=pieServe('lon','flywifi',10)");
+  assert.ok(ev('__landing.left===20&&near(pieSlRoom(__landing),20/PIE_ENG_ROOM)'));
+  ev("S.transit=[];compute()");
+  assert.equal(ev("bizSf(S.biz[0])"), 0, 'a failed exit still blocks the terminal');
+  assert.equal(ev("pieSlRoom(__landing)"), 0);
+  assert.equal(ev("fix('fiber','lon').lack"), 20);
+});
+
+test('split landings attribute a fiber shortage to its dish and count radio capacity only once', t => {
+  const ev = world(t, true);
+  assert.deepEqual(JSON.parse(ev("JSON.stringify(R.pie.gx.terminal)")), [['lon',40],['par',20]]);
+  // 10G downstream on the Paris wave carries 12.5G of 80/20 access traffic.
+  assert.ok(ev("near(R.pie.flows[0].g,52.5)&&near(bizSf(S.biz[0]),52.5/60)"));
+  assert.match(ev("pieShortWhy(S.biz[0])"), /Paris/);
+  assert.ok(ev("!fix('fiber','lon')&&near(fix('fiber','par').lack,7.5)"));
+  ev("S.biz[0].bw=100;compute()");
+  assert.ok(ev("near(fix('fiber','par').lack,27.5)&&near(fix('ant','lon').lack,20)"));
+  assert.ok(ev("near((1-bizSf(S.biz[0]))*100,47.5)"));
+  ev("S.links[0].cut=S.day+5;compute()");
+  assert.ok(ev("near(R.pie.flows[0].g,40)&&near(fix('fiber','par').lack,40)"));
+  ev("S.links[0].cut=0;S.pie.spat.home={st:'on',cc:'GB',until:S.day+30};compute()");
+  assert.ok(ev("!R.pie.gx.terminal&&near(R.pie.flows[0].g,40)&&near(fix('ant','lon').lack,60)"));
+  assert.equal(ev("fixes().some(x=>x.k==='fiber')"), false, 'the local landing rule still applies');
+});
+})();

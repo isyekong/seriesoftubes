@@ -27,7 +27,7 @@ function empireReplacement(l){
 function empireBusiness(b,r,ids){
   const kind=BIZ_T[b.type];
   const sf=kind.fiber?(fiberOk(b,ids)&&!cutOff(r,b)?1:0):kind.l2?clamp((r.l2[b.id]||0)/b.bw,0,1):
-    kind.cloud?hsTenQ(r,b):sfBiz(r,b.city)*(r.tgtF[b.id]??1);
+    kind.cloud?hsTenQ(r,b):bizIpService(r,b);
   return b.bw*b.rate*Math.min(1,sf/.95)+(b.pt?txPortMo(b):0);
 }
 function empireAccounting(r=R){

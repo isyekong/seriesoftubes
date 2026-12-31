@@ -6,6 +6,13 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-31
+
+- Distant exchanges and private peers no longer make customers report missing bandwidth when their traffic arrives in full. The NOC separates delivery from city latency and no longer points to another customer's circuit.
+- Access, origin and data ingest traffic now use their own delivered shares for contracts. Satellite customers are credited for the traffic each ground station actually delivers.
+- Set port speeds in bulk in the interconnection purchasing centre, adjust individual basket items and keep your target speed in a purchasing template.
+- Large networks now take less space to save. Port meters and intraday traffic records are stored more compactly while retaining billing history.
+
 ## [2.4.0] — 2026-12-30
 
 - A 100G wired link can now carry 100G each way at once. The map shows the busier side. Open a link to compare peaks or lease out spare capacity on your own fibre.
@@ -893,7 +900,7 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 - The tabs above the left panel no longer run off its edge on smaller screens and tablets. Counts such as finished goals now sit on the corner of their tab.
 - Gaming customers no longer warn that they attract attacks in modes without DDoS attacks, such as Change Freeze.
 
-## [2.5.0] — 2026-11-02
+## [Upstream 2.5.0] — 2026-11-02
 
 **Mostly a performance release.** Big networks route their traffic on about half the processor time, days no longer freeze the game, and clicks that change nothing about your traffic answer at once, so phones last longer. Same routes, same results, just faster.
 

@@ -43,8 +43,19 @@ function cutWayBack(c){let to=null,km=Infinity;for(const x in S.pops){if(x===c||
   for(const l of S.links){if((l.a!==c&&l.b!==c)||!(l.ready>S.day))continue;const o=l.a===c?l.b:l.a;h+=`<p class="meta">${tr('city_panel.lifeline_link_coming',{city:esc(cityName(o)),date:dateStr(l.ready)})}</p>`;}
   return h;}
 function cutOffersDrop(had){if(had&&R&&R.untethered)S.offers=S.offers.filter(o=>had.has(o)||!offerCut(o));}
-/* The same for business customers. They buy bandwidth and hold you to it: what homes miss toward content, because the carrier
-   hands it over far away or fills up in the evening (22-handoff.js), is no breach of theirs. The same as sfOf() elsewhere. */
+// IP contracts pay for delivered bandwidth. Latency and the evening rush
+// affect experience separately. Keep actual outages and protected queues.
+function ipDelivery(r,c,pool=0){
+  if(!c||r.untethered?.[c])return 0;
+  const split=r.ipPools?.[c]?.[pool];
+  if(split!=null)return split;
+  const biz=r.bizDem?.[c];
+  if(biz>1e-6&&teRules()?.protect)return clamp((r.bizSrv[c]||0)/biz,0,1);
+  const d=r.cityDem[c]||0;
+  return d<=1e-6?1:clamp((r.citySrv[c]||0)/d,0,1);
+}
+// Network policy and quality forecasts still count a long backhaul on
+// our own network, while exempting remote handoff and evening congestion.
 function sfBiz(r,c){if(!r.hoL&&!r.eve||r.untethered&&r.untethered[c])return sfOf(r,c);const d=r.cityDem[c]||0;return d<=1e-6?1:clamp(r.citySrv[c]/d,0,1)*Math.min(1,((r.latF&&r.latF[c])??1)+((r.hoL&&r.hoL[c])||0));}
 function sfOf(r,c){if(r.untethered&&r.untethered[c])return 0;const d=r.cityDem[c]||0;return d<=1e-6?1:clamp(r.citySrv[c]/d,0,1)*((r.latF&&r.latF[c])??1)*(1-((r.eve&&r.eve[c])||0));}
 

@@ -384,7 +384,7 @@ test('broadband backhauled to transit far away is slow, and slow is bad service'
   assert.ok(ev("sfOf(R,'ams')") > 0.95);
   // the panel and the NOC say so
   ev("UI.sel={type:'city',id:'lon'};UI.tab='up';renderPanel()");
-  assert.match(ev("document.getElementById('panelBody').textContent"), /backhauled to transit in New York/);
+  assert.match(ev("document.getElementById('panelBody').textContent"), /exits in New York/);
   ev("UI.sel=null;UI.left='noc';UI.leftOpen=true;renderLeft()");
   assert.match(ev("document.getElementById('left').textContent"), /Slow cities/);
   // bad service costs customers and money: broadband shrinks instead of growing

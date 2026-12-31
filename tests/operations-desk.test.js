@@ -224,3 +224,56 @@ test('the 700 ms wave tap guard starts when the new dashboard is visible, even a
   ev(`elapsed+=2;ACT.upLink(${second})`);
   assert.ok(ev('S.cash')<cash);
 });
+
+// An incoming circuit ends in the same city as an unrelated IP customer.
+// The two marginals of an edge (destination and exit) are not pairs.
+function customerDesk(t) {
+  const { ev, dom, errors } = load({ lang: 'zh', seed: 733 });
+  t.after(() => { dom.window.close(); assert.deepEqual(errors, []); });
+  ev(`UI.startCity='fra';UI.pitched=true;ACT.start({});closeModal();S.cash=1e9;S.lvl=8;
+    ACT.buildPop({city:'ams'});S.links=[{id:'wave',a:'ams',b:'fra',kind:'wave',tier:1,km:450,sub:false,mo:1,cut:0,ready:0}];
+    window.ipCust={id:'server',name:'Origin',type:'stream',bw:20,rate:1,city:'fra',mood:3,pm:5,reqs:[],since:0};
+    window.circuitCust={...ipCust,id:'circuit',type:'l2vpn',bw:74,city:'ams',city2:'fra'};
+    S.biz=[ipCust,circuitCust];S.transit=[];S.ixp={};S.pni=[];compute();
+    R.ef['ams|fra'].eg['ix:ams']=5;R.egDesc['ix:ams']={lab:'Unrelated IX',city:'ams',k:'ix'};
+    R.cityDem.fra=20;R.citySrv.fra=18;R.ipPools={fra:[.8,1,null]};
+    R.latFar.fra={to:'lon',ms:38.76,g:1.6,share:0.08};R.latF.fra=.9;
+    window.customerCopy=b=>{const c=R;R=Object.assign(emptyR(),nocR());try{return deskCustomerInfo(b);}finally{R=c;}}`);
+  return ev;
+}
+
+test('NOC separates the contract from slow city traffic and unrelated L2 and IX counters', t => {
+  const ev=customerDesk(t);
+  assert.equal(ev("R.ef['ams|fra'].dst.fra"),74);
+  const html=ev('deskCustomerInfo(ipCust)');
+  assert.doesNotMatch(html,/Unrelated IX|dashLink|74%/);
+  assert.ok(html.includes(ev("tr('duplex.delivered')")+' 100%'), 'the source pool is fully served');
+  assert.ok(html.includes(ev("tr('desk.local')")));
+  assert.match(html,/伦敦.*8%.*39 ms/);
+  assert.equal(ev('customerCopy(ipCust)'),html);
+  ev("R.latFar.fra.ho=true");
+  assert.doesNotMatch(ev('deskCustomerInfo(ipCust)'),/伦敦|dashLink/);
+  ev('R.latFar={};R.latF={};R.ipPools.fra=[1,.8,null]');
+  const short=ev('deskCustomerInfo(ipCust)');
+  assert.match(short,/80%/);
+  assert.doesNotMatch(short,/伦敦|dashLink/);
+});
+
+test('NOC offers a specific physical link for L2 or leased fibre, never a terminal city guess', t => {
+  const ev=customerDesk(t);
+  ev(`window.terminalCust={...ipCust,id:'term',type:'flywifi'};
+    window.glassCust={...ipCust,id:'lease',type:'mwave',link:'wave',city2:'ams'};
+    S.biz.push(terminalCust,glassCust);
+    S.links.push({...S.links[0],id:'ipOnly',noL2:true});R.load.ipOnly=99;
+    R.pie={sf:{term:.87},gs:{term:'ams'}}`);
+  const orbit=ev('deskCustomerInfo(terminalCust)');
+  assert.match(orbit,/87%/);
+  assert.doesNotMatch(orbit,/Unrelated IX|dashLink|伦敦/);
+  assert.equal(ev('customerCopy(terminalCust)'),orbit);
+  for (const b of ['circuitCust','glassCust']) {
+    const html=ev(`deskCustomerInfo(${b})`);
+    assert.match(html,/dashLink.*wave/);
+    assert.doesNotMatch(html,/Unrelated IX|伦敦/);
+    assert.equal(ev(`customerCopy(${b})`),html);
+  }
+});

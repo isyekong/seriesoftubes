@@ -67,32 +67,26 @@ function deskScrollTo(row){
   sc.scrollTop=row?Math.max(0,sc.scrollTop+row.getBoundingClientRect().top-sc.getBoundingClientRect().top-(bar?bar.offsetHeight:0)):0;
   if(row)row.classList.add('desk-target');
 }
-// Only circuits have a per-customer path. For ordinary Internet access the routing
-// model aggregates demand by city, so identify the city's busiest inbound feed explicitly.
+// Only circuits and dedicated fibre have a per-customer path. An edge's
+// destination total includes other customers' circuits and cannot identify
+// which IP flow used that edge or which exit served the city.
 const DESK_ROUTES=new WeakMap();
 function deskCustomerPath(b){
-  const T=BIZ_T[b.type],key=b.link?'link:'+b.link:T.l2?'l2:'+b.id:T.fiber?'fiber':'city:'+b.city;
-  // R is replaced by compute(). Send only these small route hints to a second screen,
-  // never the full flow tables. A city shared by many customers needs one lookup.
+  const T=BIZ_T[b.type];
+  if(!T.l2&&!T.fiber)return {};
+  const key=b.link?'link:'+b.link:'l2:'+b.id;
+  // R is replaced by compute(). Send only the selected IDs to a second screen.
   if(R.deskRoutes)return R.deskRoutes[key]||{};
   if(!DESK_ROUTES.has(R))DESK_ROUTES.set(R,new Map());
   const paths=DESK_ROUTES.get(R);
   if(paths.has(key))return paths.get(key);
-  const direct=b.link&&S.links.find(l=>l.id===b.link);
-  let l=direct,peak=-1,feed=null;
-  if(!l&&!T.fiber)for(const x of S.links){
-    const rec=R.ef?.[edgeKey(x)];if(!rec)continue;
-    const used=T.l2?rec.eg['l2:'+b.id]:rec.dst[b.city];
-    if(!(used>0))continue;
+  let l=b.link&&S.links.find(x=>x.id===b.link),peak=-1;
+  if(!l&&T.l2)for(const x of S.links){
+    if(x.noL2||linkDown(x)||!(R.efg?.[edgeKey(x)]?.get('l2:'+b.id)>0))continue;
     const u=(R.load[x.id]||0)/Math.max(1,capOf(x));
-    if(peak>=u)continue;
-    l=x;peak=u;
-    if(!T.l2){
-      const top=Object.entries(rec.eg).filter(([k])=>!k.startsWith('l2:')).sort((a,b)=>b[1]-a[1])[0];
-      feed=top&&R.egDesc[top[0]];
-    }
+    if(u>peak){l=x;peak=u;}
   }
-  const path={id:l?.id,feed:feed?{city:feed.city,lab:feed.lab}:null};
+  const path={id:l?.id};
   paths.set(key,path);return path;
 }
 function deskRouteCopy(){
@@ -101,12 +95,20 @@ function deskRouteCopy(){
 }
 function deskCustomerInfo(b){
   if(b.mood>=60||BIZ_T[b.type].event)return '';
-  const T=BIZ_T[b.type],{id,feed}=deskCustomerPath(b),l=id&&S.links.find(x=>x.id===id);
-  const city=esc(cityName(b.city)),from=feed&&isCity(feed.city)?esc(feed.lab)+' · '+esc(cityName(feed.city)):null;
-  const end=b.city2?esc(cityName(b.city2)):null;
-  const path=from?from+' → '+city:end?city+' ⇄ '+end:city;
-  const n=b.pm===undefined?0:Math.max(0,Math.round(b.pm-b.mood));
-  return `<div class="meta">${T.l2||T.fiber?tr('common.route'):tr('desk.local')} · ${path}${n?' · '+tr('desk.trend')+' '+n:''}</div>`+
+  const T=BIZ_T[b.type],city=esc(cityName(b.city));
+  const n=b.pm===undefined?0:Math.max(0,Math.round(b.pm-b.mood)),trend=n?' · '+tr('desk.last_drop',{n}):'';
+  if(!T.l2&&!T.fiber){
+    // Backhaul RTT describes one part of the city's traffic, never a
+    // deduction from this contract. Terminals have their own landing POP.
+    const f=!T.orbit&&!T.cloud&&latSlow(b.city)&&R.latFar[b.city];
+    const remote=f&&!f.ho&&f.share>0&&isCity(f.to)
+      ?`<div class="meta">${tr('desk.local')} · ${city} ⇄ ${esc(cityName(f.to))} · ${f.share<.01?'&lt;1%':pct(Math.min(1,f.share))} · ${tr('traceroute.rtt_label')} ${Math.round(f.ms)} ms</div>`:'';
+    const info=T.cloud?tr('desk.local')+' · '+city:tr('duplex.delivered')+' '+pct(bizSf(b));
+    return `<div class="meta">${info}${trend}</div>`+remote;
+  }
+  const {id}=deskCustomerPath(b),l=id&&S.links.find(x=>x.id===id);
+  const path=b.city2?city+' ⇄ '+esc(cityName(b.city2)):city;
+  return `<div class="meta">${tr('common.route')} · ${path}${trend}</div>`+
     (l?`<div class="btns">${btn(esc(deskWaveRoute(l))+' · '+pct((R.load[l.id]||0)/Math.max(1,capOf(l))),'dashLink',{id:l.id},'ghost sm')}</div>`:'');
 }
 const deskDue=b=>clOn(b)&&b.te?b.te:Number.MAX_SAFE_INTEGER;

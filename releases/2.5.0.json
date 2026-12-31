@@ -1,0 +1,57 @@
+{
+  "announce": true,
+  "zh": [
+    "客户按实际收到的带宽结算。绕行远端出口仍会增加时延，带宽送足时不会再因此扣款或解约。",
+    "NOC 客户页分开展示交付率和城市时延。修复故障后，客户满意度会逐日恢复。",
+    "在互联采购中心可以批量选择端口带宽，再逐项微调。采购模板也会记住你的选择。",
+    "大型网络的存档更小了。原有存档可以继续使用，计费记录会保留。"
+  ],
+  "en": [
+    "Customers now pay for the bandwidth they receive. Distant exits still add latency, but customers who get their full bandwidth no longer withhold payment or cancel over it.",
+    "The NOC shows delivery and city latency separately. Satisfaction recovers day by day once you fix the problem.",
+    "Choose port speeds in bulk, then fine-tune individual items. Purchasing templates remember your choice.",
+    "Large networks take less space to save. You can keep playing your existing saves with their billing history intact."
+  ],
+  "de": [
+    "Bei voller Bandbreite führen lange Wege zum Netzausgang nicht mehr zu Abzügen oder Kündigungen. Die Latenz bleibt spürbar.",
+    "Das NOC zeigt die gelieferte Bandbreite und die Latenz der Stadt getrennt an. Nach einer Reparatur erholt sich die Zufriedenheit täglich.",
+    "Wähle die Portgeschwindigkeit für mehrere Positionen und passe einzelne danach an. Einkaufsvorlagen merken sich die Auswahl.",
+    "Große Netze brauchen weniger Speicherplatz. Alte Spielstände und ihre Abrechnungsdaten bleiben erhalten."
+  ],
+  "es": [
+    "Las salidas lejanas siguen añadiendo latencia. Si entregas todo el ancho de banda, los clientes ya no pagan menos ni cancelan por ese retraso.",
+    "El NOC separa la entrega de la latencia de la ciudad. La satisfacción se recupera día a día al resolver el problema.",
+    "Elige la velocidad de varios puertos a la vez y ajusta cada uno después. Las plantillas de compra recuerdan tu selección.",
+    "Las redes grandes ocupan menos espacio al guardarse. Puedes continuar tus partidas con su historial de facturación."
+  ],
+  "fr": [
+    "Les sorties éloignées augmentent toujours la latence. Les clients qui reçoivent tout le débit prévu ne réduisent plus leurs paiements et ne résilient plus pour ce motif.",
+    "Le NOC distingue le débit livré de la latence de la ville. Une fois le problème résolu, la satisfaction remonte chaque jour.",
+    "Choisissez le débit de plusieurs ports à la fois, puis ajustez chaque ligne. Les modèles d’achat mémorisent votre choix.",
+    "Les grands réseaux prennent moins de place. Vos anciennes sauvegardes conservent leur historique de facturation."
+  ],
+  "it": [
+    "Le uscite lontane aumentano ancora la latenza. Se ricevono tutta la banda, i clienti non pagano meno né disdicono per questo ritardo.",
+    "Il NOC distingue la banda fornita dalla latenza della città. Dopo la riparazione la soddisfazione risale giorno per giorno.",
+    "Scegli la velocità di più porte insieme, poi regola le singole voci. I modelli di acquisto ricordano la scelta.",
+    "I salvataggi delle grandi reti occupano meno spazio. Puoi continuare le partite esistenti con lo storico delle fatture."
+  ],
+  "pt": [
+    "Saídas distantes ainda aumentam a latência. Clientes que recebem toda a banda não pagam menos nem cancelam por causa desse atraso.",
+    "O NOC separa a banda entregue da latência da cidade. Depois do reparo, a satisfação volta a subir a cada dia.",
+    "Escolha a velocidade de várias portas de uma vez e ajuste cada item depois. Os modelos de compra guardam sua escolha.",
+    "Redes grandes ocupam menos espaço ao salvar. Você pode continuar seus jogos com o histórico de cobrança preservado."
+  ],
+  "ja": [
+    "遠方の出口を経由すると遅延は増えますが、契約帯域を満たしていれば、遅延だけで減額や解約が発生することはなくなりました。",
+    "NOC の顧客画面で帯域の提供率と都市の遅延を別々に確認できます。問題が解消すると満足度は日ごとに回復します。",
+    "複数のポートの帯域を一括で選び、個別に調整できます。購入テンプレートにも選択内容が保存されます。",
+    "大規模ネットワークのセーブデータが小さくなりました。既存のデータと請求履歴も引き続き使えます。"
+  ],
+  "ko": [
+    "먼 출구를 거치면 지연 시간은 늘어나지만, 계약 대역폭을 모두 제공하면 지연만으로 요금이 깎이거나 계약이 해지되지 않습니다.",
+    "NOC 고객 화면에서 대역폭 제공률과 도시 지연 시간을 따로 확인할 수 있습니다. 문제를 해결하면 만족도가 매일 회복됩니다.",
+    "여러 포트의 대역폭을 한꺼번에 선택한 뒤 개별 항목을 조정할 수 있습니다. 구매 템플릿에도 선택한 값이 저장됩니다.",
+    "대규모 네트워크의 저장 용량이 줄었습니다. 기존 저장 파일과 청구 기록도 그대로 사용할 수 있습니다."
+  ]
+}

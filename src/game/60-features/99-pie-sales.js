@@ -12,7 +12,7 @@
    Rolls are hashes of the deal (slR), never Math.random: without a salesperson orbit offers are drawn exactly as before. */
 const PIE_ENG_ROOM=1.5,PIE_ENG_SF=0.98,PIE_SHARK=1.25,PIE_SHARK_OVER=0.5,PIE_PROMISE=0.9,PIE_GRUMBLE=40,PIE_GOLF_SKY=0.5,PIE_CEO_JIT=0.4,PIE_CEO_SKIP=0.6;
 // What the salesperson can sell on a landing (pieServe()'s answer): the engineer keeps headroom on healthy dishes only.
-function pieSlRoom(L){if(slP()!=='eng')return L.left;const d=pieDishes()[L.k];return d&&!R.pie.isl.includes(d.city)&&sfOf(R,d.city)>=PIE_ENG_SF?L.left/PIE_ENG_ROOM:0;}
+function pieSlRoom(L){if(slP()!=='eng')return L.left;const d=pieDishes()[L.k];return d&&!R.pie.isl.includes(d.city)&&ipDelivery(R,d.city)>=PIE_ENG_SF?L.left/PIE_ENG_ROOM:0;}
 // Which kinds get a call: the shark rings airlines and cruise lines first.
 function pieSlTypes(t){if(slP()!=='shark')return t;const big=t.filter(x=>x==='flywifi'||x==='boat'||x==='marsorb');return big.length?big:t;}
 // The size: the shark asks for the biggest that fits, everyone else as the customer asks (pick, as before).

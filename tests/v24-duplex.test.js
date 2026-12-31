@@ -203,3 +203,50 @@ test('D02 uncacheable RX ingest skips local caches without blending into TX orig
   }
 });
 
+
+test('Business contracts bill delivered Gbps even when a distant PNI slows the city',t=>{
+  const ev=start(t);
+  ev(`S.links[0].km=6000;S.pni=[{id:'p',city:'par',net:'ggl',tier:2,n:1,ready:0}];
+    S.biz=[{...biz('stream',80),mood:3,city2:null}];compute();`);
+  assert.ok(ev("near(R.served,80)&&near(R.egT.p,80)&&sfBiz(R,'fra')<.95&&sfOf(R,'fra')<.95"));
+  assert.ok(ev("near(bizSf(S.biz[0]),1)&&!bizWhy(S.biz[0]).length&&!teSad()"));
+  assert.equal(ev('R.rev.business'),3200);
+  assert.ok(ev("custSection().includes(tr('desk.recovery'))&&custRouteInfo('stream').estimate"));
+  ev('dayTick()');
+  assert.ok(ev("S.biz.find(b=>b.id==='stream').mood>3"));
+  ev('S.links[0].tier=0;compute()');
+  assert.ok(ev("near(bizSf(S.biz[0]),10/72)&&teSad()&&bizWhy(S.biz[0]).length>0"));
+  assert.ok(ev("near(R.rev.business,3200*10/72/.95)&&!custSection().includes(tr('desk.recovery'))"));
+});
+
+test('One saturated upload queue only reduces the affected contracts and event fees',t=>{
+  const ev=start(t);
+  ev(`S.transit[0].city='fra';
+    S.biz=[biz('dia',40),biz('host',120),{...biz('ingest',50),start:0,dur:100,rate:0}];compute();`);
+  // The 100G TX port carries 18G of DIA and 7.5G of ingest, leaving
+  // 74.5G for 108G of hosting uploads. All downloads still fit.
+  assert.ok(ev("near(bizSf(S.biz[0]),1)&&near(bizSf(S.biz[1]),74.5/108)&&near(bizSf(S.biz[2]),1)"));
+  assert.ok(ev("!bizWhy(S.biz[0]).length&&bizWhy(S.biz[1]).length>0&&!bizWhy(S.biz[2]).length"));
+  assert.ok(ev("near(R.rev.business,40*(40+120*74.5/108/.95))"));
+  ev("eventTick(S.biz[2],S.day);R.tgtF.host=.5");
+  assert.ok(ev("near(S.biz[2].srv,1)&&near(bizSf(S.biz[1]),.5*74.5/108)&&near(bizSf(S.biz[0]),1)"));
+  ev("S.pops.fra.down=S.day+1;compute()");
+  assert.ok(ev("S.biz.every(b=>bizSf(b)===0)"));
+});
+
+test('A shared content order only charges ordinary users for losses during their own hours',t=>{
+  const ev=start(t);
+  ev(`S.transit[0].city='fra';S.biz=[biz('dia',80)];opsStart();compute();
+    window.baseDemand=Array.from(R.tide.series.cityDem.fra);
+    omBook().push({id:'video',side:'client',k:'fra|par',t:'video',net:'ggl',cities:['fra','par'],cityPool:[100,0],
+      g:200,rate:100,until:80,lat:0,unit:1,quality:0,days:0});
+    compute();
+    window.ratio=()=>{
+      const {cityDem:d,citySrv:s}=R.tide.series;
+      return baseDemand.reduce((sum,g,h)=>sum+g*s.fra[h]/d.fra[h],0)/baseDemand.reduce((sum,g)=>sum+g,0);
+    };`);
+  assert.ok(ev('R.tide.claims[0].base>0&&ratio()<.99&&!near(ratio(),R.citySrv.fra/R.cityDem.fra)'));
+  assert.ok(ev('near(bizSf(S.biz[0]),ratio())'));
+  ev('S.transit[0].tier=3;compute()');
+  assert.ok(ev('near(bizSf(S.biz[0]),1)'));
+});

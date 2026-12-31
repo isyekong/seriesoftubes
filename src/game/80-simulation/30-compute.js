@@ -138,9 +138,9 @@ function compute(){RW.gen++;fedNetsSync();
   const viral=(ev.viral>day?1.25:1)*(ev.php&&ev.php>day?0.7:1);
   /* Flows are columns, not objects (tens of thousands of them on a big network): flow F starts in city FCI[F] for network
      index FNJ[F] and has FREM[F] left to place. Gathered in FLB here, then copied into this call's own columns below. */
-  FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),NCNG=NETS.map(n=>!!n.cnGw),flow=(ci,j,rem,cache,bz,tx=DUPLEX_TX.host,origin=tx>.5)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.tx[k]=tx;FLB.src[k]=origin?1:0;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
+  FLB.n=0;const NN=NETS.length,CNB=CN_MAINLAND,NCN=NETS.map(n=>!!n.cn),NCNG=NETS.map(n=>!!n.cnGw),flow=(ci,j,rem,cache,bz,tx=DUPLEX_TX.host,origin=tx>.5)=>{if(UT!==null&&UT[ci])return;const k=FLB.n;if(k===FLB.cap)flbGrow();FLB.rem[k]=rem;FLB.tx[k]=tx;FLB.src[k]=+origin;FLB.ci[k]=ci;FLB.nj[k]=j;FLB.ca[k]=cache?1:0;FLB.bz[k]=bz?1:0;FLB.n=k+1;};
   // Customer demand per city, added up in S.biz order (what filtering S.biz for each city would give).
-  const pools=duplexMix(PX);
+  const pools=duplexMix(PX),meter=ipMeter(pools,NC,!!TRX?.protect);
   if(opsOn())opsTideBegin(R2);
   const firms=R2.tide?industryDemand(R2):null;
   const growth=R2.tide?worldTrendDemand(R2):null;
@@ -173,7 +173,13 @@ function compute(){RW.gen++;fedNetsSync();
     const tx=access>0?clamp((eye*DUPLEX_TX.eye+scale*((pool?.up||0)+DUPLEX_TX.dia*(offeredBiz-baseBiz)))/access,0,1):0;
     duplexFlows(flow,pool,ci,tx,access,source,eye,biz,ls,thr,loc,R2,mtuH,kr,cacheNets,edgeNets,!!TRX?.protect,raw,rawTx);
     R2.bizDem[c]=biz*d/(d0||1);R2.bizSrv[c]=0;
+    if(pool){
+      const unit=d/(d0||1),i=ci*3;
+      meter.asked[i]=Math.max(0,access-(meter.protect?eye:0))*unit;
+      meter.asked[i+1]=source*unit;meter.asked[i+2]=raw*unit;
+    }
   }})();
+  meter.end=FLB.n; // later charter and client-only jobs have their own ledgers
   // A charter's own users and tenants (37-content-core.js): its flows, and the haul jobs that bring them to where they leave.
   const CH=CX_FLOW.length?cxFlows(R2,flow,DEMTO,{reach:(a,b)=>!!SPD[b]&&SPD[b][CIDX[a]]<Infinity,nf:()=>FLB.n,
     ms:(a,b)=>a===b?0:SPD[b]&&SPD[b][CIDX[a]]<Infinity?walkI(SPP[b],CIDX[b],CIDX[a]).path.reduce((n,e)=>n+e.lat,0):Infinity}):null;
@@ -333,7 +339,7 @@ function compute(){RW.gen++;fedNetsSync();
      R.egT and R.netEg list them in; both are written back after routing. NEG: each network's R.netEg record. */
   const EGT=new Float64Array(4),EGO=[],NEA=new Float64Array(NN*5),NEO=[],NEG=[];
   const waves=R2.tide?tideChannels(R2,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients):null;
-  ROUTE.run({waves,FTX,FSRC:FLB.src,E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
+  ROUTE.run({meter,waves,FTX,FSRC:FLB.src,E,HAS,PASS,R2,FREM,FNJ,FCI,FCA,FBZ,NF,CNB,NCN,NCNG,IGWS,EXGFW,E_BORDER,E_PREM,PREM_LOSS,PNIJ,SRV,TNS,NN,TNK,TORD,TNA,snd,LATP,FARL,HOL,HOM,EVL,HBG,EGT,EGO,NEG,NEO,NEA,FGT,FTI,FGI,FII,FGH,FGP,
     TE,SPILL,TT,teCache,adj,CORE,OUT,REACH,DSEL,PREFC,BRJ,COMP,SDi:IPD,SPi,IPP,ALONE,TR,base,eff},PASSES,RANKS,RSET);
   hoSummarize(R2);
   if(waves){waves.commit();waves.before=SRV.slice();}
@@ -347,7 +353,9 @@ function compute(){RW.gen++;fedNetsSync();
   (()=>{
   if(DD){let rem=0,jf=0;for(let i=0;i<NF;i++)if(FREM[i]>1e-6)rem+=FREM[i];if(JK)for(const k in edges){const e=edges[k];if(e.res<=1e-6&&e.jk)jf+=e.jk;}
     ddosAfter(DD,{E,R2,squeeze:Math.min(rem,jf),
-      lost:(ci,x,y,e)=>{SRV[ci]-=x;R2.served-=x;const c=CITIES[ci].id;if(y)R2.bizSrv[c]-=y;R2.egT[e.k]-=x;if(e.rank<=2)R2.peered-=x;}});}
+      lost:(ci,x,y,e,v,loss)=>{
+        for(let j=0;j<3;j++)meter.got[3*ci+j]-=v[4+j]*loss;
+        SRV[ci]-=x;R2.served-=x;const c=CITIES[ci].id;if(y)R2.bizSrv[c]-=y;R2.egT[e.k]-=x;if(e.rank<=2)R2.peered-=x;}});}
   // Scrub Shift: rules left behind drop real traffic that matches them, every day (16-scrub-shift-fight.js).
   {const WD=S.wrRules&&S.wrRules.length&&wrOn()?wrDayLoss():null;if(WD){R2.wrLoss={};for(const c in WD){const i=CIDX[c],x=SRV[i]>0?SRV[i]*WD[c]:0;if(x<=0)continue;SRV[i]-=x;R2.served-=x;if(R2.bizSrv[c])R2.bizSrv[c]*=1-WD[c];R2.wrLoss[c]=x;}}}
   // A charter's bulk classes (37-content-core.js): only what every interactive flow left, never pushing one aside.
@@ -368,6 +376,7 @@ function compute(){RW.gen++;fedNetsSync();
   R2.peerShare=R2.served>0?R2.peered/R2.served:0;
   if(!waves)duplexPorts(R2,E);})();
   if(waves)opsTideFinish(R2,E,waves,edges,L2K,L2C);
+  ipMeterFinish(meter,R2);
   computeMoney(R2,PX);
   // R.fl: from this call's own columns, made into objects only when something asks.
   flDefine(R2,{NF,FTX,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
