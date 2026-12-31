@@ -44,7 +44,7 @@ function omRoutedPlan(r,NN,NC,NE,flow,cacheNets,edgeNets,UT,E){
   for(let f=0;f<FLB.n;f++){
     const j=index[FLB.ci[f]*NN+FLB.nj[f]];
     const origin=r.tide.origins[CITIES[FLB.ci[f]].id];
-    if(!j||FLB.tx[f]>.5||origin&&f>=origin.start&&f<origin.end)continue;
+    if(!j||FLB.src[f]||FLB.tx[f]>.5||origin&&f>=origin.start&&f<origin.end)continue;
     const p=groups[j-1];
     p.flows.push(f);p.base+=FLB.rem[f];slots[f]=j;
   }

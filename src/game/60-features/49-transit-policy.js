@@ -186,7 +186,18 @@ function t1Day(d){
     }
     return;
   }
-  if(t1Today()){t.r=Math.min(T1_HOLD,t.r+1);t.m=0;}else if(++t.m>T1_GRACE){t.r=0;t.m=0;}
+  if(t1Today()){t.r=Math.min(T1_HOLD,t.r+1);t.m=0;}
+  else{
+    const stale=global&&!!t.n1&&t1Resilience()===null&&t1Ready(),firstMiss=t.m===0;
+    if(++t.m>T1_GRACE){t.r=0;t.m=0;}
+    if(stale&&(t.r>0||was)&&!t1AutoDrill(firstMiss)){
+      const sig=t1Signature();
+      if(T1_WARN.get(S)!==sig){
+        T1_WARN.set(S,sig);
+        toast(tr('cert.title')+' · '+tr('cert.stale'),'bad',[{l:tr('cert.drill'),act:'t1Open',args:{}}]);
+      }
+    }
+  }
   if(!txOn())return;
   const now=t1Held();if(was&&!now)t1Lost(d);else if(now&&!was&&t.l)t1Back();}
 // The cities that still send traffic over transit, the most first: over T1_CITY of what leaves there and 1 Gbps or more.

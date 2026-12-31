@@ -162,3 +162,33 @@ async function t1Drill(progress){
     return S.tx.t1.n1;
   }finally{T1_JOB=null;}
 }
+const T1_AUTO=new WeakMap(),T1_WARN=new WeakMap();
+function t1AutoDrill(credit=false){
+  if(!t1Global()||!(R?.served>0))return false;
+  const t=S?.tx?.t1;
+  if(!t?.n1||!(t.r>0||t.n1.rate>=T1_N1))return false;
+  const sig=t1Signature();
+  if(t.n1.sig===sig)return true;
+  if(!rwOn())return false;
+  if(T1_JOB||T1_AUTO.get(S)===sig)return true;
+  T1_AUTO.set(S,sig);
+  const owner=S;
+  t1Drill().then(res=>{
+    if(!res||S!==owner)return;
+    if(res.rate>=T1_N1){
+      if(t1Ready()){
+        if(credit&&t.m===1&&t.r<T1_HOLD)t.r=Math.min(T1_HOLD,t.r+1);
+        t.m=0;
+        if(typeof checkGoals==='function')checkGoals();
+      }
+      renderHUD();
+      if(!$('left')?.classList.contains('closed'))renderLeft();
+      if($('t1Cert')&&!$('modal')?.hidden)openModal(t1Panel(),'t1-modal');
+    }else{
+      toast(tr('cert.title')+' · '+tr('cert.result',{p:t1Pct(res.rate),count:res.count}),'bad',[{l:tr('cert.details'),act:'t1Open',args:{}}]);
+      if(!$('left')?.classList.contains('closed'))renderLeft();
+    }
+  });
+  return true;
+}
+

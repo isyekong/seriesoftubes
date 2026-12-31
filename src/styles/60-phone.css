@@ -82,7 +82,7 @@ button,.chip,.b,a{touch-action:manipulation;-webkit-tap-highlight-color:transpar
   .dtitle h2{font-size:22px}
   .dhead{margin-top:6px;padding:6px 4px;gap:6px;align-items:flex-start}.ibar{gap:5px;padding:6px 0}.ibar h3{font-size:15px}.dhead .dtabs{gap:5px 4px}
   .dhead .dtabs button{font-size:12.5px;padding:5px 9px;border-width:2px}
-  #connSec .trsel label{flex:1 1 0;min-width:0}#connSec .trsel select{width:100%;max-width:none}
+  #connSec .trsel label{flex:1 1 132px;min-width:0}#connSec .trsel select{box-sizing:border-box;width:100%;max-width:none}
   #mega{bottom:calc(var(--tabbar) + 6px)}
   #update{top:auto !important;bottom:calc(var(--tabbar) + 8px) !important;width:calc(100% - 16px) !important;flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
   #update .tx{flex:1 1 100%}

@@ -181,3 +181,25 @@ test('D06 pending one-way orders reserve shared routers at both ends before the 
   ev(`ACT.omLane({id:'pa',d:1,g:ask(1),start:S.day+1});S.day++;compute()`);
   assert.ok(ev("S.hub.market.lanes.length===2&&R.nodeLoad.par===400&&S.hub.market.lanes.every(x=>omLaneMoved(x,R)===x.g)"));
 });
+
+test('D02 uncacheable RX ingest skips local caches without blending into TX origins or skewing tide forecasts',t=>{
+  const ev=start(t);
+  ev(`S.transit[0].city='fra';S.pops.fra.bb={d:40};
+    S.caches=[{id:'local',city:'fra',net:'ggl',tier:1}];
+    S.biz=[biz('host',120,'h1'),{...biz('ingest',50,'ing1'),start:0,dur:100}];compute();`);
+  // Local cache serves 85% of the 40G eyeball pool only (34G); ingest (50G, 15% TX / 85% RX) never hits cache
+  // and is not throttled when host (120G, 90% TX) saturates the 100G port's TX side.
+  assert.ok(ev('R.fl.length===4&&near(R.egT.c,34)&&near(R.accessEg.ggl,40)&&near(qxCache(),.85)'));
+  assert.ok(ev('near(R.useTDir.tx[1],100)&&R.useTDir.tx[0]>55&&R.useTDir.tx[0]<60'));
+  assert.ok(ev('R.fl.filter(f=>f.txShare===.15).length===3&&R.fl.filter(f=>f.txShare===.15).every(f=>f.rem===0)&&R.fl.some(f=>f.txShare===.9&&f.rem>15)'));
+  ev(`S.caches=[];S.transit[0].tier=3;opsStart();S.hub.tide.band='day';compute();
+    window.pred=opsTideForecast(S.day,'night').series;
+    window.exp=[pred.cityDem.fra,...pred.useTDir.tx];
+    S.hub.tide.band='night';compute();
+    window.act=[R.tide.series.cityDem.fra,...R.tide.series.useTDir.tx];`);
+  for(let i=0;i<3;i++){
+    const diff=ev(`Math.max(...exp[${i}].map((g,h)=>Math.abs(g-act[${i}][h])))`);
+    assert.ok(diff<1e-6,`ingest+host tide forecast series ${i} diverged by ${diff}`);
+  }
+});
+

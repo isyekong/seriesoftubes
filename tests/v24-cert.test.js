@@ -203,3 +203,33 @@ test('T01: specialist Wholesale tenders keep their own 30-day qualification and 
     assert.deepEqual(errors,[]);
   }
 });
+
+test('T02: routine upgrades auto-revalidate N-1 in background worker without dropping Tier 1 streak, and warn without worker', async () => {
+  const page=load(),worker=load(),{ev}=page;
+  page.dom.window.structuredClone=worker.dom.window.structuredClone=globalThis.structuredClone;
+  backbone(ev,false);
+  await ev('t1Drill()');
+  ev('for(let i=0;i<20;i++)dayTick()');
+  assert.equal(ev('S.tx.t1.r'),20);
+  // Without worker: routine upgrade warns once with a drill button instead of staying silent.
+  ev("S.pops.fra.routers++;compute();dayTick()");
+  assert.equal(ev('S.tx.t1.r===20&&S.tx.t1.m===1'),true);
+  assert.ok(ev("!!document.querySelector('#toasts [data-act=t1Open]')"),'stale drill reminder toast shown when worker is unavailable');
+  // With worker: another routine upgrade dispatches background preview, refreshes n1, and credits the day seamlessly.
+  ev("window.__q=[];rwOn=()=>true;rwStart=()=>({postMessage:m=>__q.push(structuredClone(m))})");
+  worker.ev('window.postMessage=m=>{window.__out=structuredClone(m)}');
+  ev("S.tx.t1.m=0;S.pops.lon.routers++;compute();dayTick()");
+  assert.equal(ev('__q.length'),1,'background worker auto-drill queued');
+  while(ev('__q.length')>0){
+    worker.dom.window.__m=ev('__q.shift()');
+    worker.ev('rwServe(__m)');
+    page.dom.window.__ans=worker.ev('__out');
+    ev('rwMsg(__ans)');
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  assert.ok(ev('t1Resilience()>=T1_N1'));
+  assert.equal(ev('S.tx.t1.r===21&&S.tx.t1.m===0'),true,'streak continues uninterrupted after background re-certification');
+  page.dom.window.close();worker.dom.window.close();
+  assert.deepEqual([...page.errors,...worker.errors],[]);
+});
+

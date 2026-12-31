@@ -148,7 +148,7 @@ function compute(){RW.gen++;fedNetsSync();
   const shArr=new Map(),shSum=new Map(),DEMTO=new Float64Array(NN),loc=scnRule('local');
   const XBORDER_HUBS=new Set(['hkg','sin','tok','icn','lax','nyc','lon','fra','ams','syd']);
   (()=>{for(const c of Object.keys(S.pops)){
-    const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const baseEye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);const pool=pools[c],baseBiz=pool?pool.source+pool.access:0;
+    const p=S.pops[c],ci=CIDX[c],cn=cnCity(c),SH=cn?NSH_CN:ruCity(c)?NSH_RU:CITY[c].kr&&S.krExit?NSH_KRX:NSH;const aiM=ev.aiboom>day?(MEGA.some(m=>m.c===c)?1.35:1.2):1,xbM=ev.xborder>day&&(cn||XBORDER_HUBS.has(c))?1.3:1;const baseEye=(p.bb?p.bb.d:0)*viral*aiM*xbM*(cn&&ev.golden>day?1.4:1)*(cn&&ev.double11>day?1.45:1);const pool=pools[c],baseBiz=pool?pool.source+pool.access+pool.raw:0;
     let eye=baseEye,biz=baseBiz;
     if(firms)biz+=firms[ci];
     if(growth)biz+=growth[ci];
@@ -166,10 +166,12 @@ function compute(){RW.gen++;fedNetsSync();
     if(!popUp(c))continue;
     R2.cityBlocked=R2.cityBlocked||{};
     const mtuH=ev.pmtud&&ev.pmtud.until>day?ev.pmtud:null,kr=CITY[c].kr;
-    const source=Math.min(biz,R2.tide?.origins[c]?.peak??pool?.source??0),access=d0-source;
+    const source=Math.min(biz,R2.tide?.origins[c]?.peak??pool?.source??0),accessAll=d0-source;
     const local=offeredBiz-(pool?.source||0),scale=local>0?(biz-source)/local:0;
+    const raw=pool?.raw>0?Math.min(Math.max(0,accessAll-eye),scale*pool.raw):0,access=accessAll-raw;
+    const rawTx=pool?.raw>0?pool.rawUp/pool.raw:DUPLEX_TX.ingest;
     const tx=access>0?clamp((eye*DUPLEX_TX.eye+scale*((pool?.up||0)+DUPLEX_TX.dia*(offeredBiz-baseBiz)))/access,0,1):0;
-    duplexFlows(flow,pool,ci,tx,access,source,eye,biz,ls,thr,loc,R2,mtuH,kr,cacheNets,edgeNets,!!TRX?.protect);
+    duplexFlows(flow,pool,ci,tx,access,source,eye,biz,ls,thr,loc,R2,mtuH,kr,cacheNets,edgeNets,!!TRX?.protect,raw,rawTx);
     R2.bizDem[c]=biz*d/(d0||1);R2.bizSrv[c]=0;
   }})();
   // A charter's own users and tenants (37-content-core.js): its flows, and the haul jobs that bring them to where they leave.

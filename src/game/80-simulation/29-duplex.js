@@ -4,12 +4,14 @@ function duplexShare(b){
   if(BIZ_T[b.type]?.orbit)return DUPLEX_TX.isp;
   return DUPLEX_TX[b.type]??DUPLEX_TX.dia;
 }
-const duplexSource=(b,tx=duplexShare(b))=>tx>.5||b.type==='ingest';
+const duplexSource=(b,tx=duplexShare(b))=>tx>.5;
+const duplexRaw=b=>b?.type==='ingest';
 function duplexMix(px){
   const pools={};
-  function add(c,g,tx,source){
-    const m=pools[c]||(pools[c]={source:0,access:0,up:0,out:0});
+  function add(c,g,tx,source,raw=false){
+    const m=pools[c]||(pools[c]={source:0,access:0,up:0,out:0,raw:0,rawUp:0});
     if(source){m.source+=g;m.out+=tx*g;}
+    else if(raw){m.raw+=g;m.rawUp+=tx*g;}
     else{m.access+=g;m.up+=tx*g;}
   }
   for(const b of S.biz){
@@ -20,21 +22,22 @@ function duplexMix(px){
       const at=px?.gs[b.id],parts=px?.gx[b.id];
       if(parts)for(const [c,g] of parts)add(c,g,tx,false);
       else if(at)add(at,px.term[b.id],tx,false);
-    }else add(b.city,b.bw,tx,duplexSource(b,tx));
+    }else add(b.city,b.bw,tx,duplexSource(b,tx),duplexRaw(b));
   }
   return pools;
 }
 // Emit all downloads at this site before the first source stream.
 // This keeps a busy upstream from consuming the request side of downloads.
-// Only a mixed city needs two passes over the destination list.
-function duplexFlows(flow,m,ci,tx,access,source,eye,biz,weights,thr,loc,r,mtu,kr,cache,edge,protect){
-  const sp=protect&&access>eye&&eye>0,up=m?.source?m.out/m.source:0;
+// Uncacheable RX workloads (dataset ingest) skip local video caches without
+// averaging their RX-heavy direction into the TX-heavy origin pool.
+function duplexFlows(flow,m,ci,tx,access,source,eye,biz,weights,thr,loc,r,mtu,kr,cache,edge,protect,raw=0,rawTx=DUPLEX_TX.ingest){
+  const sp=protect&&access>eye&&eye>0,up=m?.source?m.out/m.source:0,accessAll=access+raw;
   for(let p=0;p<(source>0?2:1);p++){
     if(p&&r.tide){
       const u=r.tide.origins[CITIES[ci].id];
-      u.start=FLB.n;u.tx=tx;u.up=up;u.access=access;u.source=source;
+      u.start=FLB.n;u.tx=accessAll>0?(access*tx+raw*rawTx)/accessAll:tx;u.up=up;u.access=accessAll;u.source=source;
     }
-    const amount=p?source:access;
+    const amount=p?source:accessAll;
     if(!(amount>0))continue;
     const split=!p&&sp?2:1;
     for(let j=0;j<NETS.length;j++){
@@ -43,14 +46,17 @@ function duplexFlows(flow,m,ci,tx,access,source,eye,biz,weights,thr,loc,r,mtu,kr
       const g=weights[j]*thr(id)*(mtu&&mtu.net===id?mtu.f:1)*(kr&&S.ev.krroute>S.day&&id==='fbk'?.8:1);
       if(!(g>0))continue;
       if(p){flow(ci,j,g*source,false,!!protect,up,true);continue;}
-      const hit=cache.has(id)?.85:edge?.get(id)||0;
-      for(let q=0;q<split;q++){
-        const a=(sp?(q?eye:access-eye):access)*g;
-        const share=sp?(q?DUPLEX_TX.eye:(access*tx-eye*DUPLEX_TX.eye)/(access-eye)):tx;
-        const priority=protect&&(sp?!q:eye===0&&biz>0);
-        if(hit)flow(ci,j,a*hit,true,priority,share);
-        if(hit<1)flow(ci,j,a*(1-hit),false,priority,share);
+      if(access>0){
+        const hit=cache.has(id)?.85:edge?.get(id)||0;
+        for(let q=0;q<split;q++){
+          const a=(sp?(q?eye:access-eye):access)*g;
+          const share=sp?(q?DUPLEX_TX.eye:(access*tx-eye*DUPLEX_TX.eye)/(access-eye)):tx;
+          const priority=protect&&(sp?!q:eye===0&&biz>0);
+          if(hit)flow(ci,j,a*hit,true,priority,share);
+          if(hit<1)flow(ci,j,a*(1-hit),false,priority,share);
+        }
       }
+      if(raw>0)flow(ci,j,raw*g,false,!!protect,rawTx,true);
     }
   }
   if(source&&r.tide)r.tide.origins[CITIES[ci].id].end=FLB.n;
