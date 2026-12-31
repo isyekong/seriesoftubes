@@ -68,9 +68,35 @@ function procHotItems(c,scope){
   }
   return items;
 }
+function procSizeChoices(kind='',orders=false){
+  if(kind==='c'||kind==='r')return [];
+  const out=[['',tr('common.auto')]];
+  if(!orders&&(!kind||kind==='p'))out.push(['-1','1G']);
+  for(let i=0;i<PORT.length;i++)if(portShown(i))out.push([String(i),PORT[i].n]);
+  return out;
+}
+function procWantTier(size){
+  if(size===''||size===null||size===undefined)return null;
+  const t=Number(size);
+  if(!Number.isInteger(t))return null;
+  if(t===-1)return -1;
+  return t>=0&&t<PORT.length&&portShown(t)?t:null;
+}
+function procApplySize(a,want,x=procService(a)){
+  if(!a||a.k==='c'||a.k==='r'||x&&(x.up||x.ready>S.day))return a;
+  if(want===null){
+    if(x)return {...a,op:'lag',tier:x.tier};
+    const tier=a.k==='p'?pniVal(a.id,a.c).tier:a.k==='ix'&&S.dk?.q?.city===a.id?S.dk.q.tier:1;
+    return {...a,op:'buy',tier};
+  }
+  if(want==='lag')return x?{...a,op:'lag',tier:x.tier}:a;
+  if(!x)return want<0&&a.k!=='p'?a:{...a,op:'buy',tier:want};
+  if(want>=0&&(x.tier<want||x.g1&&want===0))return {...a,op:'buy',tier:want};
+  return {...a,op:'lag',tier:x.tier};
+}
 // Rank candidates by demand, risk and available equipment. Estimate only choices on screen or under a goal filter.
 function procCatalog(f,orders=false){
-  const list=[],sought=(f.query||'').trim().toLowerCase(),kind=f.kind||'';
+  const list=[],sought=(f.query||'').trim().toLowerCase(),kind=f.kind||'',want=procWantTier(f.size);
   const cities=f.city?[f.city]:Object.keys(S.pops);
   for(const c of cities){
     if(!S.pops[c])continue;
@@ -85,11 +111,18 @@ function procCatalog(f,orders=false){
       const a={k,c,id,tier:x?.tier??1,op:x&&k!=='c'?'lag':'buy'},fact=procFact(a,x);
       let state=fact.state,v=null;
       if(k==='p'&&!x){
-        v=pniVal(id,c);a.tier=v.tier;
+        v=pniVal(id,c,want??undefined);a.tier=v.tier;
         if(!peerOk(id,'pni',c).ok)state='blocked';
       }
-      if(k==='ix'&&!x&&isDk(id)){state='approval';if(pending)a.tier=S.dk.q.tier;}
-      if(f.goal==='hot'&&x&&fact.u>=0.8&&k!=='c')Object.assign(a,procGrowth(a));
+      if(k==='ix'&&!x&&isDk(id)){state='approval';if(pending&&want===null)a.tier=S.dk.q.tier;}
+      if(want!==null){
+        if(!x){
+          a.tier=want;
+          if(state==='offer'&&(!portOk(c,Math.max(0,want))||k==='p'&&(want===-1?!pniG1(id):want<pniMin(id))))state='blocked';
+        }else if(state==='waiting'||want<0)return;
+        else if(x.tier<want||x.g1&&want===0){a.op='buy';a.tier=want;}
+      }
+      if(f.goal==='hot'&&x&&fact.u>=0.8&&k!=='c'&&want===null)Object.assign(a,procGrowth(a));
       if(f.state&&!x&&state==='offer'&&!procQuote(a)?.ok)state='blocked';
       if(f.state&&f.state!==state)return;
       if(k==='r')a.op='router';
@@ -100,6 +133,7 @@ function procCatalog(f,orders=false){
         else if(x.tier>0&&fact.g<PORT[x.tier-1].g*0.7){a.op='down';a.tier=x.tier-1;}
         else return;
       }
+      if(want!==null&&x&&(a.tier!==want||x.g1&&a.op!=='buy'))return;
       if(f.goal){
         if(f.goal==='hot'&&x&&fact.u<0.8||f.goal==='hot'&&!x&&!(v?.hot>=1))return;
         if(f.goal==='save'&&!x&&!(v?.val>0)||f.goal==='backup'&&x||f.goal==='serve'&&(R.cityDem[c]||0)-(R.citySrv[c]||0)<1)return;
@@ -109,20 +143,20 @@ function procCatalog(f,orders=false){
         (fact.u>=0.8?1000:0)+(v?.worth?500:0)+(state==='blocked'?-600:0)+(v?.drop||0)+Math.min(100,(v?.val||0)/10)+(x?30:0);
       list.push({a,fact,state,v,weight});
     };
-    if(!kind||kind==='p'){
+    if((!kind||kind==='p')&&(!orders||want!==-1)){
       const owned=new Map(S.pni.filter(p=>p.city===c).map(p=>[p.net,p]));
       for(const n of NETS)if(owned.has(n.id)||!orders&&n.pops.includes(c))row('p',n.id,owned.get(n.id));
     }
-    if(!kind||kind==='t'){
+    if((!kind||kind==='t')&&want!==-1){
       const owned=new Map(S.transit.filter(t=>t.city===c).map(t=>[t.net,t]));
       for(const n of NETS)if(owned.has(n.id)||!orders&&sellsAt(n,c))row('t',n.id,owned.get(n.id));
     }
-    if((!kind||kind==='ix')&&!modeOn('outcast'))for(const x of ixIdsIn(c))if(!S.myIx[x]&&ixName(x))row('ix',x,procService({k:'ix',id:x}));
-    if((!kind||kind==='c')&&!hyper()){
+    if((!kind||kind==='ix')&&!modeOn('outcast')&&want!==-1)for(const x of ixIdsIn(c))if(!S.myIx[x]&&ixName(x))row('ix',x,procService({k:'ix',id:x}));
+    if((!kind||kind==='c')&&!hyper()&&want===null){
       const owned=new Map(cachesAt(c).map(x=>[x.net,x]));
       for(const n of NETS)if(owned.has(n.id)||!orders&&cacheOkAt(n,c))row('c',n.id,owned.get(n.id));
     }
-    if(!orders&&kind==='r')row('r',c,S.pops[c]);
+    if(!orders&&kind==='r'&&want===null)row('r',c,S.pops[c]);
   }
   return list.sort((a,b)=>b.weight-a.weight);
 }

@@ -49,12 +49,24 @@ function opsTideLocal(c,h,d=S.day){
   const local=h+opsTideZone(c),delta=Math.floor(local/24);
   return {day:d+delta,hour:local-delta*24};
 }
+function packHubTide(tide){
+  if(!tide?.ports||typeof tide.ports!=='object')return tide;
+  const ports={};
+  for(const [k,a] of Object.entries(tide.ports)){
+    ports[k]=Array.isArray(a)&&a.length>2?[a[0],packSeriesRuns(a.slice(1))]:a;
+  }
+  return {...tide,ports};
+}
 function opsTideClean(raw,s){
   const band=raw?.band,ports={};
   // Keep samples only for active contract IDs. A missing or stale window
   // falls back to the old daily history without resetting the invoice.
   for(const t of s?.transit||[]){
-    const k='$'+t?.id,a=raw?.ports?.[k];
+    const k='$'+t?.id;let a=raw?.ports?.[k];
+    if(Array.isArray(a)&&a.length===2&&typeof a[1]==='string'){
+      const tail=unpackSeriesRuns(a[1],240);
+      a=tail?[a[0],...tail]:null;
+    }
     if(Array.isArray(a)&&a.length>=9&&a.length<=241&&a.length%8===1&&a[0]===s.day&&a.every(x=>Number.isFinite(x)&&x>=0&&x<=1e10))ports[k]=a.slice();
   }
   const busy=raw?.busy,valid=h=>Number.isInteger(h)&&h>=0&&h<24;

@@ -3,19 +3,20 @@
 const PROC_TABS={catalog:N_('proc.catalog'),orders:N_('proc.orders'),plan:N_('proc.plan'),review:N_('proc.review'),policy:N_('proc.policy'),cart:N_('proc.cart')};
 let PROC=null,procSerial=0;
 function procState(){
-  if(!PROC||PROC.game!==S)PROC={game:S,cart:new Map(),tab:'catalog',city:'',kind:'',type:'',query:'',goal:'',state:'',limit:18,
+  if(!PROC||PROC.game!==S)PROC={game:S,cart:new Map(),tab:'catalog',city:'',kind:'',size:'',type:'',query:'',goal:'',state:'',limit:18,
     detail:null,notice:'',upfront:null,monthly:null,pages:{},scroll:{},policy:null,trial:null};
   return PROC;
 }
 const procBudget=p=>({upfront:p.upfront,monthly:p.monthly});
 const procLive=()=>!!S&&PROC?.game===S&&!$('modal').hidden&&$('modal').classList.contains('proc-modal');
+const procSamePick=(cur,a)=>!!cur&&cur.op===a.op&&(a.k==='c'||a.k==='r'||!['buy','down'].includes(a.op)||cur.tier===a.tier);
 function procTab(p,tab){
   if(!own(PROC_TABS,tab))return;
   if(p.tab==='orders'||p.tab==='catalog')p.pages[p.tab]={state:p.state,limit:p.limit};
   p.tab=tab;p.detail=null;p.notice='';p.trial=null;p.comp=null;p.limit=18;
   if(tab==='orders'||tab==='catalog'){
     p.state=p.pages[tab]?.state||'';p.limit=p.pages[tab]?.limit||18;
-    if(tab==='orders'&&p.kind==='r')p.kind='';
+    if(tab==='orders'){if(p.kind==='r')p.kind='';if(p.size==='-1')p.size='';}
   }
 }
 function procSetCart(p,a){
@@ -49,8 +50,9 @@ function procOfferChanged(p,a){
 function procSelectMany(p,items,scope){
   let n=0,overflow=false;
   for(const a of items){
-    if(p.cart.has(procKey(a)))continue;
-    if(p.cart.size>=PROC_LIMIT){overflow=true;break;}
+    const cur=p.cart.get(procKey(a));
+    if(cur&&(!p.size||procSamePick(cur,a)))continue;
+    if(!cur&&p.cart.size>=PROC_LIMIT){overflow=true;break;}
     if(procSetCart(p,a))n++;
   }
   p.notice=tr('proc.add_scope',{n,scope});
@@ -137,7 +139,7 @@ Object.assign(ACT,{
    }
    if(!resume){
      procTab(p,tab||'catalog');p.city=S.pops[city]?city:'';p.kind=own(PROC_KINDS,kind)?kind:'';
-     p.query=p.type=p.state=p.goal='';p.problem=problem||null;p.policy=null;p.scroll={};p.pages={};p.limit=18;
+     p.size=p.query=p.type=p.state=p.goal='';p.problem=problem||null;p.policy=null;p.scroll={};p.pages={};p.limit=18;
      if(a&&procValid(a)){p.detail=a;p.kind=a.k;p.city=a.c;p.scroll={};}
      if(scope==='connections'||scope&&p.city){
        const items=scope==='connections'?procConnections(filter):scope==='pni'?procCityPni(p.city):procHotItems(p.city,scope);
@@ -160,14 +162,14 @@ Object.assign(ACT,{
      else ACT.buyIx({city:a.id,tier:a.tier});
      return;
    }
-   else if(op==='clear'){p.query=p.kind=p.goal=p.city=p.type=p.state='';p.limit=18;p.detail=null;p.comp=null;}
+   else if(op==='clear'){p.query=p.kind=p.size=p.goal=p.city=p.type=p.state='';p.limit=18;p.detail=null;p.comp=null;}
    else if(op==='compare'){
      const c=p.city||S.home;
      p.comp=procOptions(c,p.problem).map(item=>{const plan=procPlan([item],procBudget(p));return {item,q:plan.rows[0],m:procTrial(plan,c)};});
    }else if(op==='simulate'){
      const plan=procPlan([...p.cart.values()],procBudget(p));
      p.trial={key:plan.key,m:procTrial(plan,'')};
-   }else if(op==='new'){procTab(p,'catalog');p.kind=p.state=p.query=p.type=p.city=p.goal='';}
+   }else if(op==='new'){procTab(p,'catalog');p.kind=p.size=p.state=p.query=p.type=p.city=p.goal='';}
    else if(op==='chase'&&a){const x=procService(a);if(x&&a.k==='p'&&(!pniOn(x)||x.up))ACT.pniChase({id:x.id});}
    else if(a&&procValid(a))p.detail=a;
    else if(tab)procTab(p,tab);
@@ -178,8 +180,27 @@ Object.assign(ACT,{
    if(key==='monthly'||key==='upfront'){p[key]=v===''?null:clamp(Math.round(+v||0),0,1e14);p.trial=p.comp=null;}
    else if(key==='term'&&p.detail&&TERM_T.includes(+v))p.detail={...p.detail,term:+v};
    else if(key==='name')p.name=String(v).slice(0,40);
-   else if(['kind','query','goal','state','type','city'].includes(key)){
-     p[key]=String(v).slice(0,70);p.detail=null;p.comp=null;p.limit=18;p.problem=null;
+   else if(key==='size'){
+     const w=procWantTier(v);p.size=w===null||p.tab==='orders'&&w<0||p.kind&&p.kind!=='p'&&w<0||p.kind==='c'||p.kind==='r'?'':String(w);
+     p.detail=null;p.comp=null;p.limit=18;p.problem=null;
+   }else if(key==='cartSize'){
+     const want=v==='auto'?null:v==='lag'?'lag':procWantTier(v);
+     if(v!=='auto'&&v!=='lag'&&want===null)return;
+     for(const [,cur] of [...p.cart]){
+       if(!['p','t','ix'].includes(cur.k)||!procValid(cur))continue;
+       procSetCart(p,procApplySize(cur,want));
+     }
+     if(want!=='lag')p.size=want===null?'':String(want);
+   }else if(typeof key==='string'&&key.startsWith('item:')){
+     const cur=p.cart.get(key.slice(5));if(!cur||!procValid(cur))return;
+     const [op,raw='']=String(v).split(':'),tier=raw===''?cur.tier:Number(raw);
+     const match=procAvailable(cur).find(b=>b.op===op&&(!['buy','down'].includes(op)||b.tier===tier));
+     if(!match)return;
+     procSetCart(p,match);
+   }else if(['kind','query','goal','state','type','city'].includes(key)){
+     p[key]=String(v).slice(0,70);
+     if(key==='kind'&&(p.kind==='c'||p.kind==='r'||p.kind&&p.kind!=='p'&&p.size==='-1'))p.size='';
+     p.detail=null;p.comp=null;p.limit=18;p.problem=null;
    }else return;
    p.notice='';procDraw();
  },
@@ -193,10 +214,10 @@ Object.assign(ACT,{
      if(p.cash!==S.cash||p.route!==R||rows.some(r=>procOfferChanged(p,r.a)))p.notice=tr('proc.changed');
      else procSelectMany(p,rows.map(r=>r.a),procScope(p));
    }else if(a){
-     const key=procKey(a);
-     if(op==='drop'||op!=='add'&&p.cart.has(key))p.cart.delete(key);
+     const key=procKey(a),cur=p.cart.get(key);
+     if(op==='drop'||op!=='add'&&cur&&(!p.size||procSamePick(cur,a)))p.cart.delete(key);
      else if(procOfferChanged(p,a))p.notice=tr('proc.changed');
-     else if(procSetCart(p,a))p.notice=tr('proc.added');else p.notice=tr('proc.list_limit',{n:PROC_LIMIT});
+     else if(procSetCart(p,a))p.notice=tr(cur?N_('proc.replace'):N_('proc.added'));else p.notice=tr('proc.list_limit',{n:PROC_LIMIT});
    }
    procDraw();
  },
@@ -211,11 +232,12 @@ Object.assign(ACT,{
    if(!procLive())return;
    const p=PROC,box=procLedger(),policy=box.policies[i];
    if(op==='save'&&box.policies.length<8&&own(PROC_GOALS,p.goal)){
-     box.policies.push({name:p.name?.trim()||tr(PROC_GOALS[p.goal]),city:p.city,goal:p.goal,...procBudget(p),runs:[]});p.name='';
+     box.policies.push({name:p.name?.trim()||tr(PROC_GOALS[p.goal]),city:p.city,goal:p.goal,...(p.size?{size:p.size}:{}),...procBudget(p),runs:[]});p.name='';
    }else if(op==='apply'&&policy){
-     Object.assign(p,{city:policy.city||'',goal:policy.goal,kind:'',state:'',type:'',query:'',policy:i,problem:null,...procBudget(policy)});
+     const w=procWantTier(policy.size);
+     Object.assign(p,{city:policy.city||'',goal:policy.goal,size:w===null?'':String(w),kind:'',state:'',type:'',query:'',policy:i,problem:null,...procBudget(policy)});
      procTab(p,'plan');p.notice=tr('proc.policy_on');
-   }else if(op==='stop'){p.policy=null;p.upfront=p.monthly=null;p.goal='';p.notice=tr('proc.policy_off');}
+   }else if(op==='stop'){p.policy=null;p.upfront=p.monthly=null;p.goal='';p.size='';p.notice=tr('proc.policy_off');}
    else if(op==='delete'&&policy){box.policies.splice(i,1);p.policy=null;}
    save();procDraw();
  }

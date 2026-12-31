@@ -12,6 +12,10 @@ function procCityOptions(p){
 function procGoals(p){
   return procChoose(p,'goal',tr('proc.goal'),[['',tr('proc.all')],...Object.entries(PROC_GOALS).map(([k,t])=>[k,tr(t)])]);
 }
+function procSizes(p){
+  const opts=procSizeChoices(p.kind,p.tab==='orders');
+  return opts.length?procChoose(p,'size',tr('common.bandwidth'),opts):'';
+}
 function procLimits(p){
   const field=(key,t)=>`<label>${t} $<input type="text" maxlength="15" inputmode="numeric" pattern="[0-9]*" id="proc-${key}" data-proc-limit="${key}" placeholder="${tr('proc.no_limit')}" value="${p[key]??''}"></label>`;
   return `<div class="pc-controls pc-limits">${field('upfront',tr('proc.max_upfront'))}${field('monthly',tr('proc.max_monthly'))}</div>`;
@@ -22,12 +26,12 @@ function procFilters(p){
     state=procChoose(p,'state',tr('proc.status'),all.concat(Object.entries(PROC_STATUS).filter(([k])=>p.tab!=='orders'||!['offer','blocked'].includes(k)).map(([k,v])=>[k,tr(v)]))),
     type=procChoose(p,'type',tr('proc.type'),all.concat(['t1','t2','cdn','eye'].map(k=>[k,TYPE_L[k]])));
   return `<div class="pc-controls"><label class="pc-search">${tr('proc.find')}<input type="search" id="procQuery" maxlength="70" autocomplete="off" value="${esc(p.query)}" placeholder="${tr('proc.search')}"></label>
-    ${city}${kind}${state}${type}${procGoals(p)}${btn(tr('net_filter.clear'),'procView',{op:'clear'},'ghost sm')}</div>`;
+    ${city}${kind}${procSizes(p)}${state}${type}${procGoals(p)}${btn(tr('net_filter.clear'),'procView',{op:'clear'},'ghost sm')}</div>`;
 }
 function procPick(a,p,label){
-  const checked=p.cart.has(procKey(a));
-  return btn(checked?'✓':'＋','procSelect',{a:procIntent(a)},checked?'green pc-check':'ghost pc-check',false,label,
-    ` role="checkbox" aria-checked="${checked}" aria-label="${esc(label)}"`);
+  const cur=p.cart.get(procKey(a)),same=!!cur&&(!p.size||procSamePick(cur,a));
+  return btn(same?'✓':cur?'↻':'＋','procSelect',{a:procIntent(a)},same?'green pc-check':'ghost pc-check',false,label,
+    ` role="checkbox" aria-checked="${same}" aria-label="${esc(label)}"`);
 }
 function procExplain(v){
   if(!v)return '';
@@ -41,7 +45,8 @@ function procRow(p,row){
   const {a,fact,state,v}=row,chosen=procKey(a)===procKey(p.detail||{}),name=esc(procName(a)),q=procQuote(a);
   if(!q)return '';
   procOffer(p,q);
-  const off=fact.x?fmtG(fact.g)+' / '+fmtG(fact.cap):v?fmtG(v.want):q.cap?fmtG(q.cap):'',
+  const act=state==='waiting'?'':procAction(a),
+    off=fact.x?fmtG(fact.g)+' / '+fmtG(fact.cap)+(act?' · '+act:''):v?(act?act+' · ':'')+fmtG(v.want):act||(q.cap?fmtG(q.cap):''),
     note=state==='waiting'?dateStr(fact.x.up?.ready||fact.x.ready):v?.worth?procExplain(v):!fact.x&&q.why?q.why:'';
   const hint=`<span class="pc-sub">${esc(cityName(a.c))} · ${procKind(a.k)}${a.k!=='ix'&&a.k!=='r'?' · AS'+NET[a.id].asn:''}</span>`;
   return `<div class="pc-row${chosen?' focused':''}" data-proc-choice="${esc(JSON.stringify(procIntent(a)))}">
@@ -117,7 +122,7 @@ function procDetails(p,a){
     ${procLocationsHtml(a)}`;
 }
 function procScope(p){
-  return p.query||p.type||p.goal||p.kind||p.state?tr('proc.filtered'):p.city?tr('proc.city'):tr('proc.global');
+  return p.query||p.type||p.goal||p.kind||p.state||p.size?tr('proc.filtered'):p.city?tr('proc.city'):tr('proc.global');
 }
 function procList(p){
   const orders=p.tab==='orders',rows=procCatalog(p,orders),show=rows.slice(0,p.limit);
@@ -129,17 +134,37 @@ function procList(p){
     ${show.map(r=>procRow(p,r)).join('')||netNone()}
     ${show.length<rows.length?btn(tr('proc.more',{n:rows.length-show.length}),'procView',{op:'more'},'ghost sm'):''}`;
 }
+function procCartBatchSize(b){
+  const ports=b.rows.filter(q=>['p','t','ix'].includes(q.k)&&procValid(q)&&q.code!=='waiting'&&q.code!=='stale');
+  if(!ports.length)return '';
+  const hasLag=ports.some(q=>!!procService(q)),hasG1=ports.some(q=>q.k==='p'&&!procService(q));
+  const isAuto=ports.every(q=>procSamePick(q,procApplySize(q,null)));
+  const sameBuy=ports.every(q=>q.op==='buy'&&q.tier===ports[0].tier)?String(ports[0].tier):'';
+  const sameLag=hasLag&&ports.every(q=>q.op==='lag')?'lag':'';
+  const cur=sameBuy||sameLag||(isAuto?'auto':'');
+  const opts=[...(cur===''?[['','—']]:[]),['auto',tr('common.auto')],...(hasLag?[['lag','+1 LAG']]:[]),...(hasG1?[['-1','1G']]:[])];
+  for(let i=0;i<PORT.length;i++)if(portShown(i))opts.push([String(i),PORT[i].n]);
+  return `<label class="pc-inline-size"><span>${tr('common.bandwidth')}</span><select data-chg="procFilter" data-args="${esc(JSON.stringify({key:'cartSize'}))}">${opts.map(([v,t])=>`<option value="${esc(v)}"${cur===v?' selected':''}${v===''?' disabled':''}>${esc(t)}</option>`).join('')}</select></label>`;
+}
+function procCartRowSize(q){
+  if(!['p','t','ix'].includes(q.k)||!procValid(q)||q.code==='waiting'||q.code==='stale')return '';
+  const avail=procAvailable(q);if(!avail.length)return '';
+  const val=b=>b.op+':'+(['buy','down'].includes(b.op)?b.tier:''),cur=val(q);
+  const opts=avail.map(b=>[val(b),procAction(b)]);
+  const extra=opts.some(([v])=>v===cur)?'':`<option value="${esc(cur)}" selected disabled>${esc(procAction(q))}</option>`;
+  return `<select class="pc-cart-size" aria-label="${esc(cityName(q.c)+' '+procName(q)+' '+tr('common.bandwidth'))}" data-chg="procFilter" data-args="${esc(JSON.stringify({key:'item:'+procKey(q)}))}">${extra}${opts.map(([v,t])=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
+}
 function procBasket(p,b){
   const trl=p.trial?.key===b.key?p.trial.m:null;
   return `${procLimits(p)}<p class="note">${tr('proc.limit_note')}</p>
-    <div class="pc-tools"><b>${tr('proc.selected',{n:b.rows.length})}</b>
+    <div class="pc-tools"><b>${tr('proc.selected',{n:b.rows.length})}</b>${procCartBatchSize(b)}
       ${btn(tr('proc.empty'),'procSelect',{op:'empty'},'ghost sm',!b.rows.length)}
       ${btn(tr('proc.simulate'),'procView',{op:'simulate'},'sm',!b.approved.length)}</div>
     ${trl?procDelta(procMetrics(),trl):''}
     ${b.rows.map(q=>`<div class="pc-cart-row"><div><b>${esc(cityName(q.c))} · ${esc(procValid(q)?procName(q):q.id)}</b>
       <div class="pc-sub">${procKind(q.k)} · ${procAction(q)} · ${q.mo===undefined?'—':procMoney(q.cost)+' · '+tr('common.price_mo',{price:procFmt(q.mo)})}</div>
       ${q.why?`<div class="why">${q.why}</div>`:''}</div><div class="btns">
-      ${btn(tr('proc.details'),'procView',{a:procIntent(q)},'ghost sm',!procValid(q))}${btn(tr('proc.drop'),'procSelect',{a:procIntent(q),op:'drop'},'ghost sm')}</div></div>`).join('')||
+      ${procCartRowSize(q)}${btn(tr('proc.details'),'procView',{a:procIntent(q)},'ghost sm',!procValid(q))}${btn(tr('proc.drop'),'procSelect',{a:procIntent(q),op:'drop'},'ghost sm')}</div></div>`).join('')||
     btn(tr('proc.continue'),'procView',{op:'new'},'pink sm')}
     ${p.notice&&S.proc?.log?.length?btn(tr('proc.review'),'procView',{tab:'review'},'ghost sm'):''}`;
 }
@@ -151,7 +176,7 @@ function procDelta(before,m){
     ${m.first?procLabel(tr('proc.next'),esc(m.first)):''}</div>`;
 }
 function procSuggestions(p){
-  const city=p.city||'',goal=p.goal||'hot',filter={city,goal};
+  const city=p.city||'',goal=p.goal||'hot',filter={city,goal,size:p.size};
   const muted=new Set((S.proc?.mute||[]).filter(x=>x.until>S.day).map(x=>x.key));
   return procCatalog(filter).filter(r=>!muted.has(procKey(r.a))&&procQuote(r.a)?.ok).slice(0,3);
 }
@@ -163,7 +188,7 @@ function procImpact(r){
 }
 function procPlanHtml(p,b){
   const rows=procSuggestions(p),c=p.city||S.home,now=procMetrics(c);
-  return `<div class="pc-controls">${procCityOptions(p)}${procGoals(p)}</div>${procLimits(p)}
+  return `<div class="pc-controls">${procCityOptions(p)}${procGoals(p)}${procSizes(p)}</div>${procLimits(p)}
     <div class="pc-tools"><h3>${tr('proc.picks')}</h3>${btn(tr('proc.add_top'),'procSelect',{op:'top'},'sm',!rows.length)}</div>
     ${rows.map(r=>`<section class="pc-advice">${procRow(p,r)}
       <div class="pc-sub">${procImpact(r)}</div>
@@ -193,17 +218,17 @@ function procPolicyHtml(p){
   const policies=S.proc?.policies||[];
   return `<p class="note">${tr('proc.policy_note',{network:esc(S.name)})}</p>
     <div class="pc-controls"><label>${tr('proc.name')}<input maxlength="40" value="${esc(p.name||'')}" id="procName"></label>
-    ${procCityOptions(p)}${procGoals(p)}</div>${procLimits(p)}
+    ${procCityOptions(p)}${procGoals(p)}${procSizes(p)}</div>${procLimits(p)}
     ${btn(tr('proc.save_policy'),'procPolicy',{op:'save'},'pink sm',!p.goal||policies.length>=8)}
-    ${policies.map((x,i)=>`<section class="pc-advice"><h3>${esc(x.name)} · ${tr(PROC_GOALS[x.goal])}</h3>
-      ${x.city?esc(cityName(x.city)):tr('proc.global')} · ${tr('proc.max_upfront')} ${x.upfront==null?'∞':procMoney(x.upfront)} · ${tr('proc.max_monthly')} ${x.monthly==null?'∞':procMoney(x.monthly)}
+    ${policies.map((x,i)=>{const w=procWantTier(x.size),sz=w==null?'':(w===-1?'1G':PORT[w]?.n||'')+' · ';return `<section class="pc-advice"><h3>${esc(x.name)} · ${tr(PROC_GOALS[x.goal])}</h3>
+      ${x.city?esc(cityName(x.city)):tr('proc.global')} · ${sz}${tr('proc.max_upfront')} ${x.upfront==null?'∞':procMoney(x.upfront)} · ${tr('proc.max_monthly')} ${x.monthly==null?'∞':procMoney(x.monthly)}
       ${x.runs.map(r=>`<p class="meta">${dateStr(r.day)} · ${tr('proc.done',{n:r.n,cost:procMoney(r.cost)})}</p>`).join('')}
       <div class="btns">${btn(tr('proc.apply_policy'),'procPolicy',{op:'apply',i},'sm')}
-      ${btn(tr('common.remove'),'procPolicy',{op:'delete',i},'ghost sm')}</div></section>`).join('')}`;
+      ${btn(tr('common.remove'),'procPolicy',{op:'delete',i},'ghost sm')}</div></section>`;}).join('')}`;
 }
 function procDraw(first=false){
   const p=procState(),box=$('modalCard'),el=document.activeElement,
-    sel=!first&&el&&box.contains(el)?[el.id,el.dataset.act,el.dataset.args,el.selectionStart]:null;
+    sel=!first&&el&&box.contains(el)?[el.id,el.dataset.act||el.dataset.chg,el.dataset.args,el.selectionStart]:null;
   if(!first){
     const list=box.querySelector('.pc-list');if(list)p.scroll[list.dataset.tab]=list.scrollTop;
   }
@@ -240,7 +265,7 @@ function procDraw(first=false){
   if(current&&(current.offsetLeft<tabLeft||current.offsetLeft+current.offsetWidth>nav.clientWidth+tabLeft))
     nav.scrollLeft=current.offsetLeft-12;
   if(detail)detail.scrollTop=top;
-  const find=s=>s&&(s[0]?$(s[0]):[...box.querySelectorAll('button,select,input')].find(b=>b.dataset.act===s[1]&&b.dataset.args===s[2]));
+  const find=s=>s&&(s[0]?$(s[0]):[...box.querySelectorAll('button,select,input')].find(b=>(b.dataset.act||b.dataset.chg)===s[1]&&b.dataset.args===s[2]));
   let node=find(sel);
   if(detail&&!prior){p.origin=sel;node=detail.querySelector('button');}
   else if(prior&&!detail){node=find(p.origin)||node;p.origin=null;}

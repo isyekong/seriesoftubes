@@ -447,3 +447,52 @@ test('city PNI rows, batch bars, NOC connections and procurement inspector all s
   assert.equal(ev("PROC.cart.size"),0);
   assert.deepEqual(errors,[]);
 });
+
+test('procurement center supports batch bandwidth selection in catalog, basket and policy templates', t => {
+  const {ev,errors,dom}=setup({lang:'zh'});
+  t.after(()=>dom.window.close());
+  ev(`S.cash=1e9;S.pops.fra.rgen=2;S.pops.fra.routers=4;compute();
+    ACT.procOpen({city:'fra',kind:'p'});
+    ACT.procFilter({key:'state',v:'offer'});
+    ACT.procFilter({key:'size',v:'2'})`);
+  assert.ok(ev("procCatalog(PROC).length>0&&procCatalog(PROC).every(r=>r.a.tier===2)"));
+  assert.match(ev("document.querySelector('.pc-row .pc-right').textContent"),/400G/);
+  ev("ACT.procSelect({op:'all'})");
+  assert.ok(ev("PROC.cart.size>0&&[...PROC.cart.values()].every(x=>x.tier===2&&x.op==='buy')"));
+  // Switching catalog bandwidth and re-selecting updates already-picked items to the new port tier.
+  ev("ACT.procFilter({key:'size',v:'1'});ACT.procSelect({op:'all'})");
+  assert.ok(ev("[...PROC.cart.values()].every(x=>x.tier===1&&x.op==='buy')"));
+  // 1G batch mode prices 1G-capable peers at $1,200 and policy-blocks non-1G peers instead of silently charging 10G/100G.
+  ev("ACT.procSelect({op:'empty'});ACT.procFilter({key:'state',v:''});ACT.procFilter({key:'size',v:'-1'})");
+  assert.equal(ev("procQuote({k:'p',c:'fra',id:'dtk',op:'buy',tier:-1}).cost"),1200);
+  assert.equal(ev("procQuote({k:'p',c:'fra',id:'akm',op:'buy',tier:-1}).code"),'policy');
+  // Cache/router service filters hide and clear port bandwidth.
+  ev("ACT.procFilter({key:'kind',v:'c'})");
+  assert.equal(ev("PROC.size"),'');
+  assert.equal(ev("document.querySelector('select[data-args*=size]')"),null);
+  // Basket batch bandwidth and per-row inline bandwidth keep router/cache items intact and preserve focus.
+  ev(`ACT.procOpen({city:'fra',scope:'pni'});
+    procSetCart(PROC,{k:'r',c:'fra',id:'fra',op:'router'});procDraw()`);
+  assert.ok(ev("document.querySelector('.pc-inline-size select')!==null"));
+  ev(`window.batchSel=document.querySelector('.pc-inline-size select');batchSel.focus();
+    ACT.procFilter({key:'cartSize',v:'2'})`);
+  assert.ok(ev("document.activeElement===document.querySelector('.pc-inline-size select')"));
+  assert.equal(ev("PROC.cart.get('r|fra|fra').op"),'router');
+  assert.ok(ev("[...PROC.cart.values()].filter(x=>x.k==='p').every(x=>x.tier===2)"));
+  ev(`window.firstPni=[...PROC.cart.values()].find(x=>x.k==='p');
+    ACT.procFilter({key:'item:'+procKey(firstPni),v:'buy:0'})`);
+  assert.equal(ev("PROC.cart.get(procKey(firstPni)).tier"),0);
+  assert.equal(ev("document.querySelector('.pc-inline-size select').value"),'');
+  ev("ACT.procFilter({key:'cartSize',v:'auto'})");
+  assert.equal(ev("document.querySelector('.pc-inline-size select').value"),'auto');
+  const expectedCost=ev("PROC.basket.cost"),expectedCount=ev("PROC.basket.approved.length");
+  ev("ACT.procBuy({nonce:PROC.nonce})");
+  assert.equal(ev("S.proc.log[0].cost"),expectedCost);
+  assert.equal(ev("S.proc.log[0].items.length"),expectedCount);
+  // Policy templates persist and restore optional target bandwidth.
+  ev(`ACT.procView({tab:'policy'});ACT.procFilter({key:'goal',v:'hot'});ACT.procFilter({key:'size',v:'2'});
+    ACT.procPolicy({op:'save'});ACT.procPolicy({op:'stop'});ACT.procPolicy({op:'apply',i:0})`);
+  assert.equal(ev("PROC.size"),'2');
+  assert.deepEqual(errors,[]);
+});
+

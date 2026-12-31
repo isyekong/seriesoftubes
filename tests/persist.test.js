@@ -1299,4 +1299,44 @@ test('nothing about Undo is saved: the stored game after Undo is the stored game
   assert.deepEqual(g.errors, []);
 });
 
+test('packSave and exportSave compact rolling meters and intraday observations and shrink bloated v2.4.0 saves losslessly', () => {
+  const g = load(), { ev } = g;
+  ev(`ACT.start({});if(UI.pendGame)ACT.pitchSkip();closeModal();
+    S.cash=1e9;S.lvl=14;opsStart();
+    ACT.launchBB({city:'fra'});S.pops.fra.bb.d=300;
+    ACT.buyTransit({city:'fra',net:'cog',tier:1});
+    for(const n of NETS.filter(x=>!x.fed&&x.pops.includes('fra')).slice(0,25))
+      S.pni.push({id:'p_'+n.id,city:'fra',net:n.id,tier:1,ready:0});
+    S.pni.push({id:'p_ktt',city:'tok',net:'ktt',tier:1,ready:0});S.pops.tok={day:0,bb:null,boost:0,down:0,routers:1,gen:false};
+    compute();for(let d=0;d<12;d++){S.cash=1e9;dayTick();}
+    hubObserve(15);compute();
+    window.__dl='';saveDl=txt=>{window.__dl=txt;};exportSave()`);
+  assert.equal(ev('__dl.includes("\\n ")'), false, 'exportSave writes compact JSON without per-element newlines');
+  assert.ok(ev(`(()=>{const raw=JSON.parse(__dl).S;
+    const tKey='T:'+S.transit[0].id;
+    return typeof raw.meterDir[tKey][2]==='string'&&raw.meterDir['Pni:p_ktt'][1]===8&&
+      Object.entries(raw.meterDir).some(([k,v])=>k.startsWith('Pni:')&&k!=='Pni:p_ktt'&&(v.length===3||v[1]===1))&&
+      typeof raw.hub.tide.ports['$'+S.transit[0].id][1]==='string'&&
+      typeof raw.hub.observed.total==='string';})()`));
+  const before = ev('JSON.stringify([S.meterDir,S.hub.observed,S.hub.tide.ports,R.p95,R.p95Pni])');
+  ev('RC.on=false;S=migrate(parseSave(__dl).s);RC.on=true;compute()');
+  assert.equal(ev('JSON.stringify([S.meterDir,S.hub.observed,S.hub.tide.ports,R.p95,R.p95Pni])'), before);
+  // Simulate a pre-fix bloated v2.4.0 save with 240x2 pretty-printed arrays on every unmetered PNI.
+  const shrunk = ev(`(()=>{
+    const bloated={...S,meterDir:{...S.meterDir}};
+    for(const p of S.pni)if(p.id!=='p_ktt')
+      bloated.meterDir['Pni:'+p.id]=[S.day,8,Array.from({length:240},(_,i)=>10+(i%8)*1.375),Array.from({length:240},(_,i)=>2+(i%8)*0.425)];
+    const oldBytes=JSON.stringify(bloated,null,1).length,oldMeter=JSON.stringify(bloated.meterDir,null,1).length;
+    const cleaned=migrate(JSON.parse(JSON.stringify(bloated))),packed=packSave(cleaned);
+    const newBytes=JSON.stringify(packed).length,newMeter=JSON.stringify(packed.meterDir).length;
+    return {oldBytes,newBytes,oldMeter,newMeter,kttLen:cleaned.meterDir['Pni:p_ktt'][2].length,unmeteredStep:cleaned.meterDir['Pni:'+S.pni[0].id][1]};
+  })()`);
+  assert.equal(shrunk.unmeteredStep, 1);
+  assert.equal(shrunk.kttLen, 12 * 8);
+  assert.ok(shrunk.newMeter < shrunk.oldMeter * 0.05, `expected >95% meterDir reduction, got ${shrunk.oldMeter} -> ${shrunk.newMeter}`);
+  assert.ok(shrunk.newBytes < shrunk.oldBytes * 0.25, `expected >75% total reduction, got ${shrunk.oldBytes} -> ${shrunk.newBytes}`);
+  assert.deepEqual(g.errors, []);
+});
+
 })();
+

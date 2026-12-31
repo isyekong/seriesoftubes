@@ -63,8 +63,16 @@ const BIZ_DEF={city2:null,latMax:null,route:'normal',sites:null,slots:0,warned:f
 function packBiz(b){const o={};for(const k in b){const v=b[k];if(v===undefined||BIZ_DEF[k]===v||(k==='reqs'&&Array.isArray(v)&&!v.length)||(k==='pm'&&v===b.mood)||(k==='what'&&b.type==='wwave'&&b.link))continue;o[k]=v;}return o;}
 function unpackBiz(b,links){for(const k in BIZ_DEF)if(!(k in b))b[k]=BIZ_DEF[k];if(!('pm' in b)&&b.mood!==undefined)b.pm=b.mood;if(!Array.isArray(b.reqs))b.reqs=[];
   if(b.type==='wwave'&&b.what===undefined){const l=links.get(b.link);b.what=l?wwWhat(l,b.slots||1):'';}return b;}
+function packHub(h){
+  if(!h||typeof h!=='object')return h;
+  const observed=h.observed?packHubObserved(h.observed):h.observed;
+  const tide=h.tide?packHubTide(h.tide):h.tide;
+  return observed===h.observed&&tide===h.tide?h:{...h,observed,tide};
+}
 // sv (the slot's save stamp) is added when the text is written, never carried in the game.
-const packSave=s=>({...s,sv:undefined,biz:s.biz.map(packBiz)});
+const packSave=s=>({...s,sv:undefined,biz:s.biz.map(packBiz),
+  ...(s.meterDir?{meterDir:packMeterDir(s.meterDir)}:{}),
+  ...(s.hub?{hub:packHub(s.hub)}:{})});
 // Out of room (quota) or not allowed to store at all (private window, blocked site data): different advice.
 const saveFull=e=>!!e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||e.code===22||e.code===1014);
 const saveFailing=()=>!!(UI.saveFail&&UI.saveFail.s===S);
@@ -80,7 +88,7 @@ function saveLocalStamp(dt=new Date()){const p=n=>String(n).padStart(2,'0');retu
 function saveFileName(nm,dt){const d=saveLocalStamp(dt),n=String(nm||'network').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'network';return `series-of-tubes-${n}-${d}.json`;}
 function saveDl(txt,nm,fn){fn=fn||saveFileName(nm);const blob=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
   toast(tr('save.save_exported_file_is_in_your',{file:esc(fn)}),'good');}
-function exportSave(){if(!S||S.mode==='puzzle')return;save(true);saveDl(JSON.stringify({app:'series-of-tubes',version:APP_VERSION,exported:new Date().toISOString(),S:fedPublic(packSave(S))},null,1),S.name);}
+function exportSave(){if(!S||S.mode==='puzzle')return;save(true);saveDl(JSON.stringify({app:'series-of-tubes',version:APP_VERSION,exported:new Date().toISOString(),S:fedPublic(packSave(S))}),S.name);}
 // Any network on this device, straight from storage: the file wraps the saved text as it is, without loading it.
 function exportSlot(id){const e=slotIdx().find(x=>x.id===id),raw=slotRaw(id);if(!e||raw==null)return;
   if(id===UI.slot&&S&&!pzOn()){exportSave();return;}

@@ -155,7 +155,7 @@ function procSanitize(s){
     data=m=>valid(m)&&['served','demand','bill','hot'].every(k=>ok(m[k])),goal=x=>own(PROC_GOALS,x.goal),
     limits=x=>[x.upfront,x.monthly].every(v=>v==null||ok(v)&&v>=0);
   const policies=arr(p.policies,8).filter(x=>valid(x)&&goal(x)&&limits(x)&&(!x.city||isCity(x.city))&&typeof x.name==='string')
-    .map(x=>({name:x.name.slice(0,40),goal:x.goal,city:x.city,upfront:x.upfront,monthly:x.monthly,runs:arr(x.runs,8).filter(r=>valid(r)&&ok(r.day)&&ok(r.cost)&&ok(r.n))}));
+    .map(x=>({name:x.name.slice(0,40),goal:x.goal,city:x.city,...(typeof x.size==='string'&&x.size!==''&&Number.isInteger(+x.size)&&+x.size>=-1&&+x.size<PORT.length?{size:String(+x.size)}:{}),upfront:x.upfront,monthly:x.monthly,runs:arr(x.runs,8).filter(r=>valid(r)&&ok(r.day)&&ok(r.cost)&&ok(r.n))}));
   const mute=arr(p.mute,48).filter(x=>valid(x)&&typeof x.key==='string'&&x.key.length<180&&ok(x.until));
   const log=arr(p.log,24).filter(x=>valid(x)&&ok(x.d)&&ok(x.cost)&&ok(x.mo)&&Number.isInteger(x.n)&&x.n>=0&&x.n<=30&&data(x.before)&&data(x.sum)&&
     Array.isArray(x.ids)&&x.ids.length<=PROC_LIMIT&&x.ids.every(id=>typeof id==='string')&&Array.isArray(x.items)&&x.items.length<=PROC_LIMIT&&

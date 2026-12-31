@@ -865,6 +865,8 @@
 :where(:root.dark) .pc-tag{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .pc-body>.pc-tools,:where(:root.dark) .pc-notice{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .pc-advice,:where(:root.dark) .pc-cost{background:var(--paper);color:var(--ink)}
+:where(:root.dark) .pc-inline-size{color:var(--ink2)}
+:where(:root.dark) .pc-inline-size select,:where(:root.dark) .pc-cart-size{background:var(--paper);color:var(--ink)}
 :where(:root.dark) .pc-footer{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .pc-stats span{background:var(--soft);color:var(--ink)}
 :where(:root.dark) .pc-stats b{color:var(--ink)}

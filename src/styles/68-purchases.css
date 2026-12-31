@@ -46,7 +46,9 @@
 .pc-kv{padding:5px 0;border-bottom:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
 .pc-kv:last-child{border-bottom:none}
 .pc-kv b{text-align:right}
-.pc-cart-row .btns{margin:0;justify-content:flex-end}
+.pc-cart-row .btns{margin:0;justify-content:flex-end;align-items:center}
+.pc-inline-size{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-size:12px;font-weight:800;margin-right:auto}
+.pc-inline-size select,.pc-cart-size{min-height:32px;box-sizing:border-box;border:1.5px solid var(--line);border-radius:9px;padding:4px 8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .pc-footer{flex-shrink:0;padding:12px 20px;border-top:2px solid var(--line);background:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
 .pc-footer b{font-size:16px}
 .pc-footer-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -88,7 +90,7 @@
  .pc-detail-head{position:sticky;top:-10px;background:var(--paper);padding:6px 0;z-index:2}
  .pc-detail>.btns{position:sticky;bottom:-10px;background:var(--paper);padding:8px 0;border-top:1px solid var(--line);z-index:1}
  .pc-controls{gap:6px}.pc-controls label{flex-basis:42%}.pc-controls .pc-search{flex-basis:100%}
- .pc-controls select,.pc-controls input{min-height:42px;font-size:16px}
+ .pc-controls select,.pc-controls input,.pc-inline-size select,.pc-cart-size{min-height:42px;font-size:16px}
  .pc-body .b.pc-check{min-height:42px;min-width:42px}
  .pc-pni-body .b{min-height:42px;min-width:42px}
  .pc-footer{padding:10px 12px max(12px,env(safe-area-inset-bottom));gap:6px;font-size:12px}
@@ -96,6 +98,7 @@
  .pc-row,.pc-cart-row{gap:7px;padding:10px 0}
  .pc-main strong{font-size:14px}.pc-right b{font-size:12px}
  .pc-cart-row{align-items:flex-start;flex-direction:column}
+ .pc-cart-row .btns{width:100%;justify-content:flex-start}
  .pc-body>.pc-tools,.pc-notice{padding:5px 12px}
 }
 @media(max-height:460px){.pc-detail>.btns{position:static}.pc-head{padding:4px 12px}.pc-head h2{font-size:18px}.pc-nav{padding:2px 10px}.pc-footer{padding:5px 12px}}

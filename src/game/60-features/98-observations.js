@@ -2,24 +2,60 @@
 // never copy a large network's hour arrays into the save.
 const HUB_SERIES=['load','nodeLoad','useIx','usePni','useT','useCache','cityDem','citySrv','hub'];
 const HUB_DIR=['loadDir','useTDir','useIxDir','usePniDir','useCacheDir'];
+function packHubObserved(o){
+  if(!o||typeof o!=='object'||!o.series)return o;
+  const series={};
+  for(const k of HUB_DIR){
+    const src=o.series[k];if(!src)continue;
+    const dest={};let any=false;
+    for(const [key,pair] of Object.entries(src)){
+      if(!Array.isArray(pair)||pair.length!==2)continue;
+      dest[key]=[packSeriesRuns(pair[0]),packSeriesRuns(pair[1])];any=true;
+    }
+    if(any)series[k]=dest;
+  }
+  for(const k of HUB_SERIES){
+    const src=o.series[k],dir=o.series[k+'Dir'];if(!src)continue;
+    const dest={};let any=false;
+    for(const [key,row] of Object.entries(src)){
+      if(!Array.isArray(row))continue;
+      const pair=dir?.[key];
+      if(Array.isArray(pair)&&pair.length===2&&Array.isArray(pair[0])&&Array.isArray(pair[1])&&
+        row.length===pair[0].length&&row.every((v,i)=>Object.is(v,Math.max(pair[0][i],pair[1][i]))))continue;
+      dest[key]=packSeriesRuns(row);any=true;
+    }
+    if(any)series[k]=dest;
+  }
+  return {...o,total:packSeriesRuns(o.total),series};
+}
 function hubObservationClean(s,o){
   if(o?.d!==s.day||!Number.isInteger(o.h)||o.h<1||o.h>24)return null;
   const clean=a=>Array.isArray(a)&&a.length===o.h&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1e10);
-  if(!clean(o.total))return null;
+  const total=unpackSeriesRuns(o.total,o.h);
+  if(!clean(total))return null;
   const series={};
-  for(const k of HUB_SERIES){
-    series[k]={};
-    for(const [key,row] of Object.entries(o.series?.[k]||{})){
-      if(journalKey(key)&&clean(row))series[k][key]=row;
-    }
-  }
+  for(const k of HUB_SERIES)series[k]={};
   for(const k of HUB_DIR){
     const dest=series[k]={};
-    for(const [key,pair] of Object.entries(o.series?.[k]||{}))
-      if(journalKey(key)&&Array.isArray(pair)&&pair.length===2&&pair.every(clean))dest[key]=pair;
+    for(const [key,pair] of Object.entries(o.series?.[k]||{})){
+      if(!journalKey(key)||!Array.isArray(pair)||pair.length!==2)continue;
+      const rx=unpackSeriesRuns(pair[0],o.h),tx=unpackSeriesRuns(pair[1],o.h);
+      if(clean(rx)&&clean(tx))dest[key]=[rx,tx];
+    }
+  }
+  for(const k of HUB_SERIES){
+    const dest=series[k];
+    for(const [key,raw] of Object.entries(o.series?.[k]||{})){
+      const row=unpackSeriesRuns(raw,o.h);
+      if(journalKey(key)&&clean(row))dest[key]=row;
+    }
+    const dir=series[k+'Dir'];
+    if(dir)for(const [key,pair] of Object.entries(dir)){
+      if(!own(dest,key))dest[key]=pair[0].map((v,i)=>Math.max(v,pair[1][i]));
+    }
   }
   const bands=Array.from({length:o.h},(_,i)=>['day','night','auto'].includes(o.bands?.[i])?o.bands[i]:'day');
-  return {d:s.day,h:o.h,total:o.total,series,bands};
+  return {d:s.day,h:o.h,series,bands,total};
 }
 function hubObserve(h=Math.floor(acc*24/DAY_MS)){
   const t=R?.tide;

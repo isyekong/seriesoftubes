@@ -80,7 +80,7 @@ function procQuote(a){
     }
   }else{
     if(!Number.isInteger(unit)||!PORT[unit]||!['buy','lag','less','down'].includes(op)||op!=='buy'&&!old||
-      tier<0&&!(op==='buy'&&k==='p'&&tier===-1&&pniG1(id)&&!old)||old&&op==='buy'&&tier<=old.tier&&!(old.g1&&tier===0))return invalid();
+      tier<0&&!(op==='buy'&&k==='p'&&tier===-1&&!old)||old&&op==='buy'&&tier<=old.tier&&!(old.g1&&tier===0))return invalid();
     if(!less&&!portShown(unit))return stop('tier',tr('proc.tier'));
     if(!less&&!portOk(c,unit))return stop('device',tr('actions.your_router_can_t_take_a',{port:PORT[unit].n}));
     if(n<1||op==='lag'&&n>(k==='p'?pniLagMax(c):LAG_MAX))return stop('limit',tr('proc.limit'));
@@ -93,6 +93,9 @@ function procQuote(a){
       const v=pniVal(id,c,tier),P=netPolAt(NET[id],c);
       q.v=v;q.min=pniMin(id);q.paid=!!(P.pol==='paid'&&!paidFree(NET[id],c)||P.perG);
       if(op==='buy'){
+        if(tier===-1&&!pniG1(id)){const r=peerOk(id,'pni',c);
+          return stop('policy',!r.ok?tr('sites_peering_caches.net_declined_the_pni_why',{net:esc(netName(id)),why:esc(r.why)}):
+            tr('sites_peering_caches.net_does_not_do_port_pnis',{net:esc(netName(id)),port:'1G'}));}
         const hand=pniQuote(c,id,tier);
         if(!hand)return invalid();
         if(hand.why)return stop(hand.slots>q.free?'ports':'policy',hand.why);

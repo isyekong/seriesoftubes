@@ -5,23 +5,76 @@ const histToday=()=>{const H=S.hist,l=H&&H[H.length-1];return !!l&&l.d===S.day;}
 // [last day, samples per day, RX[], TX[]]. The current day is replaceable:
 // pausing, resizing a port or loading a save cannot advance the window.
 function duplexEachPort(s,visit){
-  for(const t of s.transit)visit('T',t.id,t);
-  for(const p of s.pni)visit('Pni',p.id,null);
-  for(const c in s.ixp)visit('Ix',c,null);
+  for(const t of s.transit)visit('T',t.id,t,true);
+  for(const p of s.pni)visit('Pni',p.id,null,!!(NET[p.net]&&netPolAt(NET[p.net],p.city).perG>0));
+  for(const c in s.ixp)visit('Ix',c,null,false);
+}
+function packSeriesRuns(arr){
+  if(!Array.isArray(arr)||!arr.length)return arr;
+  let out='',prev=arr[0],run=1;
+  for(let i=1;i<arr.length;i++){
+    if(Object.is(arr[i],prev)){run++;continue;}
+    out+=(out?',':'')+prev+(run>1?'*'+run:'');
+    prev=arr[i];run=1;
+  }
+  return out+(out?',':'')+prev+(run>1?'*'+run:'');
+}
+function unpackSeriesRuns(raw,maxLen=240){
+  if(Array.isArray(raw))return raw.slice();
+  if(typeof raw!=='string'||!raw||raw.length>maxLen*28)return null;
+  const out=[];
+  for(const tok of raw.split(',')){
+    const star=tok.indexOf('*'),v=Number(star<0?tok:tok.slice(0,star)),n=star<0?1:Number(tok.slice(star+1));
+    if(!Number.isFinite(v)||!Number.isInteger(n)||n<1||out.length+n>maxLen)return null;
+    for(let i=0;i<n;i++)out.push(v);
+  }
+  return out;
+}
+function packMeterDir(m){
+  if(!m||typeof m!=='object')return m;
+  const out={};
+  for(const [k,a] of Object.entries(m)){
+    if(!Array.isArray(a)||a.length!==4||!Array.isArray(a[2])||!Array.isArray(a[3])){out[k]=a;continue;}
+    const rx=packSeriesRuns(a[2]),tx=packSeriesRuns(a[3]),zero='0*'+a[2].length;
+    out[k]=a[2].length===a[3].length&&rx===zero&&tx===zero?[a[0],a[1],a[2].length]:[a[0],a[1],rx,tx];
+  }
+  return out;
+}
+function duplexDownsampleDay(arr){
+  const days=arr.length/8,out=new Array(days);
+  for(let i=0;i<days;i++){
+    const slice=Float64Array.from(arr.slice(i*8,i*8+8)).sort();
+    out[i]=Math.round((slice[Math.max(0,Math.ceil(.95*slice.length)-1)]||0)*10)/10;
+  }
+  return out;
 }
 function duplexMeterClean(s){
   const clean={};
-  duplexEachPort(s,(kind,id)=>{
+  duplexEachPort(s,(kind,id,_,billed)=>{
     const key=kind+':'+id,a=s.meterDir?.[key];
-    if(!Array.isArray(a)||a.length!==4||![s.day,s.day-1].includes(a[0])||![1,8].includes(a[1]))return;
-    const ok=v=>Array.isArray(v)&&v.length>0&&v.length<=30*a[1]&&v.length%a[1]===0&&v.every(x=>Number.isFinite(x)&&x>=0&&x<1e10);
-    if(ok(a[2])&&ok(a[3])&&a[2].length===a[3].length)clean[key]=a;
+    if(!Array.isArray(a)||(a.length!==4&&a.length!==3)||![s.day,s.day-1].includes(a[0])||![1,8].includes(a[1]))return;
+    const step=a[1],max=30*step;
+    if(a.length===3){
+      const n=a[2];
+      if(!Number.isInteger(n)||n<=0||n>max||n%step!==0)return;
+      const len=!billed&&step===8?n/8:n;
+      clean[key]=[a[0],!billed?1:step,Array(len).fill(0),Array(len).fill(0)];
+      return;
+    }
+    const rx=unpackSeriesRuns(a[2],max),tx=unpackSeriesRuns(a[3],max);
+    const ok=v=>Array.isArray(v)&&v.length>0&&v.length<=max&&v.length%step===0&&v.every(x=>Number.isFinite(x)&&x>=0&&x<1e10);
+    if(!ok(rx)||!ok(tx)||rx.length!==tx.length)return;
+    clean[key]=!billed&&step===8?[a[0],1,duplexDownsampleDay(rx),duplexDownsampleDay(tx)]:[a[0],step,rx,tx];
   });
   return clean;
 }
-function duplexSamples(r,kind,id){
+function duplexSamples(r,kind,id,billed=true){
   const a=r.tide?.series?.['use'+kind+'Dir']?.[id];
   if(r.tide){
+    if(!billed){
+      if(!a)return [[0],[0]];
+      return a.map(row=>[opsTideP95(duplexSample(row))]);
+    }
     if(!a)return [Array(8).fill(0),Array(8).fill(0)];
     return kind==='T'?r.tide.portsDir['$'+id]:a.map(duplexSample);
   }
@@ -30,18 +83,18 @@ function duplexSamples(r,kind,id){
 }
 function duplexDay(r,closing){
   const keep={};
-  duplexEachPort(S,(kind,id,t)=>{
+  duplexEachPort(S,(kind,id,t,billed)=>{
     const key=kind+':'+id,old=S.meterDir?.[key];
     // Ports bought after the morning settlement start tomorrow.
     if(closing&&old?.[0]!==S.day)return;
-    const pair=duplexSamples(r,kind,id),step=pair[0].length;
+    const pair=duplexSamples(r,kind,id,billed),step=pair[0].length,scale=billed?1000:10;
     const a=keep[key]=[S.day,step,[],[]];
     for(let d=0;d<2;d++){
       if(old?.[1]===step&&old[0]>=S.day-1){
         const past=old[2+d],end=past.length-(old[0]===S.day?step:0);
         a[2+d]=past.slice(Math.max(0,end-29*step),end);
       }
-      for(const x of pair[d])a[2+d].push(Math.round(x*1000)/1000);
+      for(const x of pair[d])a[2+d].push(Math.round(x*scale)/scale);
     }
     if(closing&&t?.hist?.length)t.hist[t.hist.length-1]=Math.max(...pair[0],...pair[1]);
   });
@@ -70,8 +123,8 @@ function duplexP95(pair,a,t,today){
 }
 function duplexBilling(r){
   const today=histToday();
-  duplexEachPort(S,(kind,id,t)=>{
-    const a=S.meterDir?.[kind+':'+id],pair=duplexSamples(r,kind,id);
+  duplexEachPort(S,(kind,id,t,billed)=>{
+    const a=S.meterDir?.[kind+':'+id],pair=duplexSamples(r,kind,id,billed);
     r[kind==='T'?'p95':'p95'+kind][id]=duplexP95(pair,a,t,today);
   });
 }

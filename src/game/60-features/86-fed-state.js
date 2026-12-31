@@ -96,7 +96,7 @@ function fedUrlName(u){let h='?';try{h=new URL(u).host;}catch(e){}
 const fedMoveName=nm=>saveFileName(nm).replace(/\.json$/,'-move-PRIVATE.json');
 // "Move to another device": the one export that keeps the key (and the queue), behind the UI's warning.
 function fedExportMove(){if(!S||pzOn()||!S.fed)return false;save(true);
-  saveDl(JSON.stringify({app:'series-of-tubes',version:APP_VERSION,exported:new Date().toISOString(),move:true,S:packSave(S)},null,1),S.name,fedMoveName(S.name));
+  saveDl(JSON.stringify({app:'series-of-tubes',version:APP_VERSION,exported:new Date().toISOString(),move:true,S:packSave(S)}),S.name,fedMoveName(S.name));
   return true;}
 
 /* ---------- this network's records ---------- */
