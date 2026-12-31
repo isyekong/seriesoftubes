@@ -41,9 +41,10 @@ const GIT_BRANCH = /^[0-9A-Za-z._/-]{1,64}$/.test(rawBranch) && rawBranch !== 'H
 // Untagged cycle milestones and preview branches carry local notes without individual GitHub release tags.
 // Keep the whole cycle available in the offline picker on both v2.0 and main.
 const NOTE_REF = GIT_BRANCH || 'main';
-const TAGGED = new Set(gitOut(['tag', '-l', 'v*']).split(/\s+/).filter(Boolean));
-const UNTAGGED_NOTES = ['1.5.0','1.6.0','1.7.0','1.8.0','1.9.0','2.0.0','2.1.0'];
-const PREVIEWS = [...UNTAGGED_NOTES, ...(!process.env.VERSION && (GIT_BRANCH === 'v2.0' || !TAGGED.has(RELEASE_TAGS[VERSION] || 'v'+VERSION)) ? [VERSION] : [])];
+const VER_TAG = RELEASE_TAGS[VERSION] || 'v'+VERSION;
+const VER_TAGGED = gitOut(['cat-file', '-t', `${VER_TAG}:CHANGELOG.zh-CN.md`]) === 'blob';
+const UNTAGGED_NOTES = ['1.5.0','1.6.0','1.7.0','1.8.0','1.9.0','2.0.0','2.1.0','2.2.0'];
+const PREVIEWS = [...UNTAGGED_NOTES, ...(!process.env.VERSION && (GIT_BRANCH === 'v2.0' || !VER_TAGGED) ? [VERSION] : [])];
 const BUILD_ID = String(process.env.BUILD_VERSION || (BRANCH_VERSION ? (GIT_SHA ? `${BRANCH_VERSION}+${GIT_SHA}` : BRANCH_VERSION) : (GIT_SHA ? `${VERSION}+${GIT_SHA}` : VERSION))).trim();
 if (!/^[0-9A-Za-z._+-]{1,64}$/.test(BUILD_ID)) die(`BUILD_VERSION '${BUILD_ID}' has invalid characters`);
 const BUILD_TS = process.env.BUILD_TS !== undefined ? Number(process.env.BUILD_TS) : Math.floor(Date.now() / 1000);
@@ -100,7 +101,7 @@ function relayFeed() {
 // Release notes for this version, baked into the page ("What's new") and published as version.json so
 // open games can spot a newer release.
 const release = require('./cn-release');
-const {locales,announce} = release.playerNotes(VERSION), archive = release.archive(VERSION,Math.max(5,UNTAGGED_NOTES.length));
+const {locales,announce} = release.playerNotes(VERSION), archive = release.archive(VERSION,Math.max(5,UNTAGGED_NOTES.length+2));
 if (process.env.REQUIRE_NOTES === '1') release.body(VERSION); // GitHub requires both full logs.
 const notes = JSON.stringify(locales.en || []);
 const page = path.join(OUT, 'index.html'), PH = '/*__RELEASE_NOTES__*/[]', html = fs.readFileSync(page, 'utf8');

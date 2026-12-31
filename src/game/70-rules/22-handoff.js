@@ -109,10 +109,10 @@ function hoSummarize(r){
 
 // Resolve the actual AS once per advertisement. A direct IX session always beats a route
 // imported from another member. For overlapping cones use the nearest announcing ancestor.
-function hoPeerRow(e,graph=routeCones()){
+function hoPeerRow(e,graph=routeCones(),penalize=true){
   const {DOWN,ANC}=graph;
   if(e.k==='p'){
-    const h=DOWN[e.net]?.length?hoArrays(e.city,e.net,true,graph):null;
+    const h=penalize&&DOWN[e.net]?.length?hoArrays(e.city,e.net,true,graph):null;
     return {ho:h?.ms||null,hoL:h?.loss||null,hoC:h?.to||null,eve:h?carrierPeak(e.net,e.city):0,cold:null};
   }
   const n=NET_IDS.length,peerJ=new Int32Array(n).fill(-1);
@@ -123,6 +123,7 @@ function hoPeerRow(e,graph=routeCones()){
     if(!e.dir||e.dir.has(id)){peerJ[j]=j;continue;}
     const t=ANC[id].find(u=>e.dir.has(u));if(!t)continue;
     peerJ[j]=LOC_NIX.get(t)??NET_IDS.indexOf(t);
+    if(!penalize)continue;
     if(!row.ho){
       row.ho=new Float64Array(n);row.hoL=new Float64Array(n);
       row.hoC=new Int16Array(n).fill(-1);row.peak=new Float64Array(n);

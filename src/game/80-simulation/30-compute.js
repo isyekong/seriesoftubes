@@ -91,8 +91,8 @@ function compute(){RW.gen++;fedNetsSync();
   const {IPD,IPP,IGWS,key:ipKey}=cnIpRoutes(pops,remote,adj,EA,SDi,R2,E,PX);
   // Even with identical IGP weights a dark domestic span may change which exits a POP can use.
   const BHK=(PX&&PX.bh.length?PX.bh.map(e=>e.bh.city+'>'+e.bh.land).join(','):'')+ipKey;
-  const coldKeys=Object.keys(S.coldPeer||{}).sort();
-  const XK=RCON?rcExitKey(GK,E,(depeer?1:0)+'|'+leak+'|'+(snd?1:0)+'|'+(rp?ev.rpki.nets.join(','):'')+'|'+(TRX?TRX.key:'')+'|'+BHK+'|'+cones.era+'|'+coldKeys.join(',')):null,XC=XK!==null&&RC.xk===XK?RC.x:null;
+  const coldKeys=Object.keys(S.coldPeer||{}).sort(),conePen=!S.scn&&!S.pz&&!S.ar;
+  const XK=RCON?rcExitKey(GK,E,(depeer?1:0)+'|'+leak+'|'+(snd?1:0)+'|'+(rp?ev.rpki.nets.join(','):'')+'|'+(TRX?TRX.key:'')+'|'+BHK+'|'+cones.era+'|'+(conePen?1:0)+'|'+coldKeys.join(',')):null,XC=XK!==null&&RC.xk===XK?RC.x:null;
   // coneOf: does exit e reach network n only through a peer's customer cone (#85)?
   const coneOf=(e,n)=>e.k==='p'?e.net!==n:!!e.dir&&!e.dir.has(n);
   // ok() cannot change during one compute, so ask each exit once per network, not once per flow and rank.
@@ -115,7 +115,7 @@ function compute(){RW.gen++;fedNetsSync();
     EXGFW[i]=e.k==='t'&&opsOn()?ocnTransitLoss(e.prem,strict,e.net):gfwLoss(e.prem||e.pnc,strict,e.net);
     if(e.k==='p')PNIJ[i]=LOC_NIX.get(e.net)??NET_IDS.indexOf(e.net);
     if(e.k==='ix'||e.k==='p'){
-      if(!XC)peerRows[i]=hoPeerRow(e,cones);
+      if(!XC)peerRows[i]=hoPeerRow(e,cones,conePen);
       Object.assign(e,peerRows[i]);
     }
     if(XC)continue;

@@ -45,7 +45,7 @@
   },
   "previews": {
     "vars": {
-      "FED_SERVER_NAME": "Series of Tubes v2.0 Preview"
+      "FED_SERVER_NAME": "Series of Tubes Preview"
     },
     "durable_objects": {
       "bindings": [
