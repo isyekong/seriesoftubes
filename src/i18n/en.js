@@ -8712,7 +8712,7 @@
 "partners.receive":"They pay you",
 "partners.renew_n":"Expiring within 7 real days ({n})",
 "partners.renew_start":"The new term starts no earlier than {time}.",
-"partners.request_info":"Player deals are separate from orders with simulated networks. Choose an option to compare terms.",
+"partners.request_info":"Online players with a POP in this city. Request free mutual 10G peering or a paid PNI directly with them.",
 "partners.review_note":"The other network must approve your request. You can withdraw while waiting.",
 "partners.review_quote":"Review the request",
 "partners.running":"{n} of {total} contracts carrying service",

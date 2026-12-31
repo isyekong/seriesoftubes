@@ -73,13 +73,17 @@ function bbCost(c){const k=15000+CITY[c].P*20;return Math.min(CITY[c].cn?CN_BB_C
    compute() gives the same R again for the same state (tests/route-cache.slow.test.js), so it is skipped. The key is the save
    without the fields routing never reads (tests/route-skip checks each one); any other change routes again. */
 const RK_SKIP=new Set(['journal','qx','name','log','offers','usedNames','stats','cash','seen','tut','ach','achP','won','loanOffers','loanStrikes','uiSpeed','cam','richTold','demo','nextEvent','nextFail','done','confReg','auNews','calV','latV','goalV','solWon','seatOff','chartSet','t1Now','ltv','capDeal','auV','pdeskRep','sv','ddosLog','wr','ql','cnIxLic','credit','staffWk','space']);
-function routeKey(){const o={};for(const k in S)if(!RK_SKIP.has(k))o[k]=S[k];return JSON.stringify(o);}
-function routeIfChanged(){const k=S&&!pzOn()?routeKey():null;if(k&&k===UI.rk&&R===UI.rkR)return false;compute();UI.rk=k;UI.rkR=R;return true;}
+const RK_OBS=new WeakMap();let RK_OBS_N=0;
+function obsRouteToken(obs){if(!obs||typeof obs!=='object')return obs;let id=RK_OBS.get(obs);if(!id)RK_OBS.set(obs,id=++RK_OBS_N);return id;}
+function routeKey(){const o={};for(const k in S)if(!RK_SKIP.has(k)){const v=S[k];o[k]=k==='hub'&&v?.observed?{...v,observed:obsRouteToken(v.observed)}:v;}return JSON.stringify(o);}
+function routeIfChanged(){if(!S||pzOn())return false;let k=routeKey();if(k===UI.rk&&R===UI.rkR)return false;
+  if(opsOn()&&!UI.tick){const o0=S.hub?.observed;hubObserve();if(S.hub?.observed!==o0)k=routeKey();}
+  if(typeof rwActRoute==='function'&&rwActRoute(k))return true;
+  compute();UI.rk=k;UI.rkR=R;return true;}
 function after(){if(pzOn()){pzAfter();return;}NOC.dirty=true;if(S)purgeInc();
-  if(opsOn()&&!UI.tick)hubObserve();
   routeIfChanged();checkGoals();
   if(S?.journal&&!UI.tick&&hubEligible(S))journalScan(R);
-  renderAll();if(S&&!$('dash').hidden)renderDash();save();}
+  renderAll();if(S&&!$('dash').hidden)renderDash();saveSoon();}
 /* after() for a change the player did not make (multiplayer's snapshot of other networks, rebuilt after a sync): its
    routing runs in the route worker (rwRouteOff) and the rest of after() follows when R is back, so a big network does
    not stall the game each time a sync lands. Without a worker (tests, a failed one) it is after(). */

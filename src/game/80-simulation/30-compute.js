@@ -25,7 +25,7 @@ function mkEx(k,id,city,cap,rank,pref,lab,ok,nets,net){return {k,net,id,city,lab
   ek:'',J:0,byC:null,desc:null,dup:false,told:false,hp:1,dt:0,ci:0,cn:false,ts:-1,ho:null,hoL:null,hoC:null,eve:0,xi:0,kx:EXK.indexOf(k),fac:undefined};}
 // The exit kinds by number (mkEx's kx), for what routing adds up per kind in typed arrays.
 const EXK=['t','ix','p','c'];
-function compute(){RW.gen++;fedNetsSync();
+function compute(){const _t0=performance.now();RW.gen++;fedNetsSync();
   const day=S.day, R2=emptyR(), pops=Object.keys(S.pops).filter(popUp), NC=CITIES.length;
   const fx=fxFor();if(fx)R2.fx=fxFabric(fx);
   // The graph works on city indices: adj[i] lists [neighbour, edge] in S.links order.
@@ -361,6 +361,7 @@ function compute(){RW.gen++;fedNetsSync();
   // A charter's bulk classes (37-content-core.js): only what every interactive flow left, never pushing one aside.
   if(CX_BULK.length&&cxBulkOn()){cxBulk(R2,{edges,adj,SPD,SPP,HAS,NRES,nodeTake,carry,NN,routes:l2Routes,
     te:()=>(TE?l2TeRouter({adj,HAS,NRES,CORE,OUT,TR,REACH,SPD,nodeTake,carry,NN,R2}):null)});for(const i of NORD)R2.nodeLoad[CITIES[i].id]=NLOAD[i];}
+  if(typeof T1_SRV_ONLY!=='undefined'&&T1_SRV_ONLY){R=R2;FX_BUILD=null;return;}
   for(const c of Object.keys(S.pops)){const i=CIDX[c];R2.citySrv[c]=SRV[i];
     if((LATP[i]>0||HOL[i]>0)&&SRV[i]>0)R2.latF[c]=clamp(1-LATP[i]/SRV[i]-(HOL[i]>0?hoFelt(HOL[i]/SRV[i]):0),0,1);if(HOL[i]>0&&SRV[i]>0)(R2.hoL||(R2.hoL={}))[c]=hoFelt(HOL[i]/SRV[i]);if(EVL[i]>0&&SRV[i]>0)(R2.eve||(R2.eve={}))[c]=EVL[i]/SRV[i];}
   // Each city's slowest big exit: (path, source, exit) triples, one per path that went far, in the order they first did.
@@ -381,7 +382,7 @@ function compute(){RW.gen++;fedNetsSync();
   // R.fl: from this call's own columns, made into objects only when something asks.
   flDefine(R2,{NF,FTX,FREM,FCI,FNJ,FCA,FBZ,FGT,FGI,FGP,FGH,FTI,FII,E,CNB,NCN});
   computeQoe(R2);
-  R=R2;FX_BUILD=null;UI.hotMap=hotByCity();
+  R=R2;FX_BUILD=null;UI.hotMap=hotByCity();if(!RW_IN)RW.lastMs=performance.now()-_t0;
 }
 // The kinds of revenue R.rev can hold, in the order they are added up.
 const REV_KEYS=['eyeballs','business','ix','pf','grant','gov','orbit','fed','hub'];

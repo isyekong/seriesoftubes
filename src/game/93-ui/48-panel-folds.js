@@ -14,7 +14,7 @@ const PN_STEP=20;
    kinds: the traffic, metric, selling and line-system sections and the folds under the optics. Left out on purpose: a list's
    page ("+N more") and Decommission (a button that shuts a POP down is opened on purpose). From the fourth POP on (pnVet):
    before that every section is open anyway. */
-const PN_KEYS=['s:ix','s:pni','s:cache','s:metro','s:power','s:scrub','s:nni','rtc','std','s:traf','s:met','s:sell','s:ls','tr','ox','su','sp'],PN_LS='sot-folds';
+const PN_KEYS=['s:partners','s:ix','s:pni','s:cache','s:metro','s:power','s:scrub','s:nni','rtc','std','s:traf','s:met','s:sell','s:ls','tr','ox','su','sp'],PN_LS='sot-folds';
 // "x0": the port controls of a city's first exchange, "x1" of its second. One kind whether you have joined it ("Change") or not
 // ("Get a port"), so what you opened on an exchange you are in is open on the one you have yet to join, and the other way round.
 // "t0", "p0": the Change of the first transit port, the first PNI you hold in a city.

@@ -61,7 +61,7 @@ function t1Ready(){
 }
 
 // A certificate is bound to physical paths and live handoffs. Omit prices,
-// counters, changing demand and raw game day. Retain the small result only.
+// counters, customer L2 deal churn, external cone mergers, changing demand and raw game day.
 function t1Signature(){
   const port=p=>[p.id,p.city,p.net,p.tier,p.n||1,p.site||'a',p.pref||'normal',!!p.g1,p.down>S.day,
       liveN(p.city,p.site,p.n),lagF(p),!!p.sacrif,!!p.clean,!!p.premium,!!p.carry],
@@ -76,10 +76,9 @@ function t1Signature(){
     express=lpOn()?lpIx().rt.map(l=>[l.id,l.x.path,l.x.o,lpDown(l),lpRate(l)]):[],
     cold=Object.keys(S.coldPeer||{}).filter(k=>S.coldPeer[k]).sort(),
     te=S.te?.on?[!!S.te.l2,S.te.script||'',Object.entries(S.te.at||{}).sort(),coreTE()]:null,
-    circuits=S.biz.filter(b=>BIZ_T[b.type]?.l2).map(b=>[b.id,b.city,b.city2,b.sites,b.bw,b.route||'normal',b.pin]),
     scrubs=(S.scrubs||[]).map(x=>[x.city,x.tier]),
     era=routeCones().era,
-    text=JSON.stringify([links,sites,ix,pni,S.transit.map(port),caches,express,cold,te,circuits,
+    text=JSON.stringify([links,sites,ix,pni,S.transit.map(port),caches,express,cold,te,
       scrubs,S.scrubMode||'always',S.hub?.cnPath?.rules||[]])+(era?'|t1v:'+era:'');
   return '1-'+text.length+'-'+hstr(text);
 }
@@ -120,34 +119,61 @@ function t1Domains(){
   }
   return [...unique.values()];
 }
+let T1_SRV_ONLY=false,T1_SNAP_SEQ=0;
+function t1LinkUsed(id,r=R){
+  if((r?.load?.[id]||0)>1e-6)return true;
+  const d=r?.loadDir?.[id];
+  return !!(d&&((d[0]||0)>1e-6||(d[1]||0)>1e-6));
+}
+function t1DomainLoad(ids,byId,r=R){
+  let sum=0;
+  for(const id of ids){
+    sum+=r?.load?.[id]||0;
+    if(lpOn()){
+      const l=byId?.get(id);
+      if(l)for(const k of lpsOn(l))if(!k.x.sold&&!lpDown(k))sum+=r?.load?.[k.id]||0;
+    }
+  }
+  return sum;
+}
 // Used by rwServe on a private snapshot. Also restore runtime caches when
 // falling back to one trial per task on browsers without Worker support.
 function t1FailurePreview({ids}){
   const live=S,old=R,hot=UI.hotMap,gen=RW.gen,cache=TE_CACHE,cut=new Set(ids);
+  if(!modeOn('lifeline')&&Number.isFinite(old?.served)&&old.served>0){
+    let used=false;
+    for(const l of live.links)if(cut.has(l.id)){
+      if(t1LinkUsed(l.id,old)||lpOn()&&lpsOn(l).some(k=>!k.x.sold&&!lpDown(k)&&t1LinkUsed(k.id,old))){used=true;break;}
+    }
+    if(!used)return {served:old.served};
+  }
+  const prevFast=T1_SRV_ONLY;
   try{
+    T1_SRV_ONLY=true;
     S={...live,links:live.links.map(l=>cut.has(l.id)?{...l,cut:live.day+1}:l)};
     compute();
     return {served:R.served};
   }finally{
-    S=live;R=old;UI.hotMap=hot;RW.gen=gen;TE_CACHE=cache;
+    T1_SRV_ONLY=prevFast;S=live;R=old;UI.hotMap=hot;RW.gen=gen;TE_CACHE=cache;
   }
 }
 let T1_JOB=null;
 async function t1Drill(progress){
   if(T1_JOB||!t1Global()||!(R?.served>0))return null;
-  const owner=S,sig=t1Signature(),domains=t1Domains(),base=R.served;
-  if(!domains.length)return null;
-  const snapshot=JSON.parse(JSON.stringify(S)),prior=R;
+  const owner=S,sig=t1Signature(),rawDomains=t1Domains(),base=R.served;
+  if(!rawDomains.length)return null;
+  const snapshot=JSON.parse(JSON.stringify(S)),prior=R,snapId=++T1_SNAP_SEQ;
+  const byId=new Map(snapshot.links.map(l=>[l.id,l]));
+  const domains=rawDomains.slice().sort((a,b)=>t1DomainLoad(b.ids,byId,prior)-t1DomainLoad(a.ids,byId,prior));
   const job=T1_JOB={owner,sig,total:domains.length,done:0};
   let rate=1,worst=domains[0];
   try{
     for(const p of domains){
       if(S!==owner)return null;
-      const pending=rwPreview(p,'t1',snapshot,prior);
-      let answer;
-      if(pending)answer=await pending;
-      else{
-        await new Promise(resolve=>setTimeout(resolve,0));
+      const pending=rwPreview(p,'t1',snapshot,prior,snapId);
+      let answer=pending?await pending:null;
+      if(!answer){
+        if(!pending)await new Promise(resolve=>setTimeout(resolve,0));
         if(S!==owner)return null;
         const current=R;
         try{S=snapshot;R=prior;answer=t1FailurePreview(p);}
@@ -157,8 +183,10 @@ async function t1Drill(progress){
       if(answer.served/base<rate){rate=answer.served/base;worst=p;}
       job.done++;progress?.(job);
     }
-    if(S!==owner||sig!==t1Signature())return null;
+    if(S!==owner)return null;
     S.tx.t1.n1={sig,rate,count:domains.length,unit:worst.unit,n:worst.ids.length,day:S.day};
+    T1_JOB=null;
+    if(t1Signature()!==sig)t1AutoDrill();
     return S.tx.t1.n1;
   }finally{T1_JOB=null;}
 }

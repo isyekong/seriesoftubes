@@ -4,11 +4,15 @@
    again (1 minute, then 2, 4, at most 5); leaving the page, exporting or another game (a new S) still try at once. */
 /* A puzzle is never saved: only its stars are, under their own key (sot-puzzles). While one runs, the network it set
    aside (UI.pzKeep) is the one saved, to its own slot, so closing the tab mid-puzzle loses nothing. */
-function save(force,st){if(!st)st=pzOn()?UI.pzKeep:S;const id=UI.slot;
+let SAVE_TMR=0,SAVE_DIRTY=false;
+function saveCancel(){if(SAVE_TMR){clearTimeout(SAVE_TMR);SAVE_TMR=0;}SAVE_DIRTY=false;}
+function saveSoon(){SAVE_DIRTY=true;if(window.__TUBES_TEST__||window.__TUBES_SYNC__){save();return;}
+  if(SAVE_TMR)clearTimeout(SAVE_TMR);SAVE_TMR=setTimeout(()=>{SAVE_TMR=0;if(S&&UI.started&&!S.lost&&!pzOn())save();},600);}
+function save(force,st){const dirty=!st&&SAVE_DIRTY;if(!st){saveCancel();st=pzOn()?UI.pzKeep:S;}const id=UI.slot;
   // Half a day (its routing still in the worker) is never saved: the day's end saves instead.
   // Forced (the page is being hidden or closed): the day in flight is finished first, then saved, so leaving mid-day
   // loses nothing.
-  if(RW.job&&!RW.job.off&&st===S){if(force)rwFinish();if(RW.job){UI.saveDue=true;UI.lastSave=performance.now();return;}}
+  if(RW.job&&!RW.job.off&&st===S){if(force)rwFinish();if(RW.job){if(dirty)SAVE_DIRTY=true;UI.saveDue=true;UI.lastSave=performance.now();return;}}
   if(!st||st.lost||st.mode==='puzzle'||!id||SLOT.no.has(id))return;
   // A locked clock's speed is not the player's: the one they left the game at stays saved.
   if(st===S){if(!UI.clockLocked)S.uiSpeed=UI.speed;S.cam={x:cam.x,y:cam.y,z:cam.z};}const f=UI.saveFail,failed=f&&f.s===st;
@@ -17,12 +21,12 @@ function save(force,st){if(!st)st=pzOn()?UI.pzKeep:S;const id=UI.slot;
   // Set aside for a puzzle, it cannot change: once its save has landed (or is still compressing), there is nothing to do.
   if(st!==S&&!failed&&(SLOT.top[id]||0)>0)return;
   if(force)UI.gzResave=false;
-  /* A big network that moved on since its last save cannot be the same text: the route worker packs it, turns it into
-     text and compresses it (rwSave()); the page only copies the game over and writes what comes back. */
+  /* A big network that moved on since its last save (or changed from a player action) is packed, turned into text
+     and compressed in the route worker (rwSave()); the page only copies the game over and writes what comes back. */
   const big=((SLOT.txt[id]||'').length>=GZ_BG||SLOT.big[id])&&gzOk();
   // Avoid queuing redundant multi-MB clones/stringifies while a background compression is already running.
-  if(!force&&!failed&&st===S&&UI.gzBusy&&big&&!SLOT.idle.length){UI.gzResave=true;return;}
-  if(!force&&!failed&&st===S&&SLOT.day[id]!==undefined&&SLOT.day[id]!==st.day&&big){
+  if(!force&&!failed&&st===S&&UI.gzBusy&&big&&!SLOT.idle.length){if(dirty)SAVE_DIRTY=true;UI.gzResave=true;return;}
+  if(!force&&!failed&&st===S&&SLOT.day[id]!==undefined&&(SLOT.day[id]!==st.day||dirty&&rwOn())&&big){
     const seq=Math.max(SLOT.top[id]||0,SLOT.sq[id]||0)+1,p=rwSave(st,seq);
     if(p){SLOT.top[id]=seq;let tier=null;try{tier=tierLabel();}catch(e){}gzSave({id,s:st,txt:null,seq,day:st.day,meta:slotMeta(st,tier),p});return;}}
   const txt=JSON.stringify(packSave(st));

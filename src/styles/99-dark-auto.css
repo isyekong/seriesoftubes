@@ -842,8 +842,9 @@
 :where(:root.dark) body .b.red{background:#ff7b86;color:var(--on)}
 :where(:root.dark) body .b:not(.pink):not(.green):not(.red):disabled{color:var(--ink2);background:var(--soft)}
 :where(:root.dark) .partner-next,:where(:root.dark) .partner-quote{background:color-mix(in srgb,#40b8bf 10%,transparent);color:var(--on)}
-:where(:root.dark) .partner-cities{border:1px solid #15978288}
-:where(:root.dark) .partner-cities .partner-site{border-top:1px solid #8994ac55}
+:where(:root.dark) section.psec.partner-cities.on{border:1px solid #15978266;background:color-mix(in srgb,#159782 5%,transparent)}
+:where(:root.dark) .partner-cities .partner-site{border-top:1px solid #8994ac40}
+:where(:root.dark) .partner-cities .partner-foot{border-top:1px dashed #8994ac55}
 :where(:root.dark) .partner-contract{border:1px solid #8994ac55}
 :where(:root.dark) .partner-offers>div{background-color:color-mix(in srgb,currentColor 5%,transparent)}
 :where(:root.dark) #hWorldOnline{color:var(--ink2)}

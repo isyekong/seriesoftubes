@@ -139,6 +139,7 @@ function slotStoreImport(s,tier,done,fail){
 }
 // Release the network saved by slotBeforeSwitch, including its session and lock.
 function slotRelease(id){
+  saveCancel();
   CLOUD.afterAuth=null;
   if(!id||UI.slot!==id)return;
   if(typeof cloudFlush==='function')cloudFlush(id,false);
@@ -167,9 +168,9 @@ function slotDrop(id){if(!slotOkId(id))return;SLOT.no.add(id);lsDel(SLOT_K+id);l
   if(CLOUD.conflict?.slotId===id)CLOUD.conflict=null;
   SLOT.gzQ.delete(id);
   const l=slotIdx();slotIdxPut(l.filter(e=>e.id!==id));
-  if(UI.slot===id){CLOUD.afterAuth=null;UI.slot=null;ssSet(SLOT_SS,null);}}
+  if(UI.slot===id){saveCancel();CLOUD.afterAuth=null;UI.slot=null;ssSet(SLOT_SS,null);}}
 /* Another window took this network over, or saved a newer version of it: this one stops writing and says so calmly. */
-function slotLost(id,why){if(UI.slot!==id)return;CLOUD.afterAuth=null;SLOT.no.add(id);UI.slot=null;ssSet(SLOT_SS,null);SLOT.gzQ.delete(id);if(why==='gone')slotUnbeat(id);
+function slotLost(id,why){if(UI.slot!==id)return;saveCancel();CLOUD.afterAuth=null;SLOT.no.add(id);UI.slot=null;ssSet(SLOT_SS,null);SLOT.gzQ.delete(id);if(why==='gone')slotUnbeat(id);
   const r=SLOT.locks.get(id);SLOT.locks.delete(id);if(r)r();
   const s=pzOn()?UI.pzKeep:S,name=s?s.name:'';
   if(pzOn()){UI.pzKeep=null;UI.pzFrom='title';toast(tr('slots.name_moved_to_another_window_toast',{name:esc(name)}),'bad');return;}

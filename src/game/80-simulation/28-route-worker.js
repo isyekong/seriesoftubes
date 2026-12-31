@@ -32,7 +32,7 @@ function rwStart(){if(RW.w)return RW.w;
   return RW.w;}
 // Gone for good this session: the routing in flight is done here instead, and the day goes on without the worker.
 // (A day resting between steps goes on by itself, on the page from then on.)
-function rwKill(){RW.dead=true;if(RW.w)try{RW.w.terminate();}catch(e){}RW.w=null;rwGzBack();rwSaveBack();rwCpBack();for(const done of RW_PREVIEWS.values())done(null);RW_PREVIEWS.clear();const j=RW.job;if(!j||j.rest)return;RW.job=null;
+function rwKill(){RW.dead=true;RW.pSnapSent=0;if(RW.w)try{RW.w.terminate();}catch(e){}RW.w=null;rwGzBack();rwSaveBack();rwCpBack();for(const done of RW_PREVIEWS.values())done(null);RW_PREVIEWS.clear();const j=RW.job;if(!j||j.rest)return;RW.job=null;
   if(j.state!==S){rwEnd(j.fin);return;}let v;try{if(j.tr)v=dayAgain(j.tr);else compute();}catch(e){tickErr(e);}rwGo(j.g,v,j.fin);}
 // One day in play (dayRun(), 10-day-tick.js): its steps run here, every routing it asks for runs in the worker.
 function rwDay(){rwGo(dayRun());}
@@ -71,6 +71,7 @@ function rwFinish(){const j=RW.job;if(!j)return;RW.job=null;if(j.state!==S){rwEn
   try{let v=j.rest?j.v:undefined;if(!j.rest){try{if(j.tr)v=dayAgain(j.tr);else compute();}catch(e){tickErr(e);}}rwGo(j.g,v,j.fin);}finally{RW.sync=false;}}
 // Every answer from the worker, in order.
 function rwMsg(m,t0){if(m.preview!==undefined){
+    if(m.err)console.error('[tubes] route worker preview',m.err);
     const done=RW_PREVIEWS.get(m.preview);RW_PREVIEWS.delete(m.preview);if(done)done(m.answer||null);return;
   }if(m.cp!==undefined){rwCpDone(m);return;}if(m.gz!==undefined){rwGzDone(m);return;}if(m.sv!==undefined){rwSaveDone(m);return;}if(m.R){const d=m.R.egDesc;if(d===0)m.R.egDesc=RW.desc;else RW.desc=m.R.egDesc=d&&d.dK!==undefined?rwDescIn(d,RW.desc):d;}rwDone(m,t0);}
 /* A changed R.egDesc comes as its keys, in order, and only the entries that changed (rwDescOut()): a few among thousands.
@@ -90,26 +91,58 @@ function rwDone(m,t0){const j=RW.job;if(!j||m.seq!==j.seq)return;RW.job=null;con
   else if(m.err){console.error('[tubes] route worker',m.err);compute();}
   // The worker's hotMap was worked out from this R and the game as it was sent, which nothing changed since (same gen).
   else if(RW.gen===j.gen){R=RW.wR=rwUnpack(m.R,m.ef);RW.wseq=m.seq;UI.hotMap=m.hot||hotByCity();}
+  if(!j.tr&&m.ms)RW.lastMs=m.ms;
   const t1=performance.now(),st=RW.stat;st.n++;st.apply+=t1-t;st.wait+=t-j.t;st.work+=m.ms||0;
   // Reading a big answer takes a few ms already: the day goes on after the next frame then, not in the same task.
   if(t0!==undefined&&t1-t0>RW.budget/2)rwRest(j.g,v,j.fin);else rwGo(j.g,v,j.fin);}
 function rwDayDone(){paceEnd(performance.now());UI.ticking=true;renderHUD();UI.ticking=false;UI.panelsDue=true;if(UI.saveDue){UI.saveDue=false;save();}rwOffDue();}
-const rwEnd=fin=>{if(fin)fin();else rwDayDone();};
+const rwEnd=fin=>{if(fin){fin();rwOffDue();}else rwDayDone();};
 /* A routing for a change that did not come from the player's hands (multiplayer's snapshot of other networks, rebuilt
    after a sync): in the worker like a day's, so a big network's routing does not hold the page. It runs as a day of one
    routing, so no day starts meanwhile and an action in between routes on the page as always (its R stands, RW.gen).
    A day in flight goes first; then fin. False when there is no worker: route on the page then. */
-function rwRouteOff(fin){if(!rwOn()||RW.sync||!rwStart())return false;
+function rwRouteOff(fin,preKey){if(!rwOn()||RW.sync||!rwStart())return false;
   if(RW.job){(RW.off||(RW.off=[])).push(fin);return true;}
   /* The game as posted, and what routes it: when the worker's R is the one that stands (nothing routed here meanwhile),
      after() finds the routing done. The page's network list follows the snapshot only with that R (fedNetsSync), so
      the two always match. */
-  const k=routeKey(),R0=R;
-  rwGo((function*(){yield;})(),undefined,()=>{if(R!==R0&&R===RW.wR){fedNetsSync();UI.rk=k;UI.rkR=R;}fin();});
+  const k=preKey??routeKey(),R0=R;
+  rwGo((function*(){yield;})(),undefined,()=>{if(R!==R0&&(R===RW.wR||RW.dead)){fedNetsSync();UI.rk=k;UI.rkR=R;}fin();});
   // off: no day is half done, so a save need not wait for it or finish it on the page (91-save.js).
   if(RW.job)RW.job.off=true;return true;}
 // What waited for a day: the first routing goes now (the others it covers, being of the same game).
 function rwOffDue(){const l=RW.off;if(!l||!l.length||RW.job)return;RW.off=null;if(!rwRouteOff(()=>{for(const f of l)f();}))for(const f of l)f();}
+function rwActOk(){return rwOn()&&!RW.sync&&!RW.syncAct&&!UI.clockLocked&&(RW.lastMs||0)>=40;}
+function rwActApply(){
+  if(!S||pzOn())return;
+  NOC.dirty=true;checkGoals();
+  if(S.journal&&!UI.tick&&hubEligible(S))journalScan(R);
+  renderAll();if(!$('dash').hidden)renderDash();
+  if(typeof taRefresh==='function')taRefresh();
+  if(typeof bazRefresh==='function')bazRefresh();
+  if(!$('modal').hidden){
+    if($('modal').className==='pie'&&typeof pieModal==='function')pieModal(true);
+    else if($('modalCard')?.querySelector('.pc-list')&&typeof procDraw==='function')procDraw();
+  }
+  saveSoon();
+}
+function rwActRoute(k){
+  if(!rwActOk()||!rwStart())return false;
+  if(RW.actWait)return true;
+  const s=S;
+  const launch=()=>{
+    RW.actWait=false;
+    if(S!==s||!S||pzOn())return;
+    if(opsOn()&&!UI.tick)hubObserve();
+    const k2=routeKey();
+    if(UI.rkR===R&&k2===UI.rk){rwActApply();return;}
+    if(!rwRouteOff(()=>{if(S===s&&!RW.actWait)rwActApply();},k2)){
+      compute();UI.rk=k2;UI.rkR=R;rwActApply();
+    }
+  };
+  if(RW.job){RW.actWait=true;(RW.off||(RW.off=[])).push(launch);return true;}
+  return rwRouteOff(()=>{if(S===s&&!RW.actWait)rwActApply();},k);
+}
 /* A save's compression (91-save.js) runs in the worker too: deflating a big network held the page about as long as
    writing it plain. The text goes over as it is (a string is copied flat, without walking a game), the compressed
    text comes back. In order with the routings, so a save may wait for one. */
@@ -177,13 +210,15 @@ const rwEfgIn=o=>{const efg={};for(const k in o)efg[k]=new EgSums(o[k]);return e
 // or replace the worker’s last normal routing. Post one option at a time so
 // a save or a resumed game can run between scenarios.
 const RW_PREVIEWS=new Map();
-function rwPreview(p,mode,s=S,read=R){
+function rwPreview(p,mode,s=S,read=R,snap=0){
   const w=rwOn()&&rwStart();if(!w)return null;
-  const preview=++RW.seq;
+  const preview=++RW.seq,sendSnap=!snap||RW.pSnapSent!==snap;
   return new Promise(done=>{
     RW_PREVIEWS.set(preview,done);
-    try{w.postMessage({preview,p,mode,S:s,load:read.load,l2route:read.l2route,efg:rwEfgOut(read.efg)});}
-    catch(e){RW_PREVIEWS.delete(preview);done(null);}
+    try{
+      w.postMessage(sendSnap?{preview,p,mode,snap,S:s,load:read.load,loadDir:read.loadDir,served:read.served,l2route:read.l2route,efg:rwEfgOut(read.efg)}:{preview,p,mode,snap});
+      if(snap&&sendSnap)RW.pSnapSent=snap;
+    }catch(e){RW_PREVIEWS.delete(preview);done(null);}
   });
 }
 // In the worker: route the state it was sent, answer with R.
@@ -197,10 +232,23 @@ function rwSameDesc(a,b){if(!a||!b)return false;const ka=Object.keys(a),kb=Objec
 function rwServe(m){if(m.gz!==undefined){gzB64(m.txt).then(data=>postMessage({gz:m.gz,data}),e=>postMessage({gz:m.gz,err:String(e)}));return;}
   if(m.sv!==undefined){rwSaveServe(m);return;}
   if(m.cp!==undefined){rwCpServe(m);return;}
-  try{S=m.S;R=emptyR();R.load=m.load||{};R.l2route=m.l2route||{};
+  try{
+    if(m.preview!==undefined){
+      let ps=null;
+      if(m.S){
+        const efg=m.efg?rwEfgIn(m.efg):null;
+        ps={id:m.snap||0,S:m.S,load:m.load||{},loadDir:m.loadDir||{},served:m.served,l2route:m.l2route||{},efg};
+        if(m.snap)RW.pSnap=ps;
+      }else if(m.snap&&RW.pSnap?.id===m.snap)ps=RW.pSnap;
+      else throw new Error('route worker: missing preview snapshot '+m.snap);
+      S=ps.S;R=emptyR();R.load=ps.load;R.loadDir=ps.loadDir;if(Number.isFinite(ps.served))R.served=ps.served;R.l2route=ps.l2route;
+      if(ps.efg)Object.defineProperty(R,'efg',{value:ps.efg});
+      postMessage({preview:m.preview,answer:m.mode==='t1'?t1FailurePreview(m.p):careerPreview(m.p,m.mode)});return;
+    }
+    RW.pSnap=null;
+    S=m.S;R=emptyR();R.load=m.load||{};R.l2route=m.l2route||{};
     if(m.efg===0){if(!RW.last||RW.last.seq!==m.wseq)throw new Error('route worker: no R.efg for answer '+m.wseq);Object.defineProperty(R,'efg',{value:RW.last.efg});}
     else if(m.efg)Object.defineProperty(R,'efg',{value:rwEfgIn(m.efg)});
-    if(m.preview!==undefined){postMessage({preview:m.preview,answer:m.mode==='t1'?t1FailurePreview(m.p):careerPreview(m.p,m.mode)});return;}
     // A sales trial (offerTrial()) or the intern's fiber test (opsDarkTrial()): its answer only. What the worker keeps
     // for the next routing (RW.last, RW.desc) stays.
     if(m.trial){const t=performance.now(),ok=m.trial.metro?qlMetroTrial(m.trial):m.trial.dark?opsDarkTrial(m.trial):!!offerTrial(m.trial.b,m.trial.hx);postMessage({seq:m.seq,ok,ms:performance.now()-t});return;}

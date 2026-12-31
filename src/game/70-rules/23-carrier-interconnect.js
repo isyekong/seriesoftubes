@@ -134,15 +134,16 @@ function icReset(){IC_CACHE.clear();}
 function icArrays(city,tNet,graph=routeCones()){
   const k=city+'|'+tNet+'|'+graph.era;
   let A=IC_CACHE.get(k);if(A)return A;
-  const n=NET_IDS.length,ms=new Float64Array(n),loss=new Float64Array(n),via=new Int16Array(n).fill(-1),kind=new Uint8Array(n);
+  const n=NET_IDS.length,ms=new Float64Array(n),loss=new Float64Array(n),via=new Int16Array(n).fill(-1),kind=new Uint8Array(n),info=new Array(n);
   for(let j=0;j<n;j++){
     const r=carrierIcBetween(tNet,NET_IDS[j],city,graph);
     if(!r)continue;
     ms[j]=r.ms;loss[j]=r.loss;
     via[j]=r.via&&CIDX[r.via]!==undefined?CIDX[r.via]:-1;
     kind[j]=r.kind==='detour'?1:2;
+    info[j]=r;
   }
-  A={ms,loss,via,kind};IC_CACHE.set(k,A);return A;
+  A={ms,loss,via,kind,info};IC_CACHE.set(k,A);return A;
 }
 // Grade label & regional warnings for a carrier at a specific city (for Transit tab / Networks tab / NOC).
 function carrierRegGrade(q){return q>=0.92?'A+':q>=0.84?'A':q>=0.74?'B':q>=0.64?'C':'D';}

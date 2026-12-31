@@ -1,5 +1,5 @@
 /* Player-to-player handoffs, including the compact panel in a city's Peering tab. */
-.partner-hub,.partner-code,.partner-next,.partner-cities,.partner-quote{min-width:0;margin:12px 0;overflow-wrap:anywhere}
+.partner-hub,.partner-code,.partner-next,.partner-quote{min-width:0;margin:12px 0;overflow-wrap:anywhere}
 .partner-grid,.partner-code>div,.partner-tabs,.partner-offers{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .partner-grid>*,.partner-tabs>*,.partner-code input,.partner-next select,.partner-offers>*{min-width:0;max-width:100%}
 .partner-grid button,.partner-tabs button,.partner-code button,.partner-offers button{margin:0;white-space:normal;min-height:40px;overflow-wrap:anywhere}
@@ -18,11 +18,16 @@
   .partner-grid button,.partner-code button,.partner-next button,.partner-tabs button,.partner-offers button{min-height:44px}
   .partner-code input{font-size:16px}
 }
-.partner-cities{border:1px solid #15978288;border-radius:15px;padding:10px}
-.partner-cities .partner-site{padding:8px 0;border-top:1px solid #8994ac55}
+.partner-cities{min-width:0;overflow-wrap:anywhere}
+section.psec.partner-cities.on{margin:4px 0 8px;padding:4px 10px 10px;border:1px solid #15978266;border-radius:12px;background:color-mix(in srgb,#159782 5%,transparent)}
+.partner-cities .partner-site{padding:7px 0;border-top:1px solid #8994ac40;align-items:center;flex-wrap:wrap}
+.partner-cities .partner-site:first-of-type{border-top:none}
+.partner-cities .partner-site .grow{flex:1 1 170px}
+.partner-cities .partner-acts{flex:0 0 auto;justify-content:flex-end}
+.partner-cities .partner-foot{margin-top:6px;padding-top:8px;border-top:1px dashed #8994ac55}
 .partner-cities .btns{display:flex;flex-wrap:wrap;gap:6px}
-.partner-cities .btns button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:36px}
-@media(pointer:coarse){.partner-cities .btns button{min-height:44px}}
+.partner-cities .btns button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:32px}
+@media(pointer:coarse){.partner-cities .btns button{min-height:42px}}
 .partner-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}
 .partner-contract{margin:8px 0;padding:12px;border-radius:12px;border:1px solid #8994ac55}
 .partner-contract .row,.partner-compare .row{display:flex;align-items:center;flex-wrap:wrap}

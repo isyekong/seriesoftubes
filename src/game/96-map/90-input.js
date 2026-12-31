@@ -70,7 +70,15 @@ function mapTapStack(x,y){
 }
 function wrapCam(){cam.x=((cam.x%W)+W)%W;cam.y=clamp(cam.y,0,H);}
 const ptrs=new Map();
-cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+let HOVER_RAF=0,HOVER_X=0,HOVER_Y=0;
+function hoverUpdate(x,y){
+  if(UI.drag)return;
+  if(HUB_ATLAS?.h){UI.hover=null;cv.style.cursor='grab';return;}
+  if(spPick()){spHover(x,y);return;}
+  const h=S&&pickCity(x,y);UI.hover=h?h.id:null;
+  cv.style.cursor=h?(rdmNode(h.id)?'crosshair':'pointer'):(hitLink(x,y)?'pointer':'grab');
+}
+cv.addEventListener('pointerdown',e=>{if(HOVER_RAF){cancelAnimationFrame(HOVER_RAF);HOVER_RAF=0;}audioInit();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size>=2){if(!UI.drag||UI.drag.mode!=='pinch'){const [a,b]=[...ptrs.values()];UI.drag={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z};UI.snap=null;cv.classList.remove('linking');}return;}
   const hit=S&&!HUB_ATLAS?.h&&hitCity(e.clientX,e.clientY);
   if(hit&&rdmNode(hit.id)&&!spPick())UI.drag={mode:'maybeLink',from:hit.id,sx:e.clientX,sy:e.clientY,camx:cam.x,camy:cam.y,moved:false};
@@ -79,7 +87,12 @@ cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointer
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   const d=UI.drag;
-  if(!d){if(HUB_ATLAS?.h){UI.hover=null;cv.style.cursor='grab';return;}if(spPick()){spHover(e.clientX,e.clientY);return;}const h=S&&pickCity(e.clientX,e.clientY);UI.hover=h?h.id:null;cv.style.cursor=h?(rdmNode(h.id)?'crosshair':'pointer'):(hitLink(e.clientX,e.clientY)?'pointer':'grab');return;}
+  if(!d){
+    if(window.__TUBES_TEST__||spPick()||HUB_ATLAS?.h){hoverUpdate(e.clientX,e.clientY);return;}
+    HOVER_X=e.clientX;HOVER_Y=e.clientY;
+    if(!HOVER_RAF)HOVER_RAF=requestAnimationFrame(()=>{HOVER_RAF=0;hoverUpdate(HOVER_X,HOVER_Y);});
+    return;
+  }
   if(d.mode==='pinch'){if(ptrs.size>=2){const [a,b]=[...ptrs.values()];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zoomAt(mx,my,clamp(d.z0*Math.hypot(a.x-b.x,a.y-b.y)/d.d0,ZMIN,ZMAX)/cam.z);}return;}
   const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>(e.pointerType==='touch'?11:6))d.moved=true;
   if(d.mode==='maybeLink'&&d.moved){d.mode='link';cv.classList.add('linking');}

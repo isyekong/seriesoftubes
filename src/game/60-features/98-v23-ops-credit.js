@@ -169,12 +169,17 @@ function verticalProfile(s=S,r=R){
   return {active,bbCities,divContent,contentUnits,offloadPct,qoeBonus,antitrust,surcharge};
 }
 
-function qoeVerticalBonus(c){
-  const v=verticalProfile();
+function verticalContentCities(s=S){
+  const set=new Set();
+  for(const x of s?.caches||[])if(x.city)set.add(x.city);
+  for(const u of s?.hub?.group?.units||[])if(u.k==='edge'||u.k==='compute'){if(u.a)set.add(u.a);if(u.b)set.add(u.b);}
+  return set;
+}
+function qoeVerticalBonus(c,v=verticalProfile(),contentSet=null){
   if(!v.active)return 0;
   const p=S&&S.pops&&S.pops[c];
   if(!p)return 0;
-  const localContent=(S.caches||[]).some(x=>x.city===c)||(S.hub?.group?.units||[]).some(u=>(u.k==='edge'||u.k==='compute')&&(u.a===c||u.b===c));
+  const localContent=contentSet?contentSet.has(c):(S.caches||[]).some(x=>x.city===c)||(S.hub?.group?.units||[]).some(u=>(u.k==='edge'||u.k==='compute')&&(u.a===c||u.b===c));
   return localContent||p.bb?v.qoeBonus:Math.floor(v.qoeBonus/2);
 }
 

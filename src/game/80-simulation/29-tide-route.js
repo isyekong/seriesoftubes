@@ -10,6 +10,18 @@ function tideScratch(n){
   if(TIDE_WORK.need.length<n)TIDE_WORK.need=new Float64Array(n);
   return TIDE_WORK.need;
 }
+function maxArr(a){
+  let m=-Infinity;
+  for(let i=0;i<a.length;i++)if(a[i]>m)m=a[i];
+  return m;
+}
+function makeTideArena(slots24){
+  let buf=new Float64Array(Math.max(24*64,slots24*24)),off=0;
+  return ()=>{
+    if(off+24>buf.length){buf=new Float64Array(Math.max(buf.length,24*256));off=0;}
+    const sub=buf.subarray(off,off+24);off+=24;return sub;
+  };
+}
 function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
   const o=r.tide,s=o.series;
   if(r.hs)opsTideCloud(r);
@@ -26,7 +38,7 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
   for(const k in edges){const e=edges[k];caps[e.i]=caps[NE+e.i]=e.cap;}
   const packet=new Float64Array(24),pathIds=new Int32Array(n+1),weights=new Float64Array(n+1);
   for(const c in r.cityDem){
-    const ci=CIDX[c],i=ci*24,a=o.mix[c]?opsTideMix(c,o.mix[c]):null,peak=a?Math.max(...a):0;
+    const ci=CIDX[c],i=ci*24,a=o.mix[c]?opsTideMix(c,o.mix[c]):null,peak=a?maxArr(a):0;
     s.cityDem[c]=demand.subarray(i,i+24);
     s.citySrv[c]=served.subarray(i,i+24);
     for(let h=0;h<24;h++){
@@ -50,6 +62,16 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
     }
   }
   if(groups)omRoutedShapes(clients,r,times,work,demand,NC);
+  const rowMask=new Int32Array(rows),rowMinPos=new Float64Array(rows),rowCount=new Uint8Array(rows);
+  for(let r0=0;r0<rows;r0++){
+    const b0=r0*24;let m=0,minPos=Infinity,cnt=0;
+    for(let h=0;h<24;h++){
+      const v=times[b0+h];
+      if(v>1)over[r0]=1;
+      if(v>0){m|=1<<h;cnt++;if(v<minPos)minPos=v;}
+    }
+    rowMask[r0]=m;rowMinPos[r0]=cnt?minPos:0;rowCount[r0]=cnt;
+  }
   const release=new Map(),base=new Float64Array(2*NE);
   for(const k in edges){
     const e=edges[k];
@@ -66,7 +88,7 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
   // return room only on the actual links they got and never on L2-only
   // glass. A split path releases its allocation in the same proportions.
   for(const c of L2C)if(c.delivered){
-    const peak=Math.max(...c.delivered);
+    const peak=maxArr(c.delivered);
     if(!(peak>0))continue;
     const free=c.giveBack=new Float64Array(24);
     for(let h=0;h<24;h++)free[h]=1-c.delivered[h]/peak;
@@ -124,7 +146,7 @@ function tideChannels(r,E,edges,L2C,NRES,NLOAD,HAS,PASS,NE,NC,NF,clients){
   // At most one remembered walk per destination. This keeps the scratch
   // bounded by the city catalog, not the number of live origin pairs.
   const paths=new Array(NC),checked=new Int32Array(NC),lanes=new Int32Array(NC);
-  return {revision:0,ex,over,volume:0,caps,paths,checked,lanes,active:new Uint8Array(24),take:tideTake,record:tideRecord,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,
+  return {revision:0,ex,over,rowMask,rowMinPos,rowCount,volume:0,caps,paths,checked,lanes,active:new Uint8Array(24),take:tideTake,record:tideRecord,commit,clients,room,initial,base,mask,ceiling,floor,nx,release,
     NE,NC,HAS,PASS,pathIds,weights,slots,served,open,packet,init,need,work,times};
 }
 // Path scratch is shared across calls. Only numeric resource and flow
@@ -153,41 +175,46 @@ function tideTake(f,ci,x,P,want,remaining,keep,tx){
   bits&=open[f];
   if(rx>0)bits&=mask[end];if(tx>0)bits&=mask[end+ex];
   if(!bits)return 0;
-  const {packet,pathIds,weights,floor,init,need,room,work,times,PASS,slots,NC}=this;
-  let count=0,whole=!init[f]&&want>=remaining;
+  const {packet,pathIds,weights,floor,init,need,room,work,times,PASS,slots,NC,rowMask,rowMinPos,rowCount}=this;
+  const b=f*24,row=slots&&slots[f]?NC+slots[f]-1:ci,src=row*24;
+  const full=want>=remaining,take=full?remaining:want,hasRows=!!rowMask,rm=hasRows?rowMask[row]:TIDE_ALL;
+  let count=0,whole=!init[f]&&!this.over?.[row]&&(hasRows?(full?open[f]===TIDE_ALL||(open[f]===rm&&take*work[row]>1e-8):
+    take>0&&rowMinPos[row]>0&&take*work[row]>1e-8&&(remaining-take)*rowMinPos[row]>1e-8&&(open[f]===TIDE_ALL||open[f]===rm)):full);
   for(let i=0;i<path.length;i++){
     const l=path[i],j=l.i,ab=l.links.length?(from[i]===l.ai?tx:rx):1;
     if(ab>0){
       pathIds[count]=j;weights[count++]=ab;
-      if(floor[j]<remaining*ab+keep*l.cap)whole=false;
+      if(floor[j]<take*ab+keep*l.cap)whole=false;
     }
     if(ab<1){
       pathIds[count]=NE+j;weights[count++]=1-ab;
-      if(floor[NE+j]<remaining*(1-ab)+keep*l.cap)whole=false;
+      if(floor[NE+j]<take*(1-ab)+keep*l.cap)whole=false;
     }
   }
   for(let i=0;i<=last;i++)if(HAS[ni[i]]){
     const j=2*NE+ni[i],w=i&&i<last?PASS[ni[i]]:1;
     pathIds[count]=j;weights[count++]=w;
-    if(floor[j]<remaining*w)whole=false;
+    if(floor[j]<take*w)whole=false;
   }
   if(rx>0){
     pathIds[count]=end;weights[count++]=rx;
-    if(floor[end]<remaining*rx)whole=false;
+    if(floor[end]<take*rx)whole=false;
   }
   if(tx>0){
     pathIds[count]=end+ex;weights[count++]=tx;
-    if(floor[end+ex]<remaining*tx)whole=false;
+    if(floor[end+ex]<take*tx)whole=false;
   }
-  const b=f*24,row=slots&&slots[f]?NC+slots[f]-1:ci,src=row*24;
-  // With non-coincident local peaks, either class can exceed its
-  // contribution at the aggregate peak. Check the 24 lanes in that case.
-  if(this.over?.[row])whole=false;
   let total=0,next=0,n=24;
   // If even the smallest residual fits, all four windows get the entire
-  // flow. Avoid materialising the remaining demand in that common case.
+  // flow (or uniform ECMP slice). Avoid materialising need[] in that common case.
   if(whole){
-    for(let h=0;h<24;h++)packet[h]=remaining*times[src+h];
+    for(let h=0;h<24;h++)packet[h]=take*times[src+h];
+    if(!full)next=rm;
+    n=hasRows?rowCount[row]:24;
+    if(n<14){
+      n=0;const hits=this.active;
+      for(let h=0;h<24;h++)if(packet[h]>0)hits[n++]=h;
+    }
   }else{
     if(!init[f]){
       for(let h=0;h<24;h++)need[b+h]=remaining*times[src+h];
@@ -228,9 +255,9 @@ function tideTake(f,ci,x,P,want,remaining,keep,tx){
     for(let h=0;h<24;h++)need[b+h]-=packet[h];
   }
   open[f]=next;
-  this.volume=(whole?remaining*work[row]:total)/24;
+  this.volume=(whole?take*work[row]:total)/24;
   tideSpend(this,count,n);
-  return next?Math.min(remaining,total/work[row]):remaining;
+  return whole?take:next?Math.min(remaining,total/work[row]):remaining;
 }
 function tideSpend(t,count,n){
   const {room,mask,floor,ceiling,pathIds,weights,packet,active:hits}=t;
@@ -271,18 +298,22 @@ function tideRecord(ci,ratio,f,e,P){
 // Split coincident edge load back over the exact ordered bundle. A hard
 // circuit cannot migrate to a standby wave when time-varying IP traffic
 // grows, nor can an L2-only member silently become a public route.
-function tideBundle(r,e,t,L2K){
+function tideBundle(r,e,t,L2K,alloc24){
   if(!e.links.length)return;
   const s=r.tide.series,peak=r.corridorDir[e.id]=[0,0];
   const list=e.links.length===1?null:L2K.get(e)||l2Links(e);
   const placed=list?.map(x=>t.release.get(x));
-  for(const l of e.links)s.loadDir[l.id]=duplexHours();
+  for(const l of e.links)s.loadDir[l.id]=duplexHours(alloc24);
   for(let d=0;d<2;d++){
     const j=e.i+d*t.NE,at=j*24,before=t.floor[j]-(d?e.res1:e.res0);
     if(!list){
       const l=e.links[0],row=s.loadDir[l.id][l.a===e.a?d:1-d],released=t.release.get(e);
-      for(let h=0;h<24;h++)row[h]=Math.max(0,t.base[j]+before+t.initial[at+h]-t.room[at+h]-(released?.[h]||0));
-      peak[d]=Math.max(...row);
+      let pk=0;
+      for(let h=0;h<24;h++){
+        const v=row[h]=Math.max(0,t.base[j]+before+t.initial[at+h]-t.room[at+h]-(released?.[h]||0));
+        if(v>pk)pk=v;
+      }
+      peak[d]=pk;
       continue;
     }
     const rows=list.map(x=>s.loadDir[x.l.id][x.l.a===e.a?d:1-d]);
@@ -305,14 +336,19 @@ function tideBundle(r,e,t,L2K){
       if(sum>peak[d])peak[d]=sum;
     }
   }
-  for(const l of e.links)duplexPeak(r,'load',l.id);
+  for(const l of e.links)duplexPeak(r,'load',l.id,alloc24);
 }
-function duplexHours(){return [new Float64Array(24),new Float64Array(24)];}
-function duplexPeak(r,k,id){
-  const s=r.tide.series,[a,b]=s[k+'Dir'][id],row=s[k][id]=new Float64Array(24);
-  for(let h=0;h<24;h++)row[h]=Math.max(a[h],b[h]);
-  const peak=r[k+'Dir'][id]=[Math.max(...a),Math.max(...b)];
-  r[k][id]=Math.max(...peak);
+function duplexHours(alloc24){return alloc24?[alloc24(),alloc24()]:[new Float64Array(24),new Float64Array(24)];}
+function duplexPeak(r,k,id,alloc24){
+  const s=r.tide.series,[a,b]=s[k+'Dir'][id],row=s[k][id]=alloc24?alloc24():new Float64Array(24);
+  let pa=0,pb=0;
+  for(let h=0;h<24;h++){
+    const va=a[h],vb=b[h];
+    if(va>pa)pa=va;if(vb>pb)pb=vb;
+    row[h]=va>vb?va:vb;
+  }
+  r[k+'Dir'][id]=[pa,pb];
+  r[k][id]=pa>pb?pa:pb;
 }
 function duplexSample(a){
   const row=new Array(8);
@@ -321,38 +357,42 @@ function duplexSample(a){
 }
 function opsTideFinish(r,E,t,edges,L2K,L2C){
   const o=r.tide,s=o.series;
+  let linkSlots=0;
+  for(const k in edges)linkSlots+=edges[k].links.length;
+  const alloc24=makeTideArena(Object.keys(r.nodeCap).length+3*(linkSlots+E.length)+32);
   for(const c in s.citySrv){
-    const a=s.citySrv[c],total=a.reduce((x,y)=>x+y,0);
+    const a=s.citySrv[c];let total=0;
+    for(let h=0;h<24;h++)total+=a[h];
     // Post-routing filters and control-plane losses can only decrease the
     // delivered amount. Retain their effect on every observed hour.
     const expected=total*(r.citySrv[c]||0)/(t.before[CIDX[c]]||1);
-    if(expected<total-1e-7)for(let h=0;h<24;h++)a[h]*=expected/total;
+    if(expected<total-1e-7){const f=expected/total;for(let h=0;h<24;h++)a[h]*=f;}
     opsTideAdd(o.total,a,1);
   }
   let fixed=r.egT.l2||0;
   for(const c of L2C)if(c.delivered){
-    fixed-=Math.max(...c.delivered);
+    fixed-=maxArr(c.delivered);
     opsTideAdd(o.total,c.delivered,1);
   }
   for(let h=0;h<24;h++)o.total[h]+=Math.max(0,fixed);
   for(const c in r.nodeCap){
-    const curve=s.nodeLoad[c]=new Float64Array(24),i=2*t.NE+CIDX[c],peak=r.nodeLoad[c]||0;
+    const curve=s.nodeLoad[c]=alloc24(),i=2*t.NE+CIDX[c],peak=r.nodeLoad[c]||0;
     for(let h=0;h<24;h++)curve[h]=Math.max(0,peak+t.floor[i]-t.room[i*24+h]);
   }
-  for(const k in edges)tideBundle(r,edges[k],t,L2K);
+  for(const k in edges)tideBundle(r,edges[k],t,L2K,alloc24);
   const uses=DUPLEX_PORTS;
   for(const e of E){
     if(e.k==='t'&&e.byC){
       const src=o.sources['$'+e.id]||={};
       for(const [i,[g]] of e.byC){const c=CITIES[i].id;src[c]=(src[c]||0)+g;}
     }
-    const out=s[uses[e.kx]+'Dir'],[rx,tx]=out[e.id]||=duplexHours(),at=(t.nx+e.xi)*24;
+    const out=s[uses[e.kx]+'Dir'],[rx,tx]=out[e.id]||=duplexHours(alloc24),at=(t.nx+e.xi)*24;
     for(let h=0;h<24;h++){
       rx[h]+=clamp(e.cap-t.room[at+h]+e.J,0,e.cap);
       tx[h]+=clamp(e.cap-t.room[at+t.ex*24+h],0,e.cap);
     }
   }
-  for(const k of uses)for(const id in s[k+'Dir'])duplexPeak(r,k,id);
+  for(const k of uses)for(const id in s[k+'Dir'])duplexPeak(r,k,id,alloc24);
   if(t.clients)omRoutedMeter(t.clients,r,edges);
   omLanePlace(r);
   hubObserved(o);

@@ -8710,7 +8710,7 @@
 "partners.receive":"对方向你付费",
 "partners.renew_n":"现实时间 7 天内到期（{n}）",
 "partners.renew_start":"续约最早于 {time} 生效。",
-"partners.request_info":"玩家合作与模拟网络采购分开办理。先选方案看条件，再决定是否申请。",
+"partners.request_info":"已在此城市建站的真实联机玩家，可向对方发起免费互惠 10G 或付费直连。",
 "partners.review_note":"需要对方审批，等待期间可撤回申请。",
 "partners.review_quote":"确认合作条件",
 "partners.running":"{total} 份合约中有 {n} 份正在履行",

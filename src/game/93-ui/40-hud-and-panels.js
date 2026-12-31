@@ -1,12 +1,28 @@
 // A tablet upright in the phone layout: the same query as in 60-phone.css.
 const HUD_UPRIGHT='(min-width:600px) and (max-width:760px) and (orientation:portrait)';
-function fitHud(){const h=$('hud');if(!h)return;h.classList.remove('fit1','fit2','fit3','fit4','fit5','fit6');
+let HUD_FIT_SIG='',HUD_FIT_RAF=0;
+function fitHudSig(){
+  const h=$('hud');if(!h)return '';
+  return [innerWidth,innerHeight>innerWidth?1:0,$('hName')?.textContent.length||0,$('hAsn')?.textContent.length||0,
+    $('hCash')?.textContent.length||0,$('hRate')?.textContent.length||0,$('hTraffic')?.textContent.length||0,
+    $('hReachX')?.hidden?0:1,$('hScn')?.hidden?0:1,$('hBank')?.hidden?0:1,$('hCust')?.hidden?0:1,
+    $('hNocVal')?.textContent.length||0,$('hHub')?.hidden?0:($('hHubVal')?.textContent.length||1),
+    $('hCloud')?.hidden?0:($('hCloudText')?.textContent.length||1),$('sp1')?.hidden?0:1].join('|');
+}
+function fitHudNow(){const h=$('hud');if(!h)return;HUD_FIT_SIG=fitHudSig();h.classList.remove('fit1','fit2','fit3','fit4','fit5','fit6');
   // Upright tablets keep the HUD on one row that does not wrap: drop chips while it is wider than the screen.
   if(window.matchMedia&&matchMedia(HUD_UPRIGHT).matches){for(const c of ['fit1','fit5','fit6']){if(h.scrollWidth<=h.clientWidth)break;h.classList.add(c);}return;}
   // On the narrowest phones the date and bank amount need room before the reach chip.
   if(innerWidth<=760){if(innerWidth<=480&&h.scrollWidth>h.clientWidth)h.classList.add('fit6');return;}
   const row=()=>{let m=0;for(const c of h.children)if(c.offsetParent)m=Math.max(m,c.offsetHeight);return m;};
   for(const c of ['fit1','fit2','fit3','fit4','fit5']){if(h.offsetHeight<=row()*1.5)break;h.classList.add(c);}}
+function fitHud(){if(HUD_FIT_RAF){cancelAnimationFrame(HUD_FIT_RAF);HUD_FIT_RAF=0;}fitHudNow();}
+function fitHudSoon(){
+  if(window.__TUBES_TEST__)return;
+  const sig=fitHudSig();
+  if(sig&&sig===HUD_FIT_SIG||HUD_FIT_RAF)return;
+  HUD_FIT_RAF=requestAnimationFrame(()=>{HUD_FIT_RAF=0;fitHudNow();});
+}
 // Share the NOC cutoff. The HUD only needs to know whether a link is hot, never the full sorted list.
 function nocCongested(l){
   const load=R.load[l.id];if(!load||linkDown(l))return false;
@@ -58,7 +74,7 @@ function renderHUD(){
     $('hHubVal').textContent=hs.val;hh.title=hs.tip;
     hh.classList.toggle('ready',hs.cls==='ready');hh.classList.toggle('warn',hs.cls==='warn');hh.classList.toggle('on',hs.cls==='on');
     const hb=$('hHubBadge');if(hb){hb.hidden=!hs.badge;if(hs.badge)hb.textContent=hs.badge;}}}}
-  if(!window.__TUBES_TEST__)fitHud();
+  fitHudSoon();
   renderTabbar();
 }
 // Folded parts of the Goals and NOC tabs (view state): finished goals, the badge grid, and the rest of each long NOC list.

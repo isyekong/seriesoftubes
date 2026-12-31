@@ -50,5 +50,5 @@ function cloudRenderHud(refresh=false){
   if($('hCloudText').textContent!==label)announce(tr('cloud.menu_title')+' · '+label);
   $('hCloudText').textContent=label;
   if($('menuCloudState'))menuCloudRefresh();
-  if(refresh&&!window.__TUBES_TEST__)fitHud();
+  if(refresh)fitHudSoon();
 }

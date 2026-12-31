@@ -51,7 +51,9 @@ Object.assign(ACT,{
     openModal(t1Panel(),'t1-modal');
   },
   t1Test:async()=>{
-    if(!t1Global()||T1_JOB||!R?.served||!S.links.length)return;
+    if(!t1Global()||T1_JOB||!S?.links.length)return;
+    if(RW.job&&!RW.job.off)rwFinish();
+    if(!R?.served)return;
     const owner=S,progress=job=>{
       const status=$('t1Progress');
       if(status&&owner===S)status.textContent=tr('cert.progress',{n:job.done,total:job.total});
@@ -63,10 +65,10 @@ Object.assign(ACT,{
       result=await pending;
     }finally{
       if(owner===S){
-        if(result){save();renderLeft();}
+        if(result){saveSoon();renderHUD();renderLeft();}
         if($('t1Cert')&&!$('modal').hidden){
           openModal(t1Panel(),'t1-modal');
-          if(!result)$('t1Progress').textContent=tr('cert.failed');
+          if(!result&&$('t1Progress'))$('t1Progress').textContent=tr('cert.failed');
         }
       }
     }

@@ -57,6 +57,14 @@ function hubObservationClean(s,o){
   const bands=Array.from({length:o.h},(_,i)=>['day','night','auto'].includes(o.bands?.[i])?o.bands[i]:'day');
   return {d:s.day,h:o.h,series,bands,total};
 }
+function sliceObservedRow(a,h){
+  let pos=false;
+  for(let i=0;i<h;i++)if(a[i]>0){pos=true;break;}
+  if(!pos)return null;
+  const out=new Array(h);
+  for(let i=0;i<h;i++)out[i]=a[i];
+  return out;
+}
 function hubObserve(h=Math.floor(acc*24/DAY_MS)){
   const t=R?.tide;
   if(!t?.series||!opsOn()||!t.total||h<1||S.hub.observed?.h>=h)return;
@@ -64,15 +72,25 @@ function hubObserve(h=Math.floor(acc*24/DAY_MS)){
   omObserveHours(h);
   const series={};
   for(const k of HUB_SERIES){
-    const keep=series[k]={};
-    for(const [key,a] of Object.entries(t.series[k]||{})){
-      if(journalKey(key)&&a.some((v,i)=>i<h&&v>0))keep[key]=Array.from(a.subarray?a.subarray(0,h):a.slice(0,h));
+    const keep=series[k]={},src=t.series[k];
+    if(!src)continue;
+    for(const key in src){
+      if(!journalKey(key))continue;
+      const row=sliceObservedRow(src[key],h);
+      if(row)keep[key]=row;
     }
   }
   for(const k of HUB_DIR){
-    const keep=series[k]={};
-    for(const [key,a] of Object.entries(t.series[k]||{}))
-      if(journalKey(key)&&a.some(row=>row.some((v,i)=>i<h&&v>0)))keep[key]=a.map(row=>Array.from(row.slice(0,h)));
+    const keep=series[k]={},src=t.series[k];
+    if(!src)continue;
+    for(const key in src){
+      if(!journalKey(key))continue;
+      const pair=src[key],r0=pair&&sliceObservedRow(pair[0],h),r1=pair&&sliceObservedRow(pair[1],h);
+      if(r0||r1){
+        const z=()=>{const out=new Array(h);for(let i=0;i<h;i++)out[i]=0;return out;};
+        keep[key]=[r0||z(),r1||z()];
+      }
+    }
   }
   const bands=S.hub.observed?.bands?.slice(0,h)||[];
   while(bands.length<h)bands.push(t.band||'day');
