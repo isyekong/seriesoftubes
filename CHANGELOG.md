@@ -6,6 +6,8 @@ All notable changes to this fork ([isyekong/seriesoftubes](https://github.com/is
 
 ## [Unreleased]
 
+## [2.5.1] — 2026-12-31
+
 - Late-game networks respond smoothly when clicking panels, opening procurement, panning the map or making back-to-back routing adjustments. Routine clicks no longer trigger redundant reroutes, and autosaves stay in the background.
 - Tier 1 single-failure resilience drills finish much faster on global networks and no longer abort or lose progress when enterprise contracts renew or the clock advances during a run.
 - Partner networks in the city peering tab can now be folded and default to a compact summary on established networks, keeping procurement and search tools at the top with clearer status badges and direct peering actions.
